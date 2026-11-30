@@ -12,7 +12,7 @@
   :root { --ink: #e8edf2; --muted: #9aa6b2; --accent: #ffd23f; --boost: #ffa94d; --panel: #161c26; --line: #2a3442; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #07090d; color: var(--ink);
     font: 16px/1.4 system-ui, -apple-system, sans-serif;
-    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
   #game, #game canvas { position: fixed; inset: 0; display: block; touch-action: none; }
 
@@ -20,6 +20,7 @@
   #hud { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%);
     display: flex; align-items: center; gap: 10px; pointer-events: none; }
   #hud > * { pointer-events: auto; }
+  #hud, #result { touch-action: none; }
   #gear { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 0; overflow: hidden;
     background: rgba(255,255,255,0.08); color: var(--muted); font-size: 20px; padding: 0; touch-action: none; }
   #gear::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(255,210,63,0.5);
