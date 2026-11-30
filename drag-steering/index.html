@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- PROTOTYPE (throwaway): drag steering and feel. See README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Snakes: drag steering prototype</title>
+<style>
+  :root { --ink: #e8edf2; --muted: #9aa6b2; --accent: #ffd23f; --boost: #ffa94d; --panel: #161c26; --line: #2a3442; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07090d; color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  #game, #game canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  /* HUD strip: top centre, away from fingers and screen edges */
+  #hud { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  #gear { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 0; overflow: hidden;
+    background: rgba(255,255,255,0.08); color: var(--muted); font-size: 20px; padding: 0; touch-action: none; }
+  #gear::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(255,210,63,0.5);
+    transform: scale(0); transition: transform 0s; }
+  #gear.pressing::after { transform: scale(1); transition: transform 0.6s linear; }
+  #pill { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); font-weight: 700; font-size: 22px; pointer-events: none; }
+  #pill i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  #label, #fps { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; pointer-events: none; opacity: 0.7; }
+
+  /* Settings panel (for grown-ups) */
+  #panel { position: fixed; inset: 0; background: rgba(4,6,9,0.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #panel[hidden], #result[hidden], #fps[hidden] { display: none; }
+  #panel .card { width: min(720px, calc(100vw - 96px)); max-height: calc(100vh - 96px); overflow: auto; touch-action: pan-y;
+    -webkit-user-select: none; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; }
+  #panel h2 { margin: 0 0 4px; font-size: 20px; }
+  #panel h3 { margin: 18px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button, .actions button { font: inherit; color: var(--ink); background: #222b38; border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 14px; }
+  .seg button.on { background: #3a3110; border-color: var(--accent); color: #fff; }
+  .note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .note.warn { color: var(--boost); }
+  .toggle { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+  .toggle input { width: 22px; height: 22px; }
+  .slider { padding: 6px 0; }
+  .sl-top { display: flex; justify-content: space-between; font-size: 14px; }
+  .slider input { width: 100%; height: 28px; }
+  em { color: var(--muted); font-style: normal; font-size: 12px; }
+  table { border-collapse: collapse; font-size: 14px; width: 100%; }
+  th, td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+  #stats p { font-size: 14px; color: var(--muted); }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; position: sticky; bottom: -18px;
+    background: var(--panel); padding: 10px 0; }
+  .actions .primary { background: var(--accent); color: #1a1500; border-color: var(--accent); font-weight: 700; }
+
+  /* Result card: the death framed as a result */
+  #result { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 5;
+    background: rgba(4,6,9,0.35); }
+  #result .card { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 40px;
+    background: rgba(22,28,38,0.92); border-radius: 28px; border: 2px solid var(--line); }
+  #result .len { display: flex; align-items: center; gap: 14px; font-size: 72px; font-weight: 800; }
+  #result .len i { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  #replay { width: 96px; height: 96px; border-radius: 50%; border: 0; background: #2a3442; color: #fff; font-size: 52px;
+    opacity: 0.35; transition: opacity 0.2s, background 0.2s; touch-action: none; }
+  #replay.ready { opacity: 1; background: #3fa34d; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <button id="gear" aria-label="Settings (hold)">⚙︎</button>
+  <div id="pill"><i></i><span id="length">10</span></div>
+  <div id="label"></div>
+  <div id="fps" hidden></div>
+</div>
+
+<div id="result" hidden>
+  <div class="card">
+    <div class="len"><i></i><span id="result-len">0</span></div>
+    <button id="replay" aria-label="Play again">↻</button>
+  </div>
+</div>
+
+<div id="panel" hidden>
+  <div class="card">
+    <h2>Drag steering prototype</h2>
+    <div style="font-size:13px;color:var(--muted)">Throwaway. Changes apply straight away and are kept in the page address, so a link reopens the same setup. Keys: S opens this panel, Space/Shift Boosts.</div>
+    <div id="panel-body"></div>
+    <div class="actions">
+      <button id="btn-defaults">Reset to defaults</button>
+      <button id="btn-restart">New Arena</button>
+      <button id="btn-close" class="primary">Play</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
