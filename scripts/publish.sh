@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 The Snakes contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Publishes the checked-out code as the next version (spec section 10). The Publish workflow
+# (.github/workflows/publish.yml) runs it after a merge to main; it also works by hand from a checkout
+# with `npm ci` done and push access to origin.
+#   1. The version number: one more than the highest game/v<N>/ folder on gh-pages. Folders never change,
+#      so a rolled-back latest.json or a failed earlier run never makes a number come round again.
+#   2. `npm run build -- <N>`.
+#   3. Push game/v<N>/ and the launcher files to gh-pages, then wait for that GitHub Pages deploy.
+#   4. Push game/latest.json last, so nothing points at the version before all of it is live, and wait again.
+# DRY_RUN=1 does everything but the pushes and waits, and leaves the commits in a gh-pages worktree to look at.
+# The waits use `gh api` (GH_TOKEN in the workflow).
+set -euo pipefail
+
+repo=${GITHUB_REPOSITORY:-djspoons/snakes}
+work=$(mktemp -d)
+site="$work/site"
+git fetch --quiet --depth=1 origin gh-pages
+git worktree add --quiet --detach "$site" FETCH_HEAD
+if [ -z "${DRY_RUN:-}" ]; then trap 'git worktree remove --force "$site"' EXIT; fi
+
+last=$(find "$site/game" -maxdepth 1 -type d -name 'v[0-9]*' -printf '%f\n' | sed -n 's/^v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)
+n=$(( ${last:-0} + 1 ))
+from=$(git rev-parse --short HEAD)
+echo "Publishing v$n (from $from)"
+
+npm run build -- "$n"
+
+# Waits for the GitHub Pages deploy of a gh-pages commit to finish (up to 10 minutes).
+wait_for_pages() {
+  local sha=$1 state=''
+  for _ in $(seq 60); do
+    state=$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=20" \
+      --jq '[.workflow_runs[] | select(.name == "pages build and deployment")][0] | "\(.status) \(.conclusion)"')
+    case "$state" in
+      'completed success') echo "Pages deployed $sha"; return 0 ;;
+      completed*) echo "The Pages deploy of $sha failed ($state)"; return 1 ;;
+    esac
+    sleep 10
+  done
+  echo "Timed out waiting for the Pages deploy of $sha ($state)"
+  return 1
+}
+
+publish() { # commit message
+  git -C "$site" add game
+  git -C "$site" commit --quiet -m "$1" -m "From $from on main."
+  if [ -n "${DRY_RUN:-}" ]; then
+    echo "DRY_RUN: not pushing: $1"
+    git -C "$site" show --stat --format='%s' HEAD | sed 's/^/  /'
+    return
+  fi
+  git -C "$site" push --quiet origin HEAD:gh-pages
+  wait_for_pages "$(git -C "$site" rev-parse HEAD)"
+}
+
+mkdir -p "$site/game"
+cp -R "dist/v$n" "$site/game/"
+cp dist/index.html dist/sw.js dist/manifest.webmanifest dist/icon-*.png "$site/game/"
+publish "Publish Snakes v$n (game/v$n and the launcher; latest.json follows)"
+
+cp dist/latest.json "$site/game/latest.json"
+publish "Publish Snakes v$n: latest.json"
+
+if [ -n "${DRY_RUN:-}" ]; then echo "DRY_RUN: the commits are in $site (git worktree remove --force $site)"; fi
+echo "Published v$n"
