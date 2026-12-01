@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The Home Screen icon: a yellow snake head, seen from above, on the game's dark page colour. -->
+  <rect width="512" height="512" fill="#07090d"/>
+  <path fill="#ffd23f" d="M186 512V400C186 352 106 330 106 228C106 142 172 88 256 88S406 142 406 228C406 330 326 352 326 400V512Z"/>
+  <circle cx="198" cy="196" r="38" fill="#fff"/>
+  <circle cx="314" cy="196" r="38" fill="#fff"/>
+  <circle cx="198" cy="186" r="19" fill="#07090d"/>
+  <circle cx="314" cy="186" r="19" fill="#07090d"/>
+</svg>

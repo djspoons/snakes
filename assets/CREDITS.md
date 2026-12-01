@@ -6,6 +6,11 @@ licensed under [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt).
 To attribute these assets when reusing them, credit "The Snakes contributors",
 link to this repository, and note the license (CC BY-SA 4.0).
 
+## What's here
+
+- `icons/`: the Home Screen and manifest icons. `icon.svg` is the drawing; the PNGs
+  are rendered from it by `scripts/icons.mjs`.
+
 ## Third-party assets
 
 Anything not made for this project goes here, and gets a matching entry in

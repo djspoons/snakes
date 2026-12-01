@@ -1,0 +1,16 @@
+{
+  "name": "drag-steering-prototype",
+  "private": true,
+  "description": "PROTOTYPE (throwaway): drag steering and feel for the arena-snake game. See README.md.",
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/main.js --bundle --format=esm --outfile=main.js --servedir=. --serve=8080",
+    "build": "rm -rf dist && mkdir -p dist && esbuild src/main.js --bundle --minify --format=esm --target=safari16 --outfile=dist/main.js && cp index.html dist/",
+    "sim": "node scripts/headless-sim.js",
+    "round-sim": "node scripts/round-sim.js"
+  },
+  "dependencies": {
+    "esbuild": "0.25.10",
+    "pixi.js": "8.23.0"
+  }
+}

@@ -1,0 +1,363 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Spec 4.6: Head-ons, body hits (Bite or Bounce by Length), the Bite cut and its Remains, the
+// 3-Length Bite death, Bite immunity, bounce side and direction, own body, the neck.
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { step, inGrace, REMAINS } from '../src/logic/world.js';
+import { radiusFor } from '../src/logic/rules.js';
+import { scene, place, run, bots, fixedBrain, events, remains, DT, NONE, deg } from './helpers.js';
+
+const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
+const hr = (L) => radiusFor(L) * 1.15;
+const m = 0.75;
+
+describe('Head-on (spec 4.6)', () => {
+  // The Player (Length La) and a Bot (Length Lb) driving at each other along the x axis; `gap` is how far
+  // inside (negative: outside) the Head-on distance their heads are after one step.
+  function headOn(La, Lb, gap = 0.5) {
+    const w = scene();
+    const B = bots(w)[0];
+    const th = (hr(La) + hr(Lb)) * m;
+    place(w.player, { x: 0, y: 0, angle: 0, L: La });
+    place(B, { x: th + 5 - gap, y: 0, angle: Math.PI, L: Lb });
+    step(w, DT, NONE);
+    return { w, A: w.player, B };
+  }
+
+  for (const [La, Lb] of [[40, 40], [40, 40.4], [40.4, 40], [10, 10.49], [200, 200.3]]) {
+    test(`Lengths within 0.5 (${La} and ${Lb}): both die`, () => {
+      const { w, A, B } = headOn(La, Lb);
+      assert.equal(A.alive, false);
+      assert.equal(B.alive, false);
+      const deaths = events(w, 'death');
+      assert.equal(deaths.length, 2);
+      assert.ok(deaths.every((e) => e.cause === 'headon'));
+    });
+  }
+
+  for (const [La, Lb] of [[40, 40.6], [40.6, 40], [10, 40], [100, 40], [41, 40]]) {
+    test(`Lengths ${La} and ${Lb}: only the shorter dies`, () => {
+      const { w, A, B } = headOn(La, Lb);
+      const shorter = La < Lb ? A : B;
+      const longer = La < Lb ? B : A;
+      assert.equal(shorter.alive, false);
+      assert.equal(longer.alive, true);
+      assert.equal(longer.L, Math.max(La, Lb), 'the winner keeps its Length');
+      const deaths = events(w, 'death');
+      assert.equal(deaths.length, 1);
+      assert.equal(deaths[0].snake, shorter);
+      assert.equal(deaths[0].by, longer);
+    });
+  }
+
+  test('heads just outside (head radius A + head radius B) × 0.75 do not collide', () => {
+    const { w, A, B } = headOn(40, 60, -0.5);
+    assert.equal(A.alive, true);
+    assert.equal(B.alive, true);
+    assert.equal(w.events.length, 0);
+  });
+
+  test('collisions count during the start grace (spec 4.8)', () => {
+    const { w, A } = headOn(10, 40);
+    assert.equal(inGrace(w), true);
+    assert.equal(A.alive, false);
+  });
+});
+
+// A Bot lying along the x axis heading +x, its head at (H, 0), and the Player driving straight up into
+// its body at x = 0 from just outside the hit distance. With H a multiple of 8 the body point under
+// the Player after one step is one the collision check uses, at arc H + 2.5 from the Bot's head.
+function bodyHit({ AL, BL, H = 200, swap = false, x0 = 0, boost = false }) {
+  const w = scene();
+  const bot = bots(w)[0];
+  const [A, B] = swap ? [bot, w.player] : [w.player, bot];
+  const hd = (hr(AL) + radiusFor(BL)) * m;
+  place(B, { x: H, y: 0, angle: 0, L: BL });
+  place(A, { x: x0, y: -(hd + 1), angle: Math.PI / 2, L: AL });
+  if (swap) bot.brain = fixedBrain({ boostUntil: boost ? Infinity : 0 });
+  const remainsBefore = remains(w).length;
+  step(w, DT, { angle: null, boost });
+  return { w, A, B, hd, remainsBefore };
+}
+
+// Remains dropped in the last step, counting the ones eaten at once.
+function droppedNow(w) {
+  const left = remains(w);
+  const eaten = events(w, 'eat').filter((e) => e.kind === REMAINS).length;
+  return { count: left.length + eaten, left };
+}
+
+const expectDrop = (lost) => {
+  const total = 0.6 * lost;
+  const count = Math.max(1, Math.min(60, Math.round(total / 2)));
+  return { count, v: Math.max(2, total / count), total };
+};
+
+describe('body hits: size decides (spec 4.6)', () => {
+  for (const [AL, BL] of [[41, 40], [40.01, 40], [100, 40], [11, 10]]) {
+    test(`a strictly longer head Bites (${AL} into ${BL})`, () => {
+      const { w, A, B } = bodyHit({ AL, BL, H: BL >= 40 ? 200 : 96 });
+      const bites = events(w, 'bite');
+      assert.equal(bites.length, 1, 'one Bite');
+      assert.equal(bites[0].by, A);
+      assert.equal(bites[0].snake, B);
+      assert.ok(B.L < BL, 'the bitten Snake is shorter');
+      assert.equal(events(w, 'bounce').length, 0);
+      assert.equal(A.alive, true);
+      assert.equal(B.alive, true);
+    });
+  }
+
+  for (const [AL, BL] of [[40, 40], [39, 40], [10, 40], [149, 150], [10, 250]]) {
+    test(`a head that is not longer Bounces and nobody is hurt (${AL} into ${BL})`, () => {
+      const { w, A, B, hd } = bodyHit({ AL, BL });
+      assert.equal(events(w, 'bite').length, 0);
+      const b = events(w, 'bounce');
+      assert.equal(b.length, 1);
+      assert.equal(b[0].snake, A);
+      assert.equal(b[0].by, B, 'the puff knows whose colour it is');
+      assert.equal(B.L, BL);
+      assert.equal(A.L, AL);
+      assert.ok(A.alive && B.alive);
+      // Pushed back out to just outside the hit distance, on the side it came from.
+      assert.ok(A.y < 0, 'still on its own side');
+      const d = Math.hypot(A.x - 0, A.y - 0);
+      assert.ok(d >= hd - 1e-6 && d <= hd + 2, `pushed to ${d.toFixed(2)} from the body point, hit distance ${hd.toFixed(2)}`);
+      // It was moving into the body, so its direction is mirrored off it.
+      assert.ok(Math.sin(A.angle) < 0, `heading away from the body after the Bounce (angle ${A.angle.toFixed(2)})`);
+    });
+  }
+
+  test('a Bot Bites the Player by the same rule', () => {
+    const { w, A, B } = bodyHit({ AL: 41, BL: 40, swap: true });
+    assert.equal(events(w, 'bite').length, 1);
+    assert.equal(events(w, 'bite')[0].snake, B);
+    assert.ok(B.isPlayer && B.L < 40);
+    assert.ok(!A.isPlayer);
+  });
+
+  test('a Bot Bounces off the Player by the same rule', () => {
+    const { w, A, B } = bodyHit({ AL: 40, BL: 40, swap: true });
+    assert.equal(events(w, 'bounce').length, 1);
+    assert.equal(B.L, 40);
+    assert.ok(A.y < 0);
+  });
+
+  test('a body hit needs the head closer than (its head radius + the body\'s radius) × 0.75', () => {
+    // From 3.5 outside, one step of 2.5 leaves it 1 outside: no hit.
+    const w = scene();
+    const B = bots(w)[0];
+    const hd = (hr(10) + radiusFor(40)) * m;
+    place(B, { x: 200, y: 0, angle: 0, L: 40 });
+    place(w.player, { x: 0, y: -(hd + 3.5), angle: Math.PI / 2, L: 10 });
+    step(w, DT, NONE);
+    assert.equal(w.events.length, 0);
+    step(w, DT, NONE);
+    assert.equal(events(w, 'bounce').length, 1, 'the next step is inside');
+  });
+});
+
+describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {
+  for (const H of [200, 296, 120]) {
+    test(`the bitten Snake is cut where it was hit and the cut-off part becomes Remains (hit ${H + 2.5} behind its head)`, () => {
+      const BL = 50;
+      const { w, A, B } = bodyHit({ AL: 60, BL, H });
+      const cutArc = H + 2.5; // from the Bot's head to the point under the Player's head
+      const expectL = (cutArc - 40) / 8;
+      assert.ok(Math.abs(B.L - expectL) <= 0.5 + 1e-9, `Length after the Bite ${B.L}, expected about ${expectL}`);
+      const lost = BL - B.L;
+      close(events(w, 'bite')[0].lost, lost, 1e-9);
+      // The body now ends at the cut.
+      const t = B.trail;
+      assert.ok(t.n <= Math.ceil((40 + 8 * B.L) / 4) + 1, 'trail cut to the new body length');
+      assert.ok(Math.abs(t.x(t.n - 1) - 0) <= 8, `tail at x=${t.x(t.n - 1)}, the cut was at x=0`);
+      // 60% of the lost Length, as pieces worth at least 2.
+      const e = expectDrop(lost);
+      const { count, left } = droppedNow(w);
+      assert.equal(count, e.count, `${count} pieces, expected ${e.count}`);
+      for (const f of left) close(f.v, e.v, 1e-9);
+      close(A.L - 60 + left.reduce((a, f) => a + f.v, 0), e.count * e.v, 1e-9, 'eaten + left = what was dropped');
+      // Spread along the cut-off part (tail at x = H − 4·⌈(40 + 8·BL)/4 + 1⌉), jittered ±0.6 r, maybe
+      // pulled once by the magnet (4.33).
+      const tail = H - 4 * (Math.ceil((40 + 8 * BL) / 4) + 1);
+      const slack = 0.6 * radiusFor(BL) + 260 * DT + 1e-6;
+      for (const f of left) {
+        assert.ok(f.x <= 0 + slack && f.x >= tail - slack, `a piece at x=${f.x.toFixed(1)}, outside the cut-off part ${tail}..0`);
+        assert.ok(Math.abs(f.y) <= slack);
+      }
+    });
+  }
+
+  test('a Bite that would leave less than 3 Length kills, dropping Remains for the whole Length', () => {
+    // Hit 58.5 behind the head: (58.5 − 40) ÷ 8 = 2.3 would remain.
+    const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 56 });
+    assert.equal(B.alive, false);
+    const d = events(w, 'death');
+    assert.equal(d.length, 1);
+    assert.equal(d[0].snake, B);
+    assert.equal(d[0].cause, 'bite');
+    assert.equal(d[0].by, A);
+    const e = expectDrop(40);
+    assert.equal(droppedNow(w).count, e.count);
+  });
+
+  test('a Bite leaving 3 or more is survived', () => {
+    // Hit 66.5 behind the head: (66.5 − 40) ÷ 8 = 3.3 remains.
+    const { B } = bodyHit({ AL: 41, BL: 40, H: 64 });
+    assert.equal(B.alive, true);
+    assert.ok(B.L >= 3 && B.L < 4, `Length ${B.L}`);
+  });
+});
+
+describe('Bite immunity (spec 4.6)', () => {
+  test('after a Bite the biter passes over the rest of that body', () => {
+    const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200 });
+    assert.equal(events(w, 'bite').length, 1);
+    const L1 = B.L;
+    // The Player drives on across the rest of the body (≈ 30 units: 12 steps, 0.2 s).
+    let hits = 0;
+    run(w, 20, NONE, (ww) => {
+      hits += events(ww, 'bite').length + events(ww, 'bounce').length;
+    });
+    assert.equal(hits, 0, 'no second Bite and no Bounce while crossing');
+    assert.equal(B.L, L1);
+    assert.ok(A.y > 20, 'it got across');
+  });
+
+  test('the immunity lasts 0.6 s', () => {
+    const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200 });
+    const tBite = w.t;
+    // Out of the way (moved by hand: place() would also clear its immunity).
+    const away = () => {
+      A.x = -400;
+      A.y = -600;
+      A.angle = Math.PI;
+    };
+    away();
+    const probe = (t) => {
+      while (w.t < t - 1e-9) step(w, DT, NONE);
+      // Back onto the Bot's body, 100 behind its head, from just outside the hit distance.
+      const hd = (hr(A.L) + B.r) * m;
+      const x = B.x - 100;
+      A.x = x;
+      A.y = B.y - (hd - 3);
+      A.angle = Math.PI / 2;
+      step(w, DT, NONE);
+      const n = events(w, 'bite').length;
+      away();
+      return n;
+    };
+    assert.equal(probe(tBite + 0.55), 0, 'still passing over at 0.55 s');
+    assert.equal(probe(tBite + 0.65), 1, 'Bites again at 0.65 s');
+  });
+
+  test('the immunity holds only while the biter is still longer', () => {
+    const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200 });
+    assert.equal(events(w, 'bite').length, 1);
+    B.L = A.L + 5; // the bitten Snake is suddenly the longer one (say it ate)
+    const L1 = B.L;
+    step(w, DT, NONE);
+    assert.equal(events(w, 'bite').length, 0);
+    assert.equal(events(w, 'bounce').length, 1, 'within 0.6 s, but no longer longer: it Bounces');
+    assert.equal(B.L, L1);
+    assert.ok(A.y < 0);
+  });
+
+  test('a Bounce gives no immunity: a head steering back in Bounces again and slides along', () => {
+    const w = scene();
+    const B = bots(w)[0];
+    place(B, { x: 700, y: 0, angle: 0, L: 150 });
+    const hd = (hr(10) + radiusFor(150)) * m;
+    place(w.player, { x: 0, y: -(hd + 1), angle: Math.PI / 2, L: 10 });
+    let bounces = 0;
+    run(w, 90, { angle: Math.PI / 2, boost: false }, (ww) => {
+      bounces += events(ww, 'bounce').length;
+      assert.ok(ww.player.y < 0, 'never across');
+    });
+    assert.ok(bounces >= 3, `${bounces} Bounces`);
+    assert.ok(Math.abs(w.player.x) > 20, 'it slid along the body');
+    assert.equal(B.L, 150);
+  });
+});
+
+describe('Bounce side (spec 4.6)', () => {
+  // The head starts a step just short of the body's centre line and its move takes it across: the
+  // side it came from is where the step began, so it must end the step there.
+  const cases = [
+    { name: 'Boosting straight across', y0: -2, x0: 0, angle: deg(90), boost: true },
+    { name: 'straight across', y0: -1, x0: 0, angle: deg(90), boost: false },
+    { name: 'Boosting across between body points', y0: -2, x0: 1.7, angle: deg(90), boost: true },
+    { name: 'Boosting across at 60°', y0: -1, x0: 0, angle: deg(60), boost: true },
+    { name: 'Boosting across at 120°', y0: -1, x0: 0, angle: deg(120), boost: true },
+    { name: 'Boosting across at 20°', y0: -0.5, x0: 0, angle: deg(20), boost: true },
+  ];
+  for (const c of cases) {
+    for (const [AL, BL] of [[10, 150], [40, 40]]) {
+      test(`a head that crossed the centre line during the step is pushed back to its own side (${c.name}, ${AL} into ${BL})`, () => {
+        const w = scene();
+        const B = bots(w)[0];
+        place(B, { x: 200, y: 0, angle: 0, L: BL });
+        place(w.player, { x: c.x0, y: c.y0, angle: c.angle, L: AL });
+        step(w, DT, { angle: null, boost: c.boost });
+        assert.equal(events(w, 'bounce').length, 1);
+        assert.ok(w.player.y < 0, `ended at y=${w.player.y.toFixed(2)}, across the body`);
+        // Straight across, the mirror sends it back out. (At an angle, the code mirrors off the nearest
+        // body point it checks, which can leave the head still angled in: it then Bounces again next
+        // step. The spec's "mirrored off the body" doesn't settle which, so only the side is checked.)
+        if (c.angle === deg(90)) assert.ok(Math.sin(w.player.angle) <= 1e-9, 'no longer heading into the body');
+      });
+    }
+  }
+});
+
+describe('own body and neck (spec 4.6)', () => {
+  test('a Snake\'s own body is always harmless', () => {
+    const w = scene();
+    w.snakes = [w.player];
+    place(w.player, { x: 0, y: 0, angle: 0, L: 60 });
+    const p = w.player;
+    let overlapped = false;
+    run(w, 240, (ww) => ({ angle: ww.player.angle + 1, boost: false }), (ww) => {
+      assert.equal(ww.events.length, 0, `event ${ww.events[0]?.type}`);
+      const reach = (hr(60) + radiusFor(60)) * m;
+      for (let i = 10; i < p.trail.n; i++) {
+        if (Math.hypot(p.x - p.trail.x(i), p.y - p.trail.y(i)) < reach) overlapped = true;
+      }
+    });
+    assert.ok(overlapped, 'the scenario did put the head on its own body');
+    assert.equal(p.alive, true);
+    assert.equal(p.L, 60);
+  });
+
+  // The Player (Length 10) driving beside a Length 250 Bot, both heading +x, the Player's head `back`
+  // behind the Bot's head and 17.3 to the side: outside the Head-on distance (21.6), but within the
+  // body-hit distance (19.7) of the Bot's trail points there.
+  function beside(back) {
+    const w = scene();
+    const B = bots(w)[0];
+    place(B, { x: 100, y: 0, angle: 0, L: 250 });
+    place(w.player, { x: 100 - back, y: -17.3, angle: 0, L: 10 });
+    return { w, B, A: w.player };
+  }
+
+  test('trail points within 1.5 × head radius of the head are not body: only a Head-on can happen there', () => {
+    const { w, A, B } = beside(14);
+    assert.ok(Math.hypot(14, 17.3) > (hr(10) + hr(250)) * m, 'outside the Head-on distance');
+    let n = 0;
+    run(w, 30, NONE, (ww) => {
+      n += ww.events.length;
+    });
+    assert.equal(n, 0);
+    assert.equal(A.y, -17.3, 'not pushed');
+    assert.ok(A.alive && B.alive);
+  });
+
+  test('(control) the same distance further back along the body does Bounce', () => {
+    const { w } = beside(45);
+    step(w, DT, NONE);
+    assert.equal(events(w, 'bounce').length, 1);
+  });
+});

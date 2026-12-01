@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# written by npm run dev
+src/main.js
+src/main.js.map

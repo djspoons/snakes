@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Touch input (spec 4.2 and 4.3): turns fingers into the same control a Bot gives, { angle, boost }.
+// Absolute steering: the head turns toward the steering finger. Boost: a second finger held anywhere,
+// or Space / Shift on a keyboard.
+
+import { DEAD_ZONE } from '../logic/rules.js';
+
+export class Input {
+  constructor(el) {
+    this.pointers = new Map(); // pointer id → { x, y }
+    this.steerId = null;
+    this.keyBoost = false;
+    this.onFirstTouch = null; // called when a new finger becomes the steering finger
+    this._control = { angle: null, boost: false };
+    this._extra = [];
+
+    const opts = { passive: false };
+    el.addEventListener('pointerdown', (e) => this._down(e), opts);
+    el.addEventListener('pointermove', (e) => this._move(e), opts);
+    el.addEventListener('pointerup', (e) => this._up(e), opts);
+    el.addEventListener('pointercancel', (e) => this._up(e), opts);
+    el.addEventListener('lostpointercapture', (e) => this._up(e), opts);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === 'Shift') {
+        this.keyBoost = true;
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.key === 'Shift') this.keyBoost = false;
+    });
+    window.addEventListener('blur', () => this.reset());
+  }
+
+  // Forgets every finger on the glass: only a finger that touches down afterwards counts.
+  reset() {
+    this.pointers.clear();
+    this.steerId = null;
+    this.keyBoost = false;
+  }
+
+  _down(e) {
+    e.preventDefault();
+    try {
+      e.target.setPointerCapture(e.pointerId);
+    } catch {
+      // capture is a nicety
+    }
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.steerId == null) {
+      this.steerId = e.pointerId;
+      this.onFirstTouch?.();
+    }
+  }
+
+  _move(e) {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    p.x = e.clientX;
+    p.y = e.clientY;
+  }
+
+  _up(e) {
+    if (!this.pointers.has(e.pointerId)) return;
+    this.pointers.delete(e.pointerId);
+    if (e.pointerId === this.steerId) {
+      // Another finger still down takes over steering, from where it is now.
+      const next = this.pointers.keys().next();
+      this.steerId = next.done ? null : next.value;
+    }
+  }
+
+  // head: where the Player's head is on screen, in CSS pixels.
+  control(head) {
+    const finger = this.steerId != null ? this.pointers.get(this.steerId) : null;
+    let angle = null;
+    if (finger) {
+      const dx = finger.x - head.x;
+      const dy = finger.y - head.y;
+      if (Math.hypot(dx, dy) > DEAD_ZONE) angle = Math.atan2(dy, dx);
+    }
+    this._control.angle = angle;
+    this._control.boost = this.keyBoost || (finger != null && this.pointers.size >= 2);
+    return this._control;
+  }
+
+  // What the finger rings need: the steering finger and every other finger.
+  view() {
+    this._extra.length = 0;
+    for (const [id, p] of this.pointers) if (id !== this.steerId) this._extra.push(p);
+    return { finger: this.steerId != null ? this.pointers.get(this.steerId) : null, extra: this._extra };
+  }
+}

@@ -1,0 +1,183 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
+// layout, serves it like GitHub Pages under /snakes/, and drives Chromium (the Playwright already installed
+// on the machine) through first launch, offline launch, a background update and a cold start.
+//   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
+//   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
+// Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const stub = process.argv.includes('--stub');
+const root = new URL('..', import.meta.url).pathname;
+const tmp = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'snakes-offline-'));
+const site = join(tmp, 'site'); // the gh-pages branch: <site>/snakes/game/...
+const game = join(site, 'snakes', 'game');
+
+// ---- build both versions (version 2 is published later)
+const buildArgs = [];
+if (stub) {
+  const versions = JSON.stringify(join(root, 'src/app/versions.js'));
+  mkdirSync(join(tmp, 'stub'));
+  writeFileSync(join(tmp, 'stub/index.html'),
+    '<!doctype html><meta charset="utf-8"><title>Snakes</title><p id="v"></p><p id="t"></p><script type="module" src="./main.js"></script>\n');
+  writeFileSync(join(tmp, 'stub/main.js'), `/* global __VERSION__ */
+import { initVersions, onNewerReady, playNewest } from ${versions};
+const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
+initVersions(VERSION);
+document.getElementById('v').textContent = 'v' + VERSION;
+onNewerReady((n) => { document.getElementById('v').textContent = 'v' + VERSION + ' • v' + n + ' is ready'; });
+window.playNewest = playNewest;
+let ticks = 0;
+setInterval(() => { document.getElementById('t').textContent = ++ticks; }, 100);
+`);
+  buildArgs.push('--page', join(tmp, 'stub/index.html'), '--entry', join(tmp, 'stub/main.js'));
+}
+for (const v of [1, 2]) {
+  const r = spawnSync('node', ['scripts/build.mjs', String(v), '--out', join(tmp, `build${v}`), ...buildArgs], { cwd: root, stdio: 'inherit' });
+  if (r.status !== 0) throw new Error(`build ${v} failed`);
+}
+mkdirSync(join(site, 'snakes'), { recursive: true });
+cpSync(join(tmp, 'build1'), game, { recursive: true });
+
+// ---- a static server like GitHub Pages (10-minute cache headers); `down` makes it drop every request
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let down = false;
+const hits = {}; // path -> number of requests that reached the server
+const server = createServer((req, res) => {
+  if (down) return req.socket.destroy();
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  hits[path] = (hits[path] || 0) + 1;
+  let file = join(site, path);
+  try {
+    if (statSync(file).isDirectory()) file = join(file, 'index.html');
+    const body = readFileSync(file);
+    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end('not found');
+  }
+});
+writeFileSync(join(site, 'index.html'), '<!doctype html><title>another project</title>\n');
+await new Promise((r) => server.listen(0, 'localhost', r));
+const origin = `http://localhost:${server.address().port}`;
+const launcher = `${origin}/snakes/game/?round=1`;
+
+// ---- the checks
+let failed = false;
+const ok = (cond, what) => {
+  console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`);
+  if (!cond) failed = true;
+};
+const profile = join(tmp, 'profile');
+const errors = [];
+const open = async () => {
+  const ctx = await chromium.launchPersistentContext(profile);
+  ctx.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
+  return ctx;
+};
+const cacheNames = (page) => page.evaluate(() => caches.keys());
+const complete = (page, v) => page.evaluate((v) => caches.match(`/snakes/game/v${v}/.complete`, { cacheName: `snakes-game-v${v}` }).then(Boolean), v);
+// Polls fn in the page (awaiting it, retrying across navigations) until it's truthy, for up to 20 seconds.
+async function waitFor(page, fn, arg) {
+  for (const end = Date.now() + 20000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
+    try {
+      if (await page.evaluate(fn, arg)) return;
+    } catch {}
+  }
+  throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
+}
+const opened = (page, v) => waitFor(page, (v) => location.pathname === `/snakes/game/v${v}/` && document.documentElement.dataset.version === String(v), v);
+
+try {
+  let ctx = await open();
+  let page = ctx.pages()[0] || (await ctx.newPage());
+
+  // Another project on the same origin has a cache of its own.
+  await page.goto(origin + '/');
+  await page.evaluate(() => caches.open('another-project').then((c) => c.put('/thing', new Response('keep me'))));
+
+  // 1. First online launch opens version 1, and the service worker downloads it.
+  await page.goto(launcher);
+  await opened(page, 1);
+  ok(new URL(page.url()).search === '?round=1', 'first launch opens v1 and keeps ?round=1');
+  await waitFor(page, () => caches.match('/snakes/game/v1/.complete', { cacheName: 'snakes-game-v1' }).then(Boolean));
+  ok(await complete(page, 1), 'v1 is fully downloaded into snakes-game-v1');
+  ok((await cacheNames(page)).includes('snakes-game-shell'), 'the launcher shell is cached');
+
+  // 2. Offline (the browser and the server), with the HTTP cache emptied so only the service worker can
+  //    answer: reloading the launcher still opens and runs version 1.
+  await (await ctx.newCDPSession(page)).send('Network.clearBrowserCache');
+  down = true;
+  await ctx.setOffline(true);
+  await page.goto(launcher);
+  await opened(page, 1);
+  if (stub) await waitFor(page, () => Number(document.getElementById('t').textContent) > 3);
+  ok(true, 'offline launch opens and runs v1');
+  await ctx.setOffline(false);
+  down = false;
+
+  // 3. Version 2 is published (folder first, latest.json last), but main.js goes missing on the way: the
+  //    download fails, is thrown away, and v1 hears nothing. Returning to the app is what makes v1 check.
+  const answered = () => page.evaluate(() => new Promise((r) => navigator.serviceWorker.addEventListener('message', r, { once: true })));
+  const check = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  cpSync(join(tmp, 'build2/v2'), join(game, 'v2'), { recursive: true, filter: (f) => !f.endsWith('main.js') });
+  writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+  await page.evaluate(() => { window.stillHere = true; });
+  const answer = answered();
+  await check();
+  await answer;
+  ok(hits['/snakes/game/v2/files.json'] > 0 && !(await cacheNames(page)).includes('snakes-game-v2') &&
+    !(await page.evaluate(() => document.documentElement.dataset.newerVersion)),
+    'a failed download of v2 is thrown away and not offered');
+
+  //    With main.js in place, the next check downloads v2 in the background and onNewerReady fires, while
+  //    v1 keeps running the same page.
+  cpSync(join(tmp, 'build2/v2/main.js'), join(game, 'v2/main.js'));
+  await check();
+  await waitFor(page, () => document.documentElement.dataset.newerVersion === '2');
+  ok(await complete(page, 2), 'v2 is fully downloaded into snakes-game-v2');
+  ok(await page.evaluate(() => window.stillHere === true && location.pathname.endsWith('/v1/')), 'onNewerReady(2) fired while v1 kept running');
+  ok(await complete(page, 1), 'v1 cache untouched while v1 runs');
+  if (stub) {
+    // Play again goes to the launcher, which opens the downloaded v2.
+    await page.evaluate(() => window.playNewest());
+    await opened(page, 2);
+    ok(new URL(page.url()).search === '?round=1', 'playNewest() opens v2 through the launcher');
+  }
+
+  // An abandoned partial download (no completion marker) is never opened and gets cleaned up.
+  await page.evaluate(() => caches.open('snakes-game-v5').then((c) => c.put('/snakes/game/v5/main.js', new Response(''))));
+
+  // 4. Cold start (the browser closes and starts again, still offline-capable): the launcher opens v2.
+  await ctx.close();
+  ctx = await open();
+  page = ctx.pages()[0] || (await ctx.newPage());
+  await page.goto(launcher);
+  await opened(page, 2);
+  ok(true, 'cold start opens v2');
+
+  // 5. Once v2 runs, v1's cache and the partial are deleted; the other project's cache is left alone.
+  await waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v1') && !k.includes('snakes-game-v5')));
+  const names = await cacheNames(page);
+  ok(!names.includes('snakes-game-v1') && !names.includes('snakes-game-v5'), 'v1 and the partial v5 are cleaned up once v2 runs');
+  ok(names.includes('another-project'), 'the unrelated cache survives');
+  ok(names.every((n) => n === 'another-project' || n.startsWith('snakes-game-')), `only snakes-game- caches were made (${names.join(', ')})`);
+  const latestCached = await page.evaluate(() => caches.match('/snakes/game/latest.json', { ignoreSearch: true }).then(Boolean));
+  ok(!latestCached, 'latest.json is never cached');
+  ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
+  await ctx.close();
+} catch (err) {
+  console.log('FAIL', err.message);
+  failed = true;
+}
+server.close();
+console.log(failed ? 'Offline check FAILED' : 'Offline check passed');
+process.exit(failed ? 1 : 0);

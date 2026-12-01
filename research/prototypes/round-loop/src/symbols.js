@@ -1,0 +1,88 @@
+// PROTOTYPE symbols: one simple, original drawing per idea ("Wordless Round screens", djspoons/snakes issue 19).
+// Inline SVG, 100×100 view box, drawn in currentColor unless a colour is part of the idea.
+
+const svg = (body, cls = '') => `<svg class="sym ${cls}" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
+
+export const SYM = {
+  // flag: Round
+  flag: svg(
+    `<rect x="18" y="8" width="9" height="86" rx="4" fill="currentColor"/>
+     <path d="M27 12 C45 4 58 22 84 14 L84 54 C58 62 45 44 27 52 Z" fill="currentColor"/>`,
+    'flag',
+  ),
+  // star: Score
+  star: svg(
+    `<path d="M50 6 L62 37 L95 38 L69 58 L79 91 L50 72 L21 91 L31 58 L5 38 L38 37 Z" fill="#ffd23f" stroke="#b8860b" stroke-width="3" stroke-linejoin="round"/>`,
+    'star',
+  ),
+  starEmpty: svg(
+    `<path d="M50 6 L62 37 L95 38 L69 58 L79 91 L50 72 L21 91 L31 58 L5 38 L38 37 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>`,
+    'star',
+  ),
+  // crown: Best
+  crown: svg(
+    `<path d="M10 78 L6 26 L30 50 L50 16 L70 50 L94 26 L90 78 Z" fill="#ffc94a" stroke="#b8860b" stroke-width="3" stroke-linejoin="round"/>
+     <rect x="10" y="78" width="80" height="12" rx="4" fill="#e0a92a"/>
+     <circle cx="6" cy="26" r="6" fill="#ff6b6b"/><circle cx="50" cy="16" r="6" fill="#4ecdc4"/><circle cx="94" cy="26" r="6" fill="#ff6b6b"/>`,
+    'crown',
+  ),
+  // lightning: Speed (the speed bonus)
+  lightning: svg(`<path d="M58 4 L18 56 L46 56 L38 96 L82 40 L54 40 Z" fill="#7fd6ff" stroke="#2b8fc4" stroke-width="3" stroke-linejoin="round"/>`, 'lightning'),
+  // clock: Time
+  clock: svg(
+    `<circle cx="50" cy="52" r="40" fill="#f4f7fb" stroke="currentColor" stroke-width="7"/>
+     <path d="M50 52 L50 26 M50 52 L68 62" stroke="#1b2230" stroke-width="7" stroke-linecap="round"/>
+     <rect x="42" y="2" width="16" height="9" rx="3" fill="currentColor"/>`,
+    'clock',
+  ),
+  // ↻ Play again
+  replay: svg(
+    `<path d="M78 38 A32 32 0 1 0 82 62" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>
+     <path d="M88 12 L86 44 L56 36 Z" fill="currentColor"/>`,
+    'replay',
+  ),
+  pause: svg(`<rect x="22" y="14" width="20" height="72" rx="6" fill="currentColor"/><rect x="58" y="14" width="20" height="72" rx="6" fill="currentColor"/>`, 'pause'),
+  // ▶ Keep playing
+  play: svg(`<path d="M28 14 L84 50 L28 86 Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/>`, 'play'),
+  // Special Round kinds
+  swarm: svg(
+    [
+      [22, 30, '#7bd389', -20],
+      [70, 24, '#4cc9f0', 30],
+      [44, 58, '#ff8c42', 10],
+      [76, 70, '#f72585', -40],
+      [18, 76, '#b388ff', 40],
+    ]
+      .map(
+        ([x, y, c, a]) =>
+          `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-16 0 Q-10 -7 -4 0 T8 0" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/><circle cx="10" cy="0" r="6" fill="${c}"/></g>`,
+      )
+      .join(''),
+    'swarm',
+  ),
+  feast: svg(
+    [
+      [30, 80, '#ff6b6b'], [50, 82, '#ffe66d'], [70, 80, '#4ecdc4'], [18, 84, '#95e06c'], [82, 84, '#c77dff'],
+      [40, 66, '#5ab0ff'], [60, 66, '#ff9f1c'], [28, 70, '#c77dff'], [72, 69, '#95e06c'],
+      [50, 52, '#ff6b6b'], [38, 54, '#ffe66d'], [62, 54, '#4ecdc4'], [50, 38, '#95e06c'],
+    ]
+      .map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="10" fill="${c}" stroke="#0b0f16" stroke-width="2"/>`)
+      .join(''),
+    'feast',
+  ),
+  giant: svg(
+    `<path d="M2 92 Q20 70 34 76" fill="none" stroke="#ffd23f" stroke-width="22" stroke-linecap="round"/>
+     <circle cx="56" cy="54" r="38" fill="#ffd23f" stroke="#b8860b" stroke-width="3"/>
+     <circle cx="44" cy="42" r="11" fill="#fff"/><circle cx="72" cy="46" r="11" fill="#fff"/>
+     <circle cx="47" cy="40" r="5" fill="#10131a"/><circle cx="75" cy="44" r="5" fill="#10131a"/>`,
+    'giant',
+  ),
+  // The drawn hand for the Round 1 demo: a fingertip pointing down at the glass.
+  hand: svg(
+    `<path d="M38 8 C38 2 50 2 50 8 L50 44 L52 30 C53 24 63 24 63 31 L63 46 L65 36 C66 30 76 31 76 37 L76 50 L78 44 C79 39 88 40 88 46 L88 70 C88 84 78 96 62 96 L52 96 C42 96 36 90 30 82 L14 60 C10 54 17 47 23 51 L38 64 Z"
+       fill="#ffffff" stroke="#1b2230" stroke-width="4" stroke-linejoin="round"/>`,
+    'hand',
+  ),
+};
+
+export const KIND_WORD = { swarm: 'Swarm', feast: 'Feast', giant: 'Giant' };

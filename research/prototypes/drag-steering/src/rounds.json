@@ -1,0 +1,101 @@
+{
+  "about": "PROTOTYPE Round table, Rounds 1-10 (first draft, to tune). Rounds beyond 10 come from the formula in rounds.js. density: Bots per million square units; the Arena is sized for it (radius at least 1350). bots: Bot mix, Length range per group. timeLimitPar: time limit as a multiple of Par Time (null = untimed). aimSeconds: the clear time this draft aims for (also sets the simulation's safety cap). parTime: seconds, written by scripts/round-sim.js; do not edit by hand. formulaParTimes: the same for the formula Rounds the simulation ran.",
+  "rounds": [
+    {
+      "round": 1, "kind": "regular", "startLength": 10, "goalLength": 80, "food": 1.25, "density": 1.4, "timeLimitPar": null, "aimSeconds": 35,
+      "bots": [
+        { "skill": "passive", "count": 8, "length": [4, 7] }
+      ],
+      "parTime": 25.6
+    },
+    {
+      "round": 2, "kind": "regular", "startLength": 10, "goalLength": 95, "food": 1, "density": 1.4, "timeLimitPar": null, "aimSeconds": 40,
+      "bots": [
+        { "skill": "passive", "count": 8, "length": [4, 8] },
+        { "skill": "easy", "count": 2, "length": [6, 9] }
+      ],
+      "parTime": 34.4
+    },
+    {
+      "round": 3, "kind": "regular", "startLength": 15, "goalLength": 115, "food": 1, "density": 1.4, "timeLimitPar": null, "aimSeconds": 45,
+      "bots": [
+        { "skill": "passive", "count": 4, "length": [5, 10] },
+        { "skill": "easy", "count": 5, "length": [8, 14] },
+        { "skill": "medium", "count": 2, "length": [12, 18] },
+        { "skill": "medium", "count": 1, "length": [30, 40] }
+      ],
+      "parTime": 38.9
+    },
+    {
+      "round": 4, "kind": "swarm", "startLength": 15, "goalLength": 70, "food": 0.35, "density": 7, "timeLimitPar": 2, "aimSeconds": 22,
+      "bots": [
+        { "skill": "easy", "count": 40, "length": [3, 6] }
+      ],
+      "parTime": 24.3
+    },
+    {
+      "round": 5, "kind": "regular", "startLength": 20, "goalLength": 140, "food": 1, "density": 1.4, "timeLimitPar": null, "aimSeconds": 55,
+      "bots": [
+        { "skill": "passive", "count": 3, "length": [8, 14] },
+        { "skill": "easy", "count": 6, "length": [10, 18] },
+        { "skill": "medium", "count": 3, "length": [16, 24] },
+        { "skill": "good", "count": 1, "length": [12, 18] },
+        { "skill": "medium", "count": 1, "length": [45, 55] }
+      ],
+      "parTime": 43.8
+    },
+    {
+      "round": 6, "kind": "regular", "startLength": 25, "goalLength": 170, "food": 1, "density": 1.4, "timeLimitPar": null, "aimSeconds": 65,
+      "bots": [
+        { "skill": "passive", "count": 3, "length": [10, 16] },
+        { "skill": "easy", "count": 6, "length": [12, 20] },
+        { "skill": "medium", "count": 3, "length": [20, 28] },
+        { "skill": "good", "count": 1, "length": [18, 25] },
+        { "skill": "medium", "count": 1, "length": [55, 65] }
+      ],
+      "parTime": 50.7
+    },
+    {
+      "round": 7, "kind": "regular", "startLength": 30, "goalLength": 210, "food": 1, "density": 1.4, "timeLimitPar": null, "aimSeconds": 75,
+      "bots": [
+        { "skill": "passive", "count": 4, "length": [12, 18] },
+        { "skill": "easy", "count": 7, "length": [15, 25] },
+        { "skill": "medium", "count": 3, "length": [20, 28] },
+        { "skill": "medium", "count": 1, "length": [80, 100] }
+      ],
+      "parTime": 58.8
+    },
+    {
+      "round": 8, "kind": "feast", "startLength": 30, "goalLength": 155, "food": 3.5, "density": 1.4, "timeLimitPar": 1.5, "aimSeconds": 22,
+      "bots": [
+        { "skill": "easy", "count": 5, "length": [10, 20] },
+        { "skill": "medium", "count": 2, "length": [40, 55] },
+        { "skill": "good", "count": 1, "length": [35, 45] }
+      ],
+      "parTime": 19
+    },
+    {
+      "round": 9, "kind": "regular", "startLength": 35, "goalLength": 250, "food": 1, "density": 1.4, "timeLimitPar": 2.5, "aimSeconds": 85,
+      "bots": [
+        { "skill": "passive", "count": 7, "length": [12, 20] },
+        { "skill": "easy", "count": 7, "length": [18, 28] },
+        { "skill": "medium", "count": 2, "length": [25, 35] },
+        { "skill": "good", "count": 1, "length": [15, 25] },
+        { "skill": "medium", "count": 1, "length": [80, 100] }
+      ],
+      "parTime": 64.5
+    },
+    {
+      "round": 10, "kind": "regular", "startLength": 40, "goalLength": 290, "food": 1, "density": 0.7, "timeLimitPar": 2.2, "aimSeconds": 95,
+      "bots": [
+        { "skill": "passive", "count": 2, "length": [12, 20] },
+        { "skill": "easy", "count": 3, "length": [18, 28] },
+        { "skill": "medium", "count": 2, "length": [25, 35] },
+        { "skill": "good", "count": 1, "length": [45, 60] },
+        { "skill": "medium", "count": 1, "length": [90, 110] }
+      ],
+      "parTime": 88.9
+    }
+  ],
+  "formulaParTimes": {"11":87.3,"12":46,"13":95.3,"14":96.8,"15":102.4,"16":23.2}
+}
