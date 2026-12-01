@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- The launcher (published as game/index.html). It never changes: the Home Screen icon points at it.
-     It opens one version folder, v<N>/, keeping the page address's switches (?par=…, ?fps=1):
+     It opens one version folder, v<N>/, keeping the page address's switches (?round=…, ?sim=…):
        1. the newest version the service worker has fully downloaded (works offline, and is how a cold start
           picks up an update that was downloaded in the background);
        2. otherwise the version named in latest.json (fetched with no-store, so GitHub Pages' 10-minute cache
@@ -24,7 +24,11 @@
 <script>
   (async () => {
     // Start the service worker. Wait briefly for it, so leaving this page straight away doesn't cut it short.
-    if ('serviceWorker' in navigator) {
+    // Offline, nothing here tries the network once a version is downloaded: in Airplane Mode iPadOS answers
+    // any network request with a "Turn off Airplane Mode" alert. register() would fetch sw.js to look for
+    // an update, so offline it's skipped when a service worker is already there.
+    const offline = navigator.onLine === false;
+    if ('serviceWorker' in navigator && !(offline && (await navigator.serviceWorker.getRegistration().catch(() => null)))) {
       const registering = navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
       await Promise.race([registering, new Promise((r) => setTimeout(r, 2000))]);
     }
@@ -50,7 +54,7 @@
 
     let version = null;
     try { version = await newestDownloaded(); } catch {}
-    if (!version) try { version = await published(); } catch {}
+    if (!version && !offline) try { version = await published(); } catch {}
     if (version) location.replace(`v${version}/${location.search}`);
     else document.getElementById('msg').textContent = 'Could not reach the game. Check the internet connection, then try again.';
   })();
