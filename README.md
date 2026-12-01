@@ -92,17 +92,26 @@ for a quick look, `--no-write` to leave both alone).
 
 ## Publishing a version
 
-Versions are whole numbers, one more each time (spec section 10). The site is the `gh-pages` branch.
+Publishing is automatic. The Publish workflow (`.github/workflows/publish.yml`) runs when a merge to
+`main` changes what the build reads: `src/`, `assets/icons/`, `docs/spec/rounds.json`,
+`scripts/build.mjs` or the npm package files. A spec-only or docs-only merge publishes nothing. To
+publish anyway, run it by hand: Actions → Publish → Run workflow.
 
-1. `npm run build -- <N>` writes `dist/`.
-2. Copy `dist/v<N>/` into the `gh-pages` branch's `game/` folder, along with the launcher files
-   (`index.html`, `sw.js`, the manifest, the icons) if they changed. Push.
-3. Then copy `dist/latest.json` and push again. It goes last, so nothing points at a version before
-   all of it is there.
+It runs the tests and the offline check, then `scripts/publish.sh`:
 
-A published `v<N>/` never changes. iPads pick up the new version in the background and switch at the
-next Play again or cold start. To roll back, publish `latest.json` naming the older version: the service
-worker drops newer downloads it finds and fetches the named one.
+1. The version number is one more than the highest `game/v<N>/` folder on the `gh-pages` branch.
+2. `npm run build -- <N>` writes `dist/`.
+3. It pushes `game/v<N>/` and the launcher files to `gh-pages`, and waits for that Pages deploy.
+4. Then it pushes `game/latest.json`. It goes last, so nothing points at a version before all of it
+   is live.
+
+`DRY_RUN=1 scripts/publish.sh` does all of that except the pushes. A published `v<N>/` never changes.
+iPads pick up the new version in the background and switch at the next new Game (Play again or Start
+over) or cold start.
+
+To roll back, edit `game/latest.json` on `gh-pages` to name the older version. The service worker
+drops newer downloads it finds the next time the iPad is online, and the launcher opens the named
+version. The next publish still takes a new number, one past the highest folder.
 
 ## License
 

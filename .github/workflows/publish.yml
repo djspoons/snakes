@@ -1,0 +1,53 @@
+name: Publish
+
+# Publishes the next version to GitHub Pages (spec section 10) when a merge to main changes what the build
+# reads, or when run by hand (Actions → Publish → Run workflow). A spec-only or docs-only merge publishes
+# nothing, so the iPad never offers an update that changes nothing. Steps: scripts/publish.sh.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/icons/**'
+      - 'docs/spec/rounds.json' # the game imports the Round table
+      - 'scripts/build.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write # push to gh-pages
+  actions: read # wait for the Pages deploy
+
+# One publish at a time, so two merges in a row can't both take the same version number.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Install Chromium for the offline check
+        run: npx playwright install --with-deps chromium
+      # The update path (service worker, launcher, switching versions) is what publishing puts at risk.
+      - name: Offline and update check (the real game)
+        run: node scripts/offline-check.mjs
+      - name: Offline and update check (stand-in page)
+        run: node scripts/offline-check.mjs --stub
+      - name: Publish
+        run: bash scripts/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
