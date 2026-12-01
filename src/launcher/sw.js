@@ -6,6 +6,8 @@
 //   snakes-game-v<N>   one version folder. It counts as fully downloaded only once its completion marker,
 //                      v<N>/.complete, is in it. The marker is written last, after every file of the folder.
 // latest.json is never cached: requests for it go straight to the network.
+// Offline (navigator.onLine is false) it never tries the network on its own: iPadOS answers every such try in
+// Airplane Mode with a "Turn off Airplane Mode" alert. Only page requests it has no cached answer for go out.
 
 const PREFIX = 'snakes-game-';
 const SHELL = PREFIX + 'shell';
@@ -14,6 +16,7 @@ const BASE = self.registration.scope; // e.g. https://djspoons.github.io/snakes/
 const url = (path) => new URL(path, BASE).href;
 const cacheName = (v) => PREFIX + 'v' + v;
 const marker = (v) => url(`v${v}/.complete`);
+const offline = () => self.navigator.onLine === false;
 const versionOf = (name) => {
   const m = /^snakes-game-v(\d+)$/.exec(name);
   return m ? Number(m[1]) : null;
@@ -54,12 +57,12 @@ async function fromVersion(v, file, req) {
 async function fromShell(e, file) {
   const cache = await caches.open(SHELL);
   const hit = await cache.match(url(file), { ignoreSearch: true });
-  const fresh = fetch(url(file), { cache: 'no-store' }).then(async (res) => {
+  const fresh = () => fetch(url(file), { cache: 'no-store' }).then(async (res) => {
     if (res.ok) await cache.put(url(file), res.clone());
     return res;
   });
-  if (!hit) return fresh;
-  e.waitUntil(fresh.catch(() => {}));
+  if (!hit) return fresh();
+  if (!offline()) e.waitUntil(fresh().catch(() => {}));
   return hit;
 }
 
@@ -89,6 +92,7 @@ function check() {
 }
 
 async function update() {
+  if (offline()) return;
   const res = await fetch(url('latest.json'), { cache: 'no-store' });
   const latest = Number((await res.json()).version);
   if (!Number.isInteger(latest) || latest < 1) return;
