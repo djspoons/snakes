@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Airplane Mode control test for Snakes (issue 26), with no service worker: the same page as airplane-test/
+     but nothing is registered, so WebKit has no sw.js to check. It can't start offline; open it online, then
+     turn on Airplane Mode while it's open. If iPadOS still shows "Turn off Airplane Mode" after a lock and
+     unlock, the service worker isn't the cause. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="No SW test">
+<link rel="icon" href="data:,">
+<title>No SW test</title>
+<style>
+  body { margin: 0; padding: max(20px, env(safe-area-inset-top)) 20px 20px; background: #07090d; color: #c9d2dc;
+    font: 15px ui-monospace, Menlo, monospace; }
+  h1 { font: 600 20px system-ui, -apple-system, sans-serif; margin: 0 0 6px; }
+  p { font-family: system-ui, -apple-system, sans-serif; color: #9aa6b2; margin: 0 0 12px; }
+  #state { color: #ffd23f; margin: 0 0 12px; }
+  button { font: 600 15px system-ui, -apple-system, sans-serif; padding: 8px 14px; border-radius: 10px; border: 0;
+    background: #2b3440; color: #fff; margin-bottom: 12px; }
+  #log { white-space: pre-wrap; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>No service worker test</h1>
+<p>Add to Home Screen and open it online. Then, with it open, turn on Airplane Mode (Wi-Fi off), lock and unlock. There is no service worker, so it can't start offline: a reload in Airplane Mode fails.</p>
+<div id="state"></div>
+<button id="clear">Clear log</button>
+<div id="log"></div>
+<script>
+  const KEY = 'airplane-nosw-log';
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+  const show = () => {
+    const sw = !('serviceWorker' in navigator) ? 'no service worker support'
+      : navigator.serviceWorker.controller ? 'served by the service worker' : 'not served by the service worker';
+    document.getElementById('state').textContent = `onLine=${navigator.onLine} · ${sw}`;
+    document.getElementById('log').textContent = read().slice().reverse().join('\n');
+  };
+  const log = (what) => {
+    const t = new Date().toLocaleTimeString([], { hour12: false });
+    const lines = read().concat(`${t}  ${what}  onLine=${navigator.onLine}`).slice(-60);
+    try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch {}
+    show();
+  };
+  log('page loaded'); // a new "page loaded" after an unlock means iPadOS reloaded the page
+  document.addEventListener('visibilitychange', () => log('visibilitychange ' + document.visibilityState));
+  for (const t of ['online', 'offline', 'pageshow', 'pagehide']) addEventListener(t, () => log(t));
+  document.getElementById('clear').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch {} log('log cleared'); });
+</script>
+</body>
+</html>
