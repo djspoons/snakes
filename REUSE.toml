@@ -1,0 +1,26 @@
+# Machine-readable licensing info, per the REUSE spec: https://reuse.software
+# When several annotations match a path, the last one wins.
+version = 1
+
+# Default: everything is code, licensed GPL-3.0-or-later.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 The Snakes contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Art, audio, fonts, levels, etc.
+[[annotations]]
+path = "assets/**"
+SPDX-FileCopyrightText = "2026 The Snakes contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Third-party assets under a different license: add an annotation BELOW this
+# line (or a `<file>.license` sidecar next to the file), e.g.
+#
+# [[annotations]]
+# path = "assets/audio/third-party/jump.ogg"
+# SPDX-FileCopyrightText = "2019 Jane Doe <https://example.com>"
+# SPDX-License-Identifier = "CC0-1.0"
+#
+# then drop the matching license text into LICENSES/ (`reuse download CC0-1.0`)
+# and credit it in assets/CREDITS.md.
