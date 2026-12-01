@@ -164,6 +164,24 @@ try {
     await page.evaluate(() => window.playNewest());
     await opened(page, 2);
     ok(new URL(page.url()).search === '?round=1', 'playNewest() opens v2 through the launcher');
+  } else {
+    // The version corner says so, but only at the start of a Game, while paused and on the end screen.
+    const corner = () => page.evaluate(() => {
+      const el = document.getElementById('version');
+      return el.hidden ? null : el.textContent;
+    });
+    ok((await corner()) === 'v1 (update to v2 available)', 'the version corner offers the update at the start of a Game');
+    await page.mouse.click(300, 300); // the first touch starts the Round
+    await waitFor(page, () => window.__game.state === 'playing');
+    ok((await corner()) === null, 'the version corner is hidden while playing');
+    // Start over (pause, then two taps) starts the new Game in v2.
+    await page.click('#pausebtn');
+    await waitFor(page, () => window.__game.state === 'paused');
+    ok((await corner()) === 'v1 (update to v2 available)', 'the version corner shows while paused');
+    await page.click('.restart');
+    await page.click('.restart');
+    await opened(page, 2);
+    ok(new URL(page.url()).search === '?round=1', 'Start over opens v2 through the launcher');
   }
 
   // An abandoned partial download (no completion marker) is never opened and gets cleaned up.

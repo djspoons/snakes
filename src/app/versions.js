@@ -7,11 +7,11 @@
 //   initVersions(version)  once at start: report the running version, check now and on every return to the app
 //   checkNow()             check again (the end screen calls this)
 //   onNewerReady(cb)       cb(newVersion) when a newer version is ready to play
-//   playNewest()           Play again: go to the newer version if one is ready (true), else false
+//   playNewest()           a new Game (Play again, Start over): go to the newer version if one is ready (true), else false
 //
 // "Ready" means fully downloaded when there is a service worker, or just published in latest.json when there
 // isn't one (Lockdown Mode), because then the launcher plays whatever latest.json names. Nothing here ever
-// switches version by itself: only playNewest() or a cold start of the launcher does.
+// switches version by itself: only a new Game (through playNewest()) or a cold start of the launcher does.
 
 let running = null; // this page's version number; stays null on the dev server ('dev')
 let newer = null; // the newest version that is ready and newer than this one

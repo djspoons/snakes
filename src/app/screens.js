@@ -43,7 +43,16 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
   let pauseShown = false;
   hand.innerHTML = SYM.hand;
   again.querySelector('button').innerHTML = SYM.replay;
-  $('#version').textContent = `v${version}`;
+  // The version corner (spec 10): `v7`, or `v7 (update to v8 available)`. It shows only at the start of a
+  // Game (its first Round, until the first touch), while paused and on the end screen.
+  const versionEl = $('#version');
+  versionEl.textContent = `v${version}`;
+  const versionWhy = { intro: false, pause: false, end: false };
+  const showVersion = (why, on) => {
+    versionWhy[why] = on;
+    versionEl.hidden = !(versionWhy.intro || versionWhy.pause || versionWhy.end);
+  };
+  showVersion('intro', false);
 
   let againReady = false;
   again.querySelector('button').addEventListener('pointerdown', (e) => {
@@ -122,9 +131,11 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
         setCenter(`<div class="row">${icon('flag', 'flag')}<div class="num">${c.n}</div></div><div class="word">Round</div>`);
       }
       hand.hidden = !(c.firstOfGame && c.n === 1);
+      showVersion('intro', c.firstOfGame);
     },
     // At the first touch the number shrinks into the strip.
     hideIntro() {
+      showVersion('intro', false);
       const el = center.firstElementChild;
       if (el) {
         el.classList.remove('enter');
@@ -143,6 +154,7 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
     // keeps playing. Start over needs a second tap within 3 s, so a stray tap can't throw a Game away.
     // opts.armed (the ?screen= testing aid only): show Start over already tapped once, and keep it that way.
     showPause(opts = {}) {
+      showVersion('pause', true);
       dim.classList.add('on');
       hand.hidden = true; // Round 1's drawn hand comes back with the Round start, if the Round is still waiting
       const el = setCenter(
@@ -178,6 +190,7 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
       });
     },
     hidePause() {
+      showVersion('pause', false);
       dim.classList.remove('on');
       const el = center.firstElementChild;
       if (el) {
@@ -255,18 +268,21 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
       center.innerHTML = '';
       hand.hidden = true;
       dim.classList.remove('on');
+      showVersion('intro', false);
+      showVersion('pause', false);
     },
     fade(on) {
       fade.classList.toggle('on', on);
     },
-    // The version corner: `v7`, or `v7 •` once a newer version is ready.
-    setVersion(text) {
-      $('#version').textContent = text;
+    // A newer version is ready to play.
+    setNewerVersion(n) {
+      versionEl.textContent = `v${version} (update to v${n} available)`;
     },
 
     // ---- end screen. o: { round, start, goal, length, timeout, score, best: {score, round}, newBest }
     showEnd(o) {
       this.clearCenter();
+      showVersion('end', true);
       strip.hidden = true;
       const q = (s) => end.querySelector(s);
       q('.e-round').innerHTML = `${icon('flag', 'flag')}<div class="num">${o.round}</div><div class="word">Round</div>`;
@@ -328,6 +344,7 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
       }, o.newBest ? 1500 : 1000);
     },
     hideEnd() {
+      showVersion('end', false);
       end.hidden = true;
     },
   };
