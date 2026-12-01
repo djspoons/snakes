@@ -40,6 +40,13 @@ Needs Node 22.
 npm ci
 ```
 
+The scripts that drive a browser (`npm run screens`, `offline-check.mjs`, `icons.mjs`) use Playwright's Chromium.
+Download it once with:
+
+```bash
+npx playwright install chromium
+```
+
 ```bash
 npm run dev
 ```

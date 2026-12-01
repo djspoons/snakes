@@ -14,5 +14,8 @@
   "dependencies": {
     "esbuild": "0.25.10",
     "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   }
 }

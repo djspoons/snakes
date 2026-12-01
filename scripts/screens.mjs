@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // `npm run screens`: screenshots every screen of the ?screen= testing aid (src/app/screenshow.js) on several
-// iPad sizes, in both orientations, in Chromium (the Playwright already installed on the machine), and writes
+// iPad sizes, in both orientations, in Chromium (Playwright, a dev dependency: `npx playwright install chromium` once), and writes
 // them with a contact sheet, screens/index.html, to look through at a glance.
 //   --only <name,name>    just these screens (names as in src/app/screenshow.js)
 //   --devices <a,b>       just these devices (mini, air, pro13)

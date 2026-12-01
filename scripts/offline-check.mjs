@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
-// layout, serves it like GitHub Pages under /snakes/, and drives Chromium (the Playwright already installed
-// on the machine) through first launch, offline launch, a background update and a cold start.
+// layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
+// `npx playwright install chromium` once) through first launch, offline launch, a background update and a cold start.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
