@@ -144,6 +144,7 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
     // opts.armed (the ?screen= testing aid only): show Start over already tapped once, and keep it that way.
     showPause(opts = {}) {
       dim.classList.add('on');
+      hand.hidden = true; // Round 1's drawn hand comes back with the Round start, if the Round is still waiting
       const el = setCenter(
         `<div class="pausebig">${SYM.pause}</div><div class="word">Paused</div>` +
           `<div class="pbtns"><button class="pbtn resume">${SYM.play}<span>Keep playing</span></button>` +
