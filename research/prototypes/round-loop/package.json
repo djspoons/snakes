@@ -1,0 +1,15 @@
+{
+  "name": "round-loop-prototype",
+  "private": true,
+  "description": "PROTOTYPE (throwaway): the whole Round loop, for playtest round 2. See README.md.",
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/main.js --bundle --format=esm --target=safari16 --outfile=main.js --servedir=. --serve=8081",
+    "build": "node scripts/build.mjs",
+    "game-check": "node scripts/game-check.js"
+  },
+  "dependencies": {
+    "esbuild": "0.25.10",
+    "pixi.js": "8.23.0"
+  }
+}

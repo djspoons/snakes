@@ -1,0 +1,255 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The game page: a whole Game, Round after Round (spec sections 7 and 8). Wires the headless logic
+// (src/logic), touch input, the renderer, the screens and versions.
+// States: waiting (Arena live, Snake waits for a new touch) → playing ⇄ paused → frozen (celebration) →
+// next Round; or dying / time out → the end screen (regular Round) or a short "0" card (Special Round).
+
+import { createRenderer } from './render.js';
+import { Input } from './input.js';
+import { createScreens } from './screens.js';
+import { initVersions, checkNow, onNewerReady, playNewest } from './versions.js';
+import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
+import { makeBrain, botControl } from '../logic/bots.js';
+import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
+import { createGame, nextRound, finishRound } from '../logic/game.js';
+import { loadBest, saveBest } from '../logic/best.js';
+import table from '../../docs/spec/rounds.json';
+
+/* global __VERSION__ */
+const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
+
+// Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good lets a Simulated Player play.
+// A Game started either way never saves a Best Score.
+const params = new URLSearchParams(location.search);
+const roundParam = Number(params.get('round'));
+const startRound = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1 ? Math.min(roundParam, 999) : 1;
+const simSkill = ['easy', 'medium', 'good'].includes(params.get('sim')) ? params.get('sim') : null;
+const testing = startRound > 1 || simSkill !== null;
+
+// localStorage itself can throw (blocked site data); the Best Score functions cope with a missing store.
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+
+const R = await createRenderer(document.getElementById('game'));
+const input = new Input(R.app.canvas);
+const screens = createScreens({
+  version: VERSION,
+  onPlayAgain: () => playAgain(),
+  onPause: () => pause('button'),
+  onResume: () => resume(),
+  onRestart: () => restart(),
+});
+
+initVersions(VERSION);
+onNewerReady(() => screens.setVersion(`v${VERSION} •`));
+
+let game = null;
+let cur = null;
+let world = null;
+let state = 'none'; // waiting | playing | paused | dying | frozen | over
+let pausedFrom = null; // waiting | playing
+let bestAtStart = null;
+
+// Timers run on the game's clock, so they stop while the app is in the background.
+const timers = [];
+const after = (s, fn) => timers.push({ t: s, fn });
+
+function newGame() {
+  screens.hideEnd();
+  timers.length = 0;
+  game = createGame(table, { startRound });
+  bestAtStart = loadBest(storage);
+  beginRound();
+}
+
+function beginRound() {
+  cur = nextRound(game);
+  world = createWorld(cur.r, (Math.random() * 2 ** 31) >>> 0);
+  if (simSkill) world.player.brain = makeBrain(world, simSkill, { simulatedPlayer: true });
+  R.reset(world, cur.kind);
+  input.reset();
+  screens.clearCenter();
+  screens.setRound(cur);
+  screens.updateStrip(world.player.L, cur.limit);
+  screens.showIntro(cur);
+  state = 'waiting';
+  if (simSkill) after(0.8, startPlay);
+}
+
+function startPlay() {
+  if (state !== 'waiting') return;
+  start(world);
+  state = 'playing';
+  screens.hideIntro();
+}
+
+const elapsed = () => world.t - world.startT;
+const timeLeft = () => (cur.limit ? cur.limit - (world.started ? elapsed() : 0) : null);
+
+// Only a new touch starts a Round or resumes: input.reset() forgets fingers already on the glass.
+input.onFirstTouch = () => {
+  if (state === 'paused') resume();
+  if (state === 'waiting' && !simSkill) startPlay();
+};
+
+// why: 'button' (the ⏸, which also works before the first touch), 'away' (left the app), 'turn' (iPad turned).
+function pause(why) {
+  if (state !== 'playing' && !(state === 'waiting' && why === 'button')) return;
+  pausedFrom = state;
+  state = 'paused';
+  input.reset();
+  screens.showPause();
+}
+
+function resume() {
+  if (state !== 'paused') return;
+  state = pausedFrom;
+  input.reset();
+  screens.hidePause();
+  if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur));
+}
+
+// Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1.
+function restart() {
+  if (state !== 'paused') return;
+  state = 'frozen';
+  timers.length = 0;
+  screens.fade(true);
+  after(0.32, () => {
+    newGame();
+    screens.fade(false);
+  });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause('away');
+});
+matchMedia('(orientation: portrait)').addEventListener('change', () => pause('turn'));
+
+function clearRound() {
+  state = 'frozen';
+  screens.updateStrip(world.player.L, timeLeft());
+  const before = game.score;
+  const points = finishRound(game, 'cleared', elapsed(), world.player.L);
+  // The Best Score is saved at every clear whose running total beats it, with the Round the Game has reached.
+  if (!testing) saveBest(storage, game.score, cur.n + 1);
+  R.sparkle(world);
+  const secs = screens.celebrate({ c: cur, time: elapsed(), points, before, after: game.score });
+  after(secs, nextRoundFade);
+}
+
+function nextRoundFade() {
+  screens.fade(true);
+  after(0.32, () => {
+    beginRound();
+    screens.fade(false);
+  });
+}
+
+function failRound(outcome) {
+  state = 'frozen';
+  screens.updateStrip(world.player.L, timeLeft());
+  const L = world.player.L;
+  finishRound(game, outcome, elapsed(), L);
+  if (cur.special) after(screens.specialFail(cur, outcome), nextRoundFade); // never ends the Game
+  else after(outcome === 'timeout' ? 0.9 : 0, () => endGame(outcome, L));
+}
+
+function endGame(outcome, L) {
+  state = 'over';
+  if (!testing) saveBest(storage, game.score, cur.n);
+  const best = loadBest(storage);
+  const newBest = !testing && game.score > 0 && game.score > bestAtStart.score;
+  screens.showEnd({
+    round: cur.n,
+    start: cur.r.startLength,
+    goal: cur.r.goalLength,
+    length: L,
+    timeout: outcome === 'timeout',
+    score: game.score,
+    best,
+    oldBest: bestAtStart,
+    newBest,
+  });
+  checkNow();
+}
+
+// Play again switches to a newer version first, if one is fully downloaded (spec 10).
+function playAgain() {
+  if (!playNewest()) newGame();
+}
+
+// Stop iPad Safari from scrolling, zooming or showing callouts.
+for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) {
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+}
+
+const idle = { angle: null, boost: false };
+function tick() {
+  let ctl = idle;
+  if (state === 'playing') {
+    ctl = simSkill ? botControl(world, world.player, SIM_DT, inGrace(world)) : input.control(R.headScreen(world));
+  }
+  step(world, SIM_DT, ctl);
+  R.events(world);
+  if (state !== 'playing') return;
+  const st = roundStatus(world);
+  if (st === 'died') {
+    // The Snake turns into Remains; the Bots keep moving and the camera holds on the Arena.
+    state = 'dying';
+    after(1.5, () => failRound('died'));
+  } else if (st === 'cleared') clearRound();
+  else if (cur.limit && elapsed() >= cur.limit) failRound('timeout');
+}
+
+let acc = 0;
+R.app.ticker.add((ticker) => {
+  const dt = Math.min(MAX_FRAME, ticker.deltaMS / 1000);
+  for (let i = timers.length - 1; i >= 0; i--) {
+    timers[i].t -= dt;
+    if (timers[i].t <= 0) {
+      const fn = timers[i].fn;
+      timers.splice(i, 1);
+      fn();
+    }
+  }
+  if (state === 'playing' || state === 'dying') {
+    acc += dt;
+    while (acc >= SIM_DT) {
+      acc -= SIM_DT;
+      tick();
+      if (state !== 'playing' && state !== 'dying') {
+        acc = 0;
+        break;
+      }
+    }
+  } else acc = 0;
+  R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing' });
+  if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
+  screens.setPauseButton(state === 'waiting' || state === 'playing');
+});
+
+newGame();
+
+// A read-only hook for the automated browser checks.
+window.__game = {
+  get state() {
+    return state;
+  },
+  get world() {
+    return world;
+  },
+  get game() {
+    return game;
+  },
+  get cur() {
+    return cur;
+  },
+};

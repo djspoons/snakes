@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Launch URL test</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<main>
+  <h1>Launch URL test</h1>
+  <p>When a page is added to the iPad Home Screen, which URL does the icon open? If it's the page's current URL, query string included, a shared skin link can double as the installer. Details are in §2.5 of <code>research/ipad-safari-web-app-limits.md</code>.</p>
+
+  <section>
+    <h2>Variants</h2>
+    <p class="muted">Each one is a separate web app with its own name on the Home Screen.</p>
+    <ul>
+      <li><a href="a/"><b>A</b>: manifest with <code>start_url: "./"</code></a> (the current baseline)</li>
+      <li><a href="b/"><b>B</b>: manifest without <code>start_url</code></a> (the candidate fix)</li>
+      <li><a href="c/"><b>C</b>: no manifest</a></li>
+      <li><a href="d/"><b>D</b>: dynamic <code>data:</code> URL manifest</a> (a long shot)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Test 1: URL changed by the page</h2>
+    <p>This is the case where the Safari tab keeps its address up to date with the friend's state.</p>
+    <ol>
+      <li>Open a variant in Safari.</li>
+      <li>Tap <b>Query + fragment</b>. The page shows the values it put in the URL, e.g. <code>q-tiger-42</code>.</li>
+      <li>Share → <b>Add to Home Screen</b>. Keep <b>Open as Web App</b> on. Note whether the sheet shows a URL, and which one.</li>
+      <li>Open the new icon. Record the query and fragment it shows.</li>
+      <li>Swipe the app away in the app switcher and open it again. Same values?</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Test 2: link opened as-is</h2>
+    <p>This is the plain shared-link case, with no buttons pressed.</p>
+    <ol>
+      <li>Delete that variant's icon from Test 1.</li>
+      <li>Send yourself a message with a link to the variant ending in <code>?s=link-test#f=link-test</code>, and tap it.</li>
+      <li>Add to Home Screen straight away, open the icon, and record what it shows.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Test 3: paste a link into the web app</h2>
+    <ol>
+      <li>In Messages, long-press the link from Test 2 and tap Copy.</li>
+      <li>Open any variant's Home Screen icon and tap <b>Paste</b>. Does iPadOS show a Paste bubble, and does the page read the link?</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Also worth noting</h2>
+    <ul>
+      <li>iPadOS version (Settings → General → About).</li>
+      <li>Whether the Safari tab's launch log and the web app's launch log are separate (they should be).</li>
+      <li>Optionally repeat Test 1 for variant B from Chrome or Edge, which can also add to the Home Screen.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

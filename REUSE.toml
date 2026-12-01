@@ -8,7 +8,13 @@ path = "**"
 SPDX-FileCopyrightText = "2026 The Snakes contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
-# Art, audio, fonts, levels, etc.
+# Prose: the spec, research notes and reports, READMEs. Same license as the art.
+[[annotations]]
+path = ["*.md", "**/*.md"]
+SPDX-FileCopyrightText = "2026 The Snakes contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Art, audio, fonts, levels, etc. (the app icons are in assets/icons/)
 [[annotations]]
 path = "assets/**"
 SPDX-FileCopyrightText = "2026 The Snakes contributors"

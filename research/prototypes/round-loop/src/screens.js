@@ -1,0 +1,327 @@
+// PROTOTYPE screens (DOM over the canvas): the top strip, the middle of the screen (Round start, pause,
+// clear celebration, a failed Special Round), the end screen and the version corner.
+// Decisions: "Wordless Round screens" (djspoons/snakes issue 19), "Portrait vs landscape" (issue 20).
+
+import { SYM, KIND_WORD } from './symbols.js';
+
+const $ = (sel) => document.querySelector(sel);
+const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+// Counts an element's number up from `from` to `to` over `ms`.
+function countUp(el, from, to, ms, prefix = '') {
+  const t0 = performance.now();
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    el.textContent = prefix + fmt(from + (to - from) * (1 - (1 - k) * (1 - k)));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+export function createScreens({ version, onPlayAgain, onPause, onResume, onRestart }) {
+  const strip = $('#strip');
+  const badge = $('#badge');
+  const fill = $('#fill');
+  const goal = $('#goal');
+  const clock = $('#clock');
+  const clockNum = clock.querySelector('span');
+  const center = $('#center');
+  const hand = $('#hand');
+  const dim = $('#dim');
+  const fade = $('#fade');
+  const end = $('#end');
+  const again = $('#again');
+  const pauseBtn = $('#pausebtn');
+  pauseBtn.innerHTML = SYM.pause;
+  pauseBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    onPause();
+  });
+  let pauseShown = false;
+  hand.innerHTML = SYM.hand;
+  again.querySelector('button').innerHTML = SYM.replay;
+  $('#version').textContent = `v${version}`;
+
+  let againReady = false;
+  again.querySelector('button').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (againReady) onPlayAgain();
+  });
+  end.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  let shown = { fill: -1, secs: -1, hurry: null };
+  let cur = null;
+
+  function setCenter(html, cls = 'enter above') {
+    center.innerHTML = html ? `<div class="big ${cls}">${html}</div>` : '';
+    return center.firstElementChild;
+  }
+
+  return {
+    // ---- top strip
+    setRound(c) {
+      cur = c;
+      // Playtest feedback: the word makes the number readable among the others. A Special Round is still
+      // "Round 8", with its kind's symbol as a hint that this one is different.
+      badge.innerHTML = `<span class="w">Round</span><span>${c.n}</span>${c.special ? SYM[c.kind] : ''}`;
+      goal.innerHTML = `${SYM.flag}<span>${c.r.goalLength}</span>`;
+      goal.classList.remove('pop');
+      clock.hidden = !c.limit;
+      clock.classList.remove('hurry');
+      shown = { fill: -1, secs: -1, hurry: null };
+      strip.hidden = false;
+    },
+    // Length now, and seconds left (null if untimed).
+    updateStrip(L, left) {
+      const f = Math.max(0, Math.min(1, (L - cur.r.startLength) / (cur.r.goalLength - cur.r.startLength)));
+      const fr = Math.round(f * 400) / 4;
+      if (fr !== shown.fill) {
+        fill.style.width = fr + '%';
+        shown.fill = fr;
+      }
+      if (left != null) {
+        const secs = Math.max(0, Math.ceil(left));
+        if (secs !== shown.secs) {
+          clockNum.textContent = secs;
+          shown.secs = secs;
+        }
+        clock.style.setProperty('--f', Math.max(0, left / cur.limit).toFixed(4));
+        const hurry = left <= 10;
+        if (hurry !== shown.hurry) {
+          clock.classList.toggle('hurry', hurry);
+          shown.hurry = hurry;
+        }
+        // Orange to red over the last 10 s.
+        if (hurry) {
+          const k = 1 - Math.max(0, left) / 10;
+          clock.style.setProperty('--c', `rgb(255, ${Math.round(160 - 110 * k)}, ${Math.round(60 - 30 * k)})`);
+        } else clock.style.setProperty('--c', '#dfe7ef');
+      }
+    },
+    popFlag() {
+      goal.classList.remove('pop');
+      void goal.offsetWidth;
+      goal.classList.add('pop');
+    },
+    hideStrip() {
+      strip.hidden = true;
+    },
+    // The ⏸ button shows while a Round can be paused: before the first touch and while playing.
+    setPauseButton(on) {
+      if (on !== pauseShown) pauseBtn.hidden = !(pauseShown = on);
+    },
+
+    // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round
+    showIntro(c) {
+      if (c.special) {
+        setCenter(`${icon(c.kind, 'kind')}<div class="word">${KIND_WORD[c.kind]}</div>`);
+      } else {
+        setCenter(`<div class="row">${icon('flag', 'flag')}<div class="num">${c.n}</div></div><div class="word">Round</div>`);
+      }
+      hand.hidden = !(c.firstOfGame && c.n === 1);
+    },
+    // At the first touch the number shrinks into the strip.
+    hideIntro() {
+      const el = center.firstElementChild;
+      if (el) {
+        el.classList.remove('enter');
+        el.classList.add('leave');
+        setTimeout(() => el.remove(), 380);
+      }
+      hand.hidden = true;
+      setTimeout(() => {
+        badge.classList.remove('arrive');
+        void badge.offsetWidth;
+        badge.classList.add('arrive');
+      }, 250);
+    },
+
+    // ---- paused (the ⏸ button, leaving the app, or turning the iPad). A touch anywhere on the Arena also
+    // keeps playing. Start over needs a second tap within 3 s, so a stray tap can't throw a Game away.
+    showPause() {
+      dim.classList.add('on');
+      const el = setCenter(
+        `<div class="pausebig">${SYM.pause}</div><div class="word">Paused</div>` +
+          `<div class="pbtns"><button class="pbtn resume">${SYM.play}<span>Keep playing</span></button>` +
+          `<button class="pbtn restart">${SYM.replay}<span>Start over</span></button></div>`,
+      );
+      const resume = el.querySelector('.resume');
+      const restart = el.querySelector('.restart');
+      let armed = null;
+      resume.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        onResume();
+      });
+      restart.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (armed) {
+          clearTimeout(armed);
+          onRestart();
+          return;
+        }
+        restart.classList.add('confirm');
+        restart.querySelector('span').textContent = 'Tap again to start over';
+        armed = setTimeout(() => {
+          armed = null;
+          restart.classList.remove('confirm');
+          restart.querySelector('span').textContent = 'Start over';
+        }, 3000);
+      });
+    },
+    hidePause() {
+      dim.classList.remove('on');
+      const el = center.firstElementChild;
+      if (el) {
+        el.classList.remove('enter');
+        el.classList.add('shrink');
+        setTimeout(() => el.remove(), 320);
+      }
+    },
+
+    // ---- Round cleared (about 5 s, Arena frozen). Playtest feedback: words help here. Line by line: the clear,
+    // the speed bonus with the time against the target time (Par Time; the kids don't know "par"), this Round's
+    // points, then those points fly into the Score.
+    // Returns how long it lasts, in seconds.
+    celebrate({ c, time, points, before, after }) {
+      this.popFlag();
+      const title = c.special ? `${KIND_WORD[c.kind]} cleared!` : 'Round cleared!';
+      const secs = (t) => `${Math.round(t)} seconds`;
+      const gained = points.clear + points.speed;
+      const fast = points.speed > 0;
+      center.innerHTML = `<div class="big above cel-wrap"><div class="cel">
+        <div class="row r1">${icon(c.special ? c.kind : 'flag', 'flag')}<div class="lab">${title}</div><div class="val">+${points.clear}</div></div>
+        <div class="row r2">${icon('lightning')}<div class="lab">Speed bonus<div class="sub">Your time: ${secs(time)}</div><div class="sub">Target time: ${secs(c.par)}</div></div><div class="val ${fast ? '' : 'none'}">+0</div></div>
+        <div class="row r3 sum"><div class="lab">Round ${c.n}</div><div class="val">+${gained}</div></div>
+        <div class="row r4 total">${icon('star')}<div class="lab">Score</div><div class="val">${fmt(before)}</div></div>
+      </div></div>`;
+      const q = (sel) => center.querySelector(sel);
+      const show = (sel) => q(sel).classList.add('in');
+      setTimeout(() => show('.r1'), 150);
+      setTimeout(() => {
+        show('.r2');
+        if (fast) countUp(q('.r2 .val'), 0, points.speed, 600, '+');
+      }, 1100);
+      setTimeout(() => show('.r3'), 2100);
+      setTimeout(() => show('.r4'), 2900);
+      // This Round's points fly down into the Score, which counts up.
+      setTimeout(() => {
+        const from = q('.r3 .val').getBoundingClientRect();
+        const to = q('.r4 .val').getBoundingClientRect();
+        const fl = document.createElement('div');
+        fl.className = 'flyer';
+        fl.textContent = `+${gained}`;
+        fl.style.left = from.left + 'px';
+        fl.style.top = from.top + 'px';
+        document.body.appendChild(fl);
+        requestAnimationFrame(() => {
+          fl.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(0.7)`;
+          fl.style.opacity = 0.2;
+        });
+        setTimeout(() => {
+          fl.remove();
+          q('.r4').classList.add('bump');
+          countUp(q('.r4 .val'), before, after, 900);
+        }, 700);
+      }, 3500);
+      return 5.4;
+    },
+
+    // ---- a failed Special Round (playtest feedback: it needs words and time). A card like the clear card,
+    // one line at a time: what happened, no points, and that the Game goes on. Returns how long it lasts, in seconds.
+    specialFail(c, outcome) {
+      const why = outcome === 'timeout' ? 'Time ran out' : 'A bigger Snake got you';
+      center.innerHTML = `<div class="big above cel-wrap"><div class="cel">
+        <div class="row r1">${icon(c.kind, 'flag')}<div class="lab">${KIND_WORD[c.kind]} not cleared<div class="sub">${why}</div></div><div class="val none">+0</div></div>
+        <div class="row r2 sum"><div class="lab">Round ${c.n}</div><div class="val none">+0</div></div>
+        <div class="row r3">${icon('flag', 'flag')}<div class="lab">Special Rounds don't end the Game<div class="sub">On to Round ${c.n + 1}!</div></div></div>
+      </div></div>`;
+      const show = (sel) => center.querySelector(sel)?.classList.add('in');
+      setTimeout(() => show('.r1'), 150);
+      setTimeout(() => show('.r2'), 1200);
+      setTimeout(() => show('.r3'), 2200);
+      return 4.8;
+    },
+
+    clearCenter() {
+      center.innerHTML = '';
+      hand.hidden = true;
+      dim.classList.remove('on');
+    },
+    fade(on) {
+      fade.classList.toggle('on', on);
+    },
+    setFps(text) {
+      const el = $('#fps');
+      el.hidden = text == null;
+      if (text != null) el.textContent = text;
+    },
+
+    // ---- end screen. o: { round, start, goal, length, timeout, score, best: {score, round}, newBest }
+    showEnd(o) {
+      this.clearCenter();
+      strip.hidden = true;
+      const q = (s) => end.querySelector(s);
+      q('.e-round').innerHTML = `${icon('flag', 'flag')}<div class="num">${o.round}</div><div class="word">Round</div>`;
+      const f = Math.max(0, Math.min(1, (o.length - o.start) / (o.goal - o.start)));
+      q('.e-bar').innerHTML = `${o.timeout ? icon('clock') : ''}<div class="track"><div class="fillx" style="width:${(f * 100).toFixed(1)}%"></div></div>${icon('flag', 'flag')}<div class="goal">${o.goal}</div>`;
+      q('.e-score').innerHTML = `${icon('star')}<div class="num">${fmt(o.score)}</div><div class="word">Score</div>`;
+      const shownBest = o.newBest ? o.oldBest : o.best;
+      const bestLine = q('.e-best');
+      const bestHtml = (b) =>
+        `${icon('crown', 'crown')}<div class="num">${b.score ? fmt(b.score) : '–'}</div><div class="word">Best</div>` +
+        (b.score ? `<div class="of">${icon('flag', 'flag')}<span>${b.round}</span></div>` : '');
+      bestLine.innerHTML = bestHtml(shownBest);
+      bestLine.classList.remove('new');
+      againReady = false;
+      again.classList.remove('ready');
+      end.hidden = false;
+      // A new Best Score: the Score flies up into the crown, which bounces and sparkles, and shows the new Best.
+      if (o.newBest) {
+        setTimeout(() => {
+          const from = q('.e-score .num').getBoundingClientRect();
+          const to = q('.e-best .num').getBoundingClientRect();
+          const fl = document.createElement('div');
+          fl.className = 'flyer';
+          fl.textContent = fmt(o.score);
+          fl.style.left = from.left + 'px';
+          fl.style.top = from.top + 'px';
+          document.body.appendChild(fl);
+          requestAnimationFrame(() => {
+            fl.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(0.8)`;
+          });
+          setTimeout(() => {
+            fl.remove();
+            bestLine.innerHTML = bestHtml(o.best);
+            bestLine.classList.add('new');
+            const crown = bestLine.querySelector('.crown');
+            crown.classList.add('bounce');
+            const c = crown.getBoundingClientRect();
+            for (let k = 0; k < 16; k++) {
+              const s = document.createElement('div');
+              s.className = 'spark';
+              s.style.left = c.left + c.width / 2 + 'px';
+              s.style.top = c.top + c.height / 2 + 'px';
+              document.body.appendChild(s);
+              const a = (k / 16) * Math.PI * 2;
+              const d = 50 + Math.random() * 50;
+              requestAnimationFrame(() => {
+                s.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
+                s.style.opacity = 0;
+              });
+              setTimeout(() => s.remove(), 900);
+            }
+          }, 720);
+        }, 500);
+      }
+      // Play again appears after 1 s; only a new tap on it counts.
+      setTimeout(() => {
+        againReady = true;
+        again.classList.add('ready');
+      }, o.newBest ? 1500 : 1000);
+    },
+    hideEnd() {
+      end.hidden = true;
+    },
+  };
+}

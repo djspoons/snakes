@@ -1,0 +1,97 @@
+# Snakes
+
+An original browser game in the arena-snake genre, made for kids to play on an iPad without installing anything.
+
+## Language
+
+**Arena**:
+The single bounded playfield where all snakes move, eat and collide.
+_Avoid_: Map, level, world, board
+
+**Snake**:
+Any moving body in the Arena, whether a person or the computer steers it.
+_Avoid_: Worm, player (when you mean the body)
+
+**Player**:
+The child playing, who steers exactly one Snake by dragging.
+_Avoid_: User, human snake
+
+**Bot**:
+A Snake the computer steers. In this effort, every Snake other than the Player's is a Bot.
+_Avoid_: AI, NPC, enemy, opponent
+
+**Bot skill**:
+How well a Bot plays, one of four levels: **Passive**, **Easy**, **Medium** or **Good**. Each Bot has one, set by its Round's mix. Every level follows the Player's rules in everything the Player can see and feel (steering, Boost, collisions, Bites); higher levels only see, decide and aim better. The one hidden difference is the **Bot Length limit**.
+_Avoid_: Difficulty (that belongs to a Round), AI level, smartness
+
+**Bot Length limit**:
+The Length a Bot can approach but never reach in a Round: 90% of the Round's Goal Length, so that no Bot is longer than the Goal when the Player clears. A Bot's growth slows the closer it gets (each piece of Food or Remains adds its value × (1 − Length / limit)), and near the limit the Bot is full and stops going after Food. The Player has no limit.
+_Avoid_: Cap, max size, Bot ceiling
+
+**Length**:
+How long a Snake is. A Snake grows by eating Food and shrinks only by being Bitten. Length is not the score.
+_Avoid_: Size, mass, score
+
+**Food**:
+Pieces in the Arena that a Snake eats to gain Length.
+_Avoid_: Pellets, orbs, dots
+
+**Remains**:
+The Food a dead Snake leaves along where its body was; it stands out from ordinary Food and is worth more.
+_Avoid_: Death food, loot, corpse
+
+**Boost**:
+A held burst of extra speed, triggered by holding a second finger anywhere. It costs no Length; how long it lasts is limited by the Boost budget.
+_Avoid_: Sprint, dash, turbo
+
+**Boost budget**:
+How much Boost a Snake has stored, measured in seconds of Boost. It drains while the Snake Boosts and slowly refills while it doesn't, up to a maximum. When it runs dry, Boost stops until the second finger is lifted.
+_Avoid_: Stamina, energy, fuel
+
+**Bite**:
+A longer Snake's head cutting through a shorter Snake's body; everything behind the cut becomes Remains. Under the "size decides" body-hit rule, any Snake longer than the one it hits Bites.
+_Avoid_: Cut, chomp, eat (when you mean a Snake)
+
+**Bounce**:
+A Snake's head glancing off the body of a Snake that isn't shorter than it (a longer one, or one of exactly the same Length). Nobody is hurt: the head is pushed back out and its direction is reflected.
+_Avoid_: Crash, collision (too broad), knock-back
+
+**Head-on**:
+Two Snakes' heads touching each other, as opposed to a head touching another Snake's body.
+_Avoid_: Head-to-head, collision (too broad)
+
+**Game**:
+One play from the first Round until the Player's Snake fails a regular Round; a series of Rounds.
+_Avoid_: Session, match, life, run
+
+**Round**:
+One stage of a Game: a fresh Arena with its own Start Length, Goal Length and settings. The Player clears it by reaching the Goal Length and fails it by dying (or, in some later Rounds, by running out of time). Failing a regular Round ends the Game; failing a Special Round doesn't.
+_Avoid_: Level, stage, wave
+
+**Special Round**:
+A short, timed Round that comes at a fixed rhythm and flips the usual settings in a playful way (for example, many Bots that are all easy). Failing it earns nothing but doesn't end the Game. Any Round that isn't a Special Round is a regular Round.
+_Avoid_: Bonus round (Bonus means points)
+
+**Start Length**:
+The Length the Player's Snake has at the start of a Round. It doesn't carry over from the Round before.
+_Avoid_: Starting size, initial size
+
+**Goal Length**:
+The Length that clears a Round.
+_Avoid_: Target, Target Length (Target Time is a time, not a Length), goal size, finish
+
+**Score**:
+The points a Game earns: each cleared Round adds a fixed amount plus a speed bonus that shrinks to nothing at the Round's Target Time. A failed Round adds nothing.
+_Avoid_: Points total, Length (when you mean the score)
+
+**Target Time**:
+The time, set per Round, by which a clear no longer earns any speed bonus. Players see it on screen as "Target time", so code, docs and screens all use the same name.
+_Avoid_: Par Time (its old name, in older reports and tickets), time limit (a different thing: running out of it fails the Round)
+
+**Simulated Player**:
+The computer steering the Player's Snake in place of a kid: in the Round simulation, to measure how long a Round takes and how often it's cleared, and in the `?sim=` testing aid. It plays at a chosen Bot skill and, unlike a Bot, always heads for the Goal Length and never attacks.
+_Avoid_: Par Bot (its old name, in older reports and tickets), test player, AI player
+
+**Best Score**:
+The highest Score any Game has reached on this device, kept together with the Round that Game reached.
+_Avoid_: High score, record

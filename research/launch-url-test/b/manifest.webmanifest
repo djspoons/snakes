@@ -1,0 +1,7 @@
+{
+  "name": "Launch test B",
+  "short_name": "Test B",
+  "display": "standalone",
+  "scope": "./",
+  "id": "./"
+}
