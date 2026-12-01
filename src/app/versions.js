@@ -28,11 +28,14 @@ export function initVersions(version) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkNow();
   });
+  addEventListener('online', checkNow); // the check skipped while offline
   checkNow();
 }
 
 export async function checkNow() {
-  if (running === null) return;
+  // Offline, don't try: iPadOS answers any network request in Airplane Mode with a "Turn off Airplane Mode"
+  // alert (issue 26). Coming back online checks again.
+  if (running === null || navigator.onLine === false) return;
   try {
     // With a service worker: it checks, downloads, then answers with a 'snakes-newest' message.
     // `ready` waits for it on the very first launch, while it is still installing.

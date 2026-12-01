@@ -112,15 +112,28 @@ try {
   ok(await complete(page, 1), 'v1 is fully downloaded into snakes-game-v1');
   ok((await cacheNames(page)).includes('snakes-game-shell'), 'the launcher shell is cached');
 
-  // 2. Offline (the browser and the server), with the HTTP cache emptied so only the service worker can
-  //    answer: reloading the launcher still opens and runs version 1.
+  // 2. A cold start offline (the browser and the server), with the HTTP cache emptied so only the service
+  //    worker can answer: the launcher still opens and runs version 1. The browser goes offline before
+  //    anything starts, so navigator.onLine is false in the page and the service worker from the start.
   await (await ctx.newCDPSession(page)).send('Network.clearBrowserCache');
+  await ctx.close();
+  ctx = await open();
   down = true;
   await ctx.setOffline(true);
+  page = ctx.pages()[0] || (await ctx.newPage());
+  // Requests that tried the network and failed. iPadOS shows a "Turn off Airplane Mode" alert for those, so
+  // offline the game makes none: everything comes from the service worker's caches (issue 26).
+  const triedNetwork = [];
+  const onFailed = (req) => triedNetwork.push(new URL(req.url()).pathname + (req.serviceWorker() ? '[sw]' : '[page]'));
+  ctx.on('requestfailed', onFailed);
   await page.goto(launcher);
   await opened(page, 1);
   if (stub) await waitFor(page, () => Number(document.getElementById('t').textContent) > 3);
   ok(true, 'offline launch opens and runs v1');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // returning to the app
+  await new Promise((r) => setTimeout(r, 2000));
+  ctx.off('requestfailed', onFailed);
+  ok(triedNetwork.length === 0, `offline, nothing tries the network${triedNetwork.length ? ': ' + triedNetwork.join(', ') : ''}`);
   await ctx.setOffline(false);
   down = false;
 
