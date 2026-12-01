@@ -3,7 +3,7 @@
 
 // Renders assets/icons/icon.svg to the PNG icons the Home Screen uses (180 for iOS, 192 and 512 for the manifest).
 // The PNGs are committed, so this only needs running again after changing the drawing:  node scripts/icons.mjs
-// Uses the Playwright that is already installed on the machine (found through NODE_PATH).
+// Uses Playwright's Chromium (a dev dependency; download the browser once with `npx playwright install chromium`).
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
