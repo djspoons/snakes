@@ -56,7 +56,7 @@ const screens = createScreens({
 });
 
 initVersions(VERSION);
-onNewerReady(() => screens.setVersion(`v${VERSION} •`));
+onNewerReady((n) => screens.setNewerVersion(n));
 
 let game = null;
 let cur = null;
@@ -128,7 +128,8 @@ function resume() {
   if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur));
 }
 
-// Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1.
+// Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1, in a
+// newer version if one is fully downloaded (spec 10).
 function restart() {
   if (hold) return;
   if (state !== 'paused') return;
@@ -136,6 +137,7 @@ function restart() {
   timers.length = 0;
   screens.fade(true);
   after(0.32, () => {
+    if (playNewest()) return; // the launcher opens the newer version
     newGame();
     screens.fade(false);
   });
@@ -194,7 +196,7 @@ function endGame(outcome, L) {
   checkNow();
 }
 
-// Play again switches to a newer version first, if one is fully downloaded (spec 10).
+// Play again: a new Game at Round 1, in a newer version if one is fully downloaded (spec 10).
 function playAgain() {
   if (hold) return;
   if (!playNewest()) newGame();

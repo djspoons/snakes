@@ -93,7 +93,7 @@ export const SCREENS = [
     name: 'end-new-best', round: 7, settle: 2.5, about: 'End screen with a new Best (it flies into the crown); a newer version is ready',
     show: (g) => {
       end(g, { score: 791, oldBest: best(560, 5), best: best(791, 7), newBest: true });
-      g.screens.setVersion(`v${g.version} •`);
+      g.screens.setNewerVersion(typeof g.version === 'number' ? g.version + 1 : 2);
     },
   },
   {
