@@ -141,8 +141,10 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
 
     // ---- paused (the ⏸ button, leaving the app, or turning the iPad). A touch anywhere on the Arena also
     // keeps playing. Start over needs a second tap within 3 s, so a stray tap can't throw a Game away.
-    showPause() {
+    // opts.armed (the ?screen= testing aid only): show Start over already tapped once, and keep it that way.
+    showPause(opts = {}) {
       dim.classList.add('on');
+      hand.hidden = true; // Round 1's drawn hand comes back with the Round start, if the Round is still waiting
       const el = setCenter(
         `<div class="pausebig">${SYM.pause}</div><div class="word">Paused</div>` +
           `<div class="pbtns"><button class="pbtn resume">${SYM.play}<span>Keep playing</span></button>` +
@@ -155,6 +157,11 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
         e.stopPropagation();
         onResume();
       });
+      const arm = () => {
+        restart.classList.add('confirm');
+        restart.querySelector('span').textContent = 'Tap again to start over';
+      };
+      if (opts.armed) return arm();
       restart.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         if (armed) {
@@ -162,8 +169,7 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
           onRestart();
           return;
         }
-        restart.classList.add('confirm');
-        restart.querySelector('span').textContent = 'Tap again to start over';
+        arm();
         armed = setTimeout(() => {
           armed = null;
           restart.classList.remove('confirm');

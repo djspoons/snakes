@@ -14,19 +14,27 @@ import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.j
 import { makeBrain, botControl } from '../logic/bots.js';
 import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
 import { createGame, nextRound, finishRound } from '../logic/game.js';
+import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
 import table from '../../docs/spec/rounds.json';
 
 /* global __VERSION__ */
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 
-// Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good lets a Simulated Player play.
-// A Game started either way never saves a Best Score.
+// Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good lets a Simulated Player play,
+// ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways never
+// saves a Best Score.
 const params = new URLSearchParams(location.search);
 const roundParam = Number(params.get('round'));
-const startRound = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1 ? Math.min(roundParam, 999) : 1;
-const simSkill = ['easy', 'medium', 'good'].includes(params.get('sim')) ? params.get('sim') : null;
-const testing = startRound > 1 || simSkill !== null;
+const shown = params.has('screen') ? (findScreen(params.get('screen')) ?? SCREENS[0]) : null;
+const hold = shown !== null; // nothing moves on by itself, and touches on the game do nothing
+const startRound = shown
+  ? shown.round
+  : params.has('round') && Number.isInteger(roundParam) && roundParam >= 1
+    ? Math.min(roundParam, 999)
+    : 1;
+const simSkill = !hold && ['easy', 'medium', 'good'].includes(params.get('sim')) ? params.get('sim') : null;
+const testing = startRound > 1 || simSkill !== null || hold;
 
 // localStorage itself can throw (blocked site data); the Best Score functions cope with a missing store.
 const storage = (() => {
@@ -56,6 +64,7 @@ let world = null;
 let state = 'none'; // waiting | playing | paused | dying | frozen | over
 let pausedFrom = null; // waiting | playing
 let bestAtStart = null;
+let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
 
 // Timers run on the game's clock, so they stop while the app is in the background.
 const timers = [];
@@ -71,7 +80,7 @@ function newGame() {
 
 function beginRound() {
   cur = nextRound(game);
-  world = createWorld(cur.r, (Math.random() * 2 ** 31) >>> 0);
+  world = createWorld(cur.r, hold ? 1000 + cur.n : (Math.random() * 2 ** 31) >>> 0);
   if (simSkill) world.player.brain = makeBrain(world, simSkill, { simulatedPlayer: true });
   R.reset(world, cur.kind);
   input.reset();
@@ -91,16 +100,18 @@ function startPlay() {
 }
 
 const elapsed = () => world.t - world.startT;
-const timeLeft = () => (cur.limit ? cur.limit - (world.started ? elapsed() : 0) : null);
+const timeLeft = () => (cur.limit ? (clockHeld ?? cur.limit - (world.started ? elapsed() : 0)) : null);
 
 // Only a new touch starts a Round or resumes: input.reset() forgets fingers already on the glass.
 input.onFirstTouch = () => {
+  if (hold) return;
   if (state === 'paused') resume();
   if (state === 'waiting' && !simSkill) startPlay();
 };
 
 // why: 'button' (the ⏸, which also works before the first touch), 'away' (left the app), 'turn' (iPad turned).
 function pause(why) {
+  if (hold) return;
   if (state !== 'playing' && !(state === 'waiting' && why === 'button')) return;
   pausedFrom = state;
   state = 'paused';
@@ -109,6 +120,7 @@ function pause(why) {
 }
 
 function resume() {
+  if (hold) return;
   if (state !== 'paused') return;
   state = pausedFrom;
   input.reset();
@@ -118,6 +130,7 @@ function resume() {
 
 // Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1.
 function restart() {
+  if (hold) return;
   if (state !== 'paused') return;
   state = 'frozen';
   timers.length = 0;
@@ -183,6 +196,7 @@ function endGame(outcome, L) {
 
 // Play again switches to a newer version first, if one is fully downloaded (spec 10).
 function playAgain() {
+  if (hold) return;
   if (!playNewest()) newGame();
 }
 
@@ -195,11 +209,11 @@ const idle = { angle: null, boost: false };
 function tick() {
   let ctl = idle;
   if (state === 'playing') {
-    ctl = simSkill ? botControl(world, world.player, SIM_DT, inGrace(world)) : input.control(R.headScreen(world));
+    ctl = world.player.brain ? botControl(world, world.player, SIM_DT, inGrace(world)) : input.control(R.headScreen(world));
   }
   step(world, SIM_DT, ctl);
   R.events(world);
-  if (state !== 'playing') return;
+  if (state !== 'playing' || hold) return;
   const st = roundStatus(world);
   if (st === 'died') {
     // The Snake turns into Remains; the Bots keep moving and the camera holds on the Arena.
@@ -237,6 +251,45 @@ R.app.ticker.add((ticker) => {
 });
 
 newGame();
+
+// ?screen=: set up the chosen screen through this hook, then show the picker.
+if (shown) {
+  shown.show({
+    get world() {
+      return world;
+    },
+    get cur() {
+      return cur;
+    },
+    get game() {
+      return game;
+    },
+    screens,
+    renderer: R,
+    version: VERSION,
+    // Starts the Round with a Simulated Player at the wheel, and plays `seconds` of it at once.
+    play(seconds = 0, skill = 'good') {
+      world.player.brain = makeBrain(world, skill, { simulatedPlayer: true });
+      startPlay();
+      for (let k = 0; k < seconds / SIM_DT && world.player.alive; k++) {
+        step(world, SIM_DT, botControl(world, world.player, SIM_DT, inGrace(world)));
+      }
+      R.reset(world, cur.kind); // the camera jumps to the Snake
+    },
+    pause(opts) {
+      pausedFrom = state;
+      state = 'paused';
+      screens.showPause(opts);
+    },
+    freeze() {
+      state = 'frozen';
+    },
+    holdClock(secondsLeft) {
+      clockHeld = secondsLeft;
+    },
+  });
+  if (params.get('bar') !== '0') mountPicker(shown);
+}
 
 // A read-only hook for the automated browser checks.
 window.__game = {

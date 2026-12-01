@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The ?screen=<name> testing aid (spec section 14): opens the real game page straight into one screen and
+// holds it there, so a grown-up can check every screen on a device without playing to it. Nothing moves on
+// by itself (no clear, death or time out ends the Round, no card leads to the next Round) and touches on the
+// game do nothing. A small picker in the corner steps through the screens (◀ ▶, or the list); &bar=0 hides
+// it. scripts/screens.mjs screenshots every screen here at several iPad sizes.
+//
+// Each screen names the Round it opens in and a `show(g)` that sets it up, where g is the game page's hook
+// from src/app/main.js (world, cur, game, screens, renderer, play, pause, freeze, holdClock).
+// `settle` is how long, in seconds, its animations take to come to rest (for screenshots).
+
+import { roundPoints } from '../logic/game.js';
+
+const best = (score, round) => ({ score, round });
+const noBest = { score: 0, round: 0 };
+
+// The Round-cleared card, as clearRound() in main.js shows it, for a clear in `time` seconds.
+function cleared(g, time) {
+  g.play(12);
+  g.freeze();
+  const points = roundPoints(time, g.cur.target);
+  const before = 100 * (g.cur.n - 1) + 17 * (g.cur.n - 1);
+  g.screens.updateStrip(g.cur.r.goalLength, g.cur.limit ? g.cur.limit - time : null);
+  g.renderer.sparkle(g.world);
+  g.screens.celebrate({ c: g.cur, time, points, before, after: before + points.total });
+}
+
+function specialFail(g, outcome) {
+  g.play(8);
+  if (outcome === 'timeout') g.holdClock(0);
+  g.freeze();
+  g.screens.updateStrip(g.world.player.L, g.cur.limit ? (outcome === 'timeout' ? 0 : g.cur.limit / 2) : null);
+  g.screens.specialFail(g.cur, outcome);
+}
+
+// The end screen, as endGame() in main.js shows it. o: what differs from a plain death in this Round.
+function end(g, o) {
+  g.play(o.playFor ?? 6);
+  g.freeze();
+  const c = g.cur;
+  g.screens.showEnd({
+    round: c.n,
+    start: c.r.startLength,
+    goal: c.r.goalLength,
+    length: Math.round(c.r.startLength + (c.r.goalLength - c.r.startLength) * (o.progress ?? 0.6)),
+    timeout: false,
+    oldBest: o.best ?? noBest,
+    best: o.best ?? noBest,
+    newBest: false,
+    ...o,
+  });
+}
+
+export const SCREENS = [
+  // ---- Round start (spec 8.5): waiting for the first touch
+  { name: 'start-round-1', round: 1, about: 'Round start, first Round of a Game: the big number and the drawn hand', show: () => {} },
+  { name: 'start-round', round: 6, about: 'Round start, a regular Round', show: () => {} },
+  { name: 'start-swarm', round: 4, about: 'Round start, a Swarm', show: () => {} },
+  { name: 'start-feast', round: 8, about: 'Round start, a Feast', show: () => {} },
+  { name: 'start-giant', round: 12, about: 'Round start, a Giant', show: () => {} },
+  { name: 'start-round-123', round: 123, about: 'Round start with a three-digit Round number (badge and big number widths)', show: () => {} },
+
+  // ---- playing (spec 8.4): a Simulated Player plays on, but the Round never ends
+  { name: 'playing', round: 2, about: 'Playing an untimed Round', show: (g) => g.play(15) },
+  { name: 'playing-timed', round: 9, about: 'Playing a timed Round: the clock in the strip', show: (g) => g.play(20) },
+  { name: 'playing-hurry', round: 10, about: 'The last 10 seconds: the clock turns red and pulses', show: (g) => (g.play(20), g.holdClock(6)) },
+  { name: 'playing-swarm', round: 4, about: 'Playing a Swarm: its floor, badge symbol and clock', show: (g) => g.play(10) },
+  { name: 'playing-giant', round: 12, about: 'Playing a Giant: the biggest Snakes', show: (g) => g.play(10) },
+
+  // ---- pause (spec 8.6)
+  { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },
+  { name: 'paused-start-over', round: 6, about: 'Paused, after one tap on Start over', show: (g) => (g.play(10), g.pause({ armed: true })) },
+  { name: 'paused-round-1', round: 1, about: 'Paused before the first touch in Round 1 (the drawn hand hides)', show: (g) => g.pause() },
+
+  // ---- Round cleared (spec 8.7)
+  { name: 'cleared', round: 3, settle: 5, about: 'Round cleared, fast: a speed bonus', show: (g) => cleared(g, g.cur.target * 0.5) },
+  { name: 'cleared-slow', round: 7, settle: 5, about: 'Round cleared after the Target Time: no speed bonus', show: (g) => cleared(g, g.cur.target * 1.2) },
+  { name: 'cleared-feast', round: 8, settle: 5, about: 'A Special Round cleared', show: (g) => cleared(g, g.cur.target * 0.8) },
+
+  // ---- a failed Special Round (spec 8.8)
+  { name: 'special-fail-died', round: 4, settle: 3, about: 'A Special Round failed by dying', show: (g) => specialFail(g, 'died') },
+  { name: 'special-fail-timeout', round: 12, settle: 3, about: 'A Special Round failed by running out of time', show: (g) => specialFail(g, 'timeout') },
+
+  // ---- the end screen (spec 8.9)
+  { name: 'end', round: 5, settle: 1.5, about: 'End screen, the first Game on this device (no Best yet)', show: (g) => end(g, { score: 434 }) },
+  {
+    name: 'end-timeout', round: 10, settle: 1.5, about: 'End screen after a time out, Best not beaten',
+    show: (g) => end(g, { timeout: true, progress: 0.85, score: 1180, best: best(1462, 12) }),
+  },
+  {
+    name: 'end-new-best', round: 7, settle: 2.5, about: 'End screen with a new Best (it flies into the crown); a newer version is ready',
+    show: (g) => {
+      end(g, { score: 791, oldBest: best(560, 5), best: best(791, 7), newBest: true });
+      g.screens.setVersion(`v${g.version} •`);
+    },
+  },
+  {
+    name: 'end-big', round: 87, settle: 1.5, about: 'End screen with long numbers (widths)',
+    show: (g) => end(g, { progress: 0.97, score: 12345, best: best(15678, 103) }),
+  },
+];
+
+export const findScreen = (name) => SCREENS.find((s) => s.name === name) ?? null;
+
+// The picker: ◀, the list of screens, ▶, in the bottom right corner. Each choice reloads the page.
+export function mountPicker(current) {
+  const i = SCREENS.indexOf(current);
+  const go = (s) => {
+    const p = new URLSearchParams(location.search);
+    p.set('screen', s.name);
+    location.search = p.toString();
+  };
+  const bar = document.createElement('div');
+  bar.id = 'screenpick';
+  bar.style.cssText =
+    'position:fixed;z-index:20;right:calc(var(--sar) + 10px);bottom:calc(var(--sab) + 10px);display:flex;gap:6px;align-items:center;' +
+    'padding:6px;border-radius:14px;background:rgba(0,0,0,0.7);font:600 15px system-ui,sans-serif;touch-action:manipulation;';
+  const btn = (label, to) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'width:44px;height:44px;border:0;border-radius:10px;background:#2a3442;color:#fff;font-size:20px;';
+    b.addEventListener('click', () => go(SCREENS[(to + SCREENS.length) % SCREENS.length]));
+    return b;
+  };
+  const list = document.createElement('select');
+  list.style.cssText = 'height:44px;max-width:52vw;border:0;border-radius:10px;background:#2a3442;color:#fff;font:inherit;padding:0 8px;';
+  SCREENS.forEach((s, k) => list.add(new Option(`${k + 1}/${SCREENS.length}  ${s.name}`, s.name, false, k === i)));
+  list.title = current.about;
+  list.addEventListener('change', () => go(findScreen(list.value)));
+  bar.append(btn('◀', i - 1), list, btn('▶', i + 1));
+  // Keep the page's own touch handling (no scrolling or zooming) from swallowing taps on the picker.
+  for (const ev of ['pointerdown', 'touchstart']) bar.addEventListener(ev, (e) => e.stopPropagation());
+  document.body.appendChild(bar);
+}

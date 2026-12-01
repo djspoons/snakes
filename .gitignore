@@ -3,3 +3,5 @@ dist/
 # written by npm run dev
 src/main.js
 src/main.js.map
+# written by npm run screens
+screens/
