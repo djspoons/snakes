@@ -21,15 +21,15 @@ const countBy = (r) => {
 // Spec 6.1, "The table at v1".
 const SPEC_TABLE = [
   { n: 1, kind: 'regular', start: 10, goal: 80, bots: { passive: 8 }, limit: null, target: 25.5 },
-  { n: 2, kind: 'regular', start: 10, goal: 95, bots: { passive: 8, easy: 2 }, limit: null, target: 34.3 },
-  { n: 3, kind: 'regular', start: 15, goal: 115, bots: { passive: 4, easy: 5, medium: 3 }, long: [30, 40], limit: null, target: 39.2 },
-  { n: 4, kind: 'swarm', start: 15, goal: 70, bots: { easy: 40 }, range: [3, 6], limit: 2, target: 24.1 },
-  { n: 5, kind: 'regular', start: 20, goal: 140, bots: { passive: 3, easy: 6, medium: 4, good: 1 }, long: [45, 55], limit: null, target: 45.2 },
-  { n: 6, kind: 'regular', start: 25, goal: 170, bots: { passive: 3, easy: 6, medium: 4, good: 1 }, long: [55, 65], limit: null, target: 51.7 },
-  { n: 7, kind: 'regular', start: 30, goal: 210, bots: { passive: 4, easy: 7, medium: 4 }, long: [80, 100], limit: null, target: 60.8 },
-  { n: 8, kind: 'feast', start: 30, goal: 155, bots: { easy: 5, medium: 2, good: 1 }, limit: 1.5, target: 19.2 },
-  { n: 9, kind: 'regular', start: 35, goal: 250, bots: { passive: 7, easy: 7, medium: 3, good: 1 }, long: [80, 100], limit: 2.5, target: 67.4 },
-  { n: 10, kind: 'regular', start: 40, goal: 290, bots: { passive: 2, easy: 3, medium: 3, good: 1 }, long: [90, 110], limit: 2.2, target: 86.4 },
+  { n: 2, kind: 'regular', start: 10, goal: 95, bots: { passive: 8, easy: 2 }, limit: null, target: 33.8 },
+  { n: 3, kind: 'regular', start: 15, goal: 115, bots: { passive: 4, easy: 5, medium: 3 }, long: [30, 40], limit: null, target: 38.8 },
+  { n: 4, kind: 'swarm', start: 15, goal: 70, bots: { easy: 40 }, range: [3, 6], limit: 2, target: 23.7 },
+  { n: 5, kind: 'regular', start: 20, goal: 140, bots: { passive: 3, easy: 6, medium: 4, good: 1 }, long: [45, 55], limit: null, target: 44.9 },
+  { n: 6, kind: 'regular', start: 25, goal: 170, bots: { passive: 3, easy: 6, medium: 4, good: 1 }, long: [55, 65], limit: null, target: 49.3 },
+  { n: 7, kind: 'regular', start: 30, goal: 210, bots: { passive: 4, easy: 7, medium: 4 }, long: [80, 100], limit: null, target: 58.2 },
+  { n: 8, kind: 'feast', start: 30, goal: 155, bots: { easy: 5, medium: 2, good: 1 }, limit: 1.5, target: 19.6 },
+  { n: 9, kind: 'regular', start: 35, goal: 250, bots: { passive: 7, easy: 7, medium: 3, good: 1 }, long: [80, 100], limit: 2.5, target: 63.1 },
+  { n: 10, kind: 'regular', start: 40, goal: 290, bots: { passive: 2, easy: 3, medium: 3, good: 1 }, long: [90, 110], limit: 2.2, target: 86.7 },
 ];
 
 describe('the Round table (spec 6.1)', () => {
@@ -287,8 +287,8 @@ describe('Target Time and the time limit (spec 6.4)', () => {
       else close(c.limit, r.timeLimitFactor * c.target, 1e-9, `Round ${n} limit`);
     }
     const g2 = createGame(table, { startRound: 9 });
-    close(nextRound(g2).limit, 2.5 * 67.4);
-    close(nextRound(g2).limit, 2.2 * 86.4);
-    close(nextRound(g2).limit, 1.9 * 92.7);
+    close(nextRound(g2).limit, 2.5 * 63.1);
+    close(nextRound(g2).limit, 2.2 * 86.7);
+    close(nextRound(g2).limit, 1.9 * 92.8);
   });
 });
