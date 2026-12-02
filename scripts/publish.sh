@@ -28,12 +28,16 @@ echo "Publishing v$n (from $from)"
 
 npm run build -- "$n"
 
-# Waits for the GitHub Pages deploy of a gh-pages commit to finish (up to 10 minutes).
+# Waits for the GitHub Pages deploy of a gh-pages commit to finish (up to 10 minutes). It reads the Pages
+# workflow's own recent runs and picks the commit's run there: the head_sha filter on the runs API is backed by
+# an index that can lag for longer than this wait (issue 57).
 wait_for_pages() {
-  local sha=$1 state=''
+  local sha=$1 state='' workflow
+  workflow=$(gh api "repos/$repo/actions/workflows" \
+    --jq '.workflows[] | select(.path == "dynamic/pages/pages-build-deployment") | .id')
   for _ in $(seq 60); do
-    state=$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=20" \
-      --jq '[.workflow_runs[] | select(.name == "pages build and deployment")][0] | "\(.status) \(.conclusion)"')
+    state=$(gh api "repos/$repo/actions/workflows/$workflow/runs?per_page=20" \
+      --jq "[.workflow_runs[] | select(.head_sha == \"$sha\")][0] | \"\\(.status) \\(.conclusion)\"")
     case "$state" in
       'completed success') echo "Pages deployed $sha"; return 0 ;;
       completed*) echo "The Pages deploy of $sha failed ($state)"; return 1 ;;
