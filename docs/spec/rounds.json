@@ -91,11 +91,11 @@
         { "skill": "passive", "count": 2, "length": [12, 20] },
         { "skill": "easy", "count": 3, "length": [18, 28] },
         { "skill": "medium", "count": 2, "length": [25, 35] },
-        { "skill": "good", "count": 1, "length": [45, 60] },
+        { "skill": "good", "count": 1, "length": [35, 45] },
         { "skill": "medium", "count": 1, "length": [90, 110] }
       ],
-      "targetTime": 86.4
+      "targetTime": 84.2
     }
   ],
-  "formulaTargetTimes": {"11":92.7,"12":46.5,"13":90.3,"14":101.9,"15":104,"16":23}
+  "formulaTargetTimes": {"11":88.2,"12":46.5,"13":94.5,"14":96.4,"15":99.5,"16":23}
 }
