@@ -3,7 +3,8 @@
 
 // Game page check (not a unit test): builds the game page (version 'dev', no service worker), serves it and
 // drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
-// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6).
+// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), and when a Best
+// Score is saved (spec 7 and 14).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -87,6 +88,40 @@ const LEFT = [60, H * 0.75];
 const pauseButton = (page) => page.click('#pausebtn');
 const keepPlaying = (page) => page.click('.resume');
 
+// Plays a Game opened with `search` through one cleared Round and a death in the next, and reads the stored
+// Best Score after each. The Round after the clear must be a regular one, so the death ends the Game.
+async function bestScore(search) {
+  const { ctx, page } = await fresh(search);
+  const sim = search.includes('sim=');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.bestScore')));
+  const play = async () => {
+    if (!sim) {
+      await page.mouse.move(...RIGHT);
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+    await waitFor(page, () => window.__game.state === 'playing');
+  };
+  await play();
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    w.player.L = w.round.goalLength;
+  });
+  await waitFor(page, () => window.__game.state === 'frozen');
+  const cleared = await page.evaluate(() => window.__game.game.score);
+  const afterClear = await read();
+  await waitFor(page, () => window.__game.state === 'waiting');
+  await play();
+  await page.evaluate(() => {
+    window.__game.world.player.alive = false;
+  });
+  await waitFor(page, () => window.__game.state === 'over');
+  const final = await page.evaluate(() => window.__game.game.score);
+  const afterEnd = await read();
+  await ctx.close();
+  return { cleared, afterClear, final, afterEnd };
+}
+
 try {
   // 1. Paused while playing, a new touch on the Arena resumes, and dragging it steers at once.
   {
@@ -164,6 +199,21 @@ try {
     ok((await state(page)) === 'playing', 'a new touch then starts the Round');
     await page.mouse.up();
     await ctx.close();
+  }
+
+  // 5. Best Score (spec 7 and 14): an ordinary Game saves it at a clear and at its end; a Game started with a
+  //    testing aid never does, ?round=1 included. To be quick, the check reaches into the page: it sets the
+  //    Snake's Length to the Goal Length to clear a Round, and marks the Snake dead to end the Game.
+  {
+    const ordinary = await bestScore('');
+    const saved = ordinary.afterClear;
+    ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
+    ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
+    for (const search of ['?round=1', '?round=2', '?sim=good']) {
+      const aid = await bestScore(search);
+      ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);
+      ok(aid.afterEnd === null, `${search}: none saved at the Game end either`);
+    }
   }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
