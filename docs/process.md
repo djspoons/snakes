@@ -88,7 +88,11 @@ review arrives as a check run and a review a few minutes later.
 ## 3. Answer CI and Copilot
 
 CI runs the tests, a build, the game page check, both offline checks and `reuse lint` on every push.
-Done when CI is green on the latest commit and every Copilot comment has a reply:
+Done when CI is green on the latest commit and every Copilot comment has a reply.
+
+**Look, don't wait.** A review, a CI result or a Publish run can reach you late, or not at all. If one hasn't
+reported within about 10 minutes of when you expect it, here and in steps 4 to 6, check the pull request's
+reviews, comments and checks, or the run, directly.
 
 - **CI red:** fix the cause and push. A flaky check is a bug in the check: fix the check (as
   [#48](https://github.com/djspoons/snakes/pull/48) did), never skip it.
@@ -122,4 +126,8 @@ runs on `main` for the merge. Done when both are green, or when a fix is open:
 
 - **Publish red** means the change is **not live**. Find the cause, open an issue for it, and fix it
   through these same steps.
+- **A change to publishing itself** (`scripts/publish.sh`, `.github/workflows/publish.yml`) publishes
+  nothing when merged, since those paths don't trigger Publish. Ask the owner to run it by hand (Actions →
+  Publish → Run workflow), and watch that run. The same goes after a fix for a red Publish: what it was
+  publishing isn't live until a run succeeds.
 - iPads take the new version at the next new Game.
