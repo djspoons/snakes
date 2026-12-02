@@ -73,9 +73,9 @@ async function fresh(search = '', opts = {}) {
   await waitFor(page, () => window.__game?.state === 'waiting');
   return { ctx, page };
 }
-// Polls fn in the page until it's truthy, for up to 10 seconds.
-async function waitFor(page, fn, arg) {
-  for (const end = Date.now() + 10000; Date.now() < end; await sleep(50)) {
+// Polls fn in the page until it's truthy, for up to `secs` seconds.
+async function waitFor(page, fn, arg, secs = 10) {
+  for (const end = Date.now() + secs * 1000; Date.now() < end; await sleep(50)) {
     if (await page.evaluate(fn, arg).catch(() => false)) return;
   }
   throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
@@ -114,7 +114,9 @@ async function bestScore(search) {
   await waitFor(page, () => window.__game.state === 'frozen');
   const cleared = await page.evaluate(() => window.__game.game.score);
   const afterClear = await read();
-  await waitFor(page, () => window.__game.state === 'waiting');
+  // The celebration and the fade after it (about 6 seconds) run on the game's clock, which a frame advances by
+  // at most MAX_FRAME: on a slow runner, drawing a few frames a second, they take several times as long.
+  await waitFor(page, () => window.__game.state === 'waiting', undefined, 60);
   await play();
   await page.evaluate(() => {
     window.__game.world.player.alive = false;

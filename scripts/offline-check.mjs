@@ -135,8 +135,12 @@ try {
   await new Promise((r) => setTimeout(r, 2000));
   ctx.off('requestfailed', onFailed);
   ok(triedNetwork.length === 0, `offline, nothing tries the network${triedNetwork.length ? ': ' + triedNetwork.join(', ') : ''}`);
+  // Coming back online makes the page check (the 'online' event): let that check finish first, so the
+  // next answer awaited below is the one to the check that step 3 asks for.
+  const backOnline = page.evaluate(() => new Promise((r) => navigator.serviceWorker.addEventListener('message', r, { once: true })));
   await ctx.setOffline(false);
   down = false;
+  await backOnline;
 
   // 3. Version 2 is published (folder first, latest.json last), but main.js goes missing on the way: the
   //    download fails, is thrown away, and v1 hears nothing. Returning to the app is what makes v1 check.
