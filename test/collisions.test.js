@@ -7,7 +7,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { step, inGrace, REMAINS } from '../src/logic/world.js';
-import { radiusFor } from '../src/logic/rules.js';
+import {
+  radiusFor, headRadius, SP, BODY_PER_L, HEAD_SCALE, SPEED, BOOST_MULT, HIT_SCALE, BITE_IMMUNE, BITE_IMMUNE_REACH,
+} from '../src/logic/rules.js';
 import { scene, place, placeAlong, run, bots, fixedBrain, events, remains, DT, NONE, deg } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
@@ -324,68 +326,82 @@ describe('Bite immunity (spec 4.6)', () => {
     assert.ok(A.y > 20, 'it got across');
   });
 
-  // After a Bite at (0, 0) the bitten Snake moves on and its tail end leaves the cut behind. To probe the
+  // After a Bite near (0, 0) the bitten Snake moves on and its tail end leaves the cut behind. To probe the
   // immunity later, lay that Snake down again (place() leaves the biter's immunity alone), its body along
-  // the x axis through the cut, and drive the biter, moved by hand, onto it at x from just outside the hit
-  // distance. Returns the Bites that step.
-  function immunityProbe() {
+  // the x axis through the cut and still shorter than the biter, and drive the biter, moved by hand, onto it
+  // at x from just inside the hit distance. Returns the biter's Bites that step, and the scenario's
+  // distances: the hit distance, and the reach of the immunity from the cut.
+  function immunityProbe(t, x) {
     const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200 });
     assert.equal(events(w, 'bite').length, 1);
     const tBite = w.t;
-    return (t, x) => {
-      // Out of the way while time passes.
-      A.x = -400;
-      A.y = -600;
-      A.angle = Math.PI;
-      while (w.t < tBite + t - 1e-9) step(w, DT, NONE);
-      place(B, { x: 150, y: 0, angle: 0, L: 30 }); // body back to x = 150 − 280 = −130
-      const hd = (hr(A.L) + B.r) * m;
-      A.x = x;
-      A.y = -(hd - 3);
-      A.angle = Math.PI / 2;
-      step(w, DT, NONE);
-      return events(w, 'bite').filter((e) => e.by === A).length;
-    };
+    // Out of the way while time passes.
+    A.x = -400;
+    A.y = -600;
+    A.angle = Math.PI;
+    while (w.t < tBite + t - 1e-9) step(w, DT, NONE);
+    const L = A.L - 3;
+    const hd = (headRadius(A) + radiusFor(L)) * HIT_SCALE;
+    const reach = BITE_IMMUNE_REACH * hd;
+    // The head far enough ahead that the farthest probe is well behind the neck, and the body long enough to
+    // reach well past the cut toward the tail.
+    place(B, { x: reach + 2 * hd + 60, y: 0, angle: 0, L });
+    A.x = x;
+    A.y = -(hd - 3);
+    A.angle = Math.PI / 2;
+    step(w, DT, NONE);
+    return { bites: events(w, 'bite').filter((e) => e.by === A).length, hd, reach };
   }
 
-  test('the immunity lasts 0.6 s', () => {
-    assert.equal(immunityProbe()(0.55, 0), 0, 'still passing over the cut at 0.55 s');
-    assert.equal(immunityProbe()(0.65, 0), 1, 'Bites there again at 0.65 s');
+  test('the immunity lasts BITE_IMMUNE', () => {
+    const step3 = 3 * DT;
+    assert.equal(immunityProbe(BITE_IMMUNE - step3, 0).bites, 0, 'still passing over the cut just before');
+    assert.equal(immunityProbe(BITE_IMMUNE + step3, 0).bites, 1, 'Bites there again just after');
   });
 
-  test('the immunity reaches 2 × the hit distance from the cut, and no further', () => {
-    // The biter is Length 41, the probed body Length 30: hit distance (10.54 + 8.75) × 0.75 ≈ 14.5, so the
-    // immunity covers body points within ≈ 28.9 of the cut (within 4 of x = 0). A head at x touches the body
-    // points within one hit distance of x.
-    for (const x of [0, -6, 6]) assert.equal(immunityProbe()(0.1, x), 0, `at x = ${x}, touching only points near the cut`);
-    for (const x of [-48, 48, 70]) assert.equal(immunityProbe()(0.1, x), 1, `at x = ${x}, past the reach: a Bite`);
+  test('the immunity reaches BITE_IMMUNE_REACH × the hit distance from the cut, and no further', () => {
+    // A head at x touches the body points within one hit distance of x. Body points on the grid are 2 × SP
+    // apart, so the cut is within SP of x = 0.
+    const { hd, reach } = immunityProbe(DT, 0);
+    assert.ok(reach > hd + SP, 'the scenario needs the reach to cover every point a head on the cut touches');
+    assert.equal(immunityProbe(DT, 0).bites, 0, 'on the cut: every point it touches is within the reach');
+    // Every point the head touches is more than the reach from the cut.
+    const past = reach + hd + 2 * SP;
+    for (const x of [-past, past]) assert.equal(immunityProbe(DT, x).bites, 1, `at x = ${x.toFixed(1)}, past the reach: a Bite`);
   });
 
   test('a head that nips one part of a Snake and crosses another part soon after Bites it again', () => {
     // The Bot (Length 40) is bent in a hairpin: head at (0, 0) heading +x, body back along y = 0 to x = −150,
-    // round a half circle of radius 30, and back along y = 60 toward its tail. The Player (Length 80) Boosts
-    // straight down at x = −100: it crosses the tail leg first, then the middle of the body 60 units (0.2 s) later.
+    // round a half circle, and back along y = D toward its tail. The Player (Length 80) Boosts straight down
+    // at x = −100: it crosses the tail leg first, then the middle of the body. D puts every point the head
+    // touches on the middle leg more than the reach from the first cut.
     const w = scene();
     const B = bots(w)[0];
-    const bend = 150 + Math.PI * 30;
+    const hd = (radiusFor(80) * HEAD_SCALE + radiusFor(40)) * HIT_SCALE;
+    const D = (BITE_IMMUNE_REACH + 2) * hd;
+    const rr = D / 2;
+    const bend = 150 + Math.PI * rr;
     const path = (d) => {
       if (d <= 150) return [-d, 0];
       if (d <= bend) {
-        const a = (d - 150) / 30;
-        return [-150 - 30 * Math.sin(a), 30 - 30 * Math.cos(a)];
+        const a = (d - 150) / rr;
+        return [-150 - rr * Math.sin(a), rr - rr * Math.cos(a)];
       }
-      return [-150 + (d - bend), 60];
+      return [-150 + (d - bend), D];
     };
     placeAlong(B, { L: 40, path, angle: 0 });
-    place(w.player, { x: -100, y: 100, angle: deg(-90), L: 80 });
+    assert.ok(B.trail.x(B.trail.n - 1) > -100 + hd, 'the tail leg reaches past where the Player crosses');
+    place(w.player, { x: -100, y: D + 40, angle: deg(-90), L: 80 });
     const bites = [];
-    run(w, 40, { angle: deg(-90), boost: true }, (ww) => {
+    run(w, Math.ceil((D + 80) / (SPEED * BOOST_MULT * DT)), { angle: deg(-90), boost: true }, (ww) => {
       for (const e of events(ww, 'bite')) bites.push({ y: ww.player.y, lost: e.lost });
     });
+    assert.ok(w.player.boosting, 'Boosting all the way across');
     assert.equal(bites.length, 2, `Bites at ${JSON.stringify(bites)}`);
-    assert.ok(bites[0].y > 30, 'the first on the tail leg');
-    assert.ok(bites[1].y < 30, 'the second on the middle of the body');
-    assert.ok(bites.every((b) => b.lost > 1), 'two real Bites, no nibbles');
+    assert.ok(bites[0].y > D / 2, 'the first on the tail leg');
+    assert.ok(bites[1].y < D / 2, 'the second on the middle of the body');
+    // A nibble at the cut takes less than the 2 × SP of body between two grid points.
+    assert.ok(bites.every((b) => b.lost > (2 * SP) / BODY_PER_L), 'two real Bites, no nibbles');
   });
 
   test('the immunity holds only while the biter is still longer', () => {
