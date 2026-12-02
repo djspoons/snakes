@@ -201,22 +201,26 @@ describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {
     });
   }
 
-  test('a small Bite drops one piece worth REMAINS_VALUE even when that exceeds the lost Length', () => {
-    const { w, A, B } = bodyHit({ AL: 20, BL: 10.5, H: 120 });
-    const [bite] = events(w, 'bite');
-    assert.ok(bite && bite.lost > 0 && bite.lost < REMAINS_VALUE);
-    assert.equal(B.alive, true);
-    const { count, left } = droppedNow(w);
-    assert.equal(count, 1);
-    assert.equal(A.L - 20 + left.reduce((sum, f) => sum + f.v, 0), REMAINS_VALUE);
-  });
-
-  // Where to put the Bot's head so the hit lands on a grid point leaving just under BITE_DEATH, or the
-  // nearest leaving at least that much.
+  // The Length a hit with the Bot's head at H (a multiple of GRID) leaves. H_DIES and H_LIVES put the hit
+  // on the grid points leaving just under BITE_DEATH, and the nearest leaving at least that much.
   const leftAfter = (H) => (H + STEP - BODY_BASE) / BODY_PER_L;
   const atDeath = (BODY_BASE + BODY_PER_L * BITE_DEATH - STEP) / GRID;
   const H_DIES = GRID * (Math.ceil(atDeath) - 1);
   const H_LIVES = GRID * Math.ceil(atDeath);
+
+  test('a small Bite drops one piece worth REMAINS_VALUE even when that exceeds the lost Length', () => {
+    // The victim is a little longer than what the hit leaves, so the Bite takes REMAINS_VALUE / 8.
+    const H = 15 * GRID;
+    const BL = leftAfter(H) + REMAINS_VALUE / 8;
+    const AL = BL + 10;
+    const { w, A, B } = bodyHit({ AL, BL, H });
+    const [bite] = events(w, 'bite');
+    assert.ok(bite && bite.lost > 0 && bite.lost < REMAINS_VALUE, `lost ${bite?.lost}`);
+    assert.equal(B.alive, true);
+    const { count, left } = droppedNow(w);
+    assert.equal(count, 1);
+    assert.equal(A.L - AL + left.reduce((sum, f) => sum + f.v, 0), REMAINS_VALUE);
+  });
 
   test('a Bite that would leave less than BITE_DEATH Length kills, dropping Remains for the whole Length', () => {
     assert.ok(leftAfter(H_DIES) > 0 && leftAfter(H_DIES) < BITE_DEATH, `${leftAfter(H_DIES)} would remain`);
@@ -298,32 +302,34 @@ describe('several hits on one Snake in the same step (spec 4.6)', () => {
 });
 
 describe('a hit at the end of the tail (spec 4.6)', () => {
-  // The trail runs a few units past the end of the body. A Length-50 Bot lies along the x axis heading +x
-  // with its head at (300, 0), so its body ends at x = END; a Length-70 Player drives up into it.
-  const END = 300 - bodyLength(50);
+  // The trail runs a few units past the end of the body. A Bot of Length TAIL_L (about 50) lies along the x
+  // axis heading +x with its head at (300, 0); its body length is a multiple of GRID, so its body ends on a
+  // grid point, at x = END. A Length-70 Player drives up into it.
+  const TAIL_L = (GRID * Math.round((BODY_BASE + BODY_PER_L * 50) / GRID) - BODY_BASE) / BODY_PER_L;
+  const END = 300 - bodyLength(TAIL_L);
   function tailHit(x) {
     const w = scene({ bots: [{ skill: 'passive', count: 1, length: [40, 40] }] });
     const [V] = bots(w);
-    place(V, { x: 300, y: 0, angle: 0, L: 50 });
+    place(V, { x: 300, y: 0, angle: 0, L: TAIL_L });
     place(w.player, { x, y: -12, angle: Math.PI / 2, L: 70 });
     step(w, DT, NONE);
     return { w, V, P: w.player };
   }
 
   test('a cut at or past the end of the body is no Bite: the hit counts for nothing', () => {
-    const { w, V, P } = tailHit(END - SP);
+    const { w, V, P } = tailHit(END);
     assert.equal(events(w, 'bite').length, 0, 'no Bite');
     assert.equal(events(w, 'bounce').length, 0, 'no Bounce');
-    assert.equal(V.L, 50, 'the Bot is not longer');
+    assert.equal(V.L, TAIL_L, 'the Bot is not longer');
     assert.equal(droppedNow(w).count, 0, 'no Remains');
     assert.equal(P.immune.has(V.id), false, 'no immunity');
   });
 
   test('just inside the end it is still a Bite', () => {
-    const { w, V } = tailHit(END + 10);
+    const { w, V } = tailHit(END + GRID);
     const bites = events(w, 'bite');
     assert.equal(bites.length, 1);
-    assert.ok(bites[0].lost > 0 && V.L < 50, `lost ${bites[0].lost}`);
+    assert.ok(bites[0].lost > 0 && V.L < TAIL_L, `lost ${bites[0].lost}`);
   });
 });
 
