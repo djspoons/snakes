@@ -91,7 +91,7 @@
         { "skill": "passive", "count": 2, "length": [12, 20] },
         { "skill": "easy", "count": 3, "length": [18, 28] },
         { "skill": "medium", "count": 2, "length": [25, 35] },
-        { "skill": "good", "count": 1, "length": [45, 60] },
+        { "skill": "good", "count": 1, "length": [35, 45] },
         { "skill": "medium", "count": 1, "length": [90, 110] }
       ],
       "targetTime": 86.4
