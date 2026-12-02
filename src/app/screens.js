@@ -274,9 +274,9 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
     fade(on) {
       fade.classList.toggle('on', on);
     },
-    // A newer version is ready to play.
-    setNewerVersion(n) {
-      versionEl.textContent = `v${version} (update to v${n} available)`;
+    // The next new Game opens version n (newer, or older after a rollback); null: it stays in this one.
+    setNextVersion(n) {
+      versionEl.textContent = n === null ? `v${version}` : `v${version} (update to v${n} available)`;
     },
 
     // ---- end screen. o: { round, start, goal, length, timeout, score, best: {score, round}, newBest }
