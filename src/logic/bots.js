@@ -10,7 +10,8 @@ import { wrapAngle, clamp } from './util.js';
 import { SPEED, BOOST_MULT, BOOST_MAX, BOT_FULL_FRAC, bodyLength, canBite } from './rules.js';
 import { pointAlong, botLimit, REMAINS } from './world.js';
 
-// The levels (spec 5), each adding to the one before. react: reaction time, s. aim: largest aim error, rad.
+// The levels (spec 5), each adding to the one before. react: reaction time, s. aim: standard deviation of the
+// aim error, rad (normally distributed, so not a bound).
 // blunder: chance of a careless move per decision. look: look-ahead distance for a clear path. view: how far
 // Medium and Good look for threats and prey. remains: how much more a piece of Remains counts than Food of the
 // same worth. loose: Passive minds bodies only loosely.
@@ -35,7 +36,9 @@ export const SKILLS = Object.keys(PROFILES);
 const VARIATION = 0.15; // each Bot's react, aim and look are its level's × a random factor within ±VARIATION
 const OFFSETS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 2.9]; // directions tried in turn, rad off the wanted one
 const FRESH_REMAINS = 8; // seconds: Remains this young mean a fight just happened there (Good counts them double)
-const CLEARLY_SHORTER = 1.1; // Medium attacks, and an attacker ignores the body of, only a Snake whose Length × this ≤ its own
+// Medium only: it attacks a Snake whose Length × CLEARLY_SHORTER ≤ its own, and passes over the body of one whose
+// Length × CLEARLY_SHORTER < its own. Good attacks and passes over any strictly shorter Snake (canBite).
+const CLEARLY_SHORTER = 1.1;
 const SIMPLE_VIEW = 350; // how far Passive and Easy look for Food
 const WALL_ZONE = 260; // within this of the wall, steer inward
 const NECK_TARGET = 40; // Good watches the body this far behind its own head
