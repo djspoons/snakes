@@ -79,8 +79,7 @@ function serial(job) {
   return run;
 }
 
-// A check: if latest.json names a version newer than the newest fully downloaded one, download it.
-// Then tell every open page the newest fully downloaded version. Checks asked for while one is waiting share it.
+// A check: if latest.json names a version that isn't fully downloaded, download it. Then tell every open page the newest fully downloaded version. Checks asked for while one is waiting share it.
 let waiting = null;
 function check() {
   waiting ||= serial(async () => {
@@ -96,15 +95,17 @@ async function update() {
   const res = await fetch(url('latest.json'), { cache: 'no-store' });
   const latest = Number((await res.json()).version);
   if (!Number.isInteger(latest) || latest < 1) return;
-  // Rolling back (latest.json edited to name an older version): newer versions stop counting as downloaded.
-  // An open page keeps its files; only its marker goes, so the launcher stops choosing it.
+  // A failed download throws here, before anything below, so whatever was fully downloaded stays launchable.
+  if (!(await downloaded()).includes(latest)) await download(latest);
+  // Rolling back (latest.json edited to name an older version): once that version is fully downloaded, newer
+  // versions stop counting as downloaded. An open page keeps its files; only its marker goes, so the launcher
+  // stops choosing it.
   const open = await openVersions();
   for (const v of await downloaded()) {
     if (v <= latest) continue;
     if (open.has(v)) await (await caches.open(cacheName(v))).delete(marker(v));
     else await caches.delete(cacheName(v));
   }
-  if (latest > Math.max(0, ...(await downloaded()))) await download(latest);
 }
 
 // Download a whole version folder: files.json, then every file it lists, skipping the HTTP cache. Any
@@ -128,11 +129,14 @@ async function download(v) {
 }
 
 // When a page reports the version it runs: delete fully downloaded versions older than it, and partial
-// downloads (none can be under way, see serial). Versions open in any page are kept.
+// downloads (none can be under way, see serial). Versions open in any page are kept, and so is the newest
+// fully downloaded one, which the launcher opens: after a rollback it's older than a page still running.
 async function cleanup(running) {
   const keep = await openVersions();
   keep.add(running);
-  const done = new Set(await downloaded());
+  const list = await downloaded();
+  if (list.length) keep.add(list[list.length - 1]);
+  const done = new Set(list);
   for (const name of await caches.keys()) {
     const v = versionOf(name);
     if (v === null || keep.has(v)) continue;
