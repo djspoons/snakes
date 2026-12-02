@@ -40,7 +40,7 @@ Needs Node 22.
 npm ci
 ```
 
-The scripts that drive a browser (`npm run screens`, `offline-check.mjs`, `icons.mjs`) use Playwright's Chromium.
+The scripts that drive a browser (`npm run screens`, `offline-check.mjs`, `game-check.mjs`, `icons.mjs`) use Playwright's Chromium.
 Download it once with:
 
 ```bash
@@ -89,7 +89,8 @@ for a quick look, `--no-write` to leave both alone).
 `node scripts/diff-check.mjs` compares the logic with the playtested prototype's, Round by Round. The
 game has diverged from the prototype on purpose since Remains became whole numbers, so this no longer runs
 in CI and is expected to report differences; use it to see how far a change moves play.
-`node scripts/offline-check.mjs` checks offline play and updates end to end in Chromium.
+`node scripts/offline-check.mjs` checks offline play and updates end to end in Chromium, and
+`node scripts/game-check.mjs` checks what the game page decides by itself, such as pausing and resuming.
 `node scripts/icons.mjs` renders `assets/icons/icon.svg` to the PNG icons.
 
 ## Publishing a version
@@ -99,7 +100,7 @@ Publishing is automatic. The Publish workflow (`.github/workflows/publish.yml`) 
 `scripts/build.mjs` or the npm package files. A spec-only or docs-only merge publishes nothing. To
 publish anyway, run it by hand: Actions → Publish → Run workflow.
 
-It runs the tests and the offline check, then `scripts/publish.sh`:
+It runs the tests, the offline check and the game page check, then `scripts/publish.sh`:
 
 1. The version number is one more than the highest `game/v<N>/` folder on the `gh-pages` branch.
 2. `npm run build -- <N>` writes `dist/`.

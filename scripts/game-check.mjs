@@ -1,0 +1,182 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Game page check (not a unit test): builds the game page (version 'dev', no service worker), serves it and
+// drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
+// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6).
+//   node scripts/game-check.mjs
+// The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
+// are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
+// Arena. Temporary files go under $TMPDIR.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { build } from 'esbuild';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = new URL('..', import.meta.url).pathname;
+
+// ---- build the game page and serve it
+const site = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'snakes-game-check-'));
+await build({
+  entryPoints: [join(root, 'src/app/main.js')],
+  bundle: true,
+  format: 'esm',
+  target: 'safari16',
+  outfile: join(site, 'main.js'),
+  define: { __VERSION__: JSON.stringify('dev') },
+  logLevel: 'warning',
+});
+copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
+const types = { '.html': 'text/html', '.js': 'text/javascript' };
+const server = createServer((req, res) => {
+  const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+  try {
+    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, 'localhost', r));
+const origin = `http://localhost:${server.address().port}`;
+
+// ---- the checks
+let failed = false;
+const ok = (cond, what) => {
+  console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`);
+  if (!cond) failed = true;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const W = 1180;
+const H = 820; // an iPad Air in landscape
+const browser = await chromium.launch();
+const errors = [];
+
+// A fresh page on the game, waiting for the first touch.
+async function fresh(search = '', opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...opts });
+  await ctx.addInitScript(() => {
+    let a = 12345;
+    Math.random = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(origin + '/' + search);
+  await waitFor(page, () => window.__game?.state === 'waiting');
+  return { ctx, page };
+}
+// Polls fn in the page until it's truthy, for up to 10 seconds.
+async function waitFor(page, fn, arg) {
+  for (const end = Date.now() + 10000; Date.now() < end; await sleep(50)) {
+    if (await page.evaluate(fn, arg).catch(() => false)) return;
+  }
+  throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
+}
+const state = (page) => page.evaluate(() => window.__game.state);
+const heading = (page) => page.evaluate(() => Math.cos(window.__game.world.player.angle)); // +1 right, −1 left
+// Places on the Arena well clear of the strip, the ⏸ button and the pause screen's buttons.
+const RIGHT = [W - 60, H * 0.75];
+const LEFT = [60, H * 0.75];
+// Taps ⏸ and waits for the pause. The mouse is left over the button, so move it before pressing on the Arena.
+async function pauseButton(page) {
+  await page.click('#pausebtn');
+  await waitFor(page, () => window.__game.state === 'paused');
+}
+const keepPlaying = (page) => page.click('.resume');
+
+try {
+  // 1. Paused while playing, a new touch on the Arena resumes, and dragging it steers at once.
+  {
+    const { ctx, page } = await fresh();
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    await waitFor(page, () => window.__game.state === 'playing');
+    await sleep(1500);
+    ok((await heading(page)) > 0.9, 'the first touch starts the Round and steers (heading right)');
+    await page.mouse.up();
+    await pauseButton(page);
+    ok((await state(page)) === 'paused', '⏸ pauses a playing Round');
+    await page.mouse.move(...RIGHT); // off the ⏸ button
+    await page.mouse.down(); // a new touch on the Arena
+    ok((await state(page)) === 'playing', 'a new touch on the Arena resumes the Round');
+    await page.mouse.move(...LEFT, { steps: 5 }); // the same finger, dragged without lifting
+    await sleep(1500);
+    ok((await heading(page)) < -0.9, 'the touch that resumed steers: the Snake follows the drag');
+    await page.mouse.up();
+    await ctx.close();
+  }
+
+  // 2. A finger on the glass when the pause began stays forgotten, even held through ▶, which resumes a
+  //    playing Round. Two fingers at once need real touches (Chromium's DevTools protocol).
+  {
+    const { ctx, page } = await fresh('', { hasTouch: true });
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await touch('touchStart', [RIGHT]);
+    await waitFor(page, () => window.__game.state === 'playing');
+    await sleep(1500);
+    ok((await heading(page)) > 0.9, 'a touch starts the Round and steers (heading right)');
+    await page.setViewportSize({ width: H, height: W }); // turning the iPad pauses
+    await waitFor(page, () => window.__game.state === 'paused');
+    await page.setViewportSize({ width: W, height: H });
+    await touch('touchMove', [LEFT]); // the same finger, still down, moves
+    await sleep(300);
+    ok((await state(page)) === 'paused', 'a finger already on the glass when the pause began does not resume');
+    const b = await page.locator('.resume').boundingBox();
+    await touch('touchStart', [LEFT, [b.x + b.width / 2, b.y + b.height / 2]]); // a second finger taps ▶
+    ok((await state(page)) === 'playing', '▶ resumes a playing Round');
+    await sleep(1500); // both fingers stay down
+    ok((await heading(page)) > 0.9, 'the finger held since before the pause still does not steer');
+    await touch('touchEnd', []);
+    await ctx.close();
+  }
+
+  // 3. Paused before the first touch, a touch on the Arena goes back to waiting; only a later touch starts.
+  {
+    const { ctx, page } = await fresh();
+    await pauseButton(page);
+    ok((await state(page)) === 'paused', '⏸ pauses a Round waiting for its first touch');
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    ok((await state(page)) === 'waiting', 'a touch on the Arena goes back to waiting, not playing');
+    await page.mouse.move(...LEFT, { steps: 5 });
+    await sleep(500);
+    ok((await state(page)) === 'waiting', 'holding and dragging that touch does not start the Round');
+    await page.mouse.up();
+    await page.mouse.down();
+    ok((await state(page)) === 'playing', 'the next new touch starts the Round');
+    await page.mouse.up();
+    await ctx.close();
+  }
+
+  // 4. The same with ▶.
+  {
+    const { ctx, page } = await fresh();
+    await pauseButton(page);
+    await keepPlaying(page);
+    ok((await state(page)) === 'waiting', '▶ goes back to waiting');
+    await sleep(500);
+    ok((await state(page)) === 'waiting', 'and the Round still waits');
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    ok((await state(page)) === 'playing', 'a new touch then starts the Round');
+    await page.mouse.up();
+    await ctx.close();
+  }
+
+  ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
+} catch (err) {
+  console.log('FAIL', err.message);
+  failed = true;
+}
+await browser.close();
+server.close();
+console.log(failed ? 'Game check FAILED' : 'Game check passed');
+process.exit(failed ? 1 : 0);
