@@ -209,8 +209,9 @@ describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {
   const H_LIVES = GRID * Math.ceil(atDeath);
 
   test('a small Bite drops one piece worth REMAINS_VALUE even when that exceeds the lost Length', () => {
-    // The victim is a little longer than what the hit leaves, so the Bite takes REMAINS_VALUE / 8.
-    const H = 15 * GRID;
+    // The victim is a little longer than what the hit leaves, so the Bite takes REMAINS_VALUE / 8. The hit is
+    // well past where a Bite would kill.
+    const H = H_LIVES + 6 * GRID;
     const BL = leftAfter(H) + REMAINS_VALUE / 8;
     const AL = BL + 10;
     const { w, A, B } = bodyHit({ AL, BL, H });
@@ -509,22 +510,26 @@ describe('own body and neck (spec 4.6)', () => {
   });
 
   // The Player (Length 10) driving beside a Length 250 Bot, both heading +x, the Player's head `back`
-  // behind the Bot's head and SIDE to the side: within the body-hit distance of the Bot's trail points there,
-  // but (at NEAR) outside the Head-on distance, with those points inside the neck.
+  // behind the Bot's head and SIDE to the side, just inside the body-hit distance of the trail points beside
+  // it. At NEAR its head is outside the Head-on distance, and every trail point within the body-hit distance
+  // is inside the neck: [NEAR_MIN, NEAR_MAX] is where both hold.
   const HEAD_ON = (hr(10) + hr(250)) * HIT_SCALE;
-  const SIDE = (hr(10) + radiusFor(250)) * HIT_SCALE - 1;
+  const BODY_HIT = (hr(10) + radiusFor(250)) * HIT_SCALE;
+  const SIDE = BODY_HIT - 0.25;
   const NECK_END = NECK * hr(250);
-  const NEAR = (Math.sqrt(HEAD_ON ** 2 - SIDE ** 2) + NECK_END) / 2;
-  function beside(back) {
+  const NEAR_MIN = Math.sqrt(Math.max(0, HEAD_ON ** 2 - SIDE ** 2));
+  const NEAR_MAX = NECK_END - Math.sqrt(BODY_HIT ** 2 - SIDE ** 2);
+  const NEAR = (NEAR_MIN + NEAR_MAX) / 2;
+  function beside(back, side = SIDE) {
     const w = scene();
     const B = bots(w)[0];
     place(B, { x: 100, y: 0, angle: 0, L: 250 });
-    place(w.player, { x: 100 - back, y: -SIDE, angle: 0, L: 10 });
+    place(w.player, { x: 100 - back, y: -side, angle: 0, L: 10 });
     return { w, B, A: w.player };
   }
 
   test('trail points within NECK × head radius of the head are not body: only a Head-on can happen there', () => {
-    assert.ok(Math.hypot(NEAR, SIDE) > HEAD_ON && NEAR < NECK_END, 'outside the Head-on distance, beside the neck');
+    assert.ok(NEAR_MIN < NEAR_MAX, `a spot beside the neck and outside the Head-on distance exists (${NEAR_MIN}..${NEAR_MAX})`);
     const { w, A, B } = beside(NEAR);
     let n = 0;
     run(w, 30, NONE, (ww) => {
@@ -535,8 +540,14 @@ describe('own body and neck (spec 4.6)', () => {
     assert.ok(A.alive && B.alive);
   });
 
-  test('(control) the same distance further back along the body does Bounce', () => {
-    const { w } = beside(NECK_END + GRID);
+  test('(control) further back along the body, past the neck, it Bounces', () => {
+    // Close enough to the side that the trail points in reach span a little more than GRID along the body,
+    // so at least one grid point is in reach, all of them just past the neck.
+    const reach = GRID / 2 + 1;
+    const back = NECK_END + reach + 1;
+    const side = Math.sqrt(BODY_HIT ** 2 - reach ** 2);
+    assert.ok(Math.hypot(back, side) > HEAD_ON, 'outside the Head-on distance');
+    const { w } = beside(back, side);
     step(w, DT, NONE);
     assert.equal(events(w, 'bounce').length, 1);
   });
