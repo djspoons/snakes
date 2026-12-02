@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, botLimit, FOOD, REMAINS } from '../src/logic/world.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { headRadius, FOOD_COLORS } from '../src/logic/rules.js';
+import { headRadius, radiusFor, FOOD_COLORS, REMAINS_R, HIT_SCALE, SPEED, SIM_DT } from '../src/logic/rules.js';
 import { scene, place, run, bots, fixedBrain, events, remains, ordinary, table, DT, NONE } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
@@ -40,7 +40,7 @@ function pieceAt(w, x, y, v = 1) {
 }
 
 // Where a straight-moving Snake's head will be after one step without Boost.
-const nextHead = (s) => [s.x + Math.cos(s.angle) * 2.5, s.y + Math.sin(s.angle) * 2.5];
+const nextHead = (s) => [s.x + Math.cos(s.angle) * SPEED * SIM_DT, s.y + Math.sin(s.angle) * SPEED * SIM_DT];
 
 describe('Food (spec 4.5)', () => {
   test('count is Arena area ÷ 15000 × the Round\'s food factor, placed at least 40 from the wall, in the 7 colours', () => {
@@ -139,8 +139,9 @@ describe('Remains (spec 4.5, 4.7)', () => {
     const w = scene({ density: 0.05, bots: [{ skill: 'passive', count: 2, length: [40, 40] }] }, seed);
     const [A, B] = bots(w);
     place(w.player, { x: 0, y: -3000, angle: Math.PI, L: 10 });
-    const th = (headRadius({ r: 8 + 9 * Math.min(1, Math.max(0, (La - 10) / 240)) }) + headRadius({ r: 8 + 9 * Math.min(1, Math.max(0, (Lb - 10) / 240)) })) * 0.75;
-    const D = th + 5 - 1;
+    // Heads 1 unit inside the Head-on distance once this step brings them together.
+    const th = (headRadius({ r: radiusFor(La) }) + headRadius({ r: radiusFor(Lb) })) * HIT_SCALE;
+    const D = th + 2 * SPEED * SIM_DT - 1;
     place(A, { x: -D / 2, y: 0, angle: 0, L: La });
     place(B, { x: D / 2, y: 0, angle: Math.PI, L: Lb });
     step(w, DT, NONE);
@@ -199,6 +200,25 @@ describe('Remains (spec 4.5, 4.7)', () => {
     assert.equal(remains(w).length, n, 'all still there at 44.9 s');
     until(tDeath + 45.1);
     assert.equal(remains(w).length, 0, 'gone by 45.1 s');
+  });
+
+  test('a head eats a piece of Remains closer than head radius + the Remains radius', () => {
+    const { w } = tie(40, 40.3);
+    const [inside, outside] = remains(w);
+    w.snakes = [w.player];
+    place(w.player, { x: 0, y: 1000, angle: 0, L: 10 });
+    park(w, -600, -600);
+    const reach = headRadius(w.player) + REMAINS_R;
+    const [hx, hy] = nextHead(w.player);
+    inside.x = hx;
+    inside.y = hy + reach - 0.05;
+    outside.x = hx;
+    outside.y = hy - reach - 0.3;
+    const spots = [inside, outside].map((f) => [f.x, f.y]);
+    step(w, DT, NONE);
+    assert.ok(eatenAt(w, ...spots[0]), 'just inside the reach is eaten');
+    assert.ok(!eatenAt(w, ...spots[1]), 'just outside the reach is not eaten this step');
+    assert.ok(events(w, 'eat').every((e) => e.kind === REMAINS));
   });
 });
 
