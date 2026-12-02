@@ -369,10 +369,15 @@ function collide(w) {
     } else if (A.L > B.L) kill(w, B, 'headon', A);
     else kill(w, A, 'headon', B);
   }
+  // A Bite removes the body from the cut back. A later hit this step on a point at or past an earlier
+  // cut on the same Snake hit a section that is gone, so it is no hit at all.
+  const cut = new Map();
   for (const { A, B, i } of bodyHits) {
     if (!A.alive || !B.alive) continue;
-    if (canBite(A, B)) bite(w, A, B, i);
-    else bounce(w, A, B, i, m);
+    if (cut.has(B) && i >= cut.get(B)) continue;
+    if (canBite(A, B)) {
+      if (bite(w, A, B, i)) cut.set(B, i);
+    } else bounce(w, A, B, i, m);
   }
 }
 
@@ -456,13 +461,17 @@ function kill(w, s, cause, by) {
   if (!s.isPlayer) w.pendingBots.push({ at: w.t + BOT_REPLACE_DELAY, skill: s.brain.skill });
 }
 
+// The trail runs a little past the end of the body (it's cut to whole points), so a hit can land at or past the
+// tail. Cutting there would leave B as long as before or longer: that is no Bite, and the hit counts for nothing.
+// Returns whether B was bitten.
 function bite(w, A, B, i) {
   const cutD = i * SP + Math.hypot(B.x - B.trail.x(0), B.y - B.trail.y(0));
   const newL = (cutD - BODY_BASE) / BODY_PER_L;
+  if (newL >= B.L) return false;
   A.immune.set(B.id, w.t + BITE_IMMUNE);
   if (newL < BITE_DEATH) {
     kill(w, B, 'bite', A);
-    return;
+    return true;
   }
   const lost = B.L - newL;
   dropRemains(w, B, cutD, bodyLength(B.L), lost);
@@ -470,6 +479,7 @@ function bite(w, A, B, i) {
   B.r = radiusFor(B.L);
   B.trail.trim(Math.ceil(bodyLength(B.L) / SP) + 1);
   w.events.push({ type: 'bite', by: A, snake: B, x: A.x, y: A.y, lost });
+  return true;
 }
 
 function eat(w, dt) {

@@ -223,6 +223,92 @@ describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {
   });
 });
 
+describe('several hits on one Snake in the same step (spec 4.6)', () => {
+  // A Length-50 Bot lies along the x axis heading +x with its head at (300, 0). The Player and a second
+  // Bot, both Length 70, drive up into its body in the same step, one at x = 200 (near its head) and
+  // one at x = 0 (near its tail). The Player's hit is resolved first.
+  function twoBites(playerX, otherX, otherL = 70) {
+    const w = scene({ bots: [{ skill: 'passive', count: 2, length: [40, 40] }] });
+    const [V, O] = bots(w);
+    place(V, { x: 300, y: 0, angle: 0, L: 50 });
+    place(w.player, { x: playerX, y: -12, angle: Math.PI / 2, L: 70 });
+    place(O, { x: otherX, y: -12, angle: Math.PI / 2, L: otherL });
+    step(w, DT, NONE);
+    return { w, V, P: w.player, O };
+  }
+
+  test('near the head first: the hit on the part already cut off counts for nothing', () => {
+    const { w, V, P, O } = twoBites(200, 0);
+    const bites = events(w, 'bite');
+    assert.equal(bites.length, 1, 'one Bite');
+    assert.equal(bites[0].by, P);
+    assert.ok(bites[0].lost > 0);
+    assert.equal(events(w, 'bounce').length, 0, 'no Bounce off the part that is gone');
+    assert.ok(V.alive);
+    close(V.L, 50 - bites[0].lost, 1e-9);
+    assert.ok(V.L < 50, `Length ${V.L} grew`);
+    assert.equal(droppedNow(w).count, expectDrop(bites[0].lost).count, 'Remains for the one Bite only');
+    assert.equal(O.immune.has(V.id), false, 'no immunity from a hit that took nothing');
+    assert.ok(P.immune.has(V.id));
+  });
+
+  test('a shorter Snake does not Bounce off the part already cut off', () => {
+    // The second Bot is Length 5: shorter than what's left of the bitten Bot (about 7), so on its own it Bounces.
+    const alone = twoBites(1000, 0, 5); // the Player is far away: no Bite
+    assert.equal(events(alone.w, 'bounce').length, 1, 'without the Bite it Bounces');
+    const { w, V, P, O } = twoBites(200, 0, 5);
+    assert.equal(events(w, 'bite').length, 1);
+    assert.equal(events(w, 'bite')[0].by, P);
+    assert.ok(O.L < V.L, `Lengths ${O.L}, ${V.L}`);
+    assert.equal(events(w, 'bounce').length, 0, 'no Bounce');
+    close(O.x, 0, 1e-9, 'not pushed sideways');
+    close(O.angle, Math.PI / 2, 1e-9, 'not turned');
+  });
+
+  test('near the tail first: both Bites count, each taking only what was still there', () => {
+    const { w, V, P, O } = twoBites(0, 200);
+    const bites = events(w, 'bite');
+    assert.equal(bites.length, 2, 'two Bites');
+    assert.equal(bites[0].by, P);
+    assert.equal(bites[1].by, O);
+    assert.ok(bites.every((e) => e.lost > 0), `losses ${bites.map((e) => e.lost)}`);
+    close(V.L, 50 - bites[0].lost - bites[1].lost, 1e-9);
+    // The second cut is the one near the head: about (102.5 − 40) ÷ 8 is left.
+    assert.ok(Math.abs(V.L - (102.5 - 40) / 8) <= 0.5 + 1e-9, `Length ${V.L}`);
+    const dropped = expectDrop(bites[0].lost).count + expectDrop(bites[1].lost).count;
+    assert.equal(droppedNow(w).count, dropped, 'Remains for each Bite');
+  });
+});
+
+describe('a hit at the end of the tail (spec 4.6)', () => {
+  // The trail runs a few units past the end of the body. A Length-50 Bot lies along the x axis heading +x
+  // with its head at (300, 0), so its body ends at x = 300 − 440 = −140; a Length-70 Player drives up into it.
+  function tailHit(x) {
+    const w = scene({ bots: [{ skill: 'passive', count: 1, length: [40, 40] }] });
+    const [V] = bots(w);
+    place(V, { x: 300, y: 0, angle: 0, L: 50 });
+    place(w.player, { x, y: -12, angle: Math.PI / 2, L: 70 });
+    step(w, DT, NONE);
+    return { w, V, P: w.player };
+  }
+
+  test('a cut at or past the end of the body is no Bite: the hit counts for nothing', () => {
+    const { w, V, P } = tailHit(-144);
+    assert.equal(events(w, 'bite').length, 0, 'no Bite');
+    assert.equal(events(w, 'bounce').length, 0, 'no Bounce');
+    assert.equal(V.L, 50, 'the Bot is not longer');
+    assert.equal(droppedNow(w).count, 0, 'no Remains');
+    assert.equal(P.immune.has(V.id), false, 'no immunity');
+  });
+
+  test('just inside the end it is still a Bite', () => {
+    const { w, V } = tailHit(-130);
+    const bites = events(w, 'bite');
+    assert.equal(bites.length, 1);
+    assert.ok(bites[0].lost > 0 && V.L < 50, `lost ${bites[0].lost}`);
+  });
+});
+
 describe('Bite immunity (spec 4.6)', () => {
   test('after a Bite the biter passes over the rest of that body', () => {
     const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200 });
