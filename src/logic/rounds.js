@@ -17,17 +17,17 @@ export const SPECIAL_ROTATION = ['swarm', 'feast', 'giant'];
 
 // ---- the formula for Rounds past the table (spec 6.3). k = n − the last regular table row's number.
 // Every formula Round:
-const START_STEP = 5; // Start Length = that row's + START_STEP × k
-const AIM_STEP = 5; // aimSeconds = that row's + AIM_STEP × k
+export const START_STEP = 5; // Start Length = that row's + START_STEP × k
+export const AIM_STEP = 5; // aimSeconds = that row's + AIM_STEP × k
 // A regular formula Round:
-const GOAL_STEP = 20; // Goal Length = that row's + GOAL_STEP × k
-const BOT_RANGE_GROWTH = 0.05; // that row's Bot groups, each Length range × (1 + BOT_RANGE_GROWTH × k), rounded
-const EXTRA_BOT_LENGTH = [0.8, 1.2]; // extra single Bots (⌊(k + 1) ÷ 2⌋ of them, Medium then Good), × the Start Length
-const BOT_CAP = 12; // extra Bots stop once the Round has this many in all
-const TIME_LIMIT_STEP = 0.3; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.1 …
-const TIME_LIMIT_MIN = 1.3; // … but never below this
+export const GOAL_STEP = 20; // Goal Length = that row's + GOAL_STEP × k
+export const BOT_RANGE_GROWTH = 0.05; // that row's Bot groups, each Length range × (1 + BOT_RANGE_GROWTH × k), rounded
+export const EXTRA_BOT_LENGTH = [0.8, 1.2]; // extra single Bots (⌊(k + 1) ÷ 2⌋ of them, Medium then Good), × the Start Length
+export const BOT_CAP = 12; // extra Bots stop once the Round has this many in all
+export const TIME_LIMIT_STEP = 0.3; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.1 …
+export const TIME_LIMIT_MIN = 1.3; // … but never below this
 // A Special formula Round: its row, built from the Start Length (Giant's from GIANT_START instead).
-const SPECIAL_ROWS = {
+export const SPECIAL_ROWS = {
   swarm: { goalOverStart: 55, food: 0.35, density: 7, timeLimitFactor: 2, aimSeconds: 22, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
   feast: { goalOverStart: 125, food: 3.5, density: 1.4, timeLimitFactor: 1.5, aimSeconds: 22, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
   giant: {
@@ -35,7 +35,7 @@ const SPECIAL_ROWS = {
     bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
   },
 };
-const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min, times × the formula's Start Length)
+export const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min, times × the formula's Start Length)
 
 // 'swarm', 'feast' or 'giant' for a Special Round, else null.
 export const specialKind = (n) =>
