@@ -40,7 +40,7 @@ function pieceAt(w, x, y, v = 1) {
 }
 
 // Where a straight-moving Snake's head will be after one step without Boost.
-const nextHead = (s) => [s.x + Math.cos(s.angle) * 2.5, s.y + Math.sin(s.angle) * 2.5];
+const nextHead = (s) => [s.x + Math.cos(s.angle) * SPEED * SIM_DT, s.y + Math.sin(s.angle) * SPEED * SIM_DT];
 
 describe('Food (spec 4.5)', () => {
   test('count is Arena area ÷ 15000 × the Round\'s food factor, placed at least 40 from the wall, in the 7 colours', () => {
