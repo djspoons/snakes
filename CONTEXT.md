@@ -40,6 +40,10 @@ _Avoid_: Pellets, orbs, dots
 The Food a dead Snake leaves along where its body was; it stands out from ordinary Food and is worth more.
 _Avoid_: Death food, loot, corpse
 
+**Power-up**:
+An item that appears in the Arena and gives the Snake that eats it a special ability for a short time. Any Snake can eat one, Bots included.
+_Avoid_: Pickup, item, orb, bonus (Bonus means points)
+
 **Boost**:
 A held burst of extra speed, triggered by holding a second finger anywhere. It costs no Length; how long it lasts is limited by the Boost budget.
 _Avoid_: Sprint, dash, turbo
