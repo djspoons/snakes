@@ -11,7 +11,8 @@
 import { makeRng, wrapAngle, clamp, segDist, Trail, Grid, TAU } from './util.js';
 import {
   SP, MAX_R, SPEED, BOOST_MULT, BOOST_MAX, BOOST_RECHARGE, FOOD_AREA, FOOD_WALL_GAP, FOOD_TOP_UP,
-  FOOD_R, REMAINS_R, REMAINS_VALUE, REMAINS_FRAC, REMAINS_MAX_PIECES, REMAINS_LIFE, MAGNET_SPEED,
+  FOOD_R, REMAINS_R, REMAINS_VALUE, REMAINS_FRAC, REMAINS_MAX_PIECES, REMAINS_DEATH_MIN, REMAINS_JITTER,
+  REMAINS_LIFE, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED,
   HIT_SCALE, HEAD_ON_TIE, NECK, BITE_DEATH, BITE_IMMUNE, BOT_REPLACE_DELAY, SPAWN_WALL_GAP,
   SPAWN_TRIES, SPAWN_CLEAR_PLAYER, SPAWN_CLEAR_HEADS, SPAWN_CLEAR_BODIES, GRACE, BOT_LIMIT_FRAC,
   BODY_BASE, BODY_PER_L, PLAYER_COLOR, BOT_COLORS, FOOD_COLORS,
@@ -447,15 +448,15 @@ function dropRemains(w, s, fromD, toD, lostL) {
   for (let k = 0; k < count; k++) {
     const d = fromD + ((toD - fromD) * (k + 0.5)) / count;
     const [x, y] = pointAlong(s, d);
-    const jx = w.rng.range(-s.r * 0.6, s.r * 0.6);
-    const jy = w.rng.range(-s.r * 0.6, s.r * 0.6);
+    const jx = w.rng.range(-s.r * REMAINS_JITTER, s.r * REMAINS_JITTER);
+    const jy = w.rng.range(-s.r * REMAINS_JITTER, s.r * REMAINS_JITTER);
     spawnFood(w, { x: x + jx, y: y + jy }, value + (k < extra ? 1 : 0), REMAINS);
   }
 }
 
 function kill(w, s, cause, by) {
   if (!s.alive) return;
-  dropRemains(w, s, 0, bodyLength(s.L), Math.max(s.L, 4));
+  dropRemains(w, s, 0, bodyLength(s.L), Math.max(s.L, REMAINS_DEATH_MIN));
   s.alive = false;
   w.events.push({ type: 'death', snake: s, cause, by, x: s.x, y: s.y });
   if (!s.isPlayer) w.pendingBots.push({ at: w.t + BOT_REPLACE_DELAY, skill: s.brain.skill });
@@ -486,7 +487,7 @@ function eat(w, dt) {
   for (const s of w.snakes) {
     if (!s.alive) continue;
     const hr = headRadius(s);
-    const magnet = hr * 3 + 10;
+    const magnet = hr * MAGNET_REACH + MAGNET_PAD;
     w.foodGrid.query(s.x, s.y, magnet + REMAINS_R, (i) => {
       const f = w.food[i];
       if (!f.alive) return;

@@ -10,7 +10,10 @@ import { wrapAngle, clamp } from './util.js';
 import { SPEED, BOOST_MULT, BOOST_MAX, BOT_FULL_FRAC, bodyLength, canBite } from './rules.js';
 import { pointAlong, botLimit, REMAINS } from './world.js';
 
-// Each level adds to the one before.
+// The levels (spec 5), each adding to the one before. react: reaction time, s. aim: largest aim error, rad.
+// blunder: chance of a careless move per decision. look: look-ahead distance for a clear path. view: how far
+// Medium and Good look for threats and prey. remains: how much more a piece of Remains counts than Food of the
+// same worth. loose: Passive minds bodies only loosely.
 const PROFILES = {
   passive: { react: 0.6, aim: 0.25, blunder: 0.12, look: 110, attack: false, boostFood: false, remains: 1.2, loose: 0.5 },
   easy: { react: 0.45, aim: 0.15, blunder: 0.05, look: 170, attack: false, boostFood: true, remains: 2.5, loose: 0 },
@@ -29,8 +32,10 @@ const PROFILES = {
 
 export const SKILLS = Object.keys(PROFILES);
 
-const OFFSETS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 2.9];
-const FRESH_REMAINS = 8; // seconds: Remains this young mean a fight just happened there
+const VARIATION = 0.15; // each Bot's react, aim and look are its level's × a random factor within ±VARIATION
+const OFFSETS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 2.9]; // directions tried in turn, rad off the wanted one
+const FRESH_REMAINS = 8; // seconds: Remains this young mean a fight just happened there (Good counts them double)
+const CLEARLY_SHORTER = 1.1; // Medium attacks, and an attacker ignores the body of, only a Snake whose Length × this ≤ its own
 const SIMPLE_VIEW = 350; // how far Passive and Easy look for Food
 const WALL_ZONE = 260; // within this of the wall, steer inward
 const NECK_TARGET = 40; // Good watches the body this far behind its own head
@@ -39,7 +44,7 @@ const NECK_TARGET = 40; // Good watches the body this far behind its own head
 // skill, but it never attacks and always heads for the Goal Length, Boosting when lined up on Food.
 export function makeBrain(w, skill, opts = {}) {
   const p = PROFILES[skill] ?? PROFILES.easy;
-  const vary = () => w.rng.range(0.85, 1.15);
+  const vary = () => w.rng.range(1 - VARIATION, 1 + VARIATION);
   return {
     skill,
     react: p.react * vary(),
@@ -165,7 +170,7 @@ function think(w, s, grace) {
 // where they are now: a longer head close by and coming its way. Good reads where they are heading:
 // such a head's predicted spot near its own predicted head, or a Snake that could Bite it heading for
 // the body just behind its head. Returns the angle to flee, else null.
-const LOOKAHEAD = [0.25, 0.5, 0.8];
+const LOOKAHEAD = [0.25, 0.5, 0.8]; // seconds ahead Good reads where other Snakes are heading
 function escapeFrom(w, s, predict) {
   if (!predict) {
     let worst = null;
@@ -220,14 +225,14 @@ function fleeAngle(s, worst) {
 
 // Medium: no lining up and no Boost, only a chance taken: a Bite on the body of a clearly shorter
 // Snake lying across its path just ahead.
-const OPPORTUNITY = 220;
-const OPPORTUNITY_CONE = 0.6;
+const OPPORTUNITY = 220; // Medium attacks only a Snake within this distance …
+const OPPORTUNITY_CONE = 0.6; // … and within this angle, rad, of straight ahead
 function opportunisticAttack(w, s) {
   const ahead = (x, y) => Math.abs(wrapAngle(Math.atan2(y - s.y, x - s.x) - s.angle)) < OPPORTUNITY_CONE;
   let best = null;
   let bestD = OPPORTUNITY;
   for (const o of w.snakes) {
-    if (o === s || !o.alive || o.L * 1.1 > s.L) continue;
+    if (o === s || !o.alive || o.L * CLEARLY_SHORTER > s.L) continue;
     if (Math.hypot(o.x - s.x, o.y - s.y) > bestD + bodyLength(o.L)) continue;
     const len = Math.min(bodyLength(o.L), 320);
     for (let dd = 25; dd <= len; dd += 30) {
@@ -338,7 +343,7 @@ function clearance(w, s, a, look, loose, p) {
       if (B === s || !B.alive) return;
       if (loose && (item & 0xffff) > 20) return; // Passive Bots mind bodies only loosely
       // Good: a shorter body is a Bite, not an obstacle. Medium: only a clearly shorter one.
-      if (p.good ? canBite(s, B) : p.attack && canBite(s, B) && s.L > B.L * 1.1) return;
+      if (p.good ? canBite(s, B) : p.attack && canBite(s, B) && s.L > B.L * CLEARLY_SHORTER) return;
       const t = B.trail;
       const i = item & 0xffff;
       // Medium and Good keep a wider berth from Snakes that could Bite them.
