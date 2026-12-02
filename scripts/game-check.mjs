@@ -15,6 +15,7 @@ import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
+import { turnRateFor } from '../src/logic/rules.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('..', import.meta.url).pathname;
@@ -73,15 +74,36 @@ async function fresh(search = '', opts = {}) {
   await waitFor(page, () => window.__game?.state === 'waiting');
   return { ctx, page };
 }
-// Polls fn in the page until it's truthy, for up to `secs` seconds.
-async function waitFor(page, fn, arg, secs = 10) {
+// Polls fn in the page until it's truthy, for up to `secs` seconds, and says whether it became truthy.
+async function until(page, fn, arg, secs = 10) {
   for (const end = Date.now() + secs * 1000; Date.now() < end; await sleep(50)) {
-    if (await page.evaluate(fn, arg).catch(() => false)) return;
+    if (await page.evaluate(fn, arg).catch(() => false)) return true;
   }
-  throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
+  return false;
+}
+// The same, but a time-out ends the check.
+async function waitFor(page, fn, arg, secs = 10) {
+  if (!(await until(page, fn, arg, secs))) throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
 }
 const state = (page) => page.evaluate(() => window.__game.state);
 const heading = (page) => page.evaluate(() => Math.cos(window.__game.world.player.angle)); // +1 right, −1 left
+// Game time for the Player's Snake to turn half round at its turn rate (spec 4.2).
+const halfTurn = async (page) => Math.PI / turnRateFor(await page.evaluate(() => window.__game.world.player.L));
+// Lets `secs` of game time pass (not wall time, which on a slow runner covers much less of it).
+async function gameTime(page, secs) {
+  const t0 = await page.evaluate(() => window.__game.world.t);
+  await waitFor(page, (t) => window.__game.world.t >= t, t0 + secs, 60);
+}
+// Whether the Snake comes to head left (side −1) or right (+1), within 25°, in the game time a half turn takes plus
+// half a second. The bound is game time: on a slow runner, drawing a few frames a second, it takes many seconds of
+// wall time, and a longer wait would let the soft wall turn a Snake that isn't steering.
+async function turnsTo(page, side) {
+  const t0 = await page.evaluate(() => window.__game.world.t);
+  const arg = { side, end: t0 + (await halfTurn(page)) + 0.5 };
+  await waitFor(page, (a) => Math.cos(window.__game.world.player.angle) * a.side > 0.9 || window.__game.world.t >= a.end, arg, 60);
+  return (await heading(page)) * side > 0.9;
+}
+const playing = () => window.__game.state === 'playing';
 // Places on the Arena well clear of the strip, the ⏸ button and the pause screen's buttons.
 const RIGHT = [W - 60, H * 0.75];
 const LEFT = [60, H * 0.75];
@@ -129,23 +151,23 @@ async function bestScore(search) {
 }
 
 try {
-  // 1. Paused while playing, a new touch on the Arena resumes, and dragging it steers at once.
+  // 1. The first touch starts the Round and steers. Paused while playing, a new touch on the Arena resumes, and
+  //    dragging it steers at once. Every Round starts with the Snake heading right (spec 4.8), so steering is
+  //    checked by turning it round.
   {
     const { ctx, page } = await fresh();
-    await page.mouse.move(...RIGHT);
+    await page.mouse.move(...LEFT);
     await page.mouse.down();
-    await waitFor(page, () => window.__game.state === 'playing');
-    await sleep(1500);
-    ok((await heading(page)) > 0.9, 'the first touch starts the Round and steers (heading right)');
+    ok(await until(page, playing), 'the first touch starts the Round');
+    ok(await turnsTo(page, -1), 'the first touch steers: the Snake turns toward it');
     await page.mouse.up();
     await pauseButton(page);
     ok((await state(page)) === 'paused', '⏸ pauses a playing Round');
-    await page.mouse.move(...RIGHT); // off the ⏸ button
+    await page.mouse.move(...LEFT); // off the ⏸ button
     await page.mouse.down(); // a new touch on the Arena
     ok((await state(page)) === 'playing', 'a new touch on the Arena resumes the Round');
-    await page.mouse.move(...LEFT, { steps: 5 }); // the same finger, dragged without lifting
-    await sleep(1500);
-    ok((await heading(page)) < -0.9, 'the touch that resumed steers: the Snake follows the drag');
+    await page.mouse.move(...RIGHT, { steps: 5 }); // the same finger, dragged without lifting
+    ok(await turnsTo(page, 1), 'the touch that resumed steers: the Snake follows the drag');
     await page.mouse.up();
     await ctx.close();
   }
@@ -156,21 +178,20 @@ try {
     const { ctx, page } = await fresh('', { hasTouch: true });
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-    await touch('touchStart', [RIGHT]);
-    await waitFor(page, () => window.__game.state === 'playing');
-    await sleep(1500);
-    ok((await heading(page)) > 0.9, 'a touch starts the Round and steers (heading right)');
+    await touch('touchStart', [LEFT]);
+    ok(await until(page, playing), 'a touch starts the Round');
+    ok(await turnsTo(page, -1), 'the touch steers: the Snake turns toward it');
     await page.setViewportSize({ width: H, height: W }); // turning the iPad pauses
     await waitFor(page, () => window.__game.state === 'paused');
     await page.setViewportSize({ width: W, height: H });
-    await touch('touchMove', [LEFT]); // the same finger, still down, moves
+    await touch('touchMove', [RIGHT]); // the same finger, still down, moves
     await sleep(300);
     ok((await state(page)) === 'paused', 'a finger already on the glass when the pause began does not resume');
     const b = await page.locator('.resume').boundingBox();
-    await touch('touchStart', [LEFT, [b.x + b.width / 2, b.y + b.height / 2]]); // a second finger taps ▶
+    await touch('touchStart', [RIGHT, [b.x + b.width / 2, b.y + b.height / 2]]); // a second finger taps ▶
     ok((await state(page)) === 'playing', '▶ resumes a playing Round');
-    await sleep(1500); // both fingers stay down
-    ok((await heading(page)) > 0.9, 'the finger held since before the pause still does not steer');
+    await gameTime(page, (await halfTurn(page)) + 0.5); // both fingers stay down, long enough for a turn to show
+    ok((await heading(page)) < -0.9, 'the finger held since before the pause still does not steer');
     await touch('touchEnd', []);
     await ctx.close();
   }
