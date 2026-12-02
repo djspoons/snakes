@@ -22,19 +22,16 @@ import table from '../../docs/spec/rounds.json';
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 
 // Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good lets a Simulated Player play,
-// ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways never
-// saves a Best Score.
+// ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways, ?round=1
+// included, never saves a Best Score.
 const params = new URLSearchParams(location.search);
 const roundParam = Number(params.get('round'));
 const shown = params.has('screen') ? (findScreen(params.get('screen')) ?? SCREENS[0]) : null;
 const hold = shown !== null; // nothing moves on by itself, and touches on the game do nothing
-const startRound = shown
-  ? shown.round
-  : params.has('round') && Number.isInteger(roundParam) && roundParam >= 1
-    ? Math.min(roundParam, 999)
-    : 1;
+const roundAid = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1; // ?round=1 counts too
+const startRound = shown ? shown.round : roundAid ? Math.min(roundParam, 999) : 1;
 const simSkill = !hold && ['easy', 'medium', 'good'].includes(params.get('sim')) ? params.get('sim') : null;
-const testing = startRound > 1 || simSkill !== null || hold;
+const testing = roundAid || simSkill !== null || hold;
 
 // localStorage itself can throw (blocked site data); the Best Score functions cope with a missing store.
 const storage = (() => {
