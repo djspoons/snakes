@@ -3,14 +3,15 @@
 
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
-// `npx playwright install chromium` once) through first launch, offline launch, a background update and a cold start.
+// `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start
+// and a rollback whose first download fails.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 
@@ -144,7 +145,7 @@ try {
   cpSync(join(tmp, 'build2/v2'), join(game, 'v2'), { recursive: true, filter: (f) => !f.endsWith('main.js') });
   writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
   await page.evaluate(() => { window.stillHere = true; });
-  const answer = answered();
+  let answer = answered();
   await check();
   await answer;
   ok(hits['/snakes/game/v2/files.json'] > 0 && !(await cacheNames(page)).includes('snakes-game-v2') &&
@@ -203,6 +204,63 @@ try {
   ok(names.every((n) => n === 'another-project' || n.startsWith('snakes-game-')), `only snakes-game- caches were made (${names.join(', ')})`);
   const latestCached = await page.evaluate(() => caches.match('/snakes/game/latest.json', { ignoreSearch: true }).then(Boolean));
   ok(!latestCached, 'latest.json is never cached');
+
+  // 6. A rollback: latest.json goes back to v1 while v2 runs, but v1's main.js can't be fetched. The failed
+  //    download is thrown away, and v2 stays fully downloaded until v1 is.
+  const v1main = join(game, 'v1/main.js');
+  const hide = () => renameSync(v1main, v1main + '.hidden');
+  const unhide = () => renameSync(v1main + '.hidden', v1main);
+  hide();
+  writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
+  const v1tries = hits['/snakes/game/v1/files.json'] || 0;
+  answer = answered();
+  await check();
+  await answer;
+  ok(hits['/snakes/game/v1/files.json'] > v1tries && !(await cacheNames(page)).includes('snakes-game-v1'),
+    'a failed rollback download of v1 is thrown away');
+  ok(await complete(page, 2), 'v2 stays fully downloaded while the rollback has failed');
+
+  // 7. A cold start offline still has a version to open: v2.
+  await (await ctx.newCDPSession(page)).send('Network.clearBrowserCache');
+  await ctx.close();
+  ctx = await open();
+  down = true;
+  await ctx.setOffline(true);
+  page = ctx.pages()[0] || (await ctx.newPage());
+  await page.goto(launcher);
+  await opened(page, 2);
+  ok(true, 'offline after a failed rollback, a cold start opens v2');
+
+  // 8. Back online with v1's files in place, the next check retries the rollback: v1 is downloaded, and
+  //    only then does v2 stop counting (its files stay while it runs).
+  unhide();
+  await ctx.setOffline(false);
+  down = false;
+  await check();
+  await waitFor(page, () => caches.match('/snakes/game/v1/.complete', { cacheName: 'snakes-game-v1' }).then(Boolean));
+  await waitFor(page, () => caches.match('/snakes/game/v2/.complete', { cacheName: 'snakes-game-v2' }).then((m) => !m));
+  ok(true, 'a retried rollback downloads v1, then v2 stops counting as downloaded');
+  ok((await cacheNames(page)).includes('snakes-game-v2'), "v2's files stay while v2 runs");
+
+  //    A later check from the v2 page keeps v1, though v1 is older than the version running: nothing
+  //    is downloaded again, so v1 survives even a check that couldn't fetch it.
+  hide();
+  answer = answered();
+  await check();
+  await answer;
+  unhide();
+  ok(await complete(page, 1), 'a later check from the v2 page keeps v1');
+
+  // 9. A cold start opens v1, and once it runs v2's leftover files are deleted.
+  await ctx.close();
+  ctx = await open();
+  page = ctx.pages()[0] || (await ctx.newPage());
+  await page.goto(launcher);
+  await opened(page, 1);
+  ok(true, 'after the rollback, a cold start opens v1');
+  await waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2')));
+  ok(true, "v2's files are cleaned up once v1 runs");
+
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await ctx.close();
 } catch (err) {
