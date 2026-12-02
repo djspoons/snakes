@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, botLimit, FOOD, REMAINS } from '../src/logic/world.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { headRadius, FOOD_COLORS } from '../src/logic/rules.js';
+import { headRadius, FOOD_COLORS, REMAINS_R } from '../src/logic/rules.js';
 import { scene, place, run, bots, fixedBrain, events, remains, ordinary, table, DT, NONE } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
@@ -199,6 +199,25 @@ describe('Remains (spec 4.5, 4.7)', () => {
     assert.equal(remains(w).length, n, 'all still there at 44.9 s');
     until(tDeath + 45.1);
     assert.equal(remains(w).length, 0, 'gone by 45.1 s');
+  });
+
+  test('a head eats a piece of Remains closer than head radius + the Remains radius', () => {
+    const { w } = tie(40, 40.3);
+    const [inside, outside] = remains(w);
+    w.snakes = [w.player];
+    place(w.player, { x: 0, y: 1000, angle: 0, L: 10 });
+    park(w, -600, -600);
+    const reach = headRadius(w.player) + REMAINS_R;
+    const [hx, hy] = nextHead(w.player);
+    inside.x = hx;
+    inside.y = hy + reach - 0.05;
+    outside.x = hx;
+    outside.y = hy - reach - 0.3;
+    const spots = [inside, outside].map((f) => [f.x, f.y]);
+    step(w, DT, NONE);
+    assert.ok(eatenAt(w, ...spots[0]), 'just inside the reach is eaten');
+    assert.ok(!eatenAt(w, ...spots[1]), 'just outside the reach is not eaten this step');
+    assert.ok(events(w, 'eat').every((e) => e.kind === REMAINS));
   });
 });
 
