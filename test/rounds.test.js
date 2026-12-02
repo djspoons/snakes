@@ -173,12 +173,15 @@ describe('Target Time and the time limit (spec 6.4)', () => {
   const ratios = (special) => table.rounds.filter((r) => (r.kind !== 'regular') === special && r.targetTime).map((r) => r.targetTime / r.aimSeconds);
 
   test('an estimated Target Time is aimSeconds × the median of targetTime ÷ aimSeconds over the same sort of rows, × TARGET_TIME_CALIBRATION', () => {
+    // A copy of the table with no formula Rounds simulated, so every formula Round is estimated, whichever
+    // Rounds the Round simulation last ran.
+    const unsimulated = { ...table, formulaTargetTimes: {} };
     const median_ = { regular: median(ratios(false)), special: median(ratios(true)) };
-    const estimated = FORMULA.map((n) => roundSettings(table, n)).filter((r) => r.targetTime == null);
-    assert.ok(estimated.some((r) => r.kind === 'regular') && estimated.some((r) => r.kind !== 'regular'), 'both sorts are estimated somewhere');
-    for (const r of estimated) {
+    for (const n of FORMULA) {
+      const r = roundSettings(unsimulated, n);
+      assert.equal(r.targetTime, null, `Round ${n} was not simulated`);
       const want = r.aimSeconds * median_[r.kind === 'regular' ? 'regular' : 'special'] * TARGET_TIME_CALIBRATION;
-      close(targetTimeFor(table, r), want, 1e-9, `Round ${r.round}: ${targetTimeFor(table, r)} vs ${want}`);
+      close(targetTimeFor(unsimulated, r), want, 1e-9, `Round ${n}: ${targetTimeFor(unsimulated, r)} vs ${want}`);
     }
   });
 
