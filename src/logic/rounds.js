@@ -14,10 +14,28 @@ export const TARGET_TIME_CALIBRATION = 1.0;
 // Special Rounds: every 4th Round, in this rotation (spec 6.2).
 export const SPECIAL_EVERY = 4;
 export const SPECIAL_ROTATION = ['swarm', 'feast', 'giant'];
-const FEAST_TIME_LIMIT_FACTOR = 1.5;
 
-// Beyond the table, extra Bots stop once a regular Round has this many.
-const BOT_CAP = 12;
+// ---- the formula for Rounds past the table (spec 6.3). k = n − the last regular table row's number.
+// Every formula Round:
+const START_STEP = 5; // Start Length = that row's + START_STEP × k
+const AIM_STEP = 5; // aimSeconds = that row's + AIM_STEP × k
+// A regular formula Round:
+const GOAL_STEP = 20; // Goal Length = that row's + GOAL_STEP × k
+const BOT_RANGE_GROWTH = 0.05; // that row's Bot groups, each Length range × (1 + BOT_RANGE_GROWTH × k), rounded
+const EXTRA_BOT_LENGTH = [0.8, 1.2]; // extra single Bots (⌊(k + 1) ÷ 2⌋ of them, Medium then Good), × the Start Length
+const BOT_CAP = 12; // extra Bots stop once the Round has this many in all
+const TIME_LIMIT_STEP = 0.3; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.1 …
+const TIME_LIMIT_MIN = 1.3; // … but never below this
+// A Special formula Round: its row, built from the Start Length (Giant's from GIANT_START instead).
+const SPECIAL_ROWS = {
+  swarm: { goalOverStart: 55, food: 0.35, density: 7, timeLimitFactor: 2, aimSeconds: 22, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
+  feast: { goalOverStart: 125, food: 3.5, density: 1.4, timeLimitFactor: 1.5, aimSeconds: 22, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
+  giant: {
+    goalOverStart: 175, food: 0, density: 5, timeLimitFactor: 2.5, aimSeconds: 50,
+    bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
+  },
+};
+const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min, times × the formula's Start Length)
 
 // 'swarm', 'feast' or 'giant' for a Special Round, else null.
 export const specialKind = (n) =>
@@ -54,36 +72,29 @@ function normalise(r) {
 function formulaRound(table, n) {
   const last = [...table.rounds].reverse().find((r) => r.kind === 'regular');
   const k = n - last.round;
-  const start = last.startLength + 5 * k;
+  const start = last.startLength + START_STEP * k;
   const kind = specialKind(n);
-  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + 5 * k, targetTime: null };
-  if (kind === 'swarm') {
-    return { ...base, kind, goalLength: start + 55, food: 0.35, density: 7, timeLimitFactor: 2, aimSeconds: 22, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] };
-  }
-  if (kind === 'feast') {
+  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k, targetTime: null };
+  if (kind) {
+    const row = SPECIAL_ROWS[kind];
+    const from = kind === 'giant' ? Math.max(GIANT_START.min, start * GIANT_START.times) : start;
     return {
-      ...base, kind, goalLength: start + 125, food: 3.5, density: 1.4, timeLimitFactor: FEAST_TIME_LIMIT_FACTOR, aimSeconds: 22,
-      bots: [{ skill: 'easy', count: 8, length: [10, 20] }],
+      ...base, kind, ...(kind === 'giant' ? { startLength: from } : {}), goalLength: from + row.goalOverStart, food: row.food, density: row.density,
+      timeLimitFactor: row.timeLimitFactor, aimSeconds: row.aimSeconds, bots: row.bots.map((g) => ({ ...g, length: [...g.length] })),
     };
   }
-  if (kind === 'giant') {
-    const big = Math.max(200, start * 4);
-    return {
-      ...base, kind, startLength: big, goalLength: big + 175, food: 0, density: 5, timeLimitFactor: 2.5, aimSeconds: 50,
-      bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
-    };
-  }
-  const bots = last.bots.map((g) => ({ ...g, length: g.length.map((x) => Math.round(x * (1 + 0.05 * k))) }));
+  const bots = last.bots.map((g) => ({ ...g, length: g.length.map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k))) }));
   const extra = Math.floor((k + 1) / 2);
   let count = bots.reduce((a, g) => a + g.count, 0);
   for (let i = 0; i < extra && count < BOT_CAP; i++, count++) {
-    bots.push({ skill: i % 2 === 0 ? 'medium' : 'good', count: 1, length: [Math.round(start * 0.8), Math.round(start * 1.2)] });
+    const length = EXTRA_BOT_LENGTH.map((f) => Math.round(start * f));
+    bots.push({ skill: i % 2 === 0 ? 'medium' : 'good', count: 1, length });
   }
   return {
     ...base,
     kind: 'regular',
-    goalLength: last.goalLength + 20 * k,
-    timeLimitFactor: Math.max(1.3, Math.round((last.timeLimitFactor - 0.3 * k) * 10) / 10),
+    goalLength: last.goalLength + GOAL_STEP * k,
+    timeLimitFactor: Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 10) / 10),
     bots,
   };
 }

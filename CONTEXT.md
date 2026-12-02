@@ -25,7 +25,7 @@ How well a Bot plays, one of four levels: **Passive**, **Easy**, **Medium** or *
 _Avoid_: Difficulty (that belongs to a Round), AI level, smartness
 
 **Bot Length limit**:
-The Length a Bot can approach but never reach in a Round: 90% of the Round's Goal Length, so that no Bot is longer than the Goal when the Player clears. A Bot's growth slows the closer it gets (each piece of Food or Remains adds its value × (1 − Length / limit)), and near the limit the Bot is full and stops going after Food. The Player has no limit.
+The Length a Bot can approach but never reach in a Round: a fixed share of the Round's Goal Length, so that no Bot is longer than the Goal when the Player clears. A Bot's growth slows the closer it gets (each piece of Food or Remains adds its value × (1 − Length / limit)), and near the limit the Bot is full and stops going after Food. The Player has no limit.
 _Avoid_: Cap, max size, Bot ceiling
 
 **Length**:
