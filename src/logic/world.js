@@ -13,7 +13,7 @@ import {
   SP, MAX_R, SPEED, BOOST_MULT, BOOST_MAX, BOOST_RECHARGE, FOOD_AREA, FOOD_WALL_GAP, FOOD_TOP_UP,
   FOOD_R, REMAINS_R, REMAINS_VALUE, REMAINS_FRAC, REMAINS_MAX_PIECES, REMAINS_DEATH_MIN, REMAINS_JITTER,
   REMAINS_LIFE, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED,
-  HIT_SCALE, HEAD_ON_TIE, NECK, BITE_DEATH, BITE_IMMUNE, BOT_REPLACE_DELAY, SPAWN_WALL_GAP,
+  HIT_SCALE, HEAD_ON_TIE, NECK, BITE_DEATH, BITE_IMMUNE, BITE_IMMUNE_REACH, BOT_REPLACE_DELAY, SPAWN_WALL_GAP,
   SPAWN_TRIES, SPAWN_CLEAR_PLAYER, SPAWN_CLEAR_HEADS, SPAWN_CLEAR_BODIES, GRACE, BOT_LIMIT_FRAC,
   BODY_BASE, BODY_PER_L, PLAYER_COLOR, BOT_COLORS, FOOD_COLORS,
   bodyLength, radiusFor, headRadius, turnRateFor, canBite, arenaRadius,
@@ -117,7 +117,7 @@ function addSnake(w, { x, y, angle, L, isPlayer = false, skill = null }) {
     alive: true,
     color: isPlayer ? PLAYER_COLOR : BOT_COLORS[w.nextId % BOT_COLORS.length],
     brain: null,
-    immune: new Map(), // Snake id → time until which this head passes over that body after a Bite
+    immune: new Map(), // Snake id → { until, x, y }: after a Bite, this head passes over that body near the cut at (x, y)
     born: w.t,
   };
   if (!isPlayer) s.brain = makeBrain(w, skill);
@@ -349,12 +349,14 @@ function collide(w) {
       if (!B.alive) return;
       const i = item & 0xffff;
       if (i * SP < headRadius(B) * NECK) return; // the neck counts only as a Head-on
-      // After a Bite the biter passes over the rest of that body for a moment, while still longer.
-      const imm = A.immune.get(B.id);
-      if (imm && imm > w.t && canBite(A, B)) return;
       const t = B.trail;
+      const reach = (hr + B.r) * m;
+      // After a Bite the biter passes over that body near the cut for a moment, while still longer, so the
+      // head can slide off the cut without nibbling. The rest of the body Bites as usual.
+      const imm = A.immune.get(B.id);
+      if (imm && imm.until > w.t && canBite(A, B) && Math.hypot(t.x(i) - imm.x, t.y(i) - imm.y) < reach * BITE_IMMUNE_REACH) return;
       const d = Math.hypot(A.x - t.x(i), A.y - t.y(i));
-      if (d < (hr + B.r) * m && d < bestD) {
+      if (d < reach && d < bestD) {
         bestD = d;
         best = { A, B, i };
       }
@@ -469,7 +471,7 @@ function bite(w, A, B, i) {
   const cutD = i * SP + Math.hypot(B.x - B.trail.x(0), B.y - B.trail.y(0));
   const newL = (cutD - BODY_BASE) / BODY_PER_L;
   if (newL >= B.L) return false;
-  A.immune.set(B.id, w.t + BITE_IMMUNE);
+  A.immune.set(B.id, { until: w.t + BITE_IMMUNE, x: B.trail.x(i), y: B.trail.y(i) });
   if (newL < BITE_DEATH) {
     kill(w, B, 'bite', A);
     return true;

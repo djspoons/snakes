@@ -60,7 +60,8 @@ export const HIT_SCALE = 0.75; // every collision distance × this (a 25% collis
 export const HEAD_ON_TIE = 0.5; // Lengths within this of each other: both die
 export const NECK = 1.5; // trail points within NECK × head radius of the head aren't body
 export const BITE_DEATH = 3; // a Bite leaving less than this kills instead
-export const BITE_IMMUNE = 0.6; // seconds the biter passes over the rest of that body
+export const BITE_IMMUNE = 0.6; // seconds the biter passes over that body near the cut
+export const BITE_IMMUNE_REACH = 2; // … over its trail points within this × the hit distance of where it was cut
 
 // ---- death and replacement (spec 4.7)
 export const BOT_REPLACE_DELAY = 2; // seconds after a Bot dies until its replacement appears
