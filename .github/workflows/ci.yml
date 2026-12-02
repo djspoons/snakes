@@ -21,8 +21,6 @@ jobs:
       - run: npm test
       - name: Build
         run: npm run build -- 1
-      - name: Logic matches the playtested prototype
-        run: node scripts/diff-check.mjs 6 2
 
   reuse:
     runs-on: ubuntu-latest

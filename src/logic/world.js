@@ -436,13 +436,15 @@ function bounce(w, A, B, i, m) {
 function dropRemains(w, s, fromD, toD, lostL) {
   const total = lostL * REMAINS_FRAC;
   const count = Math.max(1, Math.min(REMAINS_MAX_PIECES, Math.round(total / REMAINS_VALUE)));
-  const v = Math.max(REMAINS_VALUE, total / count);
+  const worth = Math.max(REMAINS_VALUE * count, Math.ceil(total));
+  const value = Math.floor(worth / count);
+  const extra = worth % count;
   for (let k = 0; k < count; k++) {
     const d = fromD + ((toD - fromD) * (k + 0.5)) / count;
     const [x, y] = pointAlong(s, d);
     const jx = w.rng.range(-s.r * 0.6, s.r * 0.6);
     const jy = w.rng.range(-s.r * 0.6, s.r * 0.6);
-    spawnFood(w, { x: x + jx, y: y + jy }, v, REMAINS);
+    spawnFood(w, { x: x + jx, y: y + jy }, value + (k < extra ? 1 : 0), REMAINS);
   }
 }
 
