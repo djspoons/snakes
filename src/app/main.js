@@ -102,11 +102,12 @@ function startPlay() {
 const elapsed = () => world.t - world.startT;
 const timeLeft = () => (cur.limit ? (clockHeld ?? cur.limit - (world.started ? elapsed() : 0)) : null);
 
-// Only a new touch starts a Round or resumes: input.reset() forgets fingers already on the glass.
+// Only a new touch starts a Round or resumes: pause() and beginRound() call input.reset(), which forgets
+// fingers already on the glass. A touch that resumes doesn't also start a waiting Round (spec 8.6).
 input.onFirstTouch = () => {
   if (hold) return;
   if (state === 'paused') resume();
-  if (state === 'waiting' && !simSkill) startPlay();
+  else if (state === 'waiting' && !simSkill) startPlay();
 };
 
 // why: 'button' (the ⏸, which also works before the first touch), 'away' (left the app), 'turn' (iPad turned).
@@ -119,11 +120,14 @@ function pause(why) {
   screens.showPause();
 }
 
+// Back to playing, the touch that resumed (if it was one on the Arena) steers straight away. Back to waiting,
+// it's forgotten, so only a touch after this one starts the Round. Fingers on the glass when the pause began
+// were forgotten then.
 function resume() {
   if (hold) return;
   if (state !== 'paused') return;
   state = pausedFrom;
-  input.reset();
+  if (state === 'waiting') input.reset();
   screens.hidePause();
   if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur));
 }
