@@ -93,7 +93,8 @@ function droppedNow(w) {
 const expectDrop = (lost) => {
   const total = 0.6 * lost;
   const count = Math.max(1, Math.min(60, Math.round(total / 2)));
-  return { count, v: Math.max(2, total / count), total };
+  const worth = Math.max(2 * count, Math.ceil(total));
+  return { count, worth, minValue: Math.floor(worth / count), maxValue: Math.ceil(worth / count) };
 };
 
 describe('body hits: size decides (spec 4.6)', () => {
@@ -174,12 +175,12 @@ describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {
       const t = B.trail;
       assert.ok(t.n <= Math.ceil((40 + 8 * B.L) / 4) + 1, 'trail cut to the new body length');
       assert.ok(Math.abs(t.x(t.n - 1) - 0) <= 8, `tail at x=${t.x(t.n - 1)}, the cut was at x=0`);
-      // 60% of the lost Length, as pieces worth at least 2.
+      // At least 60% of the lost Length, as integral pieces worth at least 2.
       const e = expectDrop(lost);
       const { count, left } = droppedNow(w);
       assert.equal(count, e.count, `${count} pieces, expected ${e.count}`);
-      for (const f of left) close(f.v, e.v, 1e-9);
-      close(A.L - 60 + left.reduce((a, f) => a + f.v, 0), e.count * e.v, 1e-9, 'eaten + left = what was dropped');
+      for (const f of left) assert.ok(Number.isInteger(f.v) && f.v >= e.minValue && f.v <= e.maxValue);
+      close(A.L - 60 + left.reduce((a, f) => a + f.v, 0), e.worth, 1e-9, 'eaten + left = what was dropped');
       // Spread along the cut-off part (tail at x = H − 4·⌈(40 + 8·BL)/4 + 1⌉), jittered ±0.6 r, maybe
       // pulled once by the magnet (4.33).
       const tail = H - 4 * (Math.ceil((40 + 8 * BL) / 4) + 1);
@@ -190,6 +191,16 @@ describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {
       }
     });
   }
+
+  test('a small Bite drops one piece worth 2 even when that exceeds the lost Length', () => {
+    const { w, A, B } = bodyHit({ AL: 20, BL: 10.5, H: 120 });
+    const [bite] = events(w, 'bite');
+    assert.ok(bite && bite.lost > 0 && bite.lost < 2);
+    assert.equal(B.alive, true);
+    const { count, left } = droppedNow(w);
+    assert.equal(count, 1);
+    assert.equal(A.L - 20 + left.reduce((sum, f) => sum + f.v, 0), 2);
+  });
 
   test('a Bite that would leave less than 3 Length kills, dropping Remains for the whole Length', () => {
     // Hit 58.5 behind the head: (58.5 − 40) ÷ 8 = 2.3 would remain.
@@ -272,9 +283,8 @@ describe('several hits on one Snake in the same step (spec 4.6)', () => {
 describe('a hit at the end of the tail (spec 4.6)', () => {
   // The trail runs a few units past the end of the body. A Length-50 Bot lies along the x axis heading +x
   // with its head at (300, 0), so its body ends at x = 300 − 440 = −140; a Length-70 Player drives up into it.
-  function tailHit(x, asPrototype = false) {
+  function tailHit(x) {
     const w = scene({ bots: [{ skill: 'passive', count: 1, length: [40, 40] }] });
-    w.asPrototype = asPrototype;
     const [V] = bots(w);
     place(V, { x: 300, y: 0, angle: 0, L: 50 });
     place(w.player, { x, y: -12, angle: Math.PI / 2, L: 70 });
@@ -296,12 +306,6 @@ describe('a hit at the end of the tail (spec 4.6)', () => {
     const bites = events(w, 'bite');
     assert.equal(bites.length, 1);
     assert.ok(bites[0].lost > 0 && V.L < 50, `lost ${bites[0].lost}`);
-  });
-
-  test("asPrototype (diff-check only) keeps the prototype's rule, which lengthened the Snake", () => {
-    const { w, V } = tailHit(-144, true);
-    assert.equal(events(w, 'bite').length, 1);
-    assert.ok(V.L > 50, `Length ${V.L}`);
   });
 });
 

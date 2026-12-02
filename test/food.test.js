@@ -147,23 +147,20 @@ describe('Remains (spec 4.5, 4.7)', () => {
     return { w, A, B };
   }
 
-  const expectDrop = (L) => {
-    const total = 0.6 * Math.max(L, 4);
-    const count = Math.max(1, Math.min(60, Math.round(total / 2)));
-    return { count, v: Math.max(2, total / count) };
-  };
-
-  for (const [La, Lb] of [[40, 40.3], [7, 7.2], [2, 2.3], [300, 300.2], [150, 150.4]]) {
-    test(`a death drops 60% of the Length (at least 4) as pieces worth ≥ 2, at most 60 (Lengths ${La}, ${Lb})`, () => {
+  for (const [La, Lb, count, worthA, worthB] of [
+    [40, 40.3, 12, 24, 25], [7, 7.2, 2, 5, 5], [2, 2.3, 1, 3, 3],
+    [5, 5, 2, 4, 4], [300, 300.2, 60, 180, 181], [150, 150.4, 45, 90, 91],
+  ]) {
+    test(`a death drops integral Remains with at least 60% worth (Lengths ${La}, ${Lb})`, () => {
       const { w, A, B } = tie(La, Lb);
       assert.equal(A.alive, false);
       assert.equal(B.alive, false);
-      for (const [s, sign] of [[A, -1], [B, 1]]) {
+      for (const [s, sign, worth] of [[A, -1, worthA], [B, 1, worthB]]) {
         const mine = remains(w).filter((f) => Math.sign(f.x) === sign);
-        const e = expectDrop(s.L);
-        assert.equal(mine.length, e.count, `L=${s.L}: ${mine.length} pieces, expected ${e.count}`);
-        for (const f of mine) close(f.v, e.v, 1e-9, `L=${s.L}: piece worth ${f.v}, expected ${e.v}`);
-        assert.ok(mine.every((f) => f.v >= 2));
+        assert.equal(mine.length, count, `L=${s.L}: number of pieces`);
+        assert.equal(mine.reduce((sum, f) => sum + f.v, 0), worth, `L=${s.L}: total worth`);
+        assert.ok(mine.every((f) => Number.isInteger(f.v) && f.v >= 2));
+        assert.ok(Math.max(...mine.map((f) => f.v)) - Math.min(...mine.map((f) => f.v)) <= 1);
       }
     });
   }

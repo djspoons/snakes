@@ -3,9 +3,9 @@
 
 // Checks that the game's logic plays exactly like the tuned prototype (research/prototypes/drag-steering at the
 // commit the Target Times were measured on): same seed, same Round, same Simulated Player → the same result,
-// step for step. Where the game deliberately departs from the prototype, it plays the prototype's rule here
-// (createWorld's asPrototype), so the rest is still checked. Run: node scripts/diff-check.mjs [rounds] [seeds]
-// Development aid only; the prototype isn't part of the game.
+// step for step. Run: node scripts/diff-check.mjs [rounds] [seeds]
+// Development aid only; the prototype isn't part of the game. The game has diverged on purpose (Remains are worth
+// whole numbers), so this now reports differences and no longer runs in CI.
 
 import { readFileSync } from 'node:fs';
 import * as proto from '../research/prototypes/drag-steering/src/rounds.js';
@@ -34,7 +34,7 @@ for (let n = 1; n <= maxRound; n++) {
   for (const skill of ['easy', 'medium', 'good']) {
     for (let i = 0; i < seeds; i++) {
       const seed = (n * 100003 + (i + 1) * 7919 + 12345) >>> 0;
-      const a = runRound(mine, skill, seed, 120, { asPrototype: true });
+      const a = runRound(mine, skill, seed, 120);
       const b = proto.runRound(theirsOld, skill, seed, 120);
       runs++;
       if (JSON.stringify(a) !== JSON.stringify(b)) {

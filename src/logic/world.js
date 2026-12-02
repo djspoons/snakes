@@ -37,9 +37,7 @@ function growth(w, s, v) {
 
 // A world for one Round (the settings from rounds.js: roundSettings). It waits for start(w), the
 // Player's first touch; until then step() changes nothing.
-// asPrototype (scripts/diff-check.mjs only): play the prototype's rules where the game has deliberately left them,
-// so everything else can still be checked step for step against it. Those places are marked "asPrototype".
-export function createWorld(round, seed = 1, { asPrototype = false } = {}) {
+export function createWorld(round, seed = 1) {
   const rng = makeRng(seed);
   const botCount = round.bots.reduce((n, g) => n + g.count, 0);
   const R = arenaRadius(botCount, round.density);
@@ -65,7 +63,6 @@ export function createWorld(round, seed = 1, { asPrototype = false } = {}) {
     player: null,
     round,
     botCount,
-    asPrototype,
   };
   w.player = addSnake(w, { x: 0, y: 0, angle: 0, L: round.startLength, isPlayer: true });
   for (const g of round.bots) {
@@ -444,13 +441,15 @@ function bounce(w, A, B, i, m) {
 function dropRemains(w, s, fromD, toD, lostL) {
   const total = lostL * REMAINS_FRAC;
   const count = Math.max(1, Math.min(REMAINS_MAX_PIECES, Math.round(total / REMAINS_VALUE)));
-  const v = Math.max(REMAINS_VALUE, total / count);
+  const worth = Math.max(REMAINS_VALUE * count, Math.ceil(total));
+  const value = Math.floor(worth / count);
+  const extra = worth % count;
   for (let k = 0; k < count; k++) {
     const d = fromD + ((toD - fromD) * (k + 0.5)) / count;
     const [x, y] = pointAlong(s, d);
     const jx = w.rng.range(-s.r * 0.6, s.r * 0.6);
     const jy = w.rng.range(-s.r * 0.6, s.r * 0.6);
-    spawnFood(w, { x: x + jx, y: y + jy }, v, REMAINS);
+    spawnFood(w, { x: x + jx, y: y + jy }, value + (k < extra ? 1 : 0), REMAINS);
   }
 }
 
@@ -464,11 +463,11 @@ function kill(w, s, cause, by) {
 
 // The trail runs a little past the end of the body (it's cut to whole points), so a hit can land at or past the
 // tail. Cutting there would leave B as long as before or longer: that is no Bite, and the hit counts for nothing.
-// (asPrototype: the prototype cut there anyway and B grew.) Returns whether B was bitten.
+// Returns whether B was bitten.
 function bite(w, A, B, i) {
   const cutD = i * SP + Math.hypot(B.x - B.trail.x(0), B.y - B.trail.y(0));
   const newL = (cutD - BODY_BASE) / BODY_PER_L;
-  if (newL >= B.L && !w.asPrototype) return false;
+  if (newL >= B.L) return false;
   A.immune.set(B.id, w.t + BITE_IMMUNE);
   if (newL < BITE_DEATH) {
     kill(w, B, 'bite', A);
