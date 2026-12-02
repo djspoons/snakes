@@ -1,0 +1,123 @@
+# How we work
+
+How a change to Snakes goes from an idea to the kids' iPad. Commands are in the [README](../README.md);
+words like Round and Bite mean what [`CONTEXT.md`](../CONTEXT.md) says.
+
+**Roles.** Claude builds: it settles questions with the owner, writes the code, the spec changes and the
+tests, opens the pull request and sees it through review. The owner decides: they answer questions, merge
+every pull request, and play on a real iPad. Claude never merges.
+
+Every change takes the same six steps:
+
+1. [Settle the questions](#1-settle-the-questions)
+2. [Build, prove, and open a pull request](#2-build-prove-and-open-a-pull-request)
+3. [Answer CI and Copilot](#3-answer-ci-and-copilot)
+4. [Re-review with Copilot](#4-re-review-with-copilot)
+5. [Hand it to the owner](#5-hand-it-to-the-owner)
+6. [Follow it through publishing](#6-follow-it-through-publishing)
+
+## 1. Settle the questions
+
+Before writing code, get every question about what the game should do answered by the owner. Done when
+nothing about the behaviour is left to guess, and each answer is written down on an issue.
+
+| The change | Issue |
+| --- | --- |
+| A **big** effort: many connected questions | a wayfinder **map** (an index issue, label `wayfinder:map`, like the closed [#1](https://github.com/djspoons/snakes/issues/1)) with one ticket per question as sub-issues |
+| A **smaller** change with an open question | a `wayfinder:grilling` ticket: **Question**, **What v1 does** (with spec links), the options; grill the owner until it is decided |
+| A question that needs a finding first | a `wayfinder:research`, `wayfinder:prototype` or `wayfinder:task` ticket |
+| No open question: a bug against the spec, or a clear `enhancement` | the issue itself: **Problem** (what happens, what the spec says should), **Relevant code** (links pinned to a commit, so the lines don't drift) |
+
+A ticket closes with its decision written on it. The pull request that builds the decision says
+`Fixes #N` for the issue it builds.
+
+## 2. Build, prove, and open a pull request
+
+### Keep the spec true
+
+[`docs/spec/v1.md`](spec/v1.md) is the game as it stands today, with the Round table in
+[`rounds.json`](spec/rounds.json). When the spec and the code disagree, the spec wins, unless the owner
+decides otherwise.
+
+- A change to what the Player sees or feels changes the spec in the same pull request.
+- A fix that brings the code back to the spec leaves the spec alone, unless the spec was unclear: then
+  clarify it too (as [#47](https://github.com/djspoons/snakes/pull/47) did for `?round=1`).
+- A new or renamed word goes into `CONTEXT.md` in the same pull request, and code uses the same word.
+- `research/` is a record. Reports and surveys keep the date they were written; write a new one rather
+  than editing an old one.
+
+### Prove it
+
+| If you change | Then |
+| --- | --- |
+| anything | `npm test` passes |
+| `src/logic/` | add or extend a test in `test/` |
+| tuned numbers, Bots or the Round table (`rules.js`, `bots.js`, `rounds.js`, `rounds.json`) | `npm run round-sim`; commit the new `targetTime` values and the report |
+| what the game page decides (pausing, input, Best Score, testing aids) | extend `scripts/game-check.mjs` |
+| the service worker, launcher, or `versions.js` | `node scripts/offline-check.mjs` and `--stub` |
+| what's on screen | `npm run screens` and look at the contact sheet; ask the owner to check close calls on an iPad |
+| a new source file | start it with the SPDX header (README, *For contributors*) |
+
+A bug fix comes with a **regression test**: one that fails on `main` and passes with the fix. Say in the
+pull request that you saw it fail.
+
+### Open the pull request
+
+Every change, however small, goes through a pull request to `main`.
+
+- **Branch:** one per issue.
+- **Title:** what changes, in the imperative, from the Player's side where there is one ("Keep the touch
+  that resumes, and keep waiting Rounds waiting"). Squash merging makes it the commit subject on `main`.
+- **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **Regression
+  test** or **Testing** (what proves it, and what you ran).
+- **Stacked:** when a change needs another open pull request, base it on that branch and say so at the
+  top: "Stacked on #43; merge that first, then retarget this to `main`."
+
+Then request a review from Copilot:
+
+```sh
+gh api -X POST repos/djspoons/snakes/pulls/<N>/requested_reviewers -f 'reviewers[]=copilot-pull-request-reviewer[bot]'
+```
+
+The response's reviewer list comes back empty even when this works; a `review_requested` event for
+Copilot on the pull request (`gh api repos/djspoons/snakes/issues/<N>/events`) confirms it. Copilot's
+review arrives as a check run and a review a few minutes later.
+
+## 3. Answer CI and Copilot
+
+CI runs the tests, a build, the game page check, both offline checks and `reuse lint` on every push.
+Done when CI is green on the latest commit and every Copilot comment has a reply:
+
+- **CI red:** fix the cause and push. A flaky check is a bug in the check: fix the check (as
+  [#48](https://github.com/djspoons/snakes/pull/48) did), never skip it.
+- **A comment that's right:** fix it, push, and reply on its thread with "Fixed in `<sha>`." and what
+  changed, including any test you added for it.
+- **A comment that's wrong, or out of scope:** reply on its thread with the reason. Out of scope means an
+  issue for it; link the issue.
+
+## 4. Re-review with Copilot
+
+Once the fixes are pushed, request Copilot's review again (the same command as step 2). Answer what the
+new review raises as in step 3. Done when CI is green and every comment from both reviews has a reply.
+If step 3 pushed nothing, Copilot has already reviewed the latest commit: go on to step 5.
+
+## 5. Hand it to the owner
+
+Assign the pull request to the owner and wait for them to merge it:
+
+```sh
+gh api -X POST repos/djspoons/snakes/issues/<N>/assignees -f 'assignees[]=djspoons'
+```
+
+Answer the owner's review comments as in step 3. If they ask for changes, make them on the same pull
+request.
+
+## 6. Follow it through publishing
+
+A merge that changes what the build reads publishes a new version by itself (README, *Publishing a
+version*): the Publish workflow reruns the checks, then pushes to GitHub Pages. Watch the CI and Publish
+runs on `main` for the merge. Done when both are green, or when a fix is open:
+
+- **Publish red** means the change is **not live**. Find the cause, open an issue for it, and fix it
+  through these same steps.
+- iPads take the new version at the next new Game.
