@@ -17,7 +17,7 @@ src/        game code                                GPL-3.0-or-later
   app/        the page: PixiJS drawing, screens, input, updates
   index.html  the game page, one per version
   launcher/   what sits at game/ and never changes: launcher page, service worker, manifest
-test/       node --test tests of the logic            GPL-3.0-or-later
+test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0
 docs/       the spec (the game today), the process   CC-BY-SA-4.0 (prose)
