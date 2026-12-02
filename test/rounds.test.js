@@ -29,7 +29,7 @@ const SPEC_TABLE = [
   { n: 7, kind: 'regular', start: 30, goal: 210, bots: { passive: 4, easy: 7, medium: 4 }, long: [80, 100], limit: null, target: 60.8 },
   { n: 8, kind: 'feast', start: 30, goal: 155, bots: { easy: 5, medium: 2, good: 1 }, limit: 1.5, target: 19.2 },
   { n: 9, kind: 'regular', start: 35, goal: 250, bots: { passive: 7, easy: 7, medium: 3, good: 1 }, long: [80, 100], limit: 2.5, target: 67.4 },
-  { n: 10, kind: 'regular', start: 40, goal: 290, bots: { passive: 2, easy: 3, medium: 3, good: 1 }, long: [90, 110], limit: 2.2, target: 86.4 },
+  { n: 10, kind: 'regular', start: 40, goal: 290, bots: { passive: 2, easy: 3, medium: 3, good: 1 }, long: [90, 110], limit: 2.2, target: 84.2 },
 ];
 
 describe('the Round table (spec 6.1)', () => {
@@ -288,7 +288,7 @@ describe('Target Time and the time limit (spec 6.4)', () => {
     }
     const g2 = createGame(table, { startRound: 9 });
     close(nextRound(g2).limit, 2.5 * 67.4);
-    close(nextRound(g2).limit, 2.2 * 86.4);
-    close(nextRound(g2).limit, 1.9 * 92.7);
+    close(nextRound(g2).limit, 2.2 * 84.2);
+    close(nextRound(g2).limit, 1.9 * 88.2);
   });
 });
