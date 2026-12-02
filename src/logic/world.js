@@ -369,10 +369,16 @@ function collide(w) {
     } else if (A.L > B.L) kill(w, B, 'headon', A);
     else kill(w, A, 'headon', B);
   }
+  // A Bite removes the body from the cut back. A later hit this step on a point at or past an earlier
+  // cut on the same Snake hit a section that is gone, so it is no hit at all.
+  const cut = new Map();
   for (const { A, B, i } of bodyHits) {
     if (!A.alive || !B.alive) continue;
-    if (canBite(A, B)) bite(w, A, B, i);
-    else bounce(w, A, B, i, m);
+    if (cut.has(B) && i >= cut.get(B)) continue;
+    if (canBite(A, B)) {
+      bite(w, A, B, i);
+      cut.set(B, i);
+    } else bounce(w, A, B, i, m);
   }
 }
 
