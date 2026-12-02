@@ -9,7 +9,7 @@
 import { createRenderer } from './render.js';
 import { Input } from './input.js';
 import { createScreens } from './screens.js';
-import { initVersions, checkNow, onNewerReady, playNewest } from './versions.js';
+import { initVersions, checkNow, onNextVersion, playNextVersion } from './versions.js';
 import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
 import { makeBrain, botControl } from '../logic/bots.js';
 import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
@@ -56,7 +56,7 @@ const screens = createScreens({
 });
 
 initVersions(VERSION);
-onNewerReady((n) => screens.setNewerVersion(n));
+onNextVersion((n) => screens.setNextVersion(n));
 
 let game = null;
 let cur = null;
@@ -128,8 +128,8 @@ function resume() {
   if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur));
 }
 
-// Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1, in a
-// newer version if one is fully downloaded (spec 10).
+// Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1, in
+// another version if the launcher would now open one (an update, or a rollback; spec 10).
 function restart() {
   if (hold) return;
   if (state !== 'paused') return;
@@ -137,7 +137,7 @@ function restart() {
   timers.length = 0;
   screens.fade(true);
   after(0.32, () => {
-    if (playNewest()) return; // the launcher opens the newer version
+    if (playNextVersion()) return; // the launcher opens that version
     newGame();
     screens.fade(false);
   });
@@ -196,10 +196,10 @@ function endGame(outcome, L) {
   checkNow();
 }
 
-// Play again: a new Game at Round 1, in a newer version if one is fully downloaded (spec 10).
+// Play again: a new Game at Round 1, in another version if the launcher would now open one (spec 10).
 function playAgain() {
   if (hold) return;
-  if (!playNewest()) newGame();
+  if (!playNextVersion()) newGame();
 }
 
 // Stop iPad Safari from scrolling, zooming or showing callouts.

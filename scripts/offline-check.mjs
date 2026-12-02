@@ -30,12 +30,12 @@ if (stub) {
   writeFileSync(join(tmp, 'stub/index.html'),
     '<!doctype html><meta charset="utf-8"><title>Snakes</title><p id="v"></p><p id="t"></p><script type="module" src="./main.js"></script>\n');
   writeFileSync(join(tmp, 'stub/main.js'), `/* global __VERSION__ */
-import { initVersions, onNewerReady, playNewest } from ${versions};
+import { initVersions, onNextVersion, playNextVersion } from ${versions};
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 initVersions(VERSION);
 document.getElementById('v').textContent = 'v' + VERSION;
-onNewerReady((n) => { document.getElementById('v').textContent = 'v' + VERSION + ' • v' + n + ' is ready'; });
-window.playNewest = playNewest;
+onNextVersion((n) => { document.getElementById('v').textContent = 'v' + VERSION + (n === null ? '' : ' • v' + n + ' is ready'); });
+window.playNextVersion = playNextVersion;
 let ticks = 0;
 setInterval(() => { document.getElementById('t').textContent = ++ticks; }, 100);
 `);
@@ -140,6 +140,11 @@ try {
 
   // 3. Version 2 is published (folder first, latest.json last), but main.js goes missing on the way: the
   //    download fails, is thrown away, and v1 hears nothing. Returning to the app is what makes v1 check.
+  // The version corner's text, or null while it's hidden (the real game page only).
+  const corner = () => page.evaluate(() => {
+    const el = document.getElementById('version');
+    return el.hidden ? null : el.textContent;
+  });
   const answered = () => page.evaluate(() => new Promise((r) => navigator.serviceWorker.addEventListener('message', r, { once: true })));
   const check = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   cpSync(join(tmp, 'build2/v2'), join(game, 'v2'), { recursive: true, filter: (f) => !f.endsWith('main.js') });
@@ -149,28 +154,36 @@ try {
   await check();
   await answer;
   ok(hits['/snakes/game/v2/files.json'] > 0 && !(await cacheNames(page)).includes('snakes-game-v2') &&
-    !(await page.evaluate(() => document.documentElement.dataset.newerVersion)),
+    !(await page.evaluate(() => document.documentElement.dataset.nextVersion)),
     'a failed download of v2 is thrown away and not offered');
 
-  //    With main.js in place, the next check downloads v2 in the background and onNewerReady fires, while
+  //    With main.js in place, the next check downloads v2 in the background and onNextVersion fires, while
   //    v1 keeps running the same page.
   cpSync(join(tmp, 'build2/v2/main.js'), join(game, 'v2/main.js'));
   await check();
-  await waitFor(page, () => document.documentElement.dataset.newerVersion === '2');
+  await waitFor(page, () => document.documentElement.dataset.nextVersion === '2');
   ok(await complete(page, 2), 'v2 is fully downloaded into snakes-game-v2');
-  ok(await page.evaluate(() => window.stillHere === true && location.pathname.endsWith('/v1/')), 'onNewerReady(2) fired while v1 kept running');
+  ok(await page.evaluate(() => window.stillHere === true && location.pathname.endsWith('/v1/')), 'onNextVersion(2) fired while v1 kept running');
   ok(await complete(page, 1), 'v1 cache untouched while v1 runs');
+
+  //    The update is withdrawn (latest.json back to 1) before v1 starts a new Game: v2 is deleted and the
+  //    offer goes away. Published again, v2 is downloaded again and offered again.
+  writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
+  await check();
+  await waitFor(page, () => !document.documentElement.dataset.nextVersion);
+  ok(!(await cacheNames(page)).includes('snakes-game-v2'), 'a withdrawn update is deleted and no longer offered');
+  if (!stub) ok((await corner()) === 'v1', 'the version corner drops a withdrawn update');
+  writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+  await check();
+  await waitFor(page, () => document.documentElement.dataset.nextVersion === '2');
+  ok(await complete(page, 2), 'published again, v2 is downloaded and offered again');
   if (stub) {
     // Play again goes to the launcher, which opens the downloaded v2.
-    await page.evaluate(() => window.playNewest());
+    await page.evaluate(() => window.playNextVersion());
     await opened(page, 2);
-    ok(new URL(page.url()).search === '?round=1', 'playNewest() opens v2 through the launcher');
+    ok(new URL(page.url()).search === '?round=1', 'playNextVersion() opens v2 through the launcher');
   } else {
     // The version corner says so, but only at the start of a Game, while paused and on the end screen.
-    const corner = () => page.evaluate(() => {
-      const el = document.getElementById('version');
-      return el.hidden ? null : el.textContent;
-    });
     ok((await corner()) === 'v1 (update to v2 available)', 'the version corner offers the update at the start of a Game');
     await page.mouse.click(300, 300); // the first touch starts the Round
     await waitFor(page, () => window.__game.state === 'playing');
@@ -250,6 +263,27 @@ try {
   await answer;
   unhide();
   ok(await complete(page, 1), 'a later check from the v2 page keeps v1');
+
+  //    The v2 page offers v1, and a new Game switches to it, but not mid-Game.
+  await waitFor(page, () => document.documentElement.dataset.nextVersion === '1');
+  if (stub) {
+    await page.evaluate(() => window.playNextVersion());
+    await opened(page, 1);
+    ok(true, 'after the rollback, playNextVersion() opens v1 through the launcher');
+  } else {
+    ok((await corner()) === 'v2 (update to v1 available)', 'the version corner offers the rollback');
+    await page.mouse.click(300, 300);
+    await waitFor(page, () => window.__game.state === 'playing');
+    await check();
+    await new Promise((r) => setTimeout(r, 1000));
+    ok((await page.evaluate(() => location.pathname)) === '/snakes/game/v2/', 'the rollback waits for a new Game');
+    await page.click('#pausebtn');
+    await waitFor(page, () => window.__game.state === 'paused');
+    await page.click('.restart');
+    await page.click('.restart');
+    await opened(page, 1);
+    ok(true, 'after the rollback, Start over opens v1 through the launcher');
+  }
 
   // 9. A cold start opens v1, and once it runs v2's leftover files are deleted.
   await ctx.close();

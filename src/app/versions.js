@@ -6,15 +6,17 @@
 //
 //   initVersions(version)  once at start: report the running version, check now and on every return to the app
 //   checkNow()             check again (the end screen calls this)
-//   onNewerReady(cb)       cb(newVersion) when a newer version is ready to play
-//   playNewest()           a new Game (Play again, Start over): go to the newer version if one is ready (true), else false
+//   onNextVersion(cb)      cb(v) when a new Game would open version v instead of this one, cb(null) when it
+//                          would stay in this one again (an offer withdrawn)
+//   playNextVersion()      a new Game (Play again, Start over): go to that version if there is one (true), else false
 //
-// "Ready" means fully downloaded when there is a service worker, or just published in latest.json when there
-// isn't one (Lockdown Mode), because then the launcher plays whatever latest.json names. Nothing here ever
-// switches version by itself: only a new Game (through playNewest()) or a cold start of the launcher does.
+// The version a new Game opens is the one the launcher would open on a cold start: the newest fully downloaded
+// version when there is a service worker, or the one latest.json names when there isn't (Lockdown Mode). It
+// can be newer than this one (an update) or older (a rollback). Nothing here ever switches version by itself:
+// only a new Game (through playNextVersion()) or a cold start of the launcher does.
 
 let running = null; // this page's version number; stays null on the dev server ('dev')
-let newer = null; // the newest version that is ready and newer than this one
+let next = null; // the version a new Game would open, when it isn't this one
 const listeners = [];
 
 export function initVersions(version) {
@@ -22,7 +24,7 @@ export function initVersions(version) {
   running = version;
   document.documentElement.dataset.version = String(version); // for scripts/offline-check.mjs
   navigator.serviceWorker?.addEventListener('message', (e) => {
-    if (e.data?.type === 'snakes-newest') found(e.data.version);
+    if (e.data?.type === 'snakes-newest') selected(e.data.version);
   });
   navigator.serviceWorker?.startMessages?.();
   document.addEventListener('visibilitychange', () => {
@@ -44,29 +46,33 @@ export async function checkNow() {
       reg.active?.postMessage({ type: 'snakes-check', running });
       return;
     }
-    // Without one, like the prototype: a newer version in latest.json is ready.
+    // Without one, like the prototype: the launcher opens whatever latest.json names.
     const res = await fetch('../latest.json', { cache: 'no-store' });
-    found((await res.json()).version);
+    selected((await res.json()).version);
   } catch {
     // Offline or unreachable: say nothing, keep playing this version.
   }
 }
 
-export function onNewerReady(cb) {
+export function onNextVersion(cb) {
   listeners.push(cb);
-  if (newer !== null) cb(newer);
+  if (next !== null) cb(next);
 }
 
-export function playNewest() {
-  if (newer === null) return false;
-  location.replace('../' + location.search); // the launcher opens the newest ready version
+export function playNextVersion() {
+  if (next === null) return false;
+  location.replace('../' + location.search); // the launcher opens the selected version
   return true;
 }
 
-function found(version) {
+// The service worker (or latest.json) says which version the launcher would open now. Nothing downloaded
+// (null) offers nothing.
+function selected(version) {
   const v = Number(version);
-  if (!Number.isInteger(v) || v <= running || (newer !== null && v <= newer)) return;
-  newer = v;
-  document.documentElement.dataset.newerVersion = String(v); // for scripts/offline-check.mjs
-  for (const cb of listeners) cb(v);
+  const now = version !== null && Number.isInteger(v) && v > 0 && v !== running ? v : null;
+  if (now === next) return;
+  next = now;
+  if (now === null) delete document.documentElement.dataset.nextVersion;
+  else document.documentElement.dataset.nextVersion = String(now); // for scripts/offline-check.mjs
+  for (const cb of listeners) cb(now);
 }
