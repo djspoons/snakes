@@ -20,7 +20,7 @@ src/        game code                                GPL-3.0-or-later
 test/       node --test tests of the logic            GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0
-docs/       the spec: the game as it stands today    CC-BY-SA-4.0 (prose)
+docs/       the spec (the game today), the process   CC-BY-SA-4.0 (prose)
 research/   surveys, simulation reports, prototypes  CC-BY-SA-4.0 (prose), GPL-3.0-or-later (code)
 LICENSES/   full license texts
 REUSE.toml  which license applies to which path
@@ -147,7 +147,8 @@ Files without a header fall back to `REUSE.toml`. Check compliance with:
 uvx --from 'reuse[charset-normalizer]' reuse lint
 ```
 
-CI runs the tests, a build and this check on every pull request.
+CI runs the tests, a build, the browser checks and this check on every pull request. How a change goes
+from an issue to a merged pull request is in [`docs/process.md`](docs/process.md).
 
 By contributing, you agree that your code is licensed under GPL-3.0-or-later
 and your assets and prose under CC-BY-SA-4.0.
