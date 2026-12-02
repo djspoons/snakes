@@ -43,6 +43,8 @@ jobs:
         run: node scripts/offline-check.mjs
       - name: Offline and update check (stand-in page)
         run: node scripts/offline-check.mjs --stub
+      - name: Game page check (pausing and resuming)
+        run: node scripts/game-check.mjs
       - name: Publish
         run: bash scripts/publish.sh
         env:
