@@ -79,6 +79,10 @@ Then request a review from Copilot:
 gh api -X POST repos/djspoons/snakes/pulls/<N>/requested_reviewers -f 'reviewers[]=copilot-pull-request-reviewer[bot]'
 ```
 
+The response's reviewer list comes back empty even when this works; a `review_requested` event for
+Copilot on the pull request (`gh api repos/djspoons/snakes/issues/<N>/events`) confirms it. Copilot's
+review arrives as a check run and a review a few minutes later.
+
 ## 3. Answer CI and Copilot
 
 CI runs the tests, a build, the game page check, both offline checks and `reuse lint` on every push.
@@ -95,6 +99,7 @@ Done when CI is green on the latest commit and every Copilot comment has a reply
 
 Once the fixes are pushed, request Copilot's review again (the same command as step 2). Answer what the
 new review raises as in step 3. Done when CI is green and every comment from both reviews has a reply.
+If step 3 pushed nothing, Copilot has already reviewed the latest commit: go on to step 5.
 
 ## 5. Hand it to the owner
 
