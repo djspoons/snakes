@@ -327,7 +327,7 @@ describe('a hit at the end of the tail (spec 4.6)', () => {
   });
 
   test('just inside the end it is still a Bite', () => {
-    const { w, V } = tailHit(END + GRID);
+    const { w, V } = tailHit(END + GRID + STEP); // past the grid point nearest the end, after the Bot's step
     const bites = events(w, 'bite');
     assert.equal(bites.length, 1);
     assert.ok(bites[0].lost > 0 && V.L < TAIL_L, `lost ${bites[0].lost}`);
