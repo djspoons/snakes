@@ -91,8 +91,9 @@ function formulaRound(table, n) {
 // One simulated Round (spec 13): a Simulated Player at `skill` steers the Player's Snake from the first step
 // until it reaches the Goal Length, dies, or capSeconds of simulated time pass. Time limits aren't
 // applied: the run is the same up to any limit, so the caller judges time-outs against Target Time.
-export function runRound(round, skill, seed, capSeconds) {
-  const w = createWorld(round, seed);
+// opts go to createWorld (asPrototype, for scripts/diff-check.mjs).
+export function runRound(round, skill, seed, capSeconds, opts) {
+  const w = createWorld(round, seed, opts);
   w.player.brain = makeBrain(w, skill, { simulatedPlayer: true });
   start(w);
   let bounces = 0;

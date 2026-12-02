@@ -37,7 +37,9 @@ function growth(w, s, v) {
 
 // A world for one Round (the settings from rounds.js: roundSettings). It waits for start(w), the
 // Player's first touch; until then step() changes nothing.
-export function createWorld(round, seed = 1) {
+// asPrototype (scripts/diff-check.mjs only): play the prototype's rules where the game has deliberately left them,
+// so everything else can still be checked step for step against it. Those places are marked "asPrototype".
+export function createWorld(round, seed = 1, { asPrototype = false } = {}) {
   const rng = makeRng(seed);
   const botCount = round.bots.reduce((n, g) => n + g.count, 0);
   const R = arenaRadius(botCount, round.density);
@@ -63,6 +65,7 @@ export function createWorld(round, seed = 1) {
     player: null,
     round,
     botCount,
+    asPrototype,
   };
   w.player = addSnake(w, { x: 0, y: 0, angle: 0, L: round.startLength, isPlayer: true });
   for (const g of round.bots) {
@@ -376,8 +379,7 @@ function collide(w) {
     if (!A.alive || !B.alive) continue;
     if (cut.has(B) && i >= cut.get(B)) continue;
     if (canBite(A, B)) {
-      bite(w, A, B, i);
-      cut.set(B, i);
+      if (bite(w, A, B, i)) cut.set(B, i);
     } else bounce(w, A, B, i, m);
   }
 }
@@ -460,13 +462,17 @@ function kill(w, s, cause, by) {
   if (!s.isPlayer) w.pendingBots.push({ at: w.t + BOT_REPLACE_DELAY, skill: s.brain.skill });
 }
 
+// The trail runs a little past the end of the body (it's cut to whole points), so a hit can land at or past the
+// tail. Cutting there would leave B as long as before or longer: that is no Bite, and the hit counts for nothing.
+// (asPrototype: the prototype cut there anyway and B grew.) Returns whether B was bitten.
 function bite(w, A, B, i) {
   const cutD = i * SP + Math.hypot(B.x - B.trail.x(0), B.y - B.trail.y(0));
   const newL = (cutD - BODY_BASE) / BODY_PER_L;
+  if (newL >= B.L && !w.asPrototype) return false;
   A.immune.set(B.id, w.t + BITE_IMMUNE);
   if (newL < BITE_DEATH) {
     kill(w, B, 'bite', A);
-    return;
+    return true;
   }
   const lost = B.L - newL;
   dropRemains(w, B, cutD, bodyLength(B.L), lost);
@@ -474,6 +480,7 @@ function bite(w, A, B, i) {
   B.r = radiusFor(B.L);
   B.trail.trim(Math.ceil(bodyLength(B.L) / SP) + 1);
   w.events.push({ type: 'bite', by: A, snake: B, x: A.x, y: A.y, lost });
+  return true;
 }
 
 function eat(w, dt) {
