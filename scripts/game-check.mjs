@@ -84,7 +84,11 @@ const heading = (page) => page.evaluate(() => Math.cos(window.__game.world.playe
 // Places on the Arena well clear of the strip, the ⏸ button and the pause screen's buttons.
 const RIGHT = [W - 60, H * 0.75];
 const LEFT = [60, H * 0.75];
-const pauseButton = (page) => page.click('#pausebtn');
+// Taps ⏸ and waits for the pause. The mouse is left over the button, so move it before pressing on the Arena.
+async function pauseButton(page) {
+  await page.click('#pausebtn');
+  await waitFor(page, () => window.__game.state === 'paused');
+}
 const keepPlaying = (page) => page.click('.resume');
 
 try {
@@ -99,7 +103,8 @@ try {
     await page.mouse.up();
     await pauseButton(page);
     ok((await state(page)) === 'paused', '⏸ pauses a playing Round');
-    await page.mouse.down(); // still at RIGHT: a new touch
+    await page.mouse.move(...RIGHT); // off the ⏸ button
+    await page.mouse.down(); // a new touch on the Arena
     ok((await state(page)) === 'playing', 'a new touch on the Arena resumes the Round');
     await page.mouse.move(...LEFT, { steps: 5 }); // the same finger, dragged without lifting
     await sleep(1500);
