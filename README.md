@@ -113,8 +113,9 @@ iPads pick up the new version in the background and switch at the next new Game 
 over) or cold start.
 
 To roll back, edit `game/latest.json` on `gh-pages` to name the older version. The service worker
-drops newer downloads it finds the next time the iPad is online, and the launcher opens the named
-version. The next publish still takes a new number, one past the highest folder.
+downloads the named version the next time the iPad is online, then drops newer ones, and the launcher
+opens the named version. A game already open switches at its next new Game. The next publish still
+takes a new number, one past the highest folder.
 
 ## License
 
