@@ -17,6 +17,7 @@
 
 let running = null; // this page's version number; stays null on the dev server ('dev')
 let next = null; // the version a new Game would open, when it isn't this one
+let fetches = 0; // latest.json requests made, so an answer to an earlier one can't undo a later one
 const listeners = [];
 
 export function initVersions(version) {
@@ -46,9 +47,12 @@ export async function checkNow() {
       reg.active?.postMessage({ type: 'snakes-check', running });
       return;
     }
-    // Without one, like the prototype: the launcher opens whatever latest.json names.
+    // Without one, like the prototype: the launcher opens whatever latest.json names. Checks can overlap (a
+    // return to the app, then the end screen); only the answer to the latest one counts.
+    const ask = ++fetches;
     const res = await fetch('../latest.json', { cache: 'no-store' });
-    selected((await res.json()).version);
+    const { version } = await res.json();
+    if (ask === fetches) selected(version);
   } catch {
     // Offline or unreachable: say nothing, keep playing this version.
   }

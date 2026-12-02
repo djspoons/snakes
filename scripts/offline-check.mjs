@@ -4,7 +4,7 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start
-// and a rollback whose first download fails.
+// a rollback whose first download fails, and, without a service worker, overlapping update checks.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -295,8 +295,40 @@ try {
   await waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2')));
   ok(true, "v2's files are cleaned up once v1 runs");
 
-  ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await ctx.close();
+
+  // 10. Without a service worker (Lockdown Mode), the page asks latest.json itself. Two checks overlap and
+  //     the earlier one is answered last: its stale answer (v2) must not undo the later one (v1, no offer).
+  {
+    const browser = await chromium.launch();
+    const bare = await browser.newContext({ serviceWorkers: 'block' });
+    const p = await bare.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    const asked = [];
+    let secondAnswered;
+    const second = new Promise((r) => (secondAnswered = r));
+    await p.route('**/snakes/game/latest.json', async (route) => {
+      const n = asked.push(route);
+      if (n === 1) await second; // held until the later check has its answer
+      const version = n === 2 ? 1 : 2;
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ version }) });
+      if (n === 2) secondAnswered();
+    });
+    await p.goto(`${origin}/snakes/game/v1/?round=1`); // its first check is held
+    await waitFor(p, (v) => document.documentElement.dataset.version === v, '1');
+    for (const end = Date.now() + 10000; asked.length < 1 && Date.now() < end; ) await new Promise((r) => setTimeout(r, 50));
+    await p.evaluate(() => dispatchEvent(new Event('online'))); // a second check
+    await second;
+    await new Promise((r) => setTimeout(r, 1000));
+    ok(asked.length === 2, 'without a service worker, the page asks latest.json at each check');
+    ok((await p.evaluate(() => document.documentElement.dataset.nextVersion)) === undefined, 'a late answer to an earlier check offers nothing');
+    await p.evaluate(() => dispatchEvent(new Event('online'))); // a third check, answered v2 at once
+    await waitFor(p, () => document.documentElement.dataset.nextVersion === '2');
+    ok(true, 'and the next check, answered v2, offers v2');
+    await browser.close();
+  }
+
+  ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (err) {
   console.log('FAIL', err.message);
   failed = true;
