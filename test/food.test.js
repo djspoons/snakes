@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, botLimit, FOOD, REMAINS } from '../src/logic/world.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { headRadius, FOOD_COLORS, REMAINS_R } from '../src/logic/rules.js';
+import { headRadius, radiusFor, FOOD_COLORS, REMAINS_R, HIT_SCALE, SPEED, SIM_DT } from '../src/logic/rules.js';
 import { scene, place, run, bots, fixedBrain, events, remains, ordinary, table, DT, NONE } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
@@ -139,8 +139,9 @@ describe('Remains (spec 4.5, 4.7)', () => {
     const w = scene({ density: 0.05, bots: [{ skill: 'passive', count: 2, length: [40, 40] }] }, seed);
     const [A, B] = bots(w);
     place(w.player, { x: 0, y: -3000, angle: Math.PI, L: 10 });
-    const th = (headRadius({ r: 8 + 9 * Math.min(1, Math.max(0, (La - 10) / 240)) }) + headRadius({ r: 8 + 9 * Math.min(1, Math.max(0, (Lb - 10) / 240)) })) * 0.75;
-    const D = th + 5 - 1;
+    // Heads 1 unit inside the Head-on distance once this step brings them together.
+    const th = (headRadius({ r: radiusFor(La) }) + headRadius({ r: radiusFor(Lb) })) * HIT_SCALE;
+    const D = th + 2 * SPEED * SIM_DT - 1;
     place(A, { x: -D / 2, y: 0, angle: 0, L: La });
     place(B, { x: D / 2, y: 0, angle: Math.PI, L: Lb });
     step(w, DT, NONE);
