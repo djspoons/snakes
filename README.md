@@ -86,7 +86,9 @@ npm run round-sim
 It writes `targetTime` into `docs/spec/rounds.json` and a report into `research/reports/` (`--runs 20`
 for a quick look, `--no-write` to leave both alone).
 
-`node scripts/diff-check.mjs` compares the logic with the playtested prototype's, Round by Round, and
+`node scripts/diff-check.mjs` compares the logic with the playtested prototype's, Round by Round. The
+game has diverged from the prototype on purpose since Remains became whole numbers, so this no longer runs
+in CI and is expected to report differences; use it to see how far a change moves play.
 `node scripts/offline-check.mjs` checks offline play and updates end to end in Chromium, and
 `node scripts/game-check.mjs` checks what the game page decides by itself, such as pausing and resuming.
 `node scripts/icons.mjs` renders `assets/icons/icon.svg` to the PNG icons.
