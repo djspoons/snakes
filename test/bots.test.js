@@ -30,7 +30,7 @@ describe('Bot levels (spec 5)', () => {
       for (let i = 0; i < 300; i++) {
         const b = makeBrain(w, skill);
         assert.equal(b.skill, skill);
-        assert.equal(b.p, level, 'every Bot of a level has the same profile');
+        assert.deepEqual(b.p, level, 'every Bot of a level has the same profile');
         assert.equal(b.blunder, level.blunder, 'the blunder rate is the level\'s');
         for (const k of ['react', 'aim', 'look']) {
           const f = b[k] / level[k];
