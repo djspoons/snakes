@@ -48,6 +48,8 @@ decides otherwise.
 
 ### Prove it
 
+Every test you add or change meets the criteria in [`testing.md`](testing.md).
+
 | If you change | Then |
 | --- | --- |
 | anything | `npm test` passes |
