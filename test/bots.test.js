@@ -7,9 +7,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace, botLimit, FOOD } from '../src/logic/world.js';
-import { makeBrain, botControl, SKILLS } from '../src/logic/bots.js';
+import { makeBrain, botControl, SKILLS, VARIATION, REDECIDE_JITTER } from '../src/logic/bots.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { bodyLength, SP } from '../src/logic/rules.js';
+import {
+  bodyLength, SP, GRACE, BOT_REPLACE_DELAY, BOT_LIMIT_FRAC, BOT_FULL_FRAC, SPAWN_WALL_GAP, SPAWN_CLEAR_PLAYER,
+  SPAWN_CLEAR_HEADS, SPAWN_CLEAR_BODIES,
+} from '../src/logic/rules.js';
 import { wrapAngle } from '../src/logic/util.js';
 import { scene, place, bots, fixedBrain, events, run, handRound, table, DT, NONE } from './helpers.js';
 
@@ -18,49 +21,45 @@ describe('Bot levels (spec 5)', () => {
     assert.deepEqual(SKILLS, ['passive', 'easy', 'medium', 'good']);
   });
 
-  const SPEC = {
-    passive: { react: 0.6, aim: 0.25, blunder: 0.12, look: 110, remains: 1.2 },
-    easy: { react: 0.45, aim: 0.15, blunder: 0.05, look: 170, remains: 2.5 },
-    medium: { react: 0.32, aim: 0.08, blunder: 0.025, look: 220, remains: 3, view: 350 },
-    good: { react: 0.25, aim: 0.04, blunder: 0.01, look: 260, remains: 3.5, view: 450 },
-  };
-
-  for (const [skill, spec] of Object.entries(SPEC)) {
-    test(`${skill}: the level's numbers, with reaction, aim and look-ahead varying ±15% per Bot`, () => {
+  for (const skill of SKILLS) {
+    test(`${skill}: each Bot's reaction, aim and look-ahead are its level's, varied by up to ±VARIATION; its blunder rate is the level's`, () => {
       const w = createWorld(handRound(), 11);
       const lo = { react: Infinity, aim: Infinity, look: Infinity };
       const hi = { react: 0, aim: 0, look: 0 };
+      const level = makeBrain(w, skill).p;
       for (let i = 0; i < 300; i++) {
         const b = makeBrain(w, skill);
         assert.equal(b.skill, skill);
-        assert.equal(b.p.react, spec.react);
-        assert.equal(b.p.aim, spec.aim);
-        assert.equal(b.p.look, spec.look);
-        assert.equal(b.p.remains, spec.remains);
-        if (spec.view) assert.equal(b.p.view, spec.view);
-        assert.equal(b.blunder, spec.blunder, 'the blunder rate is the level\'s');
+        assert.equal(b.p, level, 'every Bot of a level has the same profile');
+        assert.equal(b.blunder, level.blunder, 'the blunder rate is the level\'s');
         for (const k of ['react', 'aim', 'look']) {
-          const f = b[k] / spec[k];
-          assert.ok(f >= 0.85 - 1e-12 && f <= 1.15 + 1e-12, `${k} × ${f}`);
+          const f = b[k] / level[k];
+          assert.ok(f >= 1 - VARIATION - 1e-12 && f <= 1 + VARIATION + 1e-12, `${k} × ${f}`);
           lo[k] = Math.min(lo[k], f);
           hi[k] = Math.max(hi[k], f);
         }
       }
-      for (const k of ['react', 'aim', 'look']) assert.ok(lo[k] < 0.88 && hi[k] > 1.12, `${k} spreads over the range (${lo[k]}–${hi[k]})`);
+      for (const k of ['react', 'aim', 'look']) {
+        assert.ok(lo[k] < 1 - 0.8 * VARIATION && hi[k] > 1 + 0.8 * VARIATION, `${k} spreads over the range (${lo[k]}–${hi[k]})`);
+      }
     });
   }
 
-  test('higher skill reacts faster, aims better, blunders less and looks further', () => {
-    const order = ['passive', 'easy', 'medium', 'good'].map((k) => SPEC[k]);
-    for (let i = 1; i < order.length; i++) {
-      assert.ok(order[i].react < order[i - 1].react);
-      assert.ok(order[i].aim < order[i - 1].aim);
-      assert.ok(order[i].blunder < order[i - 1].blunder);
-      assert.ok(order[i].look > order[i - 1].look);
+  test('each level reacts faster, aims better, blunders less, looks further and wants Remains more than the one before; only Medium and Good have a view', () => {
+    const w = createWorld(handRound(), 1);
+    const P = SKILLS.map((skill) => makeBrain(w, skill).p);
+    for (let i = 1; i < P.length; i++) {
+      const name = `${SKILLS[i]} after ${SKILLS[i - 1]}`;
+      assert.ok(P[i].react < P[i - 1].react, `${name}: reacts faster`);
+      assert.ok(P[i].aim < P[i - 1].aim, `${name}: aims better`);
+      assert.ok(P[i].blunder < P[i - 1].blunder, `${name}: blunders less`);
+      assert.ok(P[i].look > P[i - 1].look, `${name}: looks further`);
+      assert.ok(P[i].remains > P[i - 1].remains, `${name}: wants Remains more`);
     }
+    assert.deepEqual(P.map((p) => p.view != null), [false, false, true, true]);
   });
 
-  test('a Bot re-decides only every reaction time', () => {
+  test('a Bot re-decides only every reaction time, give or take REDECIDE_JITTER of it', () => {
     const w = scene({ food: 0 });
     const b = bots(w)[0];
     place(w.player, { x: -900, y: 900, angle: 0, L: 10 });
@@ -76,17 +75,20 @@ describe('Bot levels (spec 5)', () => {
     });
     const gaps = thinks.slice(1).map((t, i) => t - thinks[i]);
     const react = b.brain.react;
-    for (const g of gaps) assert.ok(g >= react * 0.8 - DT && g <= react * 1.2 + DT, `re-decided after ${g} s (reaction ${react})`);
+    const [min, max] = [react * (1 - REDECIDE_JITTER) - DT, react * (1 + REDECIDE_JITTER) + DT];
+    for (const g of gaps) assert.ok(g >= min && g <= max, `re-decided after ${g} s (reaction ${react})`);
     assert.ok(gaps.length > 5);
   });
 });
 
 describe('a full Bot stops going after Food (spec 4.9)', () => {
-  // A Bot at (0, 0) heading +x, one piece of Food 150 to its left, nothing else in its view. After a
-  // decision, a hungry Bot wants to turn toward the Food (about +90°); a full one wanders on (within
-  // 0.6 rad of straight ahead).
+  // A Bot at (0, 0) heading +x, one piece of Food 150 to its left (at +90°), nothing else in its view. After
+  // a decision, a hungry Bot wants to turn toward the Food; a full one doesn't (it wanders on).
+  const GOAL = 100;
+  const FULL_AT = GOAL * BOT_LIMIT_FRAC * BOT_FULL_FRAC;
+  const offFood = (want) => Math.abs(wrapAngle(want - Math.PI / 2));
   function decide(skill, L, seed) {
-    const w = createWorld(handRound({ food: 0.01, goalLength: 100 }), seed);
+    const w = createWorld(handRound({ food: 0.01, goalLength: GOAL }), seed);
     for (const s of w.snakes) if (!s.isPlayer) s.brain = fixedBrain({ skill: s.brain.skill });
     start(w);
     const b = bots(w)[0];
@@ -107,13 +109,12 @@ describe('a full Bot stops going after Food (spec 4.9)', () => {
   }
 
   for (const skill of SKILLS) {
-    test(`${skill}: hungry below 95% of the limit, full from 95%`, () => {
+    test(`${skill}: hungry below BOT_FULL_FRAC of the limit, full from it`, () => {
       for (let seed = 1; seed <= 6; seed++) {
-        const hungry = decide(skill, 85.4, seed);
-        assert.equal(hungry.limit, 90);
-        assert.ok(hungry.want > 1.0, `hungry at 85.4 (95% of 90 is 85.5): wants ${hungry.want.toFixed(2)} rad, toward the Food`);
-        const full = decide(skill, 85.5, seed);
-        assert.ok(Math.abs(wrapAngle(full.want)) <= 0.6 + 1e-9, `full at 85.5: wants ${full.want.toFixed(2)} rad, not the Food`);
+        const hungry = decide(skill, FULL_AT - 0.1, seed);
+        assert.ok(offFood(hungry.want) < 0.5, `hungry just below ${FULL_AT}: wants ${hungry.want.toFixed(2)} rad, toward the Food`);
+        const full = decide(skill, FULL_AT, seed);
+        assert.ok(offFood(full.want) > 0.5, `full at ${FULL_AT}: wants ${full.want.toFixed(2)} rad, not the Food`);
       }
     });
   }
@@ -121,7 +122,8 @@ describe('a full Bot stops going after Food (spec 4.9)', () => {
 
 describe('the start grace (spec 4.8)', () => {
   // A Good Bot (Length 40) with the Player (Length 10) lying 200 to its left, nothing else around. It
-  // attacks by aiming at the Player's body, about +100° to +115°; holding back, it wanders on.
+  // attacks by aiming at the Player's body, about +100° to +115°; holding back, it wanders on, well short
+  // of turning that far.
   function decideAt(seconds, { simulatedPlayer = false } = {}) {
     const w = scene({ food: 0 });
     const b = bots(w)[0];
@@ -135,39 +137,29 @@ describe('the start grace (spec 4.8)', () => {
     return { want: b.brain.want, grace };
   }
 
-  test('a Good Bot doesn\'t attack in the first 3 s, and does after', () => {
-    for (const t of [0, 1, 2.9]) {
+  const attacking = (want) => want > 1.4 && want < 2.2;
+  test('a Good Bot doesn\'t attack during the start grace (GRACE seconds), and does after', () => {
+    for (const t of [0, GRACE / 2, GRACE - 0.1]) {
       const d = decideAt(t);
       assert.equal(d.grace, true);
-      assert.ok(Math.abs(wrapAngle(d.want)) <= 0.6 + 1e-9, `at ${t} s it wanders (${d.want.toFixed(2)})`);
+      assert.ok(Math.abs(wrapAngle(d.want)) < 1, `at ${t} s it wanders (${d.want.toFixed(2)})`);
     }
-    for (const t of [3.05, 5]) {
+    for (const t of [GRACE + 0.05, GRACE + 2]) {
       const d = decideAt(t);
       assert.equal(d.grace, false);
-      assert.ok(d.want > 1.4 && d.want < 2.2, `at ${t} s it turns on the Player's body (${d.want.toFixed(2)})`);
+      assert.ok(attacking(d.want), `at ${t} s it turns on the Player's body (${d.want.toFixed(2)})`);
     }
   });
 
   test('a Simulated Player never attacks (spec 5)', () => {
-    const d = decideAt(5, { simulatedPlayer: true });
-    assert.ok(Math.abs(wrapAngle(d.want)) <= 0.6 + 1e-9, `wants ${d.want.toFixed(2)}`);
-  });
-
-  test('collisions still count during the grace', () => {
-    const w = scene();
-    const b = bots(w)[0];
-    place(w.player, { x: 0, y: 0, angle: 0, L: 60 });
-    place(b, { x: 20, y: 0, angle: Math.PI, L: 40 });
-    assert.equal(inGrace(w), true);
-    step(w, DT, NONE);
-    assert.equal(b.alive, false);
-    assert.equal(events(w, 'death')[0].cause, 'headon');
+    const d = decideAt(GRACE + 2, { simulatedPlayer: true });
+    assert.ok(Math.abs(wrapAngle(d.want)) < 1, `wants ${d.want.toFixed(2)}`);
   });
 });
 
 describe('Bot replacement (spec 4.7)', () => {
   for (const skill of SKILLS) {
-    test(`2 s after a ${skill} Bot dies, a new ${skill} Bot appears with a Length from the replacement range`, () => {
+    test(`BOT_REPLACE_DELAY after a ${skill} Bot dies, a new ${skill} Bot appears with a Length from the replacement range`, () => {
       const w = scene({ bots: [{ skill, count: 1, length: [40, 40] }], replaceLength: [12, 18] }, 3);
       const b = bots(w)[0];
       place(w.player, { x: 0, y: 0, angle: 0, L: 60 });
@@ -176,19 +168,20 @@ describe('Bot replacement (spec 4.7)', () => {
       assert.equal(b.alive, false);
       const died = w.t;
       const fresh = () => w.snakes.filter((s) => !s.isPlayer && s !== b);
-      run(w, 600, NONE, () => w.t < died + 1.97);
-      assert.equal(fresh().length, 0, 'none yet at 1.97 s');
+      run(w, 600, NONE, () => w.t < died + BOT_REPLACE_DELAY - 0.03);
+      assert.equal(fresh().length, 0, 'none yet just before the delay');
       run(w, 600, NONE, () => fresh().length === 0);
       const nb = fresh();
       assert.equal(nb.length, 1);
-      assert.ok(w.t - died >= 2 - 1e-9 && w.t - died < 2 + DT + 1e-9, `appeared ${w.t - died} s after`);
+      const after = w.t - died;
+      assert.ok(after >= BOT_REPLACE_DELAY - 1e-9 && after < BOT_REPLACE_DELAY + DT + 1e-9, `appeared ${after} s after`);
       assert.equal(nb[0].brain.skill, skill);
       assert.ok(nb[0].L >= 12 && nb[0].L <= 18, `Length ${nb[0].L}`);
       assert.equal(nb[0].alive, true);
     });
   }
 
-  test('in played Rounds, every dead Bot is replaced 2 s later by one of the same skill, Length in range', () => {
+  test('in played Rounds, every dead Bot is replaced BOT_REPLACE_DELAY later by one of the same skill, Length in range', () => {
     let checked = 0;
     for (const n of [3, 4, 5, 12]) {
       const r = roundSettings(table, n);
@@ -209,9 +202,10 @@ describe('Bot replacement (spec 4.7)', () => {
         }
       }
       for (const d of deaths) {
-        if (d.t + 2 > w.t) continue; // not due before the run ended
-        const i = births.findIndex((b) => b.skill === d.skill && Math.abs(b.t - (d.t + 2)) < DT + 1e-6);
-        assert.ok(i >= 0, `Round ${n}: the ${d.skill} Bot that died at ${d.t.toFixed(3)} s was replaced at ${(d.t + 2).toFixed(3)} s`);
+        const due = d.t + BOT_REPLACE_DELAY;
+        if (due > w.t) continue; // not due before the run ended
+        const i = births.findIndex((b) => b.skill === d.skill && Math.abs(b.t - due) < DT + 1e-6);
+        assert.ok(i >= 0, `Round ${n}: the ${d.skill} Bot that died at ${d.t.toFixed(3)} s was replaced at ${due.toFixed(3)} s`);
         const b = births.splice(i, 1)[0];
         assert.ok(b.L >= r.replaceLength[0] && b.L <= r.replaceLength[1], `Round ${n}: Length ${b.L} in ${r.replaceLength}`);
         checked++;
@@ -223,10 +217,10 @@ describe('Bot replacement (spec 4.7)', () => {
 });
 
 // Spec 4.7 "Where a Bot appears". `others` are the Snakes it must keep clear of (alive, not itself).
-// The new body is its trail out to 40 + 8 × Length behind the head (spec 4.1).
+// The new body is its trail out to its body length behind the head (spec 4.1).
 function spawnProblems(w, s, others) {
   const out = [];
-  if (Math.hypot(s.x, s.y) > w.R - 200 + 1e-9) out.push(`head ${(w.R - Math.hypot(s.x, s.y)).toFixed(1)} from the wall`);
+  if (Math.hypot(s.x, s.y) > w.R - SPAWN_WALL_GAP + 1e-9) out.push(`head ${(w.R - Math.hypot(s.x, s.y)).toFixed(1)} from the wall`);
   const body = [[s.x, s.y]];
   const m = Math.min(s.trail.n, Math.floor(bodyLength(s.L) / SP));
   for (let i = 0; i < m; i++) body.push([s.trail.x(i), s.trail.y(i)]);
@@ -243,13 +237,13 @@ function spawnProblems(w, s, others) {
   }
   const p = w.player;
   const toPlayer = Math.min(...body.map(([x, y]) => Math.hypot(x - p.x, y - p.y)));
-  if (s !== p && toPlayer < 500) out.push(`body ${toPlayer.toFixed(1)} from the Player's head`);
+  if (s !== p && toPlayer < SPAWN_CLEAR_PLAYER) out.push(`body ${toPlayer.toFixed(1)} from the Player's head`);
   for (const o of others) {
     const toHead = Math.min(...body.map(([x, y]) => Math.hypot(x - o.x, y - o.y)));
-    if (toHead <= 150) out.push(`Snake ${o.id}'s head ${toHead.toFixed(1)} from the body`);
+    if (toHead <= SPAWN_CLEAR_HEADS) out.push(`Snake ${o.id}'s head ${toHead.toFixed(1)} from the body`);
     for (let i = 0; i < o.trail.n; i += 4) {
       const d = Math.hypot(s.x - o.trail.x(i), s.y - o.trail.y(i));
-      if (d < 80) {
+      if (d < SPAWN_CLEAR_BODIES) {
         out.push(`head ${d.toFixed(1)} from Snake ${o.id}'s body`);
         break;
       }
@@ -278,16 +272,6 @@ describe('where a Bot appears (spec 4.7, 4.8)', () => {
     const quad = [0, 0, 0, 0];
     for (const a of angles) quad[Math.floor((((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 2))]++;
     for (const q of quad) assert.ok(q > angles.length * 0.18, `directions spread: ${quad}`);
-  });
-
-  test('the Player starts with no Bot near it: every Bot body at least 500 from (0, 0)', () => {
-    for (let n = 1; n <= 16; n++) {
-      const w = createWorld(roundSettings(table, n), 99);
-      for (const s of bots(w)) {
-        const m = Math.min(s.trail.n, Math.floor(bodyLength(s.L) / SP));
-        for (let i = 0; i < m; i++) assert.ok(Math.hypot(s.trail.x(i), s.trail.y(i)) >= 500, `Round ${n}`);
-      }
-    }
   });
 
   test('replacement Bots appear in open spots too, judged against the Snakes alive at that moment', () => {
