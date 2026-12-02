@@ -326,13 +326,17 @@ describe('Bite immunity (spec 4.6)', () => {
     assert.ok(A.y > 20, 'it got across');
   });
 
-  // After a Bite near (0, 0) the bitten Snake moves on and its tail end leaves the cut behind. To probe the
-  // immunity later, lay that Snake down again (place() leaves the biter's immunity alone), its body along
-  // the x axis through the cut and still shorter than the biter, and drive the biter, moved by hand, onto it
-  // at x from just inside the hit distance. Returns the biter's Bites that step, and the scenario's
-  // distances: the hit distance, and the reach of the immunity from the cut.
-  function immunityProbe(t, x) {
-    const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200 });
+  // A Bite cuts the body exactly at the body point (0, 0): the biter drives up into a body lying along the x
+  // axis, its head right below that point. (In the step, the bitten Snake moves on and adds a trail point at
+  // its head, so the points on the grid, every second one, are then x = 200, 192, …, 8, 0, −8, ….) The bitten Snake then moves on, and its tail end leaves the cut
+  // behind. To probe the immunity later, lay that Snake down again along the x axis (place() leaves the
+  // biter's immunity alone), still shorter than the biter, with a body point exactly dd from the cut. The
+  // biter, moved by hand, ends its next move right below that point and inside the hit distance by 1, close
+  // enough to touch only that point: the next ones are 2 × SP away on the grid. Returns the biter's Bites,
+  // the hit distance and the immunity's reach.
+  const CUT_X = 0;
+  function immunityProbe(t, dd) {
+    const { w, A, B } = bodyHit({ AL: 41, BL: 40, H: 200, x0: CUT_X });
     assert.equal(events(w, 'bite').length, 1);
     const tBite = w.t;
     // Out of the way while time passes.
@@ -343,11 +347,12 @@ describe('Bite immunity (spec 4.6)', () => {
     const L = A.L - 3;
     const hd = (headRadius(A) + radiusFor(L)) * HIT_SCALE;
     const reach = BITE_IMMUNE_REACH * hd;
-    // The head far enough ahead that the farthest probe is well behind the neck, and the body long enough to
-    // reach well past the cut toward the tail.
-    place(B, { x: reach + 2 * hd + 60, y: 0, angle: 0, L });
+    // The probed point is laid as trail point 21, and becomes point 22 (on the grid) once the step adds a point
+    // at the head: well behind the neck, and well before the tail.
+    const x = CUT_X + dd;
+    place(B, { x: x + SP * 22, y: 0, angle: 0, L });
     A.x = x;
-    A.y = -(hd - 3);
+    A.y = -(hd - 1) - SPEED * DT;
     A.angle = Math.PI / 2;
     step(w, DT, NONE);
     return { bites: events(w, 'bite').filter((e) => e.by === A).length, hd, reach };
@@ -360,14 +365,13 @@ describe('Bite immunity (spec 4.6)', () => {
   });
 
   test('the immunity reaches BITE_IMMUNE_REACH × the hit distance from the cut, and no further', () => {
-    // A head at x touches the body points within one hit distance of x. Body points on the grid are 2 × SP
-    // apart, so the cut is within SP of x = 0.
-    const { hd, reach } = immunityProbe(DT, 0);
-    assert.ok(reach > hd + SP, 'the scenario needs the reach to cover every point a head on the cut touches');
-    assert.equal(immunityProbe(DT, 0).bites, 0, 'on the cut: every point it touches is within the reach');
-    // Every point the head touches is more than the reach from the cut.
-    const past = reach + hd + 2 * SP;
-    for (const x of [-past, past]) assert.equal(immunityProbe(DT, x).bites, 1, `at x = ${x.toFixed(1)}, past the reach: a Bite`);
+    const { reach } = immunityProbe(DT, 0);
+    for (const side of [-1, 1]) {
+      const where = side < 0 ? 'toward the tail' : 'toward the head';
+      assert.equal(immunityProbe(DT, side * (reach - SP)).bites, 0, `just inside the reach, ${where}: passed over`);
+      assert.equal(immunityProbe(DT, side * (reach + SP)).bites, 1, `just past the reach, ${where}: a Bite`);
+    }
+    assert.equal(immunityProbe(DT, 0).bites, 0, 'on the cut: passed over');
   });
 
   test('a head that nips one part of a Snake and crosses another part soon after Bites it again', () => {
