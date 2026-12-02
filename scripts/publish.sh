@@ -25,6 +25,9 @@ last=$(find "$site/game" -maxdepth 1 -type d -name 'v[0-9]*' -printf '%f\n' | se
 n=$(( ${last:-0} + 1 ))
 from=$(git rev-parse --short HEAD)
 echo "Publishing v$n (from $from)"
+# Each gh-pages commit names the main commit in its subject, so `git log --oneline gh-pages` reads on its own,
+# and gives the full hash and that commit's subject in its body (GitHub links the hash).
+source_line="From $(git rev-parse HEAD) on main: $(git log -1 --format=%s HEAD)"
 
 npm run build -- "$n"
 
@@ -50,7 +53,7 @@ wait_for_pages() {
 
 publish() { # commit message
   git -C "$site" add game
-  git -C "$site" commit --quiet -m "$1" -m "From $from on main."
+  git -C "$site" commit --quiet -m "$1" -m "$source_line"
   if [ -n "${DRY_RUN:-}" ]; then
     echo "DRY_RUN: not pushing: $1"
     git -C "$site" show --stat --format='%s' HEAD | sed 's/^/  /'
@@ -63,10 +66,10 @@ publish() { # commit message
 mkdir -p "$site/game"
 cp -R "dist/v$n" "$site/game/"
 cp dist/index.html dist/sw.js dist/manifest.webmanifest dist/icon-*.png "$site/game/"
-publish "Publish Snakes v$n (game/v$n and the launcher; latest.json follows)"
+publish "Publish Snakes v$n from $from on main (game/v$n and the launcher only)"
 
 cp dist/latest.json "$site/game/latest.json"
-publish "Publish Snakes v$n: latest.json"
+publish "Publish Snakes v$n from $from on main (latest.json now points at v$n)"
 
 if [ -n "${DRY_RUN:-}" ]; then echo "DRY_RUN: the commits are in $site (git worktree remove --force $site)"; fi
 echo "Published v$n"
