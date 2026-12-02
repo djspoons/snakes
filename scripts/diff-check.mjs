@@ -4,7 +4,8 @@
 // Checks that the game's logic plays exactly like the tuned prototype (research/prototypes/drag-steering at the
 // commit the Target Times were measured on): same seed, same Round, same Simulated Player → the same result,
 // step for step. Run: node scripts/diff-check.mjs [rounds] [seeds]
-// Development aid only; the prototype isn't part of the game.
+// Development aid only; the prototype isn't part of the game. The game has diverged on purpose (Remains are worth
+// whole numbers), so this now reports differences and no longer runs in CI.
 
 import { readFileSync } from 'node:fs';
 import * as proto from '../research/prototypes/drag-steering/src/rounds.js';
