@@ -329,32 +329,35 @@ try {
       if (r.status !== 0) throw new Error(`Review Build ${v} failed`);
     }
     cpSync(join(tmp, 'review1'), review, { recursive: true });
+    // In the game's tab, as on the iPad: caches belong to the origin, so this page sees the game's caches too.
     const before = (await cacheNames(page)).sort().join(', ');
-    const rp = await ctx.newPage();
-    const inReview = (v) => waitFor(rp, (v) => location.pathname === `/snakes/review/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v);
-    await rp.goto(`${origin}/snakes/review/pr7/`);
+    const inReview = (v) => waitFor(page, (v) => location.pathname === `/snakes/review/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v)
+      .catch(async (err) => {
+        const where = await page.evaluate(() => `${location.pathname}, state ${window.__game?.state}`).catch(() => 'navigating');
+        throw new Error(`${err.message} (on ${where})`);
+      });
+    await page.goto(`${origin}/snakes/review/pr7/`);
     await reached("a Review Build's launcher opens its own v1", inReview(1));
-    ok(!(await rp.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Review Build');
+    ok(!(await page.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Review Build');
     ok((await cacheNames(page)).sort().join(', ') === before && (await complete(page, 1)), `the game's caches are left as they were (${before})`);
     cpSync(join(tmp, 'review2/v2'), join(review, 'v2'), { recursive: true });
     writeFileSync(join(review, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
-    await rp.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await reached("the Review Build's next push is offered", waitFor(rp, () => document.documentElement.dataset.nextVersion === '2'));
+    await check();
+    await reached("the Review Build's next push is offered", waitFor(page, () => document.documentElement.dataset.nextVersion === '2'));
     if (stub) {
-      await rp.evaluate(() => window.playNextVersion());
+      await page.evaluate(() => window.playNextVersion());
     } else {
-      const text = await rp.evaluate(() => document.getElementById('version').textContent);
+      const text = await corner();
       ok(text === 'PR 7 v1 (update to v2 available)', `the version corner names the pull request and offers its next push (${text})`);
-      await rp.mouse.click(300, 300);
-      await waitFor(rp, () => window.__game.state === 'playing');
-      await rp.click('#pausebtn');
-      await waitFor(rp, () => window.__game.state === 'paused');
-      await rp.click('.restart');
-      await rp.click('.restart');
+      await page.mouse.click(300, 300);
+      await waitFor(page, () => window.__game.state === 'playing');
+      await page.click('#pausebtn');
+      await waitFor(page, () => window.__game.state === 'paused');
+      await page.click('.restart');
+      await page.click('.restart');
     }
     await reached('a new Game opens the next push through the Review Build\'s launcher', inReview(2));
     ok((await cacheNames(page)).sort().join(', ') === before, "the game's caches are still as they were");
-    await rp.close();
   }
 
   await ctx.close();
