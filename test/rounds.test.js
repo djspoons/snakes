@@ -9,10 +9,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   roundSettings, targetTimeFor, specialKind, TARGET_TIME_CALIBRATION, START_STEP, AIM_STEP, GOAL_STEP, BOT_RANGE_GROWTH,
-  EXTRA_BOT_LENGTH, BOT_CAP, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START,
+  EXTRA_BOT_LENGTH, BOT_CAP, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, runRound,
 } from '../src/logic/rounds.js';
+import { SIM_DT } from '../src/logic/rules.js';
 import { createGame, nextRound } from '../src/logic/game.js';
-import { table } from './helpers.js';
+import { table, handRound } from './helpers.js';
 
 const close = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
 const botCount = (r) => r.bots.reduce((a, g) => a + g.count, 0);
@@ -195,5 +196,20 @@ describe('Target Time and the time limit (spec 6.4)', () => {
       if (r.timeLimitFactor == null) assert.equal(c.limit, null, `Round ${n} untimed`);
       else close(c.limit, r.timeLimitFactor * c.target, 1e-9, `Round ${n} limit`);
     }
+  });
+});
+
+describe('the Round simulation (spec 13)', () => {
+  test('playing to the bell, a run ignores the Goal Length and ends at the bell; otherwise it ends at the Goal (#27)', () => {
+    // The Goal is reached from the start. No Food, and one Passive Bot shorter than the Player, which can't
+    // Bite it or win a Head-on, so the Player can't die and nothing depends on where Food or Bots go.
+    const round = handRound({ startLength: 10, goalLength: 10, food: 0, bots: [{ skill: 'passive', count: 1, length: [5, 5] }] });
+    const bell = 5;
+    const toGoal = runRound(round, 'good', 1, bell);
+    assert.equal(toGoal.outcome, 'cleared');
+    assert.ok(toGoal.time <= SIM_DT, `ended at ${toGoal.time} s, at the first step`);
+    const toBell = runRound(round, 'good', 1, bell, { toBell: true });
+    assert.equal(toBell.outcome, 'bell');
+    close(toBell.time, bell, SIM_DT, `ended at ${toBell.time} s`);
   });
 });

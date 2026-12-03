@@ -102,7 +102,9 @@ function formulaRound(table, n) {
 // One simulated Round (spec 13): a Simulated Player at `skill` steers the Player's Snake from the first step
 // until it reaches the Goal Length, dies, or capSeconds of simulated time pass. Time limits aren't
 // applied: the run is the same up to any limit, so the caller judges time-outs against Target Time.
-export function runRound(round, skill, seed, capSeconds) {
+// opts.toBell: ignore the Goal Length and play on until the Snake dies or capSeconds (the bell) pass,
+// as a Special Round that runs to the bell would (#27). The outcome is then 'bell' or 'died'.
+export function runRound(round, skill, seed, capSeconds, { toBell = false } = {}) {
   const w = createWorld(round, seed);
   w.player.brain = makeBrain(w, skill, { simulatedPlayer: true });
   start(w);
@@ -120,10 +122,11 @@ export function runRound(round, skill, seed, capSeconds) {
       if (e.type === 'death' && e.snake.isPlayer) cause = e.cause;
     }
     status = roundStatus(w);
+    if (toBell && status === 'cleared') status = 'playing';
   }
   const botLs = w.snakes.filter((s) => !s.isPlayer && s.alive).map((s) => s.L).sort((a, b) => a - b);
   return {
-    outcome: status === 'playing' ? 'cap' : status,
+    outcome: status === 'playing' ? (toBell ? 'bell' : 'cap') : status,
     time: w.t,
     cause,
     playerL: w.player.L,
