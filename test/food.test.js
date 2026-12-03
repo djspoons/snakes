@@ -207,8 +207,9 @@ describe('Remains (spec 4.5, 4.7)', () => {
       // (Trail points are stored as 32-bit floats, hence the small allowance even with no jitter.)
       assert.ok(Math.abs(gap - spacing) <= 2 * J + 1e-3, `uneven gap ${gap.toFixed(1)}, expected about ${spacing.toFixed(1)}`);
     }
-    // And the jitter is really that wide: with this many pieces, some land more than half of it off the body.
-    if (J > 0) assert.ok(Math.max(...mine.map((f) => Math.abs(f.y))) > J / 2, 'jittered across the range');
+    // And the jitter is really that wide: with enough pieces (all within half of it has odds of 2^−pieces), some
+    // land more than half of it off the body.
+    if (J > 0 && mine.length >= 10) assert.ok(Math.max(...mine.map((f) => Math.abs(f.y))) > J / 2, 'jittered across the range');
   });
 
   test('Remains are worth more than Food, last REMAINS_LIFE seconds and then vanish', () => {
