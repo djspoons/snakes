@@ -165,7 +165,10 @@ function summarise(round, opt, results) {
   const goodClears = good.filter((r) => r.outcome === 'cleared').map((r) => r.time);
   const medianGood = quantile(goodClears, 0.5);
   const targetTime = medianGood == null ? null : medianGood * TARGET_TIME_CALIBRATION;
-  const limit = round.timeLimitFactor && targetTime ? round.timeLimitFactor * targetTime : null;
+  // The Target Time and time limit play will read once this run is written (rounded to 0.1 s, then
+  // targetTimeFor, as nextRound does). Clear rates and both Scores judge time-outs against this limit.
+  const playTarget = targetTime == null ? null : targetTimeFor(null, { ...round, targetTime: Math.round(targetTime * 10) / 10 });
+  const limit = round.timeLimitFactor && playTarget ? round.timeLimitFactor * playTarget : null;
   const bySkill = {};
   for (const skill of SKILLS) {
     const rs = get(skill);
@@ -179,7 +182,7 @@ function summarise(round, opt, results) {
     }
     bySkill[skill] = {
       score: scoreRuns(round, rs, limit, medianGood, opt, get(skill, '|bell')),
-      oldScore: oldScoreRuns(round, rs, targetTime),
+      oldScore: oldScoreRuns(rs, limit, playTarget),
       clearRate: times.length / runs,
       p25: quantile(times, 0.25),
       median: quantile(times, 0.5),
@@ -245,12 +248,9 @@ function scoreRuns(round, rs, limit, medianGood, opt, bellRuns) {
 
 // The game's Score today (spec 7), for comparison, through the game's own code: roundPoints against the
 // Target Time play would read once this run is written (targetTimeFor). Every Round, Specials included,
-// stops at the Goal: a clear within the time limit scores, a death or a time-out scores 0. The time limit
-// comes from the same Target Time, as nextRound's does.
-function oldScoreRuns(round, rs, targetTime) {
-  if (targetTime == null) return { runs: 0, mean: null, perAttempt: null };
-  const target = targetTimeFor(null, { ...round, targetTime: Math.round(targetTime * 10) / 10 });
-  const limit = round.timeLimitFactor ? round.timeLimitFactor * target : null;
+// stops at the Goal: a clear within the time limit scores, a death or a time-out scores 0.
+function oldScoreRuns(rs, limit, target) {
+  if (target == null) return { runs: 0, mean: null, perAttempt: null };
   const pts = rs.filter((r) => r.outcome === 'cleared' && (limit == null || r.time <= limit)).map((r) => roundPoints(r.time, target).total);
   return { runs: pts.length, mean: pts.length ? mean(pts) : null, perAttempt: mean(pts) * (pts.length / rs.length) };
 }
