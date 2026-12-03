@@ -200,16 +200,30 @@ describe('Target Time and the time limit (spec 6.4)', () => {
 });
 
 describe('the Round simulation (spec 13)', () => {
-  test('playing to the bell, a run ignores the Goal Length and ends at the bell; otherwise it ends at the Goal (#27)', () => {
+  test('playing on to the bell, a run ignores the Goal Length and ends at the bell; the run to the Goal ends at the Goal (#27)', () => {
     // The Goal is reached from the start. No Food, and one Passive Bot shorter than the Player, which can't
     // Bite it or win a Head-on, so the Player can't die and nothing depends on where Food or Bots go.
     const round = handRound({ startLength: 10, goalLength: 10, food: 0, bots: [{ skill: 'passive', count: 1, length: [5, 5] }] });
     const bell = 5;
-    const toGoal = runRound(round, 'good', 1, bell);
-    assert.equal(toGoal.outcome, 'cleared');
-    assert.ok(toGoal.time <= SIM_DT, `ended at ${toGoal.time} s, at the first step`);
-    const toBell = runRound(round, 'good', 1, bell, { toBell: true });
-    assert.equal(toBell.outcome, 'bell');
-    close(toBell.time, bell, SIM_DT, `ended at ${toBell.time} s`);
+    const run = runRound(round, 'good', 1, bell, { bell });
+    assert.equal(run.outcome, 'cleared');
+    assert.ok(run.time <= SIM_DT, `ended at ${run.time} s, at the first step`);
+    assert.equal(run.bell.outcome, 'bell');
+    close(run.bell.time, bell, SIM_DT, `ended at ${run.bell.time} s`);
+  });
+
+  test("playing on to the bell doesn't change the run to the Goal, whichever ends first (#27)", () => {
+    // Round 8 (a Feast) from a few seeds, with a bell well before and well after where the run to the Goal ends.
+    const round = roundSettings(table, 8);
+    for (const seed of [1, 2]) {
+      const toGoal = runRound(round, 'medium', seed, 60);
+      for (const bell of [toGoal.time / 2, toGoal.time + 10]) {
+        const { bell: atBell, ...rest } = runRound(round, 'medium', seed, 60, { bell });
+        assert.deepEqual(rest, toGoal, `seed ${seed}, bell at ${bell.toFixed(1)} s`);
+        assert.ok(['bell', 'died'].includes(atBell.outcome), `seed ${seed}: ${atBell.outcome}`);
+        if (atBell.outcome === 'bell') close(atBell.time, bell, SIM_DT, `seed ${seed}, bell at ${bell.toFixed(1)} s`);
+        else assert.ok(atBell.time <= bell, `seed ${seed}: died after the bell, at ${atBell.time} s`);
+      }
+    }
   });
 });

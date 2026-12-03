@@ -102,31 +102,41 @@ function formulaRound(table, n) {
 // One simulated Round (spec 13): a Simulated Player at `skill` steers the Player's Snake from the first step
 // until it reaches the Goal Length, dies, or capSeconds of simulated time pass. Time limits aren't
 // applied: the run is the same up to any limit, so the caller judges time-outs against Target Time.
-// opts.toBell: ignore the Goal Length and play on until the Snake dies or capSeconds (the bell) pass,
-// as a Special Round that runs to the bell would (#27). The outcome is then 'bell' or 'died'.
-export function runRound(round, skill, seed, capSeconds, { toBell = false } = {}) {
+// opts.bell: also play on to a bell this many seconds in, ignoring the Goal Length, as a Special Round that runs
+// to the bell would (#27). The Goal and the bell are judged in the same run, so it plays until both are decided,
+// and the result gets a `bell` field: the run as it stood at the bell, with outcome 'bell', or 'died' if the
+// Snake died first. The result without it is the same with or without a bell.
+export function runRound(round, skill, seed, capSeconds, { bell = null } = {}) {
   const w = createWorld(round, seed);
   w.player.brain = makeBrain(w, skill, { simulatedPlayer: true });
   start(w);
-  let bounces = 0;
-  let bitten = 0;
-  let cause = null;
-  const steps = Math.ceil(capSeconds / SIM_DT);
+  const tally = { bounces: 0, bitten: 0, cause: null };
+  const goalSteps = Math.ceil(capSeconds / SIM_DT);
+  const bellSteps = bell == null ? 0 : Math.ceil(bell / SIM_DT);
+  let toGoal = null;
+  let toBell = null;
   let status = 'playing';
-  for (let k = 0; k < steps && status === 'playing'; k++) {
+  for (let k = 0; ; k++) {
+    if (!toGoal && (status !== 'playing' || k >= goalSteps)) toGoal = result(w, status === 'playing' ? 'cap' : status, tally);
+    if (bell != null && !toBell && (status === 'died' || k >= bellSteps)) toBell = result(w, status === 'died' ? 'died' : 'bell', tally);
+    if (toGoal && (bell == null || toBell)) break;
     const ctl = botControl(w, w.player, SIM_DT, inGrace(w));
     step(w, SIM_DT, ctl);
     for (const e of w.events) {
-      if (e.type === 'bounce' && e.snake.isPlayer) bounces++;
-      if (e.type === 'bite' && e.snake.isPlayer) bitten++;
-      if (e.type === 'death' && e.snake.isPlayer) cause = e.cause;
+      if (e.type === 'bounce' && e.snake.isPlayer) tally.bounces++;
+      if (e.type === 'bite' && e.snake.isPlayer) tally.bitten++;
+      if (e.type === 'death' && e.snake.isPlayer) tally.cause = e.cause;
     }
     status = roundStatus(w);
-    if (toBell && status === 'cleared') status = 'playing';
   }
+  return bell == null ? toGoal : { ...toGoal, bell: toBell };
+}
+
+// The run as it stands now.
+function result(w, outcome, { bounces, bitten, cause }) {
   const botLs = w.snakes.filter((s) => !s.isPlayer && s.alive).map((s) => s.L).sort((a, b) => a - b);
   return {
-    outcome: status === 'playing' ? (toBell ? 'bell' : 'cap') : status,
+    outcome,
     time: w.t,
     cause,
     playerL: w.player.L,

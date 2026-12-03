@@ -7,7 +7,8 @@
 //
 //   npm run round-sim                       # 100 runs per Round and skill, Rounds 1-16
 //   npm run round-sim -- --runs 20          # quick check
-//   options: --runs N  --rounds 1-16  --workers 4  --no-write (leave rounds.json and the report alone)
+//   options: --runs N  --rounds 1-16  --workers N (default: one per core)  --no-write (leave rounds.json and the report alone)
+//   The number of workers doesn't change the results.
 //
 // It also scores every run with the Score decided on #27, before the game takes it up, so the report shows
 // average points per Round for tuning. Tune with these options (defaults in PROPOSED below):
@@ -43,7 +44,7 @@ const seedFor = (n, i) => (Math.imul(n, 100003) + Math.imul(i + 1, 7919) + 12345
 if (!isMainThread) {
   parentPort.on('message', (task) => {
     if (task === 'done') process.exit(0);
-    const r = runRound(task.round, task.skill, task.seed, task.cap, { toBell: task.toBell });
+    const r = runRound(task.round, task.skill, task.seed, task.cap, { bell: task.bell });
     parentPort.postMessage({ key: task.key, ...r });
   });
 } else {
@@ -53,7 +54,7 @@ if (!isMainThread) {
 function parseArgs() {
   const a = process.argv.slice(2);
   const opt = {
-    runs: 100, rounds: [1, 16], workers: Math.min(4, availableParallelism()), write: true,
+    runs: 100, rounds: [1, 16], workers: availableParallelism(), write: true,
     calibration: PROPOSED.calibration, perSecond: PROPOSED.perSecond, bell: { ...PROPOSED.bell }, specialMult: { ...PROPOSED.specialMult },
   };
   for (let i = 0; i < a.length; i++) {
@@ -91,13 +92,15 @@ async function main() {
   for (const r of rounds) {
     for (const skill of SKILLS) {
       for (let i = 0; i < opt.runs; i++) {
-        tasks.push({ key: `${r.round}|${skill}|${i}`, round: r, skill, seed: seedFor(r.round, i), cap: CAP_FACTOR * r.aimSeconds });
-        // A Special Round again, run to its bell, for the proposed Score (#27). The run above still gives its Target Time.
-        if (r.kind !== 'regular') tasks.push({ key: `${r.round}|${skill}|${i}|bell`, round: r, skill, seed: seedFor(r.round, i), cap: opt.bell[r.kind], toBell: true });
+        // A Special Round also plays on to its bell, for the proposed Score (#27), in the same run: the Goal
+        // still gives its Target Time.
+        const bell = r.kind === 'regular' ? null : opt.bell[r.kind];
+        tasks.push({ key: `${r.round}|${skill}|${i}`, round: r, skill, seed: seedFor(r.round, i), cap: CAP_FACTOR * r.aimSeconds, bell });
       }
     }
   }
-  tasks.sort((x, y) => y.cap * (y.round.bots.length + 1) - x.cap * (x.round.bots.length + 1));
+  const weight = (t) => Math.max(t.cap, t.bell ?? 0) * (t.round.bots.length + 1);
+  tasks.sort((x, y) => weight(y) - weight(x));
 
   console.log(`Round simulation: Rounds ${opt.rounds[0]}-${opt.rounds[1]}, ${opt.runs} runs per Round and skill, ${opt.workers} workers, ${tasks.length} runs`);
   const t0 = Date.now();
@@ -110,8 +113,9 @@ async function main() {
       const wk = new Worker(fileURLToPath(import.meta.url));
       wk.on('error', reject);
       const feed = () => wk.postMessage(next < tasks.length ? tasks[next++] : 'done');
-      wk.on('message', (m) => {
+      wk.on('message', ({ bell, ...m }) => {
         results.set(m.key, m);
+        if (bell) results.set(`${m.key}|bell`, bell);
         done++;
         if (Date.now() - lastLog > 30000 || done === tasks.length) {
           lastLog = Date.now();
