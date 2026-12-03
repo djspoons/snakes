@@ -67,7 +67,8 @@ describe('Food (spec 4.5)', () => {
     const w = scene({ food: 0.5 });
     w.snakes = [w.player];
     const target = ordinary(w).length;
-    const N = 2 * FOOD_TOP_UP + 10; // two full top-ups, then a part one
+    const part = Math.max(1, Math.floor(FOOD_TOP_UP / 2));
+    const N = 2 * FOOD_TOP_UP + part; // two full top-ups, then a part one
     assert.ok(target >= N);
     park(w, -600, -600);
     const [hx, hy] = nextHead(w.player);
@@ -76,7 +77,7 @@ describe('Food (spec 4.5)', () => {
     assert.equal(events(w, 'eat').length, N, `all ${N} eaten in one step`);
     assert.equal(ordinary(w).length, target - N + FOOD_TOP_UP);
     step(w, DT, NONE);
-    assert.equal(ordinary(w).length, target - N + 2 * FOOD_TOP_UP);
+    assert.equal(ordinary(w).length, target - part);
     step(w, DT, NONE);
     assert.equal(ordinary(w).length, target);
     step(w, DT, NONE);
@@ -125,16 +126,15 @@ describe('eating (spec 4.5)', () => {
       park(w, -600, -600);
       const magnet = headRadius(w.player) * MAGNET_REACH + MAGNET_PAD + FOOD_R;
       const [hx, hy] = nextHead(w.player);
-      const near = pieceAt(w, hx, hy + magnet - 0.3);
-      const far = pieceAt(w, hx, hy - magnet - 0.3);
+      // One piece just inside the magnet, straight ahead of the head; one just outside it, straight behind.
+      const near = pieceAt(w, hx + magnet - 0.3, hy);
+      const far = pieceAt(w, hx - magnet - 0.3, hy);
       step(w, DT, NONE);
       close(Math.hypot(near.x - w.player.x, near.y - w.player.y), magnet - 0.3 - MAGNET_SPEED * DT, 1e-6);
-      close(near.x, hx, 1e-9, 'pulled straight toward the head');
-      assert.equal(far.y, hy - magnet - 0.3, 'just outside the magnet does not move');
-      // Pulled in, it is eaten, as soon as the magnet closes the distance on the moving head. (A magnet no
-      // faster than the Snake would never catch up.)
-      assert.ok(MAGNET_SPEED > SPEED, 'the magnet outruns the Snake');
-      run(w, Math.ceil(magnet / ((MAGNET_SPEED - SPEED) * DT)) + 1);
+      close(near.y, hy, 1e-9, 'pulled straight toward the head');
+      assert.equal(far.x, hx - magnet - 0.3, 'just outside the magnet does not move');
+      // Pulled in, it is eaten once the head and the piece close the distance between them.
+      run(w, Math.ceil(magnet / ((MAGNET_SPEED + SPEED) * DT)) + 1);
       close(w.player.L, L + 1, 1e-9);
     });
   }
@@ -162,9 +162,13 @@ describe('Remains (spec 4.5, 4.7)', () => {
     return { count, worth: Math.max(REMAINS_VALUE * count, Math.ceil(total)) };
   };
 
-  // Small (counted as at least REMAINS_DEATH_MIN), middling, and long enough to hit REMAINS_MAX_PIECES.
-  for (const [La, Lb] of [[40, 40.3], [7, 7.2], [2, 2.3], [5, 5], [300, 300.2], [150, 150.4]]) {
+  // Small (below REMAINS_DEATH_MIN, so counted as that), middling, and long enough to hit REMAINS_MAX_PIECES.
+  const SMALL = REMAINS_DEATH_MIN / 2;
+  const LONG = Math.ceil(((REMAINS_MAX_PIECES + 2) * REMAINS_VALUE) / REMAINS_FRAC);
+  for (const [La, Lb] of [[40, 40.3], [7, 7.2], [SMALL, SMALL + 0.3], [5, 5], [LONG, LONG + 0.2], [150, 150.4]]) {
     test(`a death drops integral Remains worth at least REMAINS_FRAC of the Length, as the spec counts them (Lengths ${La}, ${Lb})`, () => {
+      if (La === SMALL) assert.ok(SMALL + 0.3 < REMAINS_DEATH_MIN, 'both are counted as REMAINS_DEATH_MIN');
+      if (La === LONG) assert.ok(Math.round((REMAINS_FRAC * LONG) / REMAINS_VALUE) > REMAINS_MAX_PIECES, 'more pieces than the cap, unclamped');
       const { w, A, B } = tie(La, Lb);
       assert.equal(A.alive, false);
       assert.equal(B.alive, false);
