@@ -12,7 +12,7 @@ import {
   SPEED, NECK, HIT_SCALE, SLITHER_RAMP, radiusFor, headRadius, turnRateFor, bodyLength,
 } from '../src/logic/rules.js';
 import { slitherPoint, slitherSize } from '../src/app/slither.js';
-import { scene, place, placeAlong, run, NONE } from './helpers.js';
+import { scene, place, placeAlong, setLength, run, NONE } from './helpers.js';
 
 // A world with only the Player in it, its body laid straight behind (0, 0), heading along +x.
 function solo(L) {
@@ -95,6 +95,26 @@ test('the wave is pinned to the ground: a spot the body slides over keeps its sw
   assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) < 0.01, `${before} moved to ${after}`);
   // And the body did slide: the trail point under that spot is a different one.
   assert.ok(moved > 0);
+});
+
+test('growing or shrinking by one Length doesn\'t jump the wave, however far the Snake has come (spec 8.2)', () => {
+  // A new Length gives a new wave length, so the body eases a little, more the further back from the head
+  // (the tail tip by about a tenth of the sway). But the front of the body, from the neck to a wave past
+  // the ramp, must stay nearly put, not be thrown across its sway by a share of every wave travelled.
+  for (const dL of [1, -1]) {
+    const s = solo(120).player;
+    place(s, { x: 0, y: 0, angle: 0, L: 120, travelled: 50000 });
+    const { wave } = slitherSize(s);
+    const front = along(s).filter((d) => d <= NECK * headRadius(s) + (SLITHER_RAMP + 1) * wave);
+    const before = front.map((d) => slitherPoint(s, d));
+    setLength(s, 120 + dL);
+    const { sway } = slitherSize(s);
+    for (const [k, d] of front.entries()) {
+      const [x, y] = slitherPoint(s, d);
+      const moved = Math.hypot(x - before[k][0], y - before[k][1]);
+      assert.ok(moved < sway / 10, `Length ${120 + dL}: ${d} behind the head moved ${moved}`);
+    }
+  }
 });
 
 test('a body already curving as tightly as the Snake can turn doesn\'t sway (spec 8.2)', () => {

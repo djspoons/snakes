@@ -8,8 +8,8 @@
 //   (1 − HIT_SCALE) × (smallest head radius + this body's radius), so a head never hits a body it visibly
 //   hasn't touched.
 // - How long: the bends are SLITHER_BEND × as sharp as the Snake's tightest turn without Boost.
-// - Pinned to the ground: the wave's phase at a body point is set by how far along the path the head laid
-//   it down, so the body slides through a wave that stays put on the floor.
+// - Pinned to the ground: the wave's phase moves on with the ground the head covers, so the body slides
+//   through a wave that stays put on the floor.
 // - The neck: no sway within NECK × head radius of the head, then up to full over SLITHER_RAMP waves.
 // - Already turning: a stretch of body sways less the more the trail under it already curves, and not at
 //   all where it curves as sharply as the Slither's own bends.
@@ -38,6 +38,26 @@ const A = [0, 0];
 const B = [0, 0];
 const M = [0, 0];
 const C = [0, 0];
+
+// The wave's phase at the head. It moves on by 2π per wave of ground the head covers, so a spot the body
+// slides over keeps its phase. It's kept per Snake, not worked out from the whole distance travelled, so a
+// change of wave length (eating, a Bite) bends the body only a little, more toward the tail, instead of
+// jumping by a share of every wave the Snake has ever travelled.
+const phases = new WeakMap(); // Snake → { ground, phase }
+function headPhase(s, wave) {
+  // How far along its path the head is: trail point i was the (pushed − 1 − i)th laid down.
+  const t = s.trail;
+  const ground = (t.pushed - 1) * SP + Math.hypot(s.x - t.x(0), s.y - t.y(0));
+  let p = phases.get(s);
+  if (!p) {
+    p = { ground, phase: 0 };
+    phases.set(s, p);
+  } else if (ground !== p.ground) {
+    p.phase = (p.phase + (2 * Math.PI * (ground - p.ground)) / wave) % (2 * Math.PI);
+    p.ground = ground;
+  }
+  return p.phase;
+}
 
 // Where the body is drawn at arc length d back from the head, as [x, y] (into `out` if given).
 export function slitherPoint(s, d, out = [0, 0]) {
@@ -70,11 +90,7 @@ export function slitherPoint(s, d, out = [0, 0]) {
   const fade = Math.max(0, 1 - curve / bend);
   if (fade === 0) return out;
 
-  // How far along the path the head laid this point down: trail point i was the (pushed − 1 − i)th.
-  const t = s.trail;
-  const d0 = Math.hypot(s.x - t.x(0), s.y - t.y(0));
-  const ground = (t.pushed - 1) * SP + d0 - d;
-  const off = sway * ramp * fade * Math.sin((2 * Math.PI * ground) / wave);
+  const off = sway * ramp * fade * Math.sin(headPhase(s, wave) - (2 * Math.PI * d) / wave);
 
   // Sideways: across the line from the point behind to the point ahead.
   out[0] += (-cay / ca) * off;
