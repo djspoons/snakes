@@ -74,7 +74,7 @@ function formulaRound(table, n) {
   const k = n - last.round;
   const start = last.startLength + START_STEP * k;
   const kind = specialKind(n);
-  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k, targetTime: null };
+  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k, targetTime: null, powerUps: 1 }; // powerUps: PROTOTYPE
   if (kind) {
     const row = SPECIAL_ROWS[kind];
     const from = kind === 'giant' ? Math.max(GIANT_START.min, start * GIANT_START.times) : start;

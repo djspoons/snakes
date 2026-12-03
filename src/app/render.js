@@ -9,8 +9,8 @@ import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
 import {
   bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR,
-  POWER_UP_R, ABILITY_WARN,
 } from '../logic/rules.js';
+import { tuning } from '../logic/power-ups.js'; // PROTOTYPE
 // The kids' drawings of the two Power-ups, cut out of their photos (assets/power-ups, CC BY-SA 4.0).
 import speedDrawing from '../../assets/power-ups/super-speed.png';
 import magnetDrawing from '../../assets/power-ups/super-magnet.png';
@@ -149,11 +149,11 @@ function shapeTex(w, h, draw) {
   return Texture.from(c);
 }
 
-// An ability shows while it lasts; in its last ABILITY_WARN seconds it blinks, faster and faster, then stops.
+// An ability shows while it lasts; in its last tuning.warn seconds it blinks, faster and faster, then stops.
 function abilityShows(left) {
   if (left <= 0) return false;
-  if (left > ABILITY_WARN) return true;
-  const e = ABILITY_WARN - left; // 4 blinks a second at first, 10 at the end
+  if (left > tuning.warn) return true;
+  const e = tuning.warn - left; // 4 blinks a second at first, 10 at the end
   return Math.floor(2 * (4 * e + 1.5 * e * e)) % 2 === 0;
 }
 
@@ -392,8 +392,8 @@ export async function createRenderer(host, opts = {}) {
       if (pv.pic.texture !== tex) pv.pic.texture = tex;
       const breathe = 1 + 0.07 * Math.sin(time * 4.5 + i * 1.7);
       pv.c.position.set(p.x, p.y);
-      pv.pic.scale.set((POWER_UP_R * 2.2 * breathe) / tex.width);
-      pv.halo.scale.set((POWER_UP_R * 3.6 * breathe) / 64);
+      pv.pic.scale.set((tuning.size * 2.2 * breathe) / tex.width);
+      pv.halo.scale.set((tuning.size * 3.6 * breathe) / 64);
       pv.halo.alpha = 0.3 + 0.12 * Math.sin(time * 4.5 + i * 1.7);
       // Three glints, each popping up at a new spot on the drawing every 0.9 s.
       for (let k = 0; k < pv.stars.length; k++) {
@@ -403,9 +403,9 @@ export async function createRenderer(host, opts = {}) {
         const f = ph - n;
         const h = Math.sin((n * 12.9898 + k * 78.233 + i * 37.7) * 43758.5453);
         const h2 = Math.sin((n * 93.989 + k * 17.13 + i * 11.1) * 24634.6345);
-        st.position.set((h - Math.floor(h) - 0.5) * POWER_UP_R * 1.6, (h2 - Math.floor(h2) - 0.5) * POWER_UP_R * 1.2);
+        st.position.set((h - Math.floor(h) - 0.5) * tuning.size * 1.6, (h2 - Math.floor(h2) - 0.5) * tuning.size * 1.2);
         const size = Math.sin(f * Math.PI);
-        st.scale.set((POWER_UP_R * 0.55 * size) / 32);
+        st.scale.set((tuning.size * 0.55 * size) / 32);
         st.rotation = f * 0.8;
         st.alpha = 0.9 * size;
       }
@@ -730,6 +730,7 @@ export async function createRenderer(host, opts = {}) {
       for (const e of w.events) {
         if (e.type === 'eat' && e.snake.isPlayer) addFx(e.x, e.y, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25);
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
+        if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }

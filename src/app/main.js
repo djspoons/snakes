@@ -17,6 +17,7 @@ import { createGame, nextRound, finishRound } from '../logic/game.js';
 import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
 import table from '../../docs/spec/rounds.json';
+import { initTuning } from './tuning.js'; // PROTOTYPE: Power-ups
 
 /* global __VERSION__, __PREVIEW__ */
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
@@ -57,6 +58,8 @@ const screens = createScreens({
   onRestart: () => restart(),
 });
 
+// PROTOTYPE: a long press on the version corner opens the grown-ups' Power-ups settings.
+initTuning(document.getElementById('version'));
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
 

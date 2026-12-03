@@ -12,13 +12,14 @@ import { makeRng, wrapAngle, clamp, segDist, Trail, Grid, TAU } from './util.js'
 import {
   SP, MAX_R, SPEED, BOOST_MULT, BOOST_MAX, BOOST_RECHARGE, FOOD_AREA, FOOD_WALL_GAP, FOOD_TOP_UP,
   FOOD_R, REMAINS_R, REMAINS_VALUE, REMAINS_FRAC, REMAINS_MAX_PIECES, REMAINS_DEATH_MIN, REMAINS_JITTER,
-  REMAINS_LIFE, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, SUPER_SPEED_MULT, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
+  REMAINS_LIFE, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED,
   HIT_SCALE, HEAD_ON_TIE, NECK, BITE_DEATH, BITE_IMMUNE, BITE_IMMUNE_REACH, BOT_REPLACE_DELAY, SPAWN_WALL_GAP,
   SPAWN_TRIES, SPAWN_CLEAR_PLAYER, SPAWN_CLEAR_HEADS, SPAWN_CLEAR_BODIES, GRACE, BOT_LIMIT_FRAC,
   BODY_BASE, BODY_PER_L, PLAYER_COLOR, BOT_COLORS, FOOD_COLORS,
   bodyLength, radiusFor, headRadius, turnRateFor, canBite, arenaRadius,
 } from './rules.js';
 import { makeBrain, botControl } from './bots.js';
+import { tuning, setUpPowerUps, eatPowerUps, topUpPowerUps } from './power-ups.js'; // PROTOTYPE
 
 export const FOOD = 0; // a piece's kind: ordinary Food
 export const REMAINS = 1; // or Remains
@@ -70,6 +71,7 @@ export function createWorld(round, seed = 1) {
     for (let i = 0; i < g.count; i++) spawnBot(w, { skill: g.skill, L: w.rng.range(g.length[0], g.length[1]) });
   }
   while (w.ordinaryAlive < w.foodTarget) spawnFood(w, randomInArena(w, FOOD_WALL_GAP), 1, FOOD);
+  setUpPowerUps(w, seed);
   return w;
 }
 
@@ -248,6 +250,7 @@ export function step(w, dt, playerControl) {
     if (f.kind === REMAINS && f.age > REMAINS_LIFE) removeFood(w, i);
   }
   for (let k = 0; k < FOOD_TOP_UP && w.ordinaryAlive < w.foodTarget; k++) spawnFood(w, randomInArena(w, FOOD_WALL_GAP), 1, FOOD);
+  topUpPowerUps(w);
 
   const alive = w.snakes.filter((s) => s.alive);
   if (alive.length !== w.snakes.length) w.snakes = alive;
@@ -286,7 +289,7 @@ function move(w, s, c, dt) {
   const fast = s.speedLeft > 0;
   s.speedLeft = Math.max(0, s.speedLeft - dt);
   s.magnetLeft = Math.max(0, s.magnetLeft - dt);
-  const speed = SPEED * (s.boosting ? BOOST_MULT : 1) * (fast ? SUPER_SPEED_MULT : 1);
+  const speed = SPEED * (s.boosting ? BOOST_MULT : 1) * (fast ? tuning.speedMult : 1);
   s.r = radiusFor(s.L);
   s.px = s.x;
   s.py = s.y;
@@ -497,7 +500,7 @@ function bite(w, A, B, i) {
 }
 
 // How far a Snake's magnet reaches from its head (plus a piece's own radius), Super Magnet included.
-export const magnetReach = (s) => (headRadius(s) * MAGNET_REACH + MAGNET_PAD) * (s.magnetLeft > 0 ? SUPER_MAGNET_REACH : 1);
+export const magnetReach = (s) => (headRadius(s) * MAGNET_REACH + MAGNET_PAD) * (s.magnetLeft > 0 ? tuning.magnetReach : 1);
 
 function eat(w, dt) {
   for (const s of w.snakes) {
@@ -505,7 +508,7 @@ function eat(w, dt) {
     const hr = headRadius(s);
     const sup = s.magnetLeft > 0;
     const magnet = magnetReach(s);
-    const pull = MAGNET_SPEED * (sup ? SUPER_MAGNET_PULL : 1);
+    const pull = MAGNET_SPEED * (sup ? tuning.magnetPull : 1);
     w.foodGrid.query(s.x, s.y, magnet + REMAINS_R, (i) => {
       const f = w.food[i];
       if (!f.alive) return;
@@ -524,5 +527,6 @@ function eat(w, dt) {
         f.ver++;
       }
     });
+    eatPowerUps(w, s, hr);
   }
 }

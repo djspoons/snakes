@@ -13,7 +13,8 @@
 
 import { roundPoints } from '../logic/game.js';
 import { spawnFood, REMAINS } from '../logic/world.js';
-import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength, ABILITY_WARN } from '../logic/rules.js';
+import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
+import { tuning } from '../logic/power-ups.js';
 
 const best = (score, round) => ({ score, round });
 const noBest = { score: 0, round: 0 };
@@ -88,8 +89,8 @@ function end(g, o) {
   });
 }
 
-// ---- Power-ups prototype (the map "Power-ups in the Arena"). Power-ups aren't in the game's logic yet, so
-// these screens put them in the world for the renderer to draw (nobody eats them), and hold abilities on Snakes.
+// ---- Power-ups prototype (the map "Power-ups in the Arena"). These screens put Power-ups where they show
+// well (in place of the Round's own) and hold abilities on Snakes.
 
 // Power-ups near the Player's Snake: [ahead, to the side, kind], in units, in the Snake's own frame.
 function placePowerUps(g, list) {
@@ -105,8 +106,8 @@ function holdAbilities(g, pick) {
     for (const s of g.world.snakes) {
       const a = pick(s);
       if (!a) continue;
-      if (a.speed) s.speedLeft = Math.max(s.speedLeft, ABILITY_WARN + 5);
-      if (a.magnet) s.magnetLeft = Math.max(s.magnetLeft, ABILITY_WARN + 5);
+      if (a.speed) s.speedLeft = Math.max(s.speedLeft, tuning.warn + 5);
+      if (a.magnet) s.magnetLeft = Math.max(s.magnetLeft, tuning.warn + 5);
     }
   });
 }
@@ -121,8 +122,8 @@ function loopEnding(g) {
     wait += dt;
     if (wait < 1.5) return;
     wait = 0;
-    p.speedLeft = ABILITY_WARN + 1.5;
-    p.magnetLeft = ABILITY_WARN + 4;
+    p.speedLeft = tuning.warn + 1.5;
+    p.magnetLeft = tuning.warn + 4;
   });
 }
 

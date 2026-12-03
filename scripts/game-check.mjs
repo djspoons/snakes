@@ -40,6 +40,7 @@ await build({
   bundle: true,
   format: 'esm',
   target: 'safari16',
+  loader: { '.png': 'dataurl' }, // art from assets/ goes inside main.js, so it works offline
   outfile: join(site, 'preview/main.js'),
   define: { __VERSION__: JSON.stringify('dev'), __PREVIEW__: '7' },
   logLevel: 'warning',
