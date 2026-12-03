@@ -1,0 +1,45 @@
+name: Preview Cleanup
+
+# Removes the Preview Build (preview/pr<N>/ on GitHub Pages, spec section 14) of every pull request that has closed,
+# merged or not, and says so in the Preview workflow's comment on each. Steps: scripts/preview.sh sweep.
+# A Preview run that was still going when its pull request closed publishes nothing (preview.sh checks just before
+# pushing); one that pushed first anyway is removed by the next sweep, comment and all.
+# - When a pull request closes, for every pull request, without Preview's path filter, so a Preview Build goes even
+#   if the pull request's last changes left those paths alone.
+# - Every day, for what a closing run misses: GitHub runs no pull_request workflow on a pull request with a merge
+#   conflict, and a run can fail. (pull_request_target would run then, but it failed to start here: issue 104.)
+# - By hand: Actions → Preview Cleanup → Run workflow.
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: '17 11 * * *' # 11:17 UTC, early morning in the US
+  workflow_dispatch:
+
+permissions:
+  contents: write # push to gh-pages
+  pull-requests: write # edit the comments
+
+# One sweep at a time; a sweep finds every closed pull request, so one left waiting loses nothing.
+concurrency:
+  group: preview-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    # A pull request from a fork has a read-only token here, and never had a Preview Build.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }} # main's scripts, never the pull request's
+      - name: Remove the Preview Builds of closed pull requests
+        run: bash scripts/preview.sh sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

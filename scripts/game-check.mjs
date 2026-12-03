@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Game page check (not a unit test): builds the game page (version 'dev', no service worker), serves it and
-// drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
+// Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
+// of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
 // the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), and when a Best
 // Score is saved (spec 7 and 14).
 //   node scripts/game-check.mjs
@@ -11,7 +11,7 @@
 // Arena. Temporary files go under $TMPDIR.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
@@ -33,6 +33,18 @@ await build({
   logLevel: 'warning',
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
+// A Preview Build of pull request 7 (spec 14), as scripts/build.mjs --preview makes it.
+mkdirSync(join(site, 'preview'));
+await build({
+  entryPoints: [join(root, 'src/app/main.js')],
+  bundle: true,
+  format: 'esm',
+  target: 'safari16',
+  outfile: join(site, 'preview/main.js'),
+  define: { __VERSION__: JSON.stringify('dev'), __PREVIEW__: '7' },
+  logLevel: 'warning',
+});
+copyFileSync(join(root, 'src/index.html'), join(site, 'preview/index.html'));
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
 const server = createServer((req, res) => {
   const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
@@ -231,18 +243,29 @@ try {
   }
 
   // 5. Best Score (spec 7 and 14): an ordinary Game saves it at a clear and at its end; a Game started with a
-  //    testing aid never does, ?round=1 included. To be quick, the check reaches into the page: it sets the
+  //    testing aid never does, ?round=1 included, and no Game in a Preview Build does. To be quick, the check reaches into the page: it sets the
   //    Snake's Length to the Goal Length to clear a Round, and marks the Snake dead to end the Game.
   {
     const ordinary = await bestScore('');
     const saved = ordinary.afterClear;
     ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
-    for (const search of ['?round=1', '?round=2', '?sim=good']) {
+    for (const search of ['?round=1', '?round=2', '?sim=good', 'preview/']) {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);
       ok(aid.afterEnd === null, `${search}: none saved at the Game end either`);
     }
+  }
+
+  // 6. A Preview Build names its pull request in the version corner (spec 14), shown at the start of a Game.
+  {
+    const { ctx, page } = await fresh('preview/');
+    const corner = await page.evaluate(() => {
+      const el = document.getElementById('version');
+      return el.hidden ? null : el.textContent;
+    });
+    ok(corner === 'PR 7 vdev', `a Preview Build names its pull request in the version corner (${corner})`);
+    await ctx.close();
   }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);

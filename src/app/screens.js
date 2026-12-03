@@ -21,7 +21,7 @@ function countUp(el, from, to, ms, prefix = '') {
   requestAnimationFrame(tick);
 }
 
-export function createScreens({ version, onPlayAgain, onPause, onResume, onRestart }) {
+export function createScreens({ version, preview = null, onPlayAgain, onPause, onResume, onRestart }) {
   const strip = $('#strip');
   const badge = $('#badge');
   const fill = $('#fill');
@@ -44,9 +44,11 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
   hand.innerHTML = SYM.hand;
   again.querySelector('button').innerHTML = SYM.replay;
   // The version corner (spec 10): `v7`, or `v7 (update to v8 available)`. It shows only at the start of a
-  // Game (its first Round, until the first touch), while paused and on the end screen.
+  // Game (its first Round, until the first touch), while paused and on the end screen. A Preview Build (spec 14)
+  // names its pull request first: `PR 42 v3`.
   const versionEl = $('#version');
-  versionEl.textContent = `v${version}`;
+  const running = (preview === null ? '' : `PR ${preview} `) + `v${version}`;
+  versionEl.textContent = running;
   const versionWhy = { intro: false, pause: false, end: false };
   const showVersion = (why, on) => {
     versionWhy[why] = on;
@@ -276,7 +278,7 @@ export function createScreens({ version, onPlayAgain, onPause, onResume, onResta
     },
     // The next new Game opens version n (newer, or older after a rollback); null: it stays in this one.
     setNextVersion(n) {
-      versionEl.textContent = n === null ? `v${version}` : `v${version} (update to v${n} available)`;
+      versionEl.textContent = n === null ? running : `${running} (update to v${n} available)`;
     },
 
     // ---- end screen. o: { round, start, goal, length, timeout, score, best: {score, round}, newBest }

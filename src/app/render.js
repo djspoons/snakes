@@ -6,6 +6,7 @@
 
 import { Application, Assets, Container, Sprite, Texture, Graphics, TilingSprite, BitmapText, BitmapFont } from 'pixi.js';
 import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
+import { slitherPoint, taperAt } from './slither.js';
 import {
   bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR,
   POWER_UP_R, ABILITY_WARN,
@@ -421,8 +422,8 @@ export async function createRenderer(host, opts = {}) {
     for (let k = 0; k < n; k++) {
       // Mostly off the tail, some along the back third of the body.
       const d = len * (1 - 0.3 * Math.random() ** 3);
-      const [x, y] = pointAlong(s, d);
-      const [x2, y2] = pointAlong(s, Math.min(len, d + 6));
+      const [x, y] = slitherPoint(s, d, []); // where the body is drawn, swaying
+      const [x2, y2] = slitherPoint(s, Math.min(len, d + 6), []);
       let a = Math.atan2(y2 - y, x2 - x); // pointing backward along the body
       if (!Number.isFinite(a)) a = s.angle + Math.PI;
       a += (Math.random() - 0.5) * 0.7;
@@ -434,7 +435,7 @@ export async function createRenderer(host, opts = {}) {
         flameLayer.addChild(sp);
         f = { sp };
       }
-      const side = (Math.random() - 0.5) * s.r * 1.6;
+      const side = (Math.random() - 0.5) * s.r * 1.6 * taperAt(s, d);
       f.sp.visible = true;
       f.sp.position.set(x - Math.sin(a) * side, y + Math.cos(a) * side);
       f.sp.rotation = a;
@@ -531,6 +532,7 @@ export async function createRenderer(host, opts = {}) {
     return { c, glow, body, head, eyes, pupils, label, sprites: [], glows: [] };
   }
 
+  const at = [0, 0];
   function drawSnake(v, s, time, view) {
     const r = s.r;
     const len = bodyLength(s.L);
@@ -551,16 +553,16 @@ export async function createRenderer(host, opts = {}) {
         continue;
       }
       const d = (m - 1 - j) * gap;
-      const [x, y] = pointAlong(s, d);
+      // Cull on the trail (the Slither sways less than `pad` off it), then draw where the Slither puts it.
+      const [x, y] = pointAlong(s, d, at);
       if (x < view.x0 - pad || x > view.x1 + pad || y < view.y0 - pad || y > view.y1 + pad) {
         sp.visible = false;
         continue;
       }
       sp.visible = true;
-      sp.position.set(x, y);
-      const u = d / len;
-      const taper = u > 0.7 ? 1 - ((u - 0.7) / 0.3) * 0.45 : 1;
-      sp.scale.set((r * 2 * taper) / 64);
+      slitherPoint(s, d, at);
+      sp.position.set(at[0], at[1]);
+      sp.scale.set((r * 2 * taperAt(s, d)) / 64);
       sp.tint = Math.floor(d / 34) % 2 ? light : s.color;
     }
     // Boost glow

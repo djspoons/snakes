@@ -188,18 +188,23 @@ function removeFood(w, i) {
   w.freeFood.push(i);
 }
 
-// The point at arc length d back from the head along the body.
-export function pointAlong(s, d) {
+// The point at arc length d back from the head along the body, as [x, y]. Pass `out` to fill an array
+// instead of making a new one.
+export function pointAlong(s, d, out = [0, 0]) {
   const t = s.trail;
   const d0 = Math.hypot(s.x - t.x(0), s.y - t.y(0));
   if (d <= d0 || t.n < 2) {
     const k = d0 > 0 ? d / d0 : 0;
-    return [s.x + (t.x(0) - s.x) * k, s.y + (t.y(0) - s.y) * k];
+    out[0] = s.x + (t.x(0) - s.x) * k;
+    out[1] = s.y + (t.y(0) - s.y) * k;
+    return out;
   }
   const f = (d - d0) / SP;
   const i = Math.min(Math.floor(f), t.n - 2);
   const k = Math.min(1, f - i);
-  return [t.x(i) + (t.x(i + 1) - t.x(i)) * k, t.y(i) + (t.y(i + 1) - t.y(i)) * k];
+  out[0] = t.x(i) + (t.x(i + 1) - t.x(i)) * k;
+  out[1] = t.y(i) + (t.y(i + 1) - t.y(i)) * k;
+  return out;
 }
 
 // One fixed step. playerControl: { angle: number | null, boost: boolean }.

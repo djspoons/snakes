@@ -33,7 +33,8 @@ const PROFILES = {
 
 export const SKILLS = Object.keys(PROFILES);
 
-const VARIATION = 0.15; // each Bot's react, aim and look are its level's × a random factor within ±VARIATION
+export const VARIATION = 0.15; // each Bot's react, aim and look are its level's × a random factor within ±VARIATION
+export const REDECIDE_JITTER = 0.2; // each re-decision comes its reaction time × a random factor within ±REDECIDE_JITTER after the last
 const OFFSETS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 2.9]; // directions tried in turn, rad off the wanted one
 const FRESH_REMAINS = 8; // seconds: Remains this young mean a fight just happened there (Good counts them double)
 // Medium only: it attacks a Snake whose Length × CLEARLY_SHORTER ≤ its own, and passes over the body of one whose
@@ -67,7 +68,7 @@ export function botControl(w, s, dt, grace) {
   const b = s.brain;
   if (w.t >= b.nextThink) {
     think(w, s, grace);
-    b.nextThink = w.t + b.react * w.rng.range(0.8, 1.2);
+    b.nextThink = w.t + b.react * w.rng.range(1 - REDECIDE_JITTER, 1 + REDECIDE_JITTER);
   }
   return { angle: b.want, boost: w.t < b.boostUntil };
 }
