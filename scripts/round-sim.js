@@ -8,6 +8,10 @@
 //   npm run round-sim                       # 100 runs per Round and skill, Rounds 1-16
 //   npm run round-sim -- --runs 20          # quick check
 //   options: --runs N  --rounds 1-16  --workers 4  --no-write (leave rounds.json and the report alone)
+//
+// It also scores every run with the Score decided on #27, before the game takes it up, so the report shows
+// average points per Round for tuning. Tune with these options (defaults in PROPOSED below):
+//   --calibration 1.25  --per-second 10  --bell swarm=45,feast=45,giant=45
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -20,6 +24,11 @@ import { BOT_LIMIT_FRAC, HIT_SCALE } from '../src/logic/rules.js';
 
 const SKILLS = ['easy', 'medium', 'good'];
 const CAP_FACTOR = 5; // safety cap on simulated time: 5× the Round's aimed clear time, counts as not cleared
+// The Score decided on #27, measured here before the game takes it up. A Round earns the Length gained
+// (final Length − Start Length, never below 0), plus perSecond × the whole seconds a regular clear beats a
+// Target Time of the Good Simulated Player's median × calibration. Time limits stay what they are now, in
+// seconds. A Special Round runs to its bell (seconds, per kind) with no Goal; a death keeps what was grown.
+const PROPOSED = { calibration: 1.25, perSecond: 10, bell: { swarm: 45, feast: 45, giant: 45 } };
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(here, '..');
 const TABLE = path.join(REPO, 'docs/spec/rounds.json');
@@ -30,7 +39,7 @@ const seedFor = (n, i) => (Math.imul(n, 100003) + Math.imul(i + 1, 7919) + 12345
 if (!isMainThread) {
   parentPort.on('message', (task) => {
     if (task === 'done') process.exit(0);
-    const r = runRound(task.round, task.skill, task.seed, task.cap);
+    const r = runRound(task.round, task.skill, task.seed, task.cap, { toBell: task.toBell });
     parentPort.postMessage({ key: task.key, ...r });
   });
 } else {
@@ -39,12 +48,24 @@ if (!isMainThread) {
 
 function parseArgs() {
   const a = process.argv.slice(2);
-  const opt = { runs: 100, rounds: [1, 16], workers: Math.min(4, availableParallelism()), write: true };
+  const opt = {
+    runs: 100, rounds: [1, 16], workers: Math.min(4, availableParallelism()), write: true,
+    calibration: PROPOSED.calibration, perSecond: PROPOSED.perSecond, bell: { ...PROPOSED.bell },
+  };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--runs') opt.runs = Number(a[++i]);
     else if (a[i] === '--rounds') opt.rounds = a[++i].split('-').map(Number);
     else if (a[i] === '--workers') opt.workers = Number(a[++i]);
     else if (a[i] === '--no-write') opt.write = false;
+    else if (a[i] === '--calibration') opt.calibration = Number(a[++i]);
+    else if (a[i] === '--per-second') opt.perSecond = Number(a[++i]);
+    else if (a[i] === '--bell') {
+      for (const kv of a[++i].split(',')) {
+        const [kind, secs] = kv.split('=');
+        if (!(kind in opt.bell)) throw new Error(`--bell: unknown Special kind ${kind}`);
+        opt.bell[kind] = Number(secs);
+      }
+    }
   }
   if (opt.rounds.length === 1) opt.rounds.push(opt.rounds[0]);
   return opt;
@@ -63,10 +84,12 @@ async function main() {
     for (const skill of SKILLS) {
       for (let i = 0; i < opt.runs; i++) {
         tasks.push({ key: `${r.round}|${skill}|${i}`, round: r, skill, seed: seedFor(r.round, i), cap: CAP_FACTOR * r.aimSeconds });
+        // A Special Round again, run to its bell, for the proposed Score (#27). The run above still gives its Target Time.
+        if (r.kind !== 'regular') tasks.push({ key: `${r.round}|${skill}|${i}|bell`, round: r, skill, seed: seedFor(r.round, i), cap: opt.bell[r.kind], toBell: true });
       }
     }
   }
-  tasks.sort((x, y) => y.round.aimSeconds * (y.round.bots.length + 1) - x.round.aimSeconds * (x.round.bots.length + 1));
+  tasks.sort((x, y) => y.cap * (y.round.bots.length + 1) - x.cap * (x.round.bots.length + 1));
 
   console.log(`Round simulation: Rounds ${opt.rounds[0]}-${opt.rounds[1]}, ${opt.runs} runs per Round and skill, ${opt.workers} workers, ${tasks.length} runs`);
   const t0 = Date.now();
@@ -94,8 +117,9 @@ async function main() {
   });
   const wallMin = (Date.now() - t0) / 60000;
 
-  const rows = rounds.map((r) => summarise(r, opt.runs, results));
+  const rows = rounds.map((r) => summarise(r, opt, results));
   for (const row of rows) printRow(row);
+  printScores(rows, opt);
 
   if (opt.write) {
     for (const row of rows) {
@@ -125,8 +149,9 @@ const quantile = (xs, q) => {
 };
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
-function summarise(round, runs, results) {
-  const get = (skill) => Array.from({ length: runs }, (_, i) => results.get(`${round.round}|${skill}|${i}`));
+function summarise(round, opt, results) {
+  const runs = opt.runs;
+  const get = (skill, suffix = '') => Array.from({ length: runs }, (_, i) => results.get(`${round.round}|${skill}|${i}${suffix}`));
   // Target Time from the Good Simulated Player's clears (the run is the same with or without a time limit).
   const good = get('good');
   const goodClears = good.filter((r) => r.outcome === 'cleared').map((r) => r.time);
@@ -145,6 +170,7 @@ function summarise(round, runs, results) {
       else fails.cap++;
     }
     bySkill[skill] = {
+      score: scoreRuns(round, rs, limit, medianGood, opt, get(skill, '|bell')),
       clearRate: times.length / runs,
       p25: quantile(times, 0.25),
       median: quantile(times, 0.5),
@@ -154,7 +180,7 @@ function summarise(round, runs, results) {
       bitten: mean(rs.map((r) => r.bitten)),
     };
   }
-  const all = SKILLS.flatMap(get);
+  const all = SKILLS.flatMap((s) => get(s));
   return {
     round,
     targetTime,
@@ -185,6 +211,47 @@ function summarise(round, runs, results) {
     bouncesPerRun: mean(all.map((r) => r.bounces)),
     bittenPerRun: mean(all.map((r) => r.bitten)),
   };
+}
+
+// The proposed Score (#27) for one skill's runs. A regular Round averages over its clears (within the time
+// limit) only. A Special Round averages over every run to the bell, a death keeping what was grown.
+function scoreRuns(round, rs, limit, medianGood, opt, bellRuns) {
+  const gained = (r) => Math.max(0, r.playerL - round.startLength);
+  if (round.kind !== 'regular') {
+    const pts = bellRuns.map(gained);
+    return { runs: pts.length, mean: mean(pts), gained: mean(pts), speed: 0, survived: bellRuns.filter((r) => r.outcome === 'bell').length / bellRuns.length };
+  }
+  const target = medianGood == null ? null : medianGood * opt.calibration;
+  const clears = rs.filter((r) => r.outcome === 'cleared' && (limit == null || r.time <= limit));
+  const speed = (r) => (target == null ? 0 : opt.perSecond * Math.floor(Math.max(0, target - r.time)));
+  const g = clears.map(gained);
+  const sp = clears.map(speed);
+  return { runs: clears.length, mean: mean(g) + mean(sp), gained: mean(g), speed: mean(sp), target, fastShare: clears.length ? sp.filter((x) => x > 0).length / clears.length : 0 };
+}
+
+// For each Round, its Medium average × what it's compared with: a regular Round with the regular Round
+// before it (the ramp skips the Specials), a Special Round with the Round just before it.
+const SCORE_SKILL = 'medium';
+function scoreRatios(rows) {
+  return rows.map((row, k) => {
+    const before = row.round.kind === 'regular' ? rows.slice(0, k).reverse().find((r) => r.round.kind === 'regular') : rows[k - 1];
+    const a = before?.bySkill[SCORE_SKILL].score.mean;
+    return a ? row.bySkill[SCORE_SKILL].score.mean / a : null;
+  });
+}
+
+function printScores(rows, opt) {
+  const ratios = scoreRatios(rows);
+  let total = 0;
+  console.log(`Proposed Score (#27): calibration ${opt.calibration}, ${opt.perSecond} points per second, bells ${JSON.stringify(opt.bell)}`);
+  rows.forEach((row, k) => {
+    const s = row.bySkill[SCORE_SKILL].score;
+    total += s.mean;
+    console.log(
+      `  Round ${row.round.round} (${row.round.kind}): average E/M/G ${SKILLS.map((x) => f0(row.bySkill[x].score.mean)).join('/')}` +
+        ` | Medium ${f0(s.gained)} grown + ${f0(s.speed)} speed` + (ratios[k] ? `, ×${ratios[k].toFixed(2)}` : '') + `, Game so far ${f0(total)}`,
+    );
+  });
 }
 
 const f0 = (x) => (x == null ? '–' : Math.round(x).toString());
@@ -247,11 +314,41 @@ function report(rows, opt, wallMin, commit) {
   L.push('');
   L.push('\\* from the formula, not the table. Times are in seconds. Clear rates count a clear after the time limit as a time out. "Bots at end" is the Bot Lengths when the Good Simulated Player\'s run ended (about Target Time in), median over runs, with the largest seen in brackets; compare with the Round\'s Start and Goal and with the mix. Bots grow toward a Length limit of ' + BOT_LIMIT_FRAC * 100 + '% of the Goal Length with diminishing returns. "At clear" is over every Simulated Player\'s clears: the share with a Bot longer than the Goal Length (the target is none) and the share with a Bot still longer than the Player. Failures are summed over all three skills; "Bitten" means Bitten down to nothing. Bounces and times Bitten (any Bite, fatal or not) are per run, averaged over all three skills.');
   L.push('');
+  L.push(...scoreSection(rows, opt));
   L.push('## What stands out');
   L.push('');
   for (const line of standouts(rows)) L.push(`- ${line}`);
   L.push('');
   return L.join('\n');
+}
+
+// The proposed Score (#27), Round by Round.
+function scoreSection(rows, opt) {
+  const L = [];
+  const ratios = scoreRatios(rows);
+  const bells = Object.entries(opt.bell).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v} s`).join(', ');
+  L.push('## Points per Round: the Score decided on #27');
+  L.push('');
+  L.push(`Not yet in the game. Each run is scored as [#27](https://github.com/djspoons/snakes/issues/27) decided:`);
+  L.push('');
+  L.push(`- **A regular Round** earns the Length gained (final Length − Start Length) plus a speed bonus of ${opt.perSecond} × the whole seconds under a Target Time of the Good Simulated Player's median clear time × **${opt.calibration}**. Time limits stay as above, in seconds. The average is over clears within the time limit only.`);
+  L.push(`- **A Special Round** runs to its bell with no Goal: ${bells}. It earns the Length gained, and a death before the bell keeps what was grown. The average is over every run.`);
+  L.push(`- **×** compares the Medium average with the regular Round before it, for a regular Round (the ramp skips the Specials), and with the Round just before it, for a Special Round. **Game so far** adds up the Medium averages from Round ${rows[0].round.round}.`);
+  L.push('');
+  L.push('| Round | Kind | Target Time (proposed) or bell | Average points E / M / G | Medium: grown + speed | Medium: clears / runs scored, and beat Target Time (or reached the bell) | × | Game so far |');
+  L.push('|' + '---|'.repeat(8));
+  let total = 0;
+  rows.forEach((row, k) => {
+    const r = row.round;
+    const s = row.bySkill[SCORE_SKILL].score;
+    total += s.mean;
+    const special = r.kind !== 'regular';
+    L.push(
+      `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${special ? `bell ${opt.bell[r.kind]} s` : `${f0(s.target)} s`} | ${SKILLS.map((x) => f0(row.bySkill[x].score.mean)).join(' / ')} | ${f0(s.gained)} + ${f0(s.speed)} | ${s.runs}, ${pct(special ? s.survived : s.fastShare)} | ${ratios[k] ? `×${ratios[k].toFixed(2)}` : '–'} | ${f0(total)} |`,
+    );
+  });
+  L.push('');
+  return L;
 }
 
 // Plain flags for spikes and drift. Spikes compare each regular Round with the regular Round before it,
