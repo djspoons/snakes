@@ -128,8 +128,10 @@ the iPad before it merges. The Preview workflow (`.github/workflows/preview.yml`
 `https://djspoons.github.io/snakes/preview/pr<N>/`, on the pull request, editing the same comment on each push. A
 Preview Build never saves a Best Score, names the pull request in the version corner (`PR 42 v3`), and has no
 service worker, so it never touches the game's offline copy. When the pull request closes, Preview Cleanup
-(`.github/workflows/preview-cleanup.yml`) runs `scripts/preview.sh remove <N>`. Pull requests from forks get no
-Preview Build.
+(`.github/workflows/preview-cleanup.yml`) runs `scripts/preview.sh sweep`, which removes the Preview Build of every
+closed pull request. It also runs daily, for a pull request closed while it had a merge conflict (GitHub runs no
+pull request workflow then), and by hand (Actions → Preview Cleanup → Run workflow). Pull requests from forks get
+no Preview Build.
 
 Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
 race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later

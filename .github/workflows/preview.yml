@@ -55,6 +55,7 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       - name: Comment the link
+        if: startsWith(steps.publish.outputs.url, 'https://') # nothing published for a pull request that closed
         run: |
           bash scripts/preview-comment.sh "$PR" "Preview Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
 
