@@ -325,13 +325,17 @@ try {
   {
     const browser = await chromium.launch();
     const bare = await browser.newContext({ serviceWorkers: 'block' });
+    // The launcher opens the version latest.json names (v2 here, while v1 is the newest anyone downloaded). On
+    // a page of its own, closed before the next one, so its v2 page's check can't be counted below.
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    const lp = await bare.newPage();
+    lp.on('pageerror', (e) => errors.push(e.message));
+    await lp.goto(launcher);
+    await reached('without a service worker, the launcher opens the version latest.json names', opened(lp, 2));
+    await lp.close();
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
     const p = await bare.newPage();
     p.on('pageerror', (e) => errors.push(e.message));
-    // The launcher opens the version latest.json names (v2 here, while v1 is the newest anyone downloaded).
-    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
-    await p.goto(launcher);
-    await reached('without a service worker, the launcher opens the version latest.json names', opened(p, 2));
-    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
     const asked = [];
     let secondAnswered;
     const second = new Promise((r) => (secondAnswered = r));
