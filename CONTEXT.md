@@ -25,11 +25,11 @@ How well a Bot plays, one of four levels: **Passive**, **Easy**, **Medium** or *
 _Avoid_: Difficulty (that belongs to a Round), AI level, smartness
 
 **Bot Length limit**:
-The Length a Bot can approach but never reach in a Round: a fixed share of the Round's Goal Length, so that no Bot is longer than the Goal when the Player clears. A Bot's growth slows the closer it gets (each piece of Food or Remains adds its value × (1 − Length / limit)), and near the limit the Bot is full and stops going after Food. The Player has no limit.
+The Length a Bot can approach but never reach in a Round: a fixed share of the Round's Goal Length, so that no Bot is longer than the Goal when the Player clears. A Special Round has no Goal Length, so a hidden number takes its place. A Bot's growth slows the closer it gets (each piece of Food or Remains adds its value × (1 − Length / limit)), and near the limit the Bot is full and stops going after Food. The Player has no limit.
 _Avoid_: Cap, max size, Bot ceiling
 
 **Length**:
-How long a Snake is. A Snake grows by eating Food and shrinks only by being Bitten. Length is not the score.
+How long a Snake is. A Snake grows by eating Food and shrinks only by being Bitten. Length is not the Score, though the Length gained in a Round earns its points.
 _Avoid_: Size, mass, score
 
 **Slither**:
@@ -69,11 +69,11 @@ One play from the first Round until the Player's Snake fails a regular Round; a 
 _Avoid_: Session, match, life, run
 
 **Round**:
-One stage of a Game: a fresh Arena with its own Start Length, Goal Length and settings. The Player clears it by reaching the Goal Length and fails it by dying (or, in some later Rounds, by running out of time). Failing a regular Round ends the Game; failing a Special Round doesn't.
+One stage of a Game: a fresh Arena with its own Start Length and settings. In a regular Round, the Player clears it by reaching the Goal Length and fails it by dying (or, in some later Rounds, by running out of time), which ends the Game. A Special Round has no Goal Length and never ends the Game.
 _Avoid_: Level, stage, wave
 
 **Special Round**:
-A short, timed Round that comes at a fixed rhythm and flips the usual settings in a playful way (for example, many Bots that are all easy). Failing it earns nothing but doesn't end the Game. Any Round that isn't a Special Round is a regular Round.
+A short Round that comes at a fixed rhythm and flips the usual settings in a playful way (for example, many Bots that are all easy). It has no Goal Length: it runs to the bell, a fixed time for its kind, or until the Player's Snake dies, and either way it earns the Length gained × a multiplier that grows each Special Round. It never ends the Game. Any Round that isn't a Special Round is a regular Round.
 _Avoid_: Bonus round (Bonus means points)
 
 **Start Length**:
@@ -81,15 +81,15 @@ The Length the Player's Snake has at the start of a Round. It doesn't carry over
 _Avoid_: Starting size, initial size
 
 **Goal Length**:
-The Length that clears a Round.
+The Length that clears a regular Round. A Special Round has none.
 _Avoid_: Target, Target Length (Target Time is a time, not a Length), goal size, finish
 
 **Score**:
-The points a Game earns: each cleared Round adds a fixed amount plus a speed bonus that shrinks to nothing at the Round's Target Time. A failed Round adds nothing.
+The points a Game earns. Each cleared Round adds the Length gained (final Length − Start Length) plus a speed bonus for each whole second under the Round's Target Time. Each Special Round adds its Length gained × its multiplier. A failed regular Round adds nothing.
 _Avoid_: Points total, Length (when you mean the score)
 
 **Target Time**:
-The time, set per Round, by which a clear no longer earns any speed bonus. Players see it on screen as "Target time", so code, docs and screens all use the same name.
+The time, set per regular Round, by which a clear no longer earns any speed bonus. Players see it on screen as "Target time", so code, docs and screens all use the same name.
 _Avoid_: Par Time (its old name, in older reports and tickets), time limit (a different thing: running out of it fails the Round)
 
 **Simulated Player**:
