@@ -234,7 +234,7 @@ function scoreRuns(round, rs, limit, medianGood, opt, bellRuns) {
   const speed = (r) => (target == null ? 0 : opt.perSecond * Math.floor(Math.max(0, target - r.time)));
   const g = clears.map(gained);
   const sp = clears.map(speed);
-  return { runs: clears.length, mean: mean(g) + mean(sp), gained: mean(g), speed: mean(sp), target, fastShare: clears.length ? sp.filter((x) => x > 0).length / clears.length : 0 };
+  return { runs: clears.length, mean: mean(g) + mean(sp), gained: mean(g), speed: mean(sp), target, fastShare: clears.length && target != null ? clears.filter((r) => r.time < target).length / clears.length : 0 };
 }
 
 // For each Round, its Medium average × what it's compared with: a regular Round with the regular Round
