@@ -4,8 +4,8 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
-// a rollback whose first download fails and that the end screen's Play again takes up, a Preview Build beside the
-// game, and, without a service worker, what the launcher opens and overlapping update checks.
+// a rollback whose first download fails and that the end screen's Play again takes up, ?timing's launcher steps
+// reaching the page, a Preview Build beside the game, and, without a service worker, what the launcher opens and overlapping update checks.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -324,6 +324,19 @@ try {
   await page.goto(launcher);
   await reached('after the rollback, a cold start opens v1', opened(page, 1));
   await reached("v2's files are cleaned up once v1 runs", waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2'))));
+
+  // 9b. ?timing (spec 14, issue 108): the game page shows the launcher's steps, then its own, timed from the
+  //     launcher's opening. The stub page has no timing panel.
+  if (!stub) {
+    await page.goto(`${origin}/snakes/game/?timing`);
+    await reached('?timing: the page shows its start-up steps', waitFor(page, () => document.getElementById('timing')?.textContent.includes('first frame drawn')));
+    const lines = (await page.evaluate(() => document.getElementById('timing').textContent)).split('\n');
+    const at = (what) => lines.findIndex((l) => l.endsWith(what));
+    ok(lines[0].includes('since the launcher opened'), '?timing counts from the launcher');
+    ok(at('Launcher: script runs') > 0 && at('Launcher: v1 is downloaded') > at('Launcher: script runs') &&
+      at('Launcher: opens v1') > at('Launcher: v1 is downloaded') && at('Page: opened') > at('Launcher: opens v1') &&
+      at('Page: first frame drawn') > at('Page: opened'), "?timing lists the launcher's steps, then the page's, in order");
+  }
 
   // 10. A Preview Build (spec 14) on the same origin, while the game runs v1: preview/pr7/ holds the launcher,
   //     latest.json and its own v1/, and no service worker (scripts/build.mjs --preview). Its launcher opens its own

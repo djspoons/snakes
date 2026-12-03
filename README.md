@@ -31,7 +31,7 @@ Bots and the Simulated Player; `rounds.js` the Round table, the formula and Targ
 and its Score; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
-talks to the service worker.
+talks to the service worker; `timing.js` is the `?timing` panel.
 
 ## Working on it
 
@@ -62,7 +62,7 @@ runs the logic tests.
 
 **Testing aids** (spec section 14): `?round=N` starts at Round N, and `?sim=easy|medium|good` lets a
 Simulated Player play. A Game started either way never saves a Best Score, and Play again starts it the
-same way.
+same way. `?timing` shows how long each step of starting up took, from the launcher to the first frame.
 
 **Checking every screen** without playing to it: `?screen=<name>` opens the game straight into one screen
 (Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in

@@ -16,6 +16,8 @@ import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
 import { createGame, nextRound, finishRound } from '../logic/game.js';
 import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
+import { createTiming } from './timing.js';
+import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
 /* global __VERSION__, __PREVIEW__ */
@@ -26,8 +28,11 @@ const PREVIEW = typeof __PREVIEW__ !== 'undefined' ? __PREVIEW__ : null;
 
 // Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good lets a Simulated Player play,
 // ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways, ?round=1
-// included, never saves a Best Score, and neither does any Game in a Preview Build.
+// included, never saves a Best Score, and neither does any Game in a Preview Build. ?timing only shows how long
+// starting up took (src/app/timing.js), and changes nothing about the Game.
 const params = new URLSearchParams(location.search);
+const mark = createTiming(params.has('timing'));
+mark('Page: main.js runs');
 const roundParam = Number(params.get('round'));
 const shown = params.has('screen') ? (findScreen(params.get('screen')) ?? SCREENS[0]) : null;
 const hold = shown !== null; // nothing moves on by itself, and touches on the game do nothing
@@ -46,6 +51,7 @@ const storage = (() => {
 })();
 
 const R = await createRenderer(document.getElementById('game'));
+mark('Page: PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({
   version: VERSION,
@@ -258,6 +264,8 @@ R.app.ticker.add((ticker) => {
 });
 
 newGame();
+// After the renderer's own listener, so the frame has been drawn.
+R.app.ticker.addOnce(() => mark('Page: first frame drawn'), null, UPDATE_PRIORITY.UTILITY);
 
 // ?screen=: set up the chosen screen through this hook, then show the picker.
 if (shown) {

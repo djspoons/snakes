@@ -3,8 +3,8 @@
 
 // Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
-// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), and when a Best
-// Score is saved (spec 7 and 14).
+// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), when a Best
+// Score is saved (spec 7 and 14), and what the ?timing panel lists (spec 14).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -265,6 +265,24 @@ try {
     });
     ok(corner === 'PR 7 vdev', `a Preview Build names its pull request in the version corner (${corner})`);
     await ctx.close();
+  }
+
+  // 7. ?timing (spec 14, issue 108) shows the page's start-up steps in order, timed from the page's opening, since
+  //    no launcher opened it here. Without it, there's no panel.
+  {
+    const { ctx, page } = await fresh('?timing');
+    await waitFor(page, () => document.getElementById('timing')?.textContent.includes('first frame drawn'));
+    const lines = (await page.evaluate(() => document.getElementById('timing').textContent)).split('\n');
+    const at = (what) => lines.findIndex((l) => l.endsWith(what));
+    const times = lines.slice(1).map((l) => Number(l.trim().split(/\s+/)[0]));
+    ok(lines[0].includes('since this page opened') && at('Page: opened') > 0 && at('Page: main.js runs') > at('Page: opened') &&
+      at('Page: PixiJS ready') > at('Page: main.js runs') && at('Page: first frame drawn') > at('Page: PixiJS ready'),
+      `?timing lists the page's start-up steps in order (${lines.length - 1} steps)`);
+    ok(times.every((t, i) => Number.isInteger(t) && t >= 0 && (i === 0 || t >= times[i - 1])), 'each in milliseconds, never going back');
+    await ctx.close();
+    const plain = await fresh();
+    ok(!(await plain.page.evaluate(() => document.getElementById('timing'))), 'without ?timing there is no timing panel');
+    await plain.ctx.close();
   }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);

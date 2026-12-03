@@ -24,15 +24,21 @@
 </style>
 <script>
   (async () => {
+    // ?timing (spec section 14): note when each step happens, for the game page to show. Nothing else changes.
+    const timing = new URLSearchParams(location.search).has('timing');
+    const marks = [];
+    const mark = (what) => timing && marks.push([what, performance.now()]);
+    mark('Launcher: script runs');
+
     // Start the service worker. Wait briefly for it, so leaving this page straight away doesn't cut it short.
     // Offline, nothing here tries the network once a version is downloaded: in Airplane Mode iPadOS answers
     // any network request with a "Turn off Airplane Mode" alert. register() would fetch sw.js to look for
     // an update, so offline it's skipped when a service worker is already there.
     const offline = navigator.onLine === false;
     if ('serviceWorker' in navigator && !(offline && (await navigator.serviceWorker.getRegistration().catch(() => null)))) {
-      const registering = navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
-      await Promise.race([registering, new Promise((r) => setTimeout(r, 2000))]);
-    }
+      const registering = navigator.serviceWorker.register('sw.js', { scope: './' }).then(() => 'service worker registered', () => 'registering failed');
+      mark('Launcher: ' + (await Promise.race([registering, new Promise((r) => setTimeout(r, 2000, 'gave up waiting for the service worker'))])));
+    } else mark(offline ? 'Launcher: offline, so no registering' : 'Launcher: no service workers here');
 
     // The newest version whose download finished: its cache holds the completion marker, written last.
     async function newestDownloaded() {
@@ -55,9 +61,17 @@
 
     let version = null;
     try { version = await newestDownloaded(); } catch {}
+    mark(version ? `Launcher: v${version} is downloaded` : 'Launcher: no version downloaded');
     if (!version && !offline) try { version = await published(); } catch {}
-    if (version) location.replace(`v${version}/${location.search}${location.hash}`);
-    else document.getElementById('msg').textContent = 'Could not reach the game. Check the internet connection, then try again.';
+    if (version) {
+      mark(`Launcher: opens v${version}`);
+      if (timing) try {
+        const nav = performance.getEntriesByType('navigation')[0] || {};
+        const origin = performance.timeOrigin || performance.timing.navigationStart;
+        sessionStorage.setItem('snakes.timing', JSON.stringify({ origin, marks, nav: { workerStart: nav.workerStart, responseStart: nav.responseStart, responseEnd: nav.responseEnd } }));
+      } catch {}
+      location.replace(`v${version}/${location.search}${location.hash}`);
+    } else document.getElementById('msg').textContent = 'Could not reach the game. Check the internet connection, then try again.';
   })();
 </script>
 </head>
