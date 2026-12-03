@@ -10,10 +10,11 @@ import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace } from '../src/logic/world.js';
 import { makeBrain, botControl } from '../src/logic/bots.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { radiusFor, SP, NECK, headRadius } from '../src/logic/rules.js';
+import { radiusFor, bodyLength, SP, NECK, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, headRadius } from '../src/logic/rules.js';
 import { scene, place, bots, fixedBrain, events, table, segmentsCross, DT, NONE, deg } from './helpers.js';
 
-const hr = (L) => radiusFor(L) * 1.15;
+const hr = (L) => radiusFor(L) * HEAD_SCALE;
+const STEP = SPEED * DT; // how far a head moves in a step without Boost
 
 // The longer Snake B lies along the x axis heading +x; the shorter Snake A starts just outside the hit
 // distance below it, heading `angle` (from +x) toward the middle of the body, and keeps steering in:
@@ -22,15 +23,15 @@ function drive({ angle, boost, mode, AL, BL, aIsBot }) {
   const w = scene();
   const bot = bots(w)[0];
   const [A, B] = aIsBot ? [bot, w.player] : [w.player, bot];
-  const hd = (hr(AL) + radiusFor(BL)) * 0.75;
+  const hd = (hr(AL) + radiusFor(BL)) * HIT_SCALE;
   place(B, { x: 0, y: 0, angle: 0, L: BL });
   // A starts 3 units outside the hit distance. Holding its direction, it meets the body after about
-  // n steps; seen from B (which moves +x at 2.5 per step), A drifts n × vx sideways meanwhile. Start A
+  // n steps; seen from B (which moves +x at STEP per step), A drifts n × vx sideways meanwhile. Start A
   // so that it meets the middle of B's body.
   const d0 = hd + 3;
-  const v = boost ? 5 : 2.5;
+  const v = boost ? STEP * BOOST_MULT : STEP;
   const n = 3 / (v * Math.sin(angle));
-  const x0 = -(40 + 8 * BL) / 2 - n * (v * Math.cos(angle) - 2.5);
+  const x0 = -bodyLength(BL) / 2 - n * (v * Math.cos(angle) - STEP);
   place(A, { x: x0, y: -d0, angle, L: AL });
   const want = mode === 'hold' ? angle : Math.PI / 2;
   if (aIsBot) bot.brain = fixedBrain({ want, boostUntil: boost ? Infinity : 0 });
@@ -56,6 +57,8 @@ function drive({ angle, boost, mode, AL, BL, aIsBot }) {
     const alongside = A.x > t.x(t.n - 1) && A.x < B.x;
     if (alongside && !(A.y < 0)) return `step ${k}: head at y=${A.y.toFixed(2)}, across the body (x=${A.x.toFixed(1)})`;
     if (!A.alive || !B.alive) return `step ${k}: a Snake died`;
+    // Near B's neck, a Head-on can come next: the scenario is only about being alongside B's body.
+    if (A.x > t.x(i0) - (hr(AL) + hr(BL)) * HIT_SCALE - v) break;
   }
   if (B.L !== BL || A.L !== AL) return 'a Length changed';
   if (bounces === 0) return 'never touched the body';

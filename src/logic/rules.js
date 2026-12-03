@@ -85,6 +85,10 @@ export const BOT_COLORS = [0x4cc9f0, 0xf72585, 0x7bd389, 0xff8c42, 0xb388ff, 0x2
 // Each piece of Food takes one at random.
 export const FOOD_COLORS = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0x95e06c, 0xc77dff, 0x5ab0ff, 0xff9f1c];
 
+// ---- the Slither (spec 8.2): drawn only, collisions use the trail
+export const SLITHER_BEND = 0.35; // the Slither's bends are this × as sharp as the Snake's tightest turn (without Boost)
+export const SLITHER_RAMP = 0.4; // behind the neck, the sway grows to full over this many waves
+
 // ---- derived rules
 
 export const bodyLength = (L) => BODY_BASE + Math.max(0, L) * BODY_PER_L;

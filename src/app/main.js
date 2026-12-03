@@ -18,12 +18,15 @@ import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
 import table from '../../docs/spec/rounds.json';
 
-/* global __VERSION__ */
+/* global __VERSION__, __PREVIEW__ */
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
+// A Preview Build (spec 14) is built for one pull request, to play before it merges: the pull request's number,
+// or null in the game itself.
+const PREVIEW = typeof __PREVIEW__ !== 'undefined' ? __PREVIEW__ : null;
 
 // Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good lets a Simulated Player play,
 // ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways, ?round=1
-// included, never saves a Best Score.
+// included, never saves a Best Score, and neither does any Game in a Preview Build.
 const params = new URLSearchParams(location.search);
 const roundParam = Number(params.get('round'));
 const shown = params.has('screen') ? (findScreen(params.get('screen')) ?? SCREENS[0]) : null;
@@ -31,7 +34,7 @@ const hold = shown !== null; // nothing moves on by itself, and touches on the g
 const roundAid = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1; // ?round=1 counts too
 const startRound = shown ? shown.round : roundAid ? Math.min(roundParam, 999) : 1;
 const simSkill = !hold && ['easy', 'medium', 'good'].includes(params.get('sim')) ? params.get('sim') : null;
-const testing = roundAid || simSkill !== null || hold;
+const testing = roundAid || simSkill !== null || hold || PREVIEW !== null;
 
 // localStorage itself can throw (blocked site data); the Best Score functions cope with a missing store.
 const storage = (() => {
@@ -46,6 +49,7 @@ const R = await createRenderer(document.getElementById('game'));
 const input = new Input(R.app.canvas);
 const screens = createScreens({
   version: VERSION,
+  preview: PREVIEW,
   onPlayAgain: () => playAgain(),
   onPause: () => pause('button'),
   onResume: () => resume(),

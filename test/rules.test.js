@@ -76,10 +76,10 @@ test('the Player is always PLAYER_COLOR, and the Bots take the BOT_COLORS in tur
 });
 
 // These all lack a test that observes their behaviour: SPAWN_TRIES only bounds the search for a spot when none
-// fits; MAX_FRAME, DEAD_ZONE and REMAINS_FADE are used only by the page (the frame loop, steering, drawing).
+// fits; MAX_FRAME and REMAINS_FADE are used only by the page (the frame loop, drawing).
 // Leave them as checks of their values for now.
 // TODO: add tests that observe what each one does, then delete its line here.
 test('tuned numbers no test observes yet', () => {
-  const expect = { SPAWN_TRIES: 40, MAX_FRAME: 0.1, DEAD_ZONE: 15, REMAINS_FADE: 5 };
+  const expect = { SPAWN_TRIES: 40, MAX_FRAME: 0.1, REMAINS_FADE: 5 };
   for (const [k, v] of Object.entries(expect)) assert.equal(R[k], v, k);
 });

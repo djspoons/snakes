@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Game page check (not a unit test): builds the game page (version 'dev', no service worker), serves it and
-// drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
+// Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
+// of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
 // the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), and when a Best
 // Score is saved (spec 7 and 14).
 //   node scripts/game-check.mjs
@@ -11,10 +11,11 @@
 // Arena. Temporary files go under $TMPDIR.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
+import { turnRateFor } from '../src/logic/rules.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('..', import.meta.url).pathname;
@@ -31,6 +32,18 @@ await build({
   logLevel: 'warning',
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
+// A Preview Build of pull request 7 (spec 14), as scripts/build.mjs --preview makes it.
+mkdirSync(join(site, 'preview'));
+await build({
+  entryPoints: [join(root, 'src/app/main.js')],
+  bundle: true,
+  format: 'esm',
+  target: 'safari16',
+  outfile: join(site, 'preview/main.js'),
+  define: { __VERSION__: JSON.stringify('dev'), __PREVIEW__: '7' },
+  logLevel: 'warning',
+});
+copyFileSync(join(root, 'src/index.html'), join(site, 'preview/index.html'));
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
 const server = createServer((req, res) => {
   const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
@@ -73,15 +86,36 @@ async function fresh(search = '', opts = {}) {
   await waitFor(page, () => window.__game?.state === 'waiting');
   return { ctx, page };
 }
-// Polls fn in the page until it's truthy, for up to `secs` seconds.
-async function waitFor(page, fn, arg, secs = 10) {
+// Polls fn in the page until it's truthy, for up to `secs` seconds, and says whether it became truthy.
+async function until(page, fn, arg, secs = 10) {
   for (const end = Date.now() + secs * 1000; Date.now() < end; await sleep(50)) {
-    if (await page.evaluate(fn, arg).catch(() => false)) return;
+    if (await page.evaluate(fn, arg).catch(() => false)) return true;
   }
-  throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
+  return false;
+}
+// The same, but a time-out ends the check.
+async function waitFor(page, fn, arg, secs = 10) {
+  if (!(await until(page, fn, arg, secs))) throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
 }
 const state = (page) => page.evaluate(() => window.__game.state);
 const heading = (page) => page.evaluate(() => Math.cos(window.__game.world.player.angle)); // +1 right, −1 left
+// Game time for the Player's Snake to turn half round at its turn rate (spec 4.2).
+const halfTurn = async (page) => Math.PI / turnRateFor(await page.evaluate(() => window.__game.world.player.L));
+// Lets `secs` of game time pass (not wall time, which on a slow runner covers much less of it).
+async function gameTime(page, secs) {
+  const t0 = await page.evaluate(() => window.__game.world.t);
+  await waitFor(page, (t) => window.__game.world.t >= t, t0 + secs, 60);
+}
+// Whether the Snake comes to head left (side −1) or right (+1), within 25°, in the game time a half turn takes plus
+// half a second. The bound is game time: on a slow runner, drawing a few frames a second, it takes many seconds of
+// wall time, and a longer wait would let the soft wall turn a Snake that isn't steering.
+async function turnsTo(page, side) {
+  const t0 = await page.evaluate(() => window.__game.world.t);
+  const arg = { side, end: t0 + (await halfTurn(page)) + 0.5 };
+  await waitFor(page, (a) => Math.cos(window.__game.world.player.angle) * a.side > 0.9 || window.__game.world.t >= a.end, arg, 60);
+  return (await heading(page)) * side > 0.9;
+}
+const playing = () => window.__game.state === 'playing';
 // Places on the Arena well clear of the strip, the ⏸ button and the pause screen's buttons.
 const RIGHT = [W - 60, H * 0.75];
 const LEFT = [60, H * 0.75];
@@ -129,23 +163,23 @@ async function bestScore(search) {
 }
 
 try {
-  // 1. Paused while playing, a new touch on the Arena resumes, and dragging it steers at once.
+  // 1. The first touch starts the Round and steers. Paused while playing, a new touch on the Arena resumes, and
+  //    dragging it steers at once. Every Round starts with the Snake heading right (spec 4.8), so steering is
+  //    checked by turning it round.
   {
     const { ctx, page } = await fresh();
-    await page.mouse.move(...RIGHT);
+    await page.mouse.move(...LEFT);
     await page.mouse.down();
-    await waitFor(page, () => window.__game.state === 'playing');
-    await sleep(1500);
-    ok((await heading(page)) > 0.9, 'the first touch starts the Round and steers (heading right)');
+    ok(await until(page, playing), 'the first touch starts the Round');
+    ok(await turnsTo(page, -1), 'the first touch steers: the Snake turns toward it');
     await page.mouse.up();
     await pauseButton(page);
     ok((await state(page)) === 'paused', '⏸ pauses a playing Round');
-    await page.mouse.move(...RIGHT); // off the ⏸ button
+    await page.mouse.move(...LEFT); // off the ⏸ button
     await page.mouse.down(); // a new touch on the Arena
     ok((await state(page)) === 'playing', 'a new touch on the Arena resumes the Round');
-    await page.mouse.move(...LEFT, { steps: 5 }); // the same finger, dragged without lifting
-    await sleep(1500);
-    ok((await heading(page)) < -0.9, 'the touch that resumed steers: the Snake follows the drag');
+    await page.mouse.move(...RIGHT, { steps: 5 }); // the same finger, dragged without lifting
+    ok(await turnsTo(page, 1), 'the touch that resumed steers: the Snake follows the drag');
     await page.mouse.up();
     await ctx.close();
   }
@@ -156,21 +190,20 @@ try {
     const { ctx, page } = await fresh('', { hasTouch: true });
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-    await touch('touchStart', [RIGHT]);
-    await waitFor(page, () => window.__game.state === 'playing');
-    await sleep(1500);
-    ok((await heading(page)) > 0.9, 'a touch starts the Round and steers (heading right)');
+    await touch('touchStart', [LEFT]);
+    ok(await until(page, playing), 'a touch starts the Round');
+    ok(await turnsTo(page, -1), 'the touch steers: the Snake turns toward it');
     await page.setViewportSize({ width: H, height: W }); // turning the iPad pauses
     await waitFor(page, () => window.__game.state === 'paused');
     await page.setViewportSize({ width: W, height: H });
-    await touch('touchMove', [LEFT]); // the same finger, still down, moves
+    await touch('touchMove', [RIGHT]); // the same finger, still down, moves
     await sleep(300);
     ok((await state(page)) === 'paused', 'a finger already on the glass when the pause began does not resume');
     const b = await page.locator('.resume').boundingBox();
-    await touch('touchStart', [LEFT, [b.x + b.width / 2, b.y + b.height / 2]]); // a second finger taps ▶
+    await touch('touchStart', [RIGHT, [b.x + b.width / 2, b.y + b.height / 2]]); // a second finger taps ▶
     ok((await state(page)) === 'playing', '▶ resumes a playing Round');
-    await sleep(1500); // both fingers stay down
-    ok((await heading(page)) > 0.9, 'the finger held since before the pause still does not steer');
+    await gameTime(page, (await halfTurn(page)) + 0.5); // both fingers stay down, long enough for a turn to show
+    ok((await heading(page)) < -0.9, 'the finger held since before the pause still does not steer');
     await touch('touchEnd', []);
     await ctx.close();
   }
@@ -209,18 +242,29 @@ try {
   }
 
   // 5. Best Score (spec 7 and 14): an ordinary Game saves it at a clear and at its end; a Game started with a
-  //    testing aid never does, ?round=1 included. To be quick, the check reaches into the page: it sets the
+  //    testing aid never does, ?round=1 included, and no Game in a Preview Build does. To be quick, the check reaches into the page: it sets the
   //    Snake's Length to the Goal Length to clear a Round, and marks the Snake dead to end the Game.
   {
     const ordinary = await bestScore('');
     const saved = ordinary.afterClear;
     ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
-    for (const search of ['?round=1', '?round=2', '?sim=good']) {
+    for (const search of ['?round=1', '?round=2', '?sim=good', 'preview/']) {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);
       ok(aid.afterEnd === null, `${search}: none saved at the Game end either`);
     }
+  }
+
+  // 6. A Preview Build names its pull request in the version corner (spec 14), shown at the start of a Game.
+  {
+    const { ctx, page } = await fresh('preview/');
+    const corner = await page.evaluate(() => {
+      const el = document.getElementById('version');
+      return el.hidden ? null : el.textContent;
+    });
+    ok(corner === 'PR 7 vdev', `a Preview Build names its pull request in the version corner (${corner})`);
+    await ctx.close();
   }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);

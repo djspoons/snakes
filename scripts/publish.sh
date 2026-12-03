@@ -11,14 +11,13 @@
 #   3. Push game/v<N>/ and the launcher files to gh-pages, then wait for that GitHub Pages deploy.
 #   4. Push game/latest.json last, so nothing points at the version before all of it is live, and wait again.
 # DRY_RUN=1 does everything but the pushes and waits, and leaves the commits in a gh-pages worktree to look at.
-# The waits use `gh api` (GH_TOKEN in the workflow).
+# The pushes and waits are in scripts/gh-pages.sh, shared with scripts/preview.sh.
 set -euo pipefail
+source "$(dirname "$0")/gh-pages.sh"
 
-repo=${GITHUB_REPOSITORY:-djspoons/snakes}
 work=$(mktemp -d)
 site="$work/site"
-git fetch --quiet --depth=1 origin gh-pages
-git worktree add --quiet --detach "$site" FETCH_HEAD
+checkout_gh_pages "$site"
 if [ -z "${DRY_RUN:-}" ]; then trap 'git worktree remove --force "$site"' EXIT; fi
 
 last=$(find "$site/game" -maxdepth 1 -type d -name 'v[0-9]*' -printf '%f\n' | sed -n 's/^v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)
@@ -31,35 +30,10 @@ source_line="From $(git rev-parse HEAD) on main: $(git log -1 --format=%s HEAD)"
 
 npm run build -- "$n"
 
-# Waits for the GitHub Pages deploy of a gh-pages commit to finish (up to 10 minutes). It reads the Pages
-# workflow's own recent runs and picks the commit's run there: the head_sha filter on the runs API is backed by
-# an index that can lag for longer than this wait (issue 57).
-wait_for_pages() {
-  local sha=$1 state='' workflow
-  workflow=$(gh api "repos/$repo/actions/workflows" \
-    --jq '.workflows[] | select(.path == "dynamic/pages/pages-build-deployment") | .id')
-  for _ in $(seq 60); do
-    state=$(gh api "repos/$repo/actions/workflows/$workflow/runs?per_page=20" \
-      --jq "[.workflow_runs[] | select(.head_sha == \"$sha\")][0] | \"\\(.status) \\(.conclusion)\"")
-    case "$state" in
-      'completed success') echo "Pages deployed $sha"; return 0 ;;
-      completed*) echo "The Pages deploy of $sha failed ($state)"; return 1 ;;
-    esac
-    sleep 10
-  done
-  echo "Timed out waiting for the Pages deploy of $sha ($state)"
-  return 1
-}
-
 publish() { # commit message
   git -C "$site" add game
   git -C "$site" commit --quiet -m "$1" -m "$source_line"
-  if [ -n "${DRY_RUN:-}" ]; then
-    echo "DRY_RUN: not pushing: $1"
-    git -C "$site" show --stat --format='%s' HEAD | sed 's/^/  /'
-    return
-  fi
-  git -C "$site" push --quiet origin HEAD:gh-pages
+  push_gh_pages "$site"
   wait_for_pages "$(git -C "$site" rev-parse HEAD)"
 }
 

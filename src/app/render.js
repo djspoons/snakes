@@ -6,6 +6,7 @@
 
 import { Application, Container, Sprite, Texture, Graphics, TilingSprite, BitmapText, BitmapFont } from 'pixi.js';
 import { pointAlong, REMAINS } from '../logic/world.js';
+import { slitherPoint, taperAt } from './slither.js';
 import { bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR } from '../logic/rules.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
@@ -196,6 +197,7 @@ export async function createRenderer(host) {
     return { c, glow, body, head, eyes, pupils, label, sprites: [], glows: [] };
   }
 
+  const at = [0, 0];
   function drawSnake(v, s, time, view) {
     const r = s.r;
     const len = bodyLength(s.L);
@@ -216,16 +218,16 @@ export async function createRenderer(host) {
         continue;
       }
       const d = (m - 1 - j) * gap;
-      const [x, y] = pointAlong(s, d);
+      // Cull on the trail (the Slither sways less than `pad` off it), then draw where the Slither puts it.
+      const [x, y] = pointAlong(s, d, at);
       if (x < view.x0 - pad || x > view.x1 + pad || y < view.y0 - pad || y > view.y1 + pad) {
         sp.visible = false;
         continue;
       }
       sp.visible = true;
-      sp.position.set(x, y);
-      const u = d / len;
-      const taper = u > 0.7 ? 1 - ((u - 0.7) / 0.3) * 0.45 : 1;
-      sp.scale.set((r * 2 * taper) / 64);
+      slitherPoint(s, d, at);
+      sp.position.set(at[0], at[1]);
+      sp.scale.set((r * 2 * taperAt(s, d)) / 64);
       sp.tint = Math.floor(d / 34) % 2 ? light : s.color;
     }
     // Boost glow
