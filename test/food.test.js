@@ -64,11 +64,13 @@ describe('Food (spec 4.5)', () => {
   });
 
   test('tops up at most FOOD_TOP_UP pieces per step until the count is back', () => {
-    const w = scene({ food: 0.5 });
-    w.snakes = [w.player];
-    const target = ordinary(w).length;
     const part = Math.max(1, Math.floor(FOOD_TOP_UP / 2));
     const N = 2 * FOOD_TOP_UP + part; // two full top-ups, then a part one
+    // Enough Food in the Arena for N to be eaten at once.
+    const area = Math.PI * scene().R ** 2;
+    const w = scene({ food: Math.max(0.5, (1.5 * N * FOOD_AREA) / area) });
+    w.snakes = [w.player];
+    const target = ordinary(w).length;
     assert.ok(target >= N);
     park(w, -600, -600);
     const [hx, hy] = nextHead(w.player);
@@ -122,17 +124,21 @@ describe('eating (spec 4.5)', () => {
     test(`the magnet pulls a piece within head radius × MAGNET_REACH + MAGNET_PAD + piece radius at MAGNET_SPEED (Length ${L})`, () => {
       const w = scene({ food: 0.05 });
       w.snakes = [w.player];
-      place(w.player, { x: 0, y: 0, angle: 0, L });
+      const a = Math.PI / 4; // a diagonal heading, so a pull moves a piece in both x and y
+      place(w.player, { x: 0, y: 0, angle: a, L });
       park(w, -600, -600);
       const magnet = headRadius(w.player) * MAGNET_REACH + MAGNET_PAD + FOOD_R;
       const [hx, hy] = nextHead(w.player);
+      const [ux, uy] = [Math.cos(a), Math.sin(a)];
       // One piece just inside the magnet, straight ahead of the head; one just outside it, straight behind.
-      const near = pieceAt(w, hx + magnet - 0.3, hy);
-      const far = pieceAt(w, hx - magnet - 0.3, hy);
+      const near = pieceAt(w, hx + ux * (magnet - 0.3), hy + uy * (magnet - 0.3));
+      const far = pieceAt(w, hx - ux * (magnet + 0.3), hy - uy * (magnet + 0.3));
+      const farAt = [far.x, far.y];
       step(w, DT, NONE);
       close(Math.hypot(near.x - w.player.x, near.y - w.player.y), magnet - 0.3 - MAGNET_SPEED * DT, 1e-6);
-      close(near.y, hy, 1e-9, 'pulled straight toward the head');
-      assert.equal(far.x, hx - magnet - 0.3, 'just outside the magnet does not move');
+      // Still on the line ahead of the head: pulled straight toward it.
+      close((near.x - w.player.x) * uy - (near.y - w.player.y) * ux, 0, 1e-6, 'pulled straight toward the head');
+      assert.deepEqual([far.x, far.y], farAt, 'just outside the magnet does not move');
       // Pulled in, it is eaten once the head and the piece close the distance between them.
       run(w, Math.ceil(magnet / ((MAGNET_SPEED + SPEED) * DT)) + 1);
       close(w.player.L, L + 1, 1e-9);
@@ -198,10 +204,11 @@ describe('Remains (spec 4.5, 4.7)', () => {
     }
     for (let k = 1; k < mine.length; k++) {
       const gap = mine[k - 1].x - mine[k].x;
-      assert.ok(Math.abs(gap - spacing) <= 2 * J + 1e-9, `uneven gap ${gap.toFixed(1)}, expected about ${spacing.toFixed(1)}`);
+      // (Trail points are stored as 32-bit floats, hence the small allowance even with no jitter.)
+      assert.ok(Math.abs(gap - spacing) <= 2 * J + 1e-3, `uneven gap ${gap.toFixed(1)}, expected about ${spacing.toFixed(1)}`);
     }
     // And the jitter is really that wide: with this many pieces, some land more than half of it off the body.
-    assert.ok(Math.max(...mine.map((f) => Math.abs(f.y))) > J / 2, 'jittered across the range');
+    if (J > 0) assert.ok(Math.max(...mine.map((f) => Math.abs(f.y))) > J / 2, 'jittered across the range');
   });
 
   test('Remains are worth more than Food, last REMAINS_LIFE seconds and then vanish', () => {
