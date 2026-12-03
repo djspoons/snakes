@@ -9,14 +9,14 @@
 #                                    preview/pr<N>/v<K>/, K one more than the highest there, then point
 #                                    preview/pr<N>/latest.json at it and wait for the Pages deploy
 #   scripts/preview.sh sweep         delete preview/pr<N>/ for every pull request N that has closed, in one commit,
-#                                    and print "Removed the Preview Build of pull request N" for each
+#                                    after saying so in each one's comment (scripts/preview-comment.sh)
 # A preview folder holds the launcher page, latest.json and the version folders, and no service worker
 # (scripts/build.mjs --preview): the launcher then opens what latest.json names, and the real game's caches,
 # which every page on the origin shares, are never touched. One commit is enough: with nothing cached, the new
 # folder and latest.json go live together.
-# publish prints the URL to play on its last line. DRY_RUN=1 does everything but the push and the wait.
-# Both use `gh api` (GH_TOKEN in a workflow): publish to wait for the Pages deploy, sweep to ask which pull
-# requests have closed.
+# publish prints the URL to play on its last line, or nothing to play if the pull request has closed. DRY_RUN=1 does everything but the push and the wait.
+# Both use `gh api` (GH_TOKEN in a workflow): to ask whether pull requests have closed, to wait for the Pages
+# deploy and to edit comments.
 set -euo pipefail
 source "$(dirname "$0")/gh-pages.sh"
 
@@ -43,15 +43,19 @@ if [ "$action" = sweep ]; then
     n=$(basename "$dir")
     n=${n#pr}
     [[ $n =~ ^[1-9][0-9]*$ ]] || continue
-    if [ "$(gh api "repos/$repo/pulls/$n" --jq .state)" = closed ]; then
-      git -C "$site" rm --quiet -r "preview/pr$n"
-      closed+=("$n")
-    fi
+    state=$(gh api "repos/$repo/pulls/$n" --jq .state) # on its own line, so a failed lookup stops the sweep
+    if [ "$state" = closed ]; then closed+=("$n"); fi
   done
   if [ ${#closed[@]} -eq 0 ]; then
     echo "No Preview Builds of closed pull requests to remove"
     exit 0
   fi
+  # The comments first: if one can't be edited, nothing is removed, and the next sweep tries both again.
+  for n in "${closed[@]}"; do
+    if [ -n "${DRY_RUN:-}" ]; then echo "DRY_RUN: not editing the comment on pull request $n"; continue; fi
+    bash "$(dirname "$0")/preview-comment.sh" "$n" "The Preview Build of this pull request is removed, now that it has closed." --only-if-there
+  done
+  for n in "${closed[@]}"; do git -C "$site" rm --quiet -r "preview/pr$n"; done
   git -C "$site" commit --quiet -m "Remove the Preview Builds of closed pull requests: ${closed[*]}"
   push_gh_pages "$site"
   for n in "${closed[@]}"; do echo "Removed the Preview Build of pull request $n"; done
@@ -66,6 +70,12 @@ k=$(( ${last:-0} + 1 ))
 echo "Publishing the Preview Build of pull request $pr as v$k (from $from)"
 node scripts/build.mjs "$k" --preview "$pr" --out "$work/dist"
 
+# A pull request that closed while this ran gets nothing: a sweep may already have removed its folder.
+state=$(gh api "repos/$repo/pulls/$pr" --jq .state)
+if [ "$state" != open ]; then
+  echo "Pull request $pr is $state; not publishing"
+  exit 0
+fi
 mkdir -p "$site/$folder"
 cp -R "$work/dist/." "$site/$folder/"
 git -C "$site" add "$folder"

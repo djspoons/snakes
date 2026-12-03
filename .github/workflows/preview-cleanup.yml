@@ -2,6 +2,8 @@ name: Preview Cleanup
 
 # Removes the Preview Build (preview/pr<N>/ on GitHub Pages, spec section 14) of every pull request that has closed,
 # merged or not, and says so in the Preview workflow's comment on each. Steps: scripts/preview.sh sweep.
+# A Preview run that was still going when its pull request closed publishes nothing (preview.sh checks just before
+# pushing); one that pushed first anyway is removed by the next sweep, comment and all.
 # - When a pull request closes, for every pull request, without Preview's path filter, so a Preview Build goes even
 #   if the pull request's last changes left those paths alone.
 # - Every day, for what a closing run misses: GitHub runs no pull_request workflow on a pull request with a merge
@@ -34,12 +36,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }} # main's scripts, never the pull request's
       - name: Remove the Preview Builds of closed pull requests
-        shell: bash # with pipefail, so a failed sweep fails here
-        run: |
-          bash scripts/preview.sh sweep | tee "$RUNNER_TEMP/sweep.log"
-          for n in $(sed -n 's/^Removed the Preview Build of pull request //p' "$RUNNER_TEMP/sweep.log"); do
-            bash scripts/preview-comment.sh "$n" "The Preview Build of this pull request was removed when it closed." --only-if-there
-          done
+        run: bash scripts/preview.sh sweep
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_AUTHOR_NAME: github-actions[bot]
