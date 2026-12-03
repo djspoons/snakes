@@ -283,12 +283,13 @@ export async function createRenderer(host, opts = {}) {
   const foodLayer = new Container();
   const remainsLayer = new Container();
   const powerLayer = new Container(); // Power-ups in the Arena
-  const abilityLayer = new Container(); // under the Snakes: Super Magnet fields, Super Speed flames
+  const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
+  const flameLayer = new Container(); // over the Snakes: Super Speed flames
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -430,7 +431,7 @@ export async function createRenderer(host, opts = {}) {
         const sp = new Sprite(TEX.flame);
         sp.anchor.set(0.15, 0.5);
         sp.blendMode = 'add';
-        abilityLayer.addChild(sp);
+        flameLayer.addChild(sp);
         f = { sp };
       }
       const side = (Math.random() - 0.5) * s.r * 1.6;
