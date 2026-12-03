@@ -68,13 +68,13 @@ test('the body sways up to the hidden collision margin of its drawn width, never
 });
 
 // A path given as stretches from the head back, each { length, curve } with curve the signed curvature
-// (1 / radius), the head at (0, 0) heading +x; the last stretch goes on for ever. Returns path(d) -> [x, y]
-// by arc length d back from the head, for placeAlong.
+// (1 / radius), the head at (0, 0) heading +x; the last stretch goes on past the longest body tested and a
+// wave's travel. Returns path(d) -> [x, y] by arc length d back from the head, for placeAlong.
 function stretches(list) {
   const STEP = 0.25;
   const xs = [0], ys = [0];
   let x = 0, y = 0, heading = 0, at = 0;
-  for (let k = 0; at < 20000; k++) {
+  for (let k = 0; at < bodyLength(Math.max(...LENGTHS)) + 1000; k++) {
     let left = at;
     const st = list.find(({ length }) => (left -= length) < 0) ?? list[list.length - 1];
     heading += st.curve * STEP;
@@ -89,6 +89,11 @@ function stretches(list) {
     const k = d / STEP - i;
     return [xs[i] + (xs[i + 1] - xs[i]) * k, ys[i] + (ys[i + 1] - ys[i]) * k];
   };
+}
+
+// Steering from full lock one way to full lock the other every `every` units, all along the path.
+function reversals(every, tight) {
+  return Array.from({ length: Math.ceil(2000 / every) }, (_, k) => ({ length: every, curve: k % 2 ? -tight : tight }));
 }
 
 // The sharpest bend of the drawn body over the whole Snake, and where it is: the circle through drawn points
@@ -110,8 +115,8 @@ function sharpest(s) {
 
 test('every bend of the drawn body is at most 1.7 × as tight as the turning circle, straight or turning (spec 8.2, 4.2)', () => {
   // Lengths from the shortest a Bite leaves (BITE_DEATH), where the neck ramp and the tail's easing overlap,
-  // to past full size.
-  for (const L of [BITE_DEATH, 5, 7, SIZE_FROM, ...LENGTHS]) {
+  // to past full size, with a Length part way between two whole ones, as eating leaves them.
+  for (const L of [BITE_DEATH, 5, 7, 8.5, SIZE_FROM, ...LENGTHS]) {
     const tight = turnRateFor(L) / SPEED; // the turning circle's curvature, without Boost
     const half = Math.PI / tight; // half a circle at full lock
     const cases = {
@@ -123,16 +128,20 @@ test('every bend of the drawn body is at most 1.7 × as tight as the turning cir
       'a brief turn at full lock': [{ length: 60, curve: 0 }, { length: 12, curve: tight }, { length: 1, curve: 0 }],
       'S-turns at full lock': [0, 1, 2, 3].map((k) => ({ length: half, curve: k % 2 ? -tight : tight })),
       'quick S-turns at full lock': [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ length: half / 2, curve: k % 2 ? -tight : tight })),
+      'steering from one full lock to the other every two trail points': reversals(2 * SP, tight),
+      'steering from one full lock to the other every four trail points': reversals(4 * SP, tight),
+      'one reversal at full lock a little way back': [{ length: 60, curve: tight }, { length: 1, curve: -tight }],
     };
     for (const [name, list] of Object.entries(cases)) {
       const path = stretches(list);
-      // A new Snake for each case, so its wave starts where a new Snake's does; then twelve looks a twelfth
-      // of a wave apart, as if it had come that much further along this path each time, so the wave slides
-      // through a whole cycle.
+      // A new Snake for each case, so its wave starts where a new Snake's does; then looks a 24th of a wave
+      // apart, as if it had come that much further along this path each time, so the wave slides through a
+      // whole cycle.
       const snake = solo(L).player;
       const { wave } = slitherSize(snake);
-      for (let look = 0; look < 12; look++) {
-        placeAlong(snake, { L, path, angle: 0, travelled: (look * wave) / 12 });
+      const looks = 24;
+      for (let look = 0; look < looks; look++) {
+        placeAlong(snake, { L, path, angle: 0, travelled: (look * wave) / looks });
         const [most, at] = sharpest(snake);
         assert.ok(most <= tight * 1.7, `Length ${L}, ${name}, look ${look}: bends at ${most} at ${at}, tighter than ${tight}`);
       }
