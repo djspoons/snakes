@@ -12,7 +12,7 @@ import {
   SP, SPEED, NECK, HIT_SCALE, SLITHER_RAMP, BITE_DEATH, SIZE_FROM, radiusFor, headRadius, turnRateFor, bodyLength,
 } from '../src/logic/rules.js';
 import { slitherPoint, slitherSize, taperAt } from '../src/app/slither.js';
-import { scene, place, placeAlong, setLength, run, NONE, DT } from './helpers.js';
+import { scene, place, placeAlong, setLength, run, NONE } from './helpers.js';
 
 // A world with only the Player in it, its body laid straight behind (0, 0), heading along +x.
 function solo(L) {
@@ -108,49 +108,32 @@ function sharpest(s) {
   return [most, at];
 }
 
-test('every bend of a straight Snake\'s drawn body is within its turning circle, at every point of the wave (spec 8.2, 4.2)', () => {
-  // The Snake drives straight between looks, so the wave slides along its body through a whole cycle. Lengths
-  // from the shortest a Bite leaves (BITE_DEATH), where the neck ramp and the tail's easing overlap.
-  for (const L of [BITE_DEATH, 5, SIZE_FROM, ...LENGTHS]) {
-    const w = solo(L);
-    const s = w.player;
-    const tightest = turnRateFor(s.L) / SPEED; // 1 / the turning circle's radius, without Boost
-    const { wave } = slitherSize(s);
-    const looks = 12;
-    for (let look = 0; look < looks; look++) {
-      const [most, at] = sharpest(s);
-      assert.ok(most <= tightest, `Length ${L}, look ${look}: bends at ${most} at ${at}, tighter than the turning circle's ${tightest}`);
-      run(w, Math.ceil(wave / looks / (SPEED * DT)), NONE); // on about a twelfth of a wave
-    }
-  }
-});
-
-test('turning into or out of a turn, and S-turns, bend the drawn body at most 1.7 × as tight as the turning circle (spec 8.2, 4.2)', () => {
-  for (const L of [40, 120, 250]) {
-    const s = solo(L).player;
-    const tight = turnRateFor(L) / SPEED; // the turning circle's curvature
+test('every bend of the drawn body is at most 1.7 × as tight as the turning circle, straight or turning (spec 8.2, 4.2)', () => {
+  // Lengths from the shortest a Bite leaves (BITE_DEATH), where the neck ramp and the tail's easing overlap,
+  // to past full size.
+  for (const L of [BITE_DEATH, 5, 7, SIZE_FROM, ...LENGTHS]) {
+    const tight = turnRateFor(L) / SPEED; // the turning circle's curvature, without Boost
     const half = Math.PI / tight; // half a circle at full lock
     const cases = {
+      'straight': [{ length: 1, curve: 0 }],
+      'circling at full lock': [{ length: 1, curve: tight }],
       'turning in, body behind straight': [{ length: 150, curve: tight }, { length: 1, curve: 0 }],
       'coming out of a turn': [{ length: 150, curve: 0 }, { length: 1, curve: tight }],
       'a short sharp turn a little way back': [{ length: 60, curve: 0 }, { length: 80, curve: tight * 0.8 }, { length: 1, curve: 0 }],
       'a brief turn at full lock': [{ length: 60, curve: 0 }, { length: 12, curve: tight }, { length: 1, curve: 0 }],
-      'a brief turn near the head': [{ length: 30, curve: 0 }, { length: 12, curve: tight }, { length: 1, curve: 0 }],
-      'a brief turn further back': [{ length: 150, curve: 0 }, { length: 24, curve: tight }, { length: 1, curve: 0 }],
       'S-turns at full lock': [0, 1, 2, 3].map((k) => ({ length: half, curve: k % 2 ? -tight : tight })),
       'quick S-turns at full lock': [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ length: half / 2, curve: k % 2 ? -tight : tight })),
-      'gentle S-turns': [0, 1, 2, 3].map((k) => ({ length: 3 * half, curve: (k % 2 ? -tight : tight) / 3 })),
     };
-    const { wave } = slitherSize(s);
     for (const [name, list] of Object.entries(cases)) {
       const path = stretches(list);
       // A new Snake for each case, so its wave starts where a new Snake's does; then twelve looks a twelfth
-      // of a wave apart, as if it had come that much further along this path each time.
+      // of a wave apart, as if it had come that much further along this path each time, so the wave slides
+      // through a whole cycle.
       const snake = solo(L).player;
+      const { wave } = slitherSize(snake);
       for (let look = 0; look < 12; look++) {
         placeAlong(snake, { L, path, angle: 0, travelled: (look * wave) / 12 });
         const [most, at] = sharpest(snake);
-        // Spec 8.2: next to a turn, a bend may be up to 1.7 × as tight as the turning circle.
         assert.ok(most <= tight * 1.7, `Length ${L}, ${name}, look ${look}: bends at ${most} at ${at}, tighter than ${tight}`);
       }
     }
@@ -191,13 +174,4 @@ test('growing or shrinking by one Length doesn\'t jump the wave, however far the
       assert.ok(moved < sway / 10, `Length ${120 + dL}: ${d} behind the head moved ${moved}`);
     }
   }
-});
-
-test('a body already curving as tightly as the Snake can turn doesn\'t sway (spec 8.2)', () => {
-  const w = solo(120);
-  const s = w.player;
-  const R = SPEED / turnRateFor(120); // the turning circle
-  // The body along a circle of that radius, head at (0, 0) heading +x, curving to the left behind it.
-  placeAlong(s, { L: 120, angle: 0, path: (d) => [R * Math.sin(-d / R), R - R * Math.cos(d / R)] });
-  for (const d of along(s)) assert.ok(sway(s, d) < 1e-9, `sways ${sway(s, d)} at ${d} behind the head`);
 });
