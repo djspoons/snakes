@@ -16,6 +16,7 @@ import { scene, place, run, handRound, fixedBrain, bots, DT, NONE, deg } from '.
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
 const STEP = SPEED * DT; // how far a head moves in a step without Boost
 const steps = (seconds) => Math.round(seconds / DT);
+const HALF = steps(BOOST_MAX / 2); // about half the Boost budget's worth of steps
 
 // A world with only the Player in it (the one Bot taken out), the Player at (x, y).
 function solo({ L = 10, x = 0, y = 0, angle = 0, round = {} } = {}) {
@@ -129,8 +130,8 @@ describe('the Boost budget (spec 4.3)', () => {
   test('starts full at BOOST_MAX and drains 1 s per second of Boost', () => {
     const w = solo();
     close(w.player.boostBudget, BOOST_MAX);
-    run(w, steps(BOOST_MAX / 2), BOOST);
-    close(w.player.boostBudget, BOOST_MAX / 2, 1e-9);
+    run(w, HALF, BOOST);
+    close(w.player.boostBudget, BOOST_MAX - HALF * DT, 1e-9);
     assert.equal(w.player.boosting, true);
   });
 
@@ -148,11 +149,10 @@ describe('the Boost budget (spec 4.3)', () => {
 
   test('refills 1 s every BOOST_RECHARGE seconds while not Boosting, up to the maximum', () => {
     const w = solo();
-    const used = BOOST_MAX / 2;
-    run(w, steps(used), BOOST);
+    run(w, HALF, BOOST);
     run(w, steps(1), NONE); // a second's refill
-    close(w.player.boostBudget, BOOST_MAX - used + 1 / BOOST_RECHARGE, 1e-9);
-    run(w, steps(used * BOOST_RECHARGE), NONE); // more than enough to fill it
+    close(w.player.boostBudget, Math.min(BOOST_MAX, BOOST_MAX - HALF * DT + 1 / BOOST_RECHARGE), 1e-9);
+    run(w, steps(BOOST_MAX * BOOST_RECHARGE), NONE); // more than enough to fill it
     close(w.player.boostBudget, BOOST_MAX, 1e-9);
     run(w, steps(BOOST_RECHARGE), NONE);
     close(w.player.boostBudget, BOOST_MAX, 0, 'never above BOOST_MAX');
@@ -178,7 +178,7 @@ describe('the Boost budget (spec 4.3)', () => {
 
   test('letting go before running dry keeps Boost ready', () => {
     const w = solo();
-    run(w, steps(BOOST_MAX / 2), BOOST);
+    run(w, HALF, BOOST);
     step(w, DT, NONE);
     step(w, DT, BOOST);
     assert.equal(w.player.boosting, true);
@@ -195,9 +195,9 @@ describe('the Boost budget (spec 4.3)', () => {
     const b = bots(w)[0];
     place(b, { x: -600, y: 300, angle: 0, L: 40 });
     b.brain = fixedBrain({ boostUntil: Infinity }); // holds Boost for ever
-    run(w, steps(BOOST_MAX / 2));
-    close(b.boostBudget, BOOST_MAX / 2, 1e-9);
-    run(w, steps(BOOST_MAX / 2) + 2); // (a step to spare for rounding in the drain)
+    run(w, HALF);
+    close(b.boostBudget, BOOST_MAX - HALF * DT, 1e-9);
+    run(w, steps(BOOST_MAX) - HALF + 2); // the rest of the budget (a step to spare for rounding in the drain)
     assert.equal(b.boosting, false);
     run(w, steps(2 * BOOST_MAX * BOOST_RECHARGE));
     assert.equal(b.boosting, false, 'a Bot that ran dry stays off while it keeps asking for Boost');
