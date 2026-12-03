@@ -99,3 +99,7 @@ _Avoid_: Par Bot (its old name, in older reports and tickets), test player, AI p
 **Best Score**:
 The highest Score any Game has reached on this device, kept together with the Round that Game reached.
 _Avoid_: High score, record
+
+**Preview Build**:
+A build of one open pull request, published at `preview/pr<N>/` so grown-ups can play the change on the iPad before it merges. It never saves a Best Score and is removed when the pull request closes. Each push to the pull request publishes its next version.
+_Avoid_: Review Build (its old name, in issue 101), staging, beta, prototype (a prototype is a throwaway experiment, not a pull request)

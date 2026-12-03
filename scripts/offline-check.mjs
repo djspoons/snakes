@@ -4,8 +4,8 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
-// a rollback whose first download fails and that the end screen's Play again takes up, and, without a service
-// worker, what the launcher opens and overlapping update checks.
+// a rollback whose first download fails and that the end screen's Play again takes up, a Preview Build beside the
+// game, and, without a service worker, what the launcher opens and overlapping update checks.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -318,9 +318,60 @@ try {
   await reached('after the rollback, a cold start opens v1', opened(page, 1));
   await reached("v2's files are cleaned up once v1 runs", waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2'))));
 
+  // 10. A Preview Build (spec 14) on the same origin, while the game runs v1: preview/pr7/ holds the launcher,
+  //     latest.json and its own v1/, and no service worker (scripts/build.mjs --preview). Its launcher opens its own
+  //     v1, though the game's v1 is downloaded too, and the game's caches are left as they were. Its next push, v2,
+  //     is offered from latest.json, and a new Game opens it.
+  {
+    const preview = join(site, 'snakes', 'preview', 'pr7');
+    for (const v of [1, 2]) {
+      const r = spawnSync('node', ['scripts/build.mjs', String(v), '--preview', '7', '--out', join(tmp, `preview${v}`), ...buildArgs], { cwd: root, stdio: 'inherit' });
+      if (r.status !== 0) throw new Error(`Preview Build ${v} failed`);
+    }
+    cpSync(join(tmp, 'preview1'), preview, { recursive: true });
+    // In the game's tab, as on the iPad: caches belong to the origin, so this page sees the game's caches too.
+    const before = (await cacheNames(page)).sort().join(', ');
+    const inPreview = (v) => waitFor(page, (v) => location.pathname === `/snakes/preview/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v)
+      .catch(async (err) => {
+        const where = await page.evaluate(() => `${location.pathname}, state ${window.__game?.state}`).catch(() => 'navigating');
+        throw new Error(`${err.message} (on ${where})`);
+      });
+    await page.goto(`${origin}/snakes/preview/pr7/`);
+    await reached("a Preview Build's launcher opens its own v1", inPreview(1));
+    ok(!(await page.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Preview Build');
+    ok((await cacheNames(page)).sort().join(', ') === before && (await complete(page, 1)), `the game's caches are left as they were (${before})`);
+    cpSync(join(tmp, 'preview2/v2'), join(preview, 'v2'), { recursive: true });
+    writeFileSync(join(preview, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    await check();
+    await reached("the Preview Build's next push is offered", waitFor(page, () => document.documentElement.dataset.nextVersion === '2'));
+    //     The game's service worker tells every page on the origin about the game's versions, the Preview Build's
+    //     included. The Preview Build ignores it: here the game's newest is v1, the version the Preview Build runs,
+    //     which would withdraw the offer.
+    await page.evaluate(async () => {
+      const heard = new Promise((r) => navigator.serviceWorker.addEventListener('message', r, { once: true }));
+      (await navigator.serviceWorker.getRegistration('/snakes/game/')).active.postMessage({ type: 'snakes-check' });
+      await heard;
+    });
+    ok((await page.evaluate(() => document.documentElement.dataset.nextVersion)) === '2', "the game's service worker doesn't change what the Preview Build offers");
+    if (stub) {
+      await page.evaluate(() => window.playNextVersion());
+    } else {
+      const text = await corner();
+      ok(text === 'PR 7 v1 (update to v2 available)', `the version corner names the pull request and offers its next push (${text})`);
+      await page.mouse.click(300, 300);
+      await waitFor(page, () => window.__game.state === 'playing');
+      await page.click('#pausebtn');
+      await waitFor(page, () => window.__game.state === 'paused');
+      await page.click('.restart');
+      await page.click('.restart');
+    }
+    await reached('a new Game opens the next push through the Preview Build\'s launcher', inPreview(2));
+    ok((await cacheNames(page)).sort().join(', ') === before, "the game's caches are still as they were");
+  }
+
   await ctx.close();
 
-  // 10. Without a service worker (Lockdown Mode), the page asks latest.json itself. Two checks overlap and
+  // 11. Without a service worker (Lockdown Mode), the page asks latest.json itself. Two checks overlap and
   //     the earlier one is answered last: its stale answer (v2) must not undo the later one (v1, no offer).
   {
     const browser = await chromium.launch();

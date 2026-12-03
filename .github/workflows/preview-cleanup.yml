@@ -1,0 +1,44 @@
+name: Preview Cleanup
+
+# Removes a pull request's Preview Build (preview/pr<N>/ on GitHub Pages, spec section 14) when the pull request
+# closes, merged or not, and says so in the Preview workflow's comment. Runs for every pull request, without
+# Preview's path filter, so a Preview Build goes even if the pull request's last changes left those paths alone.
+# Steps: scripts/preview.sh.
+# pull_request_target, not pull_request: GitHub runs no pull_request workflow on a pull request with a merge
+# conflict, so a conflicted pull request closed unmerged would keep its Preview Build. This runs only main's own
+# scripts and never checks out the pull request's code.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: write # push to gh-pages
+  pull-requests: write # edit the comment
+
+# Shared with Preview: waits for a Preview Build still being published, so it can't come back after the removal.
+concurrency:
+  group: preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }} # main's scripts, never the pull request's
+      - name: Remove the Preview Build
+        run: bash scripts/preview.sh remove "$PR"
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      - name: Update the comment
+        run: bash scripts/preview-comment.sh "$PR" "The Preview Build of this pull request was removed when it closed." --only-if-there
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
