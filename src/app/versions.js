@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The game page's side of versions and updates (docs/spec/v1.md section 10). The page is v<N>/index.html;
-// the launcher one folder up opens it, and the service worker (launcher/sw.js) downloads new versions.
+// the launcher one folder up opens it, and the service worker (launcher/sw.js) downloads new versions. The
+// page's address shows the launcher's (src/index.html), so URLs here resolve from document.baseURI, which
+// stays v<N>/.
 //
 //   initVersions(version)  once at start: report the running version, check now and on every return to the app
 //   checkNow()             check again (the end screen calls this)
@@ -26,7 +28,7 @@ export function initVersions(version) {
   document.documentElement.dataset.version = String(version); // for scripts/offline-check.mjs
   // Only from this page's own service worker, the launcher's sw.js one folder up. Another service worker on the
   // origin, such as the game's seen from a Preview Build (spec 14), tells about versions this page doesn't have.
-  const own = new URL('../sw.js', location.href).href;
+  const own = new URL('../sw.js', document.baseURI).href;
   navigator.serviceWorker?.addEventListener('message', (e) => {
     if (e.data?.type === 'snakes-newest' && e.source?.scriptURL === own) selected(e.data.version);
   });
@@ -68,7 +70,7 @@ export function onNextVersion(cb) {
 
 export function playNextVersion() {
   if (next === null) return false;
-  location.replace('../' + location.search); // the launcher opens the selected version
+  location.replace(new URL('../', document.baseURI).href + location.search + location.hash); // the launcher opens the selected version
   return true;
 }
 

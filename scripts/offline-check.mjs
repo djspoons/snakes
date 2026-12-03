@@ -28,8 +28,10 @@ const buildArgs = [];
 if (stub) {
   const versions = JSON.stringify(join(root, 'src/app/versions.js'));
   mkdirSync(join(tmp, 'stub'));
+  // The real page's first script, which sets the address back to the launcher's, so the stub's URLs resolve as the page's do.
+  const toLauncher = readFileSync(join(root, 'src/index.html'), 'utf8').match(/<script id="to-launcher">[\s\S]*?<\/script>/)[0];
   writeFileSync(join(tmp, 'stub/index.html'),
-    '<!doctype html><meta charset="utf-8"><title>Snakes</title><p id="v"></p><p id="t"></p><script type="module" src="./main.js"></script>\n');
+    `<!doctype html><meta charset="utf-8">${toLauncher}<title>Snakes</title><p id="v"></p><p id="t"></p><script type="module" src="./main.js"></script>\n`);
   writeFileSync(join(tmp, 'stub/main.js'), `/* global __VERSION__ */
 import { initVersions, onNextVersion, playNextVersion } from ${versions};
 const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
@@ -96,7 +98,8 @@ async function waitFor(page, fn, arg) {
   }
   throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
 }
-const opened = (page, v) => waitFor(page, (v) => location.pathname === `/snakes/game/v${v}/` && document.documentElement.dataset.version === String(v), v);
+// The page's address is the launcher's (spec 10), so which version runs is what the page says it is.
+const opened = (page, v) => waitFor(page, (v) => location.pathname === '/snakes/game/' && document.documentElement.dataset.version === String(v), v);
 // Polls cond (on the server's side, such as what it was asked for) until it's true, for up to 20 seconds.
 async function serverSees(cond) {
   for (const end = Date.now() + 20000; !cond(); await new Promise((r) => setTimeout(r, 100))) {
@@ -122,10 +125,12 @@ try {
   await page.goto(origin + '/');
   await page.evaluate(() => caches.open('another-project').then((c) => c.put('/thing', new Response('keep me'))));
 
-  // 1. First online launch opens version 1, and the service worker downloads it.
-  await page.goto(launcher);
+  // 1. First online launch opens version 1, and the service worker downloads it. A shared link's #fragment
+  //    comes along, and the address stays the launcher's, so Add to Home Screen saves it (spec 10).
+  await page.goto(launcher + '#f=link');
   await opened(page, 1);
-  ok(new URL(page.url()).search === '?round=1', 'first launch opens v1 and keeps ?round=1');
+  ok(new URL(page.url()).search === '?round=1' && new URL(page.url()).hash === '#f=link',
+    "first launch opens v1 at the launcher's address, keeping ?round=1 and the #fragment");
   await waitFor(page, () => caches.match('/snakes/game/v1/.complete', { cacheName: 'snakes-game-v1' }).then(Boolean));
   ok(await complete(page, 1), 'v1 is fully downloaded into snakes-game-v1');
   ok((await cacheNames(page)).includes('snakes-game-shell'), 'the launcher shell is cached');
@@ -185,7 +190,7 @@ try {
   await check();
   await waitFor(page, () => document.documentElement.dataset.nextVersion === '2');
   ok(await complete(page, 2), 'v2 is fully downloaded into snakes-game-v2');
-  ok(await page.evaluate(() => window.stillHere === true && location.pathname.endsWith('/v1/')), 'onNextVersion(2) fired while v1 kept running');
+  ok(await page.evaluate(() => window.stillHere === true && document.documentElement.dataset.version === '1'), 'onNextVersion(2) fired while v1 kept running');
   ok(await complete(page, 1), 'v1 cache untouched while v1 runs');
 
   //    The update is withdrawn (latest.json back to 1) before v1 starts a new Game: v2 is deleted and the
@@ -297,8 +302,8 @@ try {
     answer = answered();
     await check();
     await answer; // the service worker's answer, with v1 still the version a new Game would open
-    const where = await page.evaluate(() => location.pathname).catch(() => 'another page (it navigated)');
-    ok(where === '/snakes/game/v2/', `the rollback waits for a new Game${where === '/snakes/game/v2/' ? '' : ': it is on ' + where}`);
+    const where = await page.evaluate(() => 'v' + document.documentElement.dataset.version).catch(() => 'another page (it navigated)');
+    ok(where === 'v2', `the rollback waits for a new Game${where === 'v2' ? '' : ': it is on ' + where}`);
     // The Game ends (set up by reaching in, as scripts/game-check.mjs does): the end screen checks again,
     // offers the rollback, and Play again starts the new Game in v1. (The update above went through Start over.)
     const asked = hits['/snakes/game/latest.json'] || 0;
@@ -331,7 +336,7 @@ try {
     cpSync(join(tmp, 'preview1'), preview, { recursive: true });
     // In the game's tab, as on the iPad: caches belong to the origin, so this page sees the game's caches too.
     const before = (await cacheNames(page)).sort().join(', ');
-    const inPreview = (v) => waitFor(page, (v) => location.pathname === `/snakes/preview/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v)
+    const inPreview = (v) => waitFor(page, (v) => location.pathname === '/snakes/preview/pr7/' && document.documentElement.dataset.version === String(v), v)
       .catch(async (err) => {
         const where = await page.evaluate(() => `${location.pathname}, state ${window.__game?.state}`).catch(() => 'navigating');
         throw new Error(`${err.message} (on ${where})`);
