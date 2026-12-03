@@ -482,7 +482,6 @@ export async function createRenderer(host, opts = {}) {
         const rp = new Sprite(TEX.ripple);
         rp.anchor.set(0.5);
         rp.blendMode = 'add';
-        rp.tint = k % 2 ? MAGNET_RED : MAGNET_BLUE;
         v.ring.addChild(rp);
       }
       abilityLayer.addChild(v.ring);
@@ -492,7 +491,11 @@ export async function createRenderer(host, opts = {}) {
     const [glow, ...ripples] = v.ring.children;
     glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
     for (let k = 0; k < RIPPLES; k++) {
-      const ph = (time / RIPPLE_TIME + k / RIPPLES) % 1; // 0 at the reach .. 1 at the head
+      const t = time / RIPPLE_TIME + k / RIPPLES;
+      const ph = t % 1; // 0 at the reach .. 1 at the head
+      // Colour by the order the ripples set off in, so blue and red strictly take turns (with an odd number
+      // of ripples, a colour per ripple would put two blues together once a cycle).
+      ripples[k].tint = (Math.floor(t) * RIPPLES - k) % 2 ? MAGNET_RED : MAGNET_BLUE;
       const rr = R * 1.1 * (1 - ph) + headRadius(s) * ph;
       ripples[k].scale.set((rr * 2) / (128 * 0.88));
       ripples[k].alpha = 0.3 * Math.sin(Math.PI * ph);
