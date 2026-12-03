@@ -12,6 +12,7 @@
 // `settle` is how long, in seconds, its animations take to come to rest (for screenshots).
 
 import { roundPoints } from '../logic/game.js';
+import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
 
 const best = (score, round) => ({ score, round });
 const noBest = { score: 0, round: 0 };
@@ -25,6 +26,39 @@ function cleared(g, time) {
   g.screens.updateStrip(g.cur.r.goalLength, g.cur.limit ? g.cur.limit - time : null);
   g.renderer.sparkle(g.world);
   g.screens.celebrate({ c: g.cur, time, points, before, after: before + points.total });
+}
+
+// Short Snakes, close up: the Player and four Bots, cut down as a Bite would (world.js, bite()) to Lengths
+// from the shortest a Bite leaves (BITE_DEATH) up to SIZE_FROM, where Snakes start to grow wider. Each Bot is
+// moved, trail and all, to a corner around the Player, so all five are on screen; then the world holds
+// still, since its grids no longer match where the Bots are drawn. Short bodies are where the Slither's neck
+// ramp and tail easing meet.
+function shortSnakes(g) {
+  const w = g.world;
+  const corners = [[-220, -190], [220, -190], [-220, 190], [220, 190]];
+  const bots = w.snakes.filter((s) => s.alive && !s.isPlayer).slice(0, corners.length);
+  const cut = (s, L) => {
+    s.L = L;
+    s.r = radiusFor(L);
+    s.trail.trim(Math.ceil(bodyLength(L) / SP) + 1);
+  };
+  cut(w.player, 5);
+  [BITE_DEATH, 4, 7, SIZE_FROM].forEach((L, k) => {
+    const s = bots[k];
+    if (!s) return;
+    cut(s, L);
+    const dx = w.player.x + corners[k][0] - s.x, dy = w.player.y + corners[k][1] - s.y;
+    const t = s.trail;
+    for (let i = 0; i < t.n; i++) {
+      t.xs[t.idx(i)] += dx;
+      t.ys[t.idx(i)] += dy;
+    }
+    s.x += dx;
+    s.y += dy;
+    s.px += dx;
+    s.py += dy;
+  });
+  g.freeze();
 }
 
 function specialFail(g, outcome) {
@@ -68,6 +102,10 @@ export const SCREENS = [
   { name: 'playing-hurry', round: 10, about: 'The last 10 seconds: the clock turns red and pulses', show: (g) => (g.play(20), g.holdClock(6)) },
   { name: 'playing-swarm', round: 4, about: 'Playing a Swarm: its floor, badge symbol and clock', show: (g) => g.play(10) },
   { name: 'playing-giant', round: 12, about: 'Playing a Giant: the biggest Snakes', show: (g) => g.play(10) },
+  {
+    name: 'playing-short', round: 1, about: 'Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet',
+    show: (g) => (g.play(8), shortSnakes(g)),
+  },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },
