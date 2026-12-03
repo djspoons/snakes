@@ -16,7 +16,7 @@ src/        game code                                GPL-3.0-or-later
   logic/      the rules, headless (no DOM, runs in Node)
   app/        the page: PixiJS drawing, screens, input, updates
   index.html  the game page, one per version
-  launcher/   what sits at game/ and never changes: launcher page, service worker, manifest
+  launcher/   what sits at game/: launcher page, service worker, manifest (for older versions)
 test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0

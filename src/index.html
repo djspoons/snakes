@@ -2,12 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script id="to-launcher">
+  // The address shows the launcher, not this version (spec section 10, "The address and the Home Screen icon").
+  // The launcher one folder up opened this page as v<N>/. Its address goes back to the launcher's straight away,
+  // keeping the ?switches and the #fragment. Add to Home Screen saves the page's current address (there's no
+  // manifest, on purpose), so the icon opens the launcher, which opens the newest downloaded version, and a
+  // shared link's #fragment comes along. The <base> keeps this page's own relative URLs (main.js, the icon,
+  // ../latest.json, ../sw.js) resolving from v<N>/. Outside a version folder (the dev server) nothing changes.
+  if (/\/v\d+\/(index\.html)?$/.test(location.pathname)) {
+    const here = new URL('./', location.href).href;
+    const base = document.createElement('base');
+    base.href = here;
+    document.head.append(base);
+    history.replaceState(history.state, '', new URL('../', here).href + location.search + location.hash);
+  }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snakes">
+<meta name="theme-color" content="#07090d">
 <title>Snakes</title>
-<link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <style>
   :root { --ink: #e8edf2; --muted: #9aa6b2; --me: #ffd23f; --panel: #161c26; --line: #2a3442;
