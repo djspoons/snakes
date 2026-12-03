@@ -4,8 +4,11 @@ name: Preview Cleanup
 # closes, merged or not, and says so in the Preview workflow's comment. Runs for every pull request, without
 # Preview's path filter, so a Preview Build goes even if the pull request's last changes left those paths alone.
 # Steps: scripts/preview.sh.
+# pull_request_target, not pull_request: GitHub runs no pull_request workflow on a pull request with a merge
+# conflict, so a conflicted pull request closed unmerged would keep its Preview Build. This runs only main's own
+# scripts and never checks out the pull request's code.
 on:
-  pull_request:
+  pull_request_target:
     types: [closed]
 
 permissions:
@@ -25,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }} # the pull request's own refs may be gone once it closes
+          ref: ${{ github.event.repository.default_branch }} # main's scripts, never the pull request's
       - name: Remove the Preview Build
         run: bash scripts/preview.sh remove "$PR"
         env:
