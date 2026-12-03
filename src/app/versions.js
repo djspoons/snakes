@@ -70,7 +70,11 @@ export function onNextVersion(cb) {
 
 export function playNextVersion() {
   if (next === null) return false;
-  location.replace(new URL('../', document.baseURI).href + location.search + location.hash); // the launcher opens the selected version
+  // The launcher opens the selected version. Its address is usually the one this page already shows (src/index.html),
+  // and going to the same address with a #fragment would only scroll this page, so then reload instead.
+  const launcher = new URL('../', document.baseURI).href + location.search + location.hash;
+  if (launcher === location.href) location.reload();
+  else location.replace(launcher);
   return true;
 }
 

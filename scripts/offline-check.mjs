@@ -72,7 +72,10 @@ const server = createServer((req, res) => {
 writeFileSync(join(site, 'index.html'), '<!doctype html><title>another project</title>\n');
 await new Promise((r) => server.listen(0, 'localhost', r));
 const origin = `http://localhost:${server.address().port}`;
-const launcher = `${origin}/snakes/game/?round=1`;
+// Every launch is a shared link's, with a #fragment as well as a switch, so each switch of version is checked with
+// both in the address (going to the address the page already has, fragment and all, would load nothing).
+const launcher = `${origin}/snakes/game/?round=1#f=link`;
+const kept = (page) => new URL(page.url()).search === '?round=1' && new URL(page.url()).hash === '#f=link';
 
 // ---- the checks
 let failed = false;
@@ -125,12 +128,11 @@ try {
   await page.goto(origin + '/');
   await page.evaluate(() => caches.open('another-project').then((c) => c.put('/thing', new Response('keep me'))));
 
-  // 1. First online launch opens version 1, and the service worker downloads it. A shared link's #fragment
-  //    comes along, and the address stays the launcher's, so Add to Home Screen saves it (spec 10).
-  await page.goto(launcher + '#f=link');
+  // 1. First online launch opens version 1, and the service worker downloads it. The address stays the
+  //    launcher's, with the switch and the #fragment, so Add to Home Screen saves it (spec 10).
+  await page.goto(launcher);
   await opened(page, 1);
-  ok(new URL(page.url()).search === '?round=1' && new URL(page.url()).hash === '#f=link',
-    "first launch opens v1 at the launcher's address, keeping ?round=1 and the #fragment");
+  ok(kept(page), "first launch opens v1 at the launcher's address, keeping ?round=1 and the #fragment");
   await waitFor(page, () => caches.match('/snakes/game/v1/.complete', { cacheName: 'snakes-game-v1' }).then(Boolean));
   ok(await complete(page, 1), 'v1 is fully downloaded into snakes-game-v1');
   ok((await cacheNames(page)).includes('snakes-game-shell'), 'the launcher shell is cached');
@@ -208,7 +210,7 @@ try {
     // Play again goes to the launcher, which opens the downloaded v2.
     await page.evaluate(() => window.playNextVersion());
     await opened(page, 2);
-    ok(new URL(page.url()).search === '?round=1', 'playNextVersion() opens v2 through the launcher');
+    ok(kept(page), 'playNextVersion() opens v2 through the launcher, keeping ?round=1 and the #fragment');
   } else {
     // The version corner says so, but only at the start of a Game, while paused and on the end screen.
     ok((await corner()) === 'v1 (update to v2 available)', 'the version corner offers the update at the start of a Game');
@@ -222,7 +224,7 @@ try {
     await page.click('.restart');
     await page.click('.restart');
     await opened(page, 2);
-    ok(new URL(page.url()).search === '?round=1', 'Start over opens v2 through the launcher');
+    ok(kept(page), 'Start over opens v2 through the launcher, keeping ?round=1 and the #fragment');
   }
 
   // An abandoned partial download (no completion marker) is never opened and gets cleaned up.
