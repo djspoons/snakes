@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Spec 4.5 and 4.9: Food (count, placement, top-up), eating and the magnet, Remains (count, worth,
-// placement, lifetime) and the Bot Length limit's diminishing growth.
+// placement, lifetime) and the Bot Length limit's diminishing growth, in terms of the named constants.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, botLimit, FOOD, REMAINS } from '../src/logic/world.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { headRadius, radiusFor, FOOD_COLORS, REMAINS_R, HIT_SCALE, SPEED, SIM_DT } from '../src/logic/rules.js';
+import {
+  headRadius, radiusFor, bodyLength, SP, FOOD_COLORS, FOOD_R, FOOD_AREA, FOOD_WALL_GAP, FOOD_TOP_UP, REMAINS_R, REMAINS_VALUE,
+  REMAINS_FRAC, REMAINS_MAX_PIECES, REMAINS_DEATH_MIN, REMAINS_JITTER, REMAINS_LIFE, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED,
+  BOT_LIMIT_FRAC, BOT_FULL_FRAC, HIT_SCALE, SPEED, SIM_DT,
+} from '../src/logic/rules.js';
 import { scene, place, run, bots, fixedBrain, events, remains, ordinary, table, DT, NONE } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
@@ -43,15 +47,15 @@ function pieceAt(w, x, y, v = 1) {
 const nextHead = (s) => [s.x + Math.cos(s.angle) * SPEED * SIM_DT, s.y + Math.sin(s.angle) * SPEED * SIM_DT];
 
 describe('Food (spec 4.5)', () => {
-  test('count is Arena area ÷ 15000 × the Round\'s food factor, placed at least 40 from the wall, in the 7 colours', () => {
+  test('count is Arena area ÷ FOOD_AREA × the Round\'s food factor, placed at least FOOD_WALL_GAP from the wall, in the FOOD_COLORS', () => {
     for (let n = 1; n <= 16; n++) {
       const r = roundSettings(table, n);
       const w = createWorld(r, 100 + n);
-      const expected = ((Math.PI * w.R * w.R) / 15000) * r.food;
+      const expected = ((Math.PI * w.R * w.R) / FOOD_AREA) * r.food;
       const pieces = ordinary(w);
       assert.ok(Math.abs(pieces.length - expected) <= 1, `Round ${n}: ${pieces.length} pieces, expected ${expected.toFixed(1)}`);
       for (const f of pieces) {
-        assert.ok(Math.hypot(f.x, f.y) <= w.R - 40 + 1e-9, `Round ${n}: a piece ${(w.R - Math.hypot(f.x, f.y)).toFixed(1)} from the wall`);
+        assert.ok(Math.hypot(f.x, f.y) <= w.R - FOOD_WALL_GAP + 1e-9, `Round ${n}: a piece ${(w.R - Math.hypot(f.x, f.y)).toFixed(1)} from the wall`);
         assert.equal(f.v, 1, 'worth 1 Length');
         assert.ok(FOOD_COLORS.includes(f.color));
       }
@@ -59,24 +63,28 @@ describe('Food (spec 4.5)', () => {
     }
   });
 
-  test('tops up at most 25 pieces per step until the count is back', () => {
-    const w = scene({ food: 0.5 });
+  test('tops up at most FOOD_TOP_UP pieces per step until the count is back', () => {
+    const part = Math.max(1, Math.floor(FOOD_TOP_UP / 2));
+    const N = 2 * FOOD_TOP_UP + part; // two full top-ups, then a part one
+    // Enough Food in the Arena for N to be eaten at once.
+    const area = Math.PI * scene().R ** 2;
+    const w = scene({ food: Math.max(0.5, (1.5 * N * FOOD_AREA) / area) });
     w.snakes = [w.player];
     const target = ordinary(w).length;
-    assert.ok(target >= 100);
+    assert.ok(target >= N);
     park(w, -600, -600);
     const [hx, hy] = nextHead(w.player);
-    for (let k = 0; k < 60; k++) pieceAt(w, hx, hy);
+    for (let k = 0; k < N; k++) pieceAt(w, hx, hy);
     step(w, DT, NONE);
-    assert.equal(events(w, 'eat').length, 60, 'all 60 eaten in one step');
-    assert.equal(ordinary(w).length, target - 60 + 25);
+    assert.equal(events(w, 'eat').length, N, `all ${N} eaten in one step`);
+    assert.equal(ordinary(w).length, target - N + FOOD_TOP_UP);
     step(w, DT, NONE);
-    assert.equal(ordinary(w).length, target - 10);
+    assert.equal(ordinary(w).length, target - part);
     step(w, DT, NONE);
     assert.equal(ordinary(w).length, target);
     step(w, DT, NONE);
     assert.equal(ordinary(w).length, target, 'no more than the count');
-    for (const f of ordinary(w)) assert.ok(Math.hypot(f.x, f.y) <= w.R - 40 + 1e-9);
+    for (const f of ordinary(w)) assert.ok(Math.hypot(f.x, f.y) <= w.R - FOOD_WALL_GAP + 1e-9);
   });
 
   test('ordinary Food never runs out or expires', () => {
@@ -84,7 +92,7 @@ describe('Food (spec 4.5)', () => {
     w.snakes = [w.player];
     park(w, 600, 600);
     const n = ordinary(w).length;
-    run(w, 46 * 60);
+    run(w, (REMAINS_LIFE + 1) * 60); // longer than Remains last
     assert.equal(ordinary(w).length, n);
   });
 });
@@ -96,7 +104,7 @@ describe('eating (spec 4.5)', () => {
       w.snakes = [w.player];
       place(w.player, { x: 0, y: 0, angle: 0, L });
       park(w, -600, -600);
-      const reach = headRadius(w.player) + 5;
+      const reach = headRadius(w.player) + FOOD_R;
       const [hx, hy] = nextHead(w.player);
       const inside = pieceAt(w, hx, hy + reach - 0.05, 1);
       const inside2 = pieceAt(w, hx - (reach - 0.05), hy, 2.4);
@@ -113,21 +121,26 @@ describe('eating (spec 4.5)', () => {
       assert.ok(eats.every((e) => e.snake === w.player && e.kind === FOOD));
     });
 
-    test(`the magnet pulls a piece within head radius × 3 + 10 + piece radius at 260 units/s (Length ${L})`, () => {
+    test(`the magnet pulls a piece within head radius × MAGNET_REACH + MAGNET_PAD + piece radius at MAGNET_SPEED (Length ${L})`, () => {
       const w = scene({ food: 0.05 });
       w.snakes = [w.player];
-      place(w.player, { x: 0, y: 0, angle: 0, L });
+      const a = Math.PI / 4; // a diagonal heading, so a pull moves a piece in both x and y
+      place(w.player, { x: 0, y: 0, angle: a, L });
       park(w, -600, -600);
-      const magnet = headRadius(w.player) * 3 + 10 + 5;
+      const magnet = headRadius(w.player) * MAGNET_REACH + MAGNET_PAD + FOOD_R;
       const [hx, hy] = nextHead(w.player);
-      const near = pieceAt(w, hx, hy + magnet - 0.3);
-      const far = pieceAt(w, hx, hy - magnet - 0.3);
+      const [ux, uy] = [Math.cos(a), Math.sin(a)];
+      // One piece just inside the magnet, straight ahead of the head; one just outside it, straight behind.
+      const near = pieceAt(w, hx + ux * (magnet - 0.3), hy + uy * (magnet - 0.3));
+      const far = pieceAt(w, hx - ux * (magnet + 0.3), hy - uy * (magnet + 0.3));
+      const farAt = [far.x, far.y];
       step(w, DT, NONE);
-      close(Math.hypot(near.x - w.player.x, near.y - w.player.y), magnet - 0.3 - 260 * DT, 1e-6);
-      close(near.x, hx, 1e-9, 'pulled straight toward the head');
-      assert.equal(far.y, hy - magnet - 0.3, 'just outside the magnet does not move');
-      // Pulled in, it is eaten within a few steps.
-      run(w, 20);
+      close(Math.hypot(near.x - w.player.x, near.y - w.player.y), magnet - 0.3 - MAGNET_SPEED * DT, 1e-6);
+      // Still on the line ahead of the head: pulled straight toward it.
+      close((near.x - w.player.x) * uy - (near.y - w.player.y) * ux, 0, 1e-6, 'pulled straight toward the head');
+      assert.deepEqual([far.x, far.y], farAt, 'just outside the magnet does not move');
+      // Pulled in, it is eaten once the head and the piece close the distance between them.
+      run(w, Math.ceil(magnet / ((MAGNET_SPEED + SPEED) * DT)) + 1);
       close(w.player.L, L + 1, 1e-9);
     });
   }
@@ -148,46 +161,62 @@ describe('Remains (spec 4.5, 4.7)', () => {
     return { w, A, B };
   }
 
-  for (const [La, Lb, count, worthA, worthB] of [
-    [40, 40.3, 12, 24, 25], [7, 7.2, 2, 5, 5], [2, 2.3, 1, 3, 3],
-    [5, 5, 2, 4, 4], [300, 300.2, 60, 180, 181], [150, 150.4, 45, 90, 91],
-  ]) {
-    test(`a death drops integral Remains with at least 60% worth (Lengths ${La}, ${Lb})`, () => {
+  // Spec 4.5: what a death at Length L drops.
+  const deathDrop = (L) => {
+    const total = REMAINS_FRAC * Math.max(L, REMAINS_DEATH_MIN);
+    const count = Math.max(1, Math.min(REMAINS_MAX_PIECES, Math.round(total / REMAINS_VALUE)));
+    return { count, worth: Math.max(REMAINS_VALUE * count, Math.ceil(total)) };
+  };
+
+  // Small (below REMAINS_DEATH_MIN, so counted as that), middling, and long enough to hit REMAINS_MAX_PIECES.
+  const SMALL = REMAINS_DEATH_MIN / 2;
+  const LONG = Math.ceil(((REMAINS_MAX_PIECES + 2) * REMAINS_VALUE) / REMAINS_FRAC);
+  for (const [La, Lb] of [[40, 40.3], [7, 7.2], [SMALL, SMALL + 0.3], [5, 5], [LONG, LONG + 0.2], [150, 150.4]]) {
+    test(`a death drops integral Remains worth at least REMAINS_FRAC of the Length, as the spec counts them (Lengths ${La}, ${Lb})`, () => {
+      if (La === SMALL) assert.ok(SMALL + 0.3 < REMAINS_DEATH_MIN, 'both are counted as REMAINS_DEATH_MIN');
+      if (La === LONG) assert.ok(Math.round((REMAINS_FRAC * LONG) / REMAINS_VALUE) > REMAINS_MAX_PIECES, 'more pieces than the cap, unclamped');
       const { w, A, B } = tie(La, Lb);
       assert.equal(A.alive, false);
       assert.equal(B.alive, false);
-      for (const [s, sign, worth] of [[A, -1, worthA], [B, 1, worthB]]) {
+      for (const [s, sign, L] of [[A, -1, La], [B, 1, Lb]]) {
+        const want = deathDrop(L);
         const mine = remains(w).filter((f) => Math.sign(f.x) === sign);
-        assert.equal(mine.length, count, `L=${s.L}: number of pieces`);
-        assert.equal(mine.reduce((sum, f) => sum + f.v, 0), worth, `L=${s.L}: total worth`);
-        assert.ok(mine.every((f) => Number.isInteger(f.v) && f.v >= 2));
+        assert.equal(mine.length, want.count, `L=${s.L}: number of pieces`);
+        assert.equal(mine.reduce((sum, f) => sum + f.v, 0), want.worth, `L=${s.L}: total worth`);
+        assert.ok(mine.every((f) => Number.isInteger(f.v) && f.v >= REMAINS_VALUE));
         assert.ok(Math.max(...mine.map((f) => f.v)) - Math.min(...mine.map((f) => f.v)) <= 1);
       }
     });
   }
 
-  test('death Remains are spread evenly along the whole body, jittered by at most ±0.6 × radius', () => {
+  test('death Remains are spread evenly along the whole body, jittered by up to ±REMAINS_JITTER × radius', () => {
     const { w, A } = tie(100, 100.2);
     const r = A.r;
-    const len = 40 + 8 * 100;
+    const J = REMAINS_JITTER * r;
+    const len = bodyLength(100);
     const head = A.x;
     const mine = remains(w).filter((f) => f.x < 0).sort((a, b) => b.x - a.x);
-    assert.equal(mine.length, 30);
+    assert.equal(mine.length, deathDrop(100).count);
     const spacing = len / mine.length;
     for (const f of mine) {
-      assert.ok(Math.abs(f.y) <= 0.6 * r + 1e-9, `off the body by ${f.y}`);
-      assert.ok(f.x <= head + 0.6 * r + 1e-9 && f.x >= head - len - 4 - 0.6 * r - 1e-9, 'along the body');
+      assert.ok(Math.abs(f.y) <= J + 1e-9, `off the body by ${f.y}`);
+      assert.ok(f.x <= head + J + 1e-9 && f.x >= head - len - SP - J - 1e-9, 'along the body');
     }
     for (let k = 1; k < mine.length; k++) {
       const gap = mine[k - 1].x - mine[k].x;
-      assert.ok(Math.abs(gap - spacing) <= 1.2 * r + 1e-9, `uneven gap ${gap.toFixed(1)}, expected about ${spacing.toFixed(1)}`);
+      // (Trail points are stored as 32-bit floats, hence the small allowance even with no jitter.)
+      assert.ok(Math.abs(gap - spacing) <= 2 * J + 1e-3, `uneven gap ${gap.toFixed(1)}, expected about ${spacing.toFixed(1)}`);
     }
+    // And the jitter is really that wide: with enough pieces (all within half of it has odds of 2^−pieces), some
+    // land more than half of it off the body.
+    if (J > 0 && mine.length >= 10) assert.ok(Math.max(...mine.map((f) => Math.abs(f.y))) > J / 2, 'jittered across the range');
   });
 
-  test('Remains are worth more than Food, last 45 s and then vanish', () => {
+  test('Remains are worth more than Food, last REMAINS_LIFE seconds and then vanish', () => {
     const { w } = tie(40, 40.3);
     const n = remains(w).length;
-    assert.equal(n, 24);
+    assert.equal(n, deathDrop(40).count + deathDrop(40.3).count);
+    assert.ok(remains(w).every((f) => f.v > 1), 'every piece is worth more than a piece of Food (1 Length)');
     const tDeath = w.t;
     // Keep anything new away: take out replacement Bots as they appear.
     const until = (t) => {
@@ -196,10 +225,10 @@ describe('Remains (spec 4.5, 4.7)', () => {
         w.snakes = w.snakes.filter((s) => s.isPlayer);
       }
     };
-    until(tDeath + 44.9);
-    assert.equal(remains(w).length, n, 'all still there at 44.9 s');
-    until(tDeath + 45.1);
-    assert.equal(remains(w).length, 0, 'gone by 45.1 s');
+    until(tDeath + REMAINS_LIFE - 0.1);
+    assert.equal(remains(w).length, n, 'all still there just before');
+    until(tDeath + REMAINS_LIFE + 0.1);
+    assert.equal(remains(w).length, 0, 'gone just after');
   });
 
   test('a head eats a piece of Remains closer than head radius + the Remains radius', () => {
@@ -229,21 +258,24 @@ describe('the Bot Length limit (spec 4.9)', () => {
     return w;
   }
 
-  test('the limit is 90% of the Round\'s Goal Length', () => {
+  test('the limit is BOT_LIMIT_FRAC × the Round\'s Goal Length', () => {
     for (let n = 1; n <= 16; n++) {
       const r = roundSettings(table, n);
-      close(botLimit({ round: r }), 0.9 * r.goalLength, 1e-9);
+      close(botLimit({ round: r }), BOT_LIMIT_FRAC * r.goalLength, 1e-9);
     }
   });
 
-  for (const [L, v] of [[45, 1], [45, 2.4], [10, 1], [80, 3], [89, 1], [90, 1], [95, 1]]) {
+  // limitScene's Round has Goal Length 100.
+  const LIMIT = 100 * BOT_LIMIT_FRAC;
+  const growth = (L, v) => v * Math.max(0, 1 - L / LIMIT);
+  for (const [L, v] of [[LIMIT / 2, 1], [LIMIT / 2, 2.4], [10, 1], [0.9 * LIMIT, 3], [LIMIT - 1, 1], [LIMIT, 1], [LIMIT + 5, 1]]) {
     test(`a Bot at Length ${L} eating a piece worth ${v} gains v × (1 − Length ÷ limit), never less than 0`, () => {
       const w = limitScene(100);
       const b = bots(w)[0];
       place(b, { x: 0, y: 300, angle: 0, L });
       pieceAt(w, ...nextHead(b), v);
       step(w, DT, NONE);
-      close(b.L, L + v * Math.max(0, 1 - L / 90), 1e-9);
+      close(b.L, L + growth(L, v), 1e-9);
     });
   }
 
@@ -251,12 +283,12 @@ describe('the Bot Length limit (spec 4.9)', () => {
     const w = scene({ food: 0.3, goalLength: 100, bots: [{ skill: 'easy', count: 1, length: [40, 40] }] });
     park(w, -1000, -400);
     const b = bots(w)[0];
-    place(b, { x: -600, y: 300, angle: 0, L: 80 });
+    place(b, { x: -600, y: 300, angle: 0, L: 0.9 * LIMIT });
     let last = b.L;
     for (let k = 0; k < 90; k++) {
       pieceAt(w, ...nextHead(b), 2);
       step(w, DT, NONE);
-      assert.ok(b.L > last && b.L < 90, `Length ${b.L}`);
+      assert.ok(b.L > last && b.L < LIMIT, `Length ${b.L}`);
       last = b.L;
     }
   });
@@ -275,11 +307,12 @@ describe('the Bot Length limit (spec 4.9)', () => {
   test('a full Bot still eats what it runs over', () => {
     const w = limitScene(100);
     const b = bots(w)[0];
-    place(b, { x: 0, y: 300, angle: 0, L: 0.97 * 90 });
+    const L = LIMIT * (1 + BOT_FULL_FRAC) / 2; // between BOT_FULL_FRAC of the limit and the limit: full
+    place(b, { x: 0, y: 300, angle: 0, L });
     const f = pieceAt(w, ...nextHead(b), 1);
     const at = [f.x, f.y];
     step(w, DT, NONE);
     assert.ok(eatenAt(w, ...at));
-    close(b.L, 0.97 * 90 + 0.03, 1e-9);
+    close(b.L, L + growth(L, 1), 1e-9);
   });
 });
