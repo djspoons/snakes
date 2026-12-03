@@ -1,8 +1,10 @@
 // Launch-URL test for iPad Home Screen web apps.
-// See docs/research/ipad-safari-web-app-limits.md §2.5.
+// See research/ipad-safari-web-app-limits.md §2.5.
 //
-// Each variant page sets <html data-variant="A|B|C|D">. The variants differ
-// only in how (or whether) they declare a web app manifest.
+// Each variant page sets <html data-variant="A|B|C|D|E">. A–D differ only in
+// how (or whether) they declare a web app manifest. E has no manifest and is
+// laid out like the game: a launcher at e/ opens the version page e/v1/,
+// which replaces its own address with e/ and sets window.launchNote.
 
 (function () {
   const VARIANT = document.documentElement.dataset.variant || '?';
@@ -158,7 +160,7 @@
     $('#variant').textContent = VARIANT;
     refreshDynamicManifest();
     render();
-    addLog('load (' + navType() + ')');
+    addLog('load (' + navType() + ')' + (window.launchNote ? ' ' + window.launchNote : ''));
 
     for (const kind of ['both', 'query', 'fragment', 'clear']) {
       const btn = document.querySelector('[data-set="' + kind + '"]');
