@@ -4,9 +4,15 @@
 // The renderer (PixiJS v8, spec section 8.2 and 8.3). It only reads the world; it never changes it.
 // Sprites are pooled and reused, and only what's on screen is drawn (spec 11).
 
-import { Application, Container, Sprite, Texture, Graphics, TilingSprite, BitmapText, BitmapFont } from 'pixi.js';
-import { pointAlong, REMAINS } from '../logic/world.js';
-import { bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR } from '../logic/rules.js';
+import { Application, Assets, Container, Sprite, Texture, Graphics, TilingSprite, BitmapText, BitmapFont } from 'pixi.js';
+import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
+import {
+  bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR,
+  POWER_UP_R, ABILITY_WARN,
+} from '../logic/rules.js';
+// The kids' drawings of the two Power-ups, cut out of their photos (assets/power-ups, CC BY-SA 4.0).
+import speedDrawing from '../../assets/power-ups/super-speed.png';
+import magnetDrawing from '../../assets/power-ups/super-magnet.png';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -25,7 +31,137 @@ function mix(a, b, k) {
   return (r << 16) | (g << 8) | bl;
 }
 
-export async function createRenderer(host) {
+// The Power-ups redrawn as shapes (the other choice of art, Power-ups prototype): the kids' comet, pointing
+// right (a blue head, a yellow tail with a jagged edge and red and orange flames), and their horseshoe
+// magnet (blue and red, silver tips). Drawn in a 100-unit box, black outlines, a sprinkle of glitter.
+function cometPath(g) {
+  const P = [[0, 36], [36, 14], [33, 7], [46, 10], [44, 3], [54, 6], [52, 0], [68, 0], [100, 36],
+    [68, 72], [52, 72], [54, 66], [44, 69], [46, 62], [33, 65], [36, 58]];
+  g.beginPath();
+  P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+}
+function drawComet(g) {
+  cometPath(g);
+  g.save();
+  g.clip();
+  g.fillStyle = '#e8c832';
+  g.fillRect(0, 0, 100, 72);
+  g.fillStyle = '#1f7fd6';
+  g.beginPath();
+  g.moveTo(68, 0);
+  g.lineTo(100, 36);
+  g.lineTo(68, 72);
+  g.fill();
+  g.lineJoin = 'round';
+  g.lineWidth = 2;
+  g.strokeStyle = '#111';
+  [14, 25, 36, 47, 58].forEach((y, k) => {
+    g.beginPath();
+    if (k % 2 === 0) {
+      g.fillStyle = '#e8504f';
+      g.moveTo(63, y - 4.5);
+      g.lineTo(63, y + 4.5);
+      g.lineTo(41, y);
+    } else {
+      g.fillStyle = '#f07a3a';
+      g.moveTo(37, y);
+      g.lineTo(51, y - 4);
+      g.lineTo(58, y);
+      g.lineTo(51, y + 4);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+  });
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(68, 0);
+  g.lineTo(68, 72);
+  g.stroke();
+  glitter(g, 100, 72);
+  g.restore();
+  cometPath(g);
+  g.lineWidth = 3.5;
+  g.stroke();
+}
+function magnetPath(g) {
+  g.beginPath();
+  g.moveTo(100, 0);
+  g.lineTo(44, 0);
+  g.arc(44, 44, 44, -Math.PI / 2, Math.PI / 2, true);
+  g.lineTo(100, 88);
+  g.lineTo(100, 58);
+  g.lineTo(44, 58);
+  g.arc(44, 44, 14, Math.PI / 2, (3 * Math.PI) / 2, false);
+  g.lineTo(100, 30);
+  g.closePath();
+}
+function drawMagnet(g) {
+  magnetPath(g);
+  g.save();
+  g.clip();
+  g.fillStyle = '#1f7fd6';
+  g.fillRect(0, 0, 100, 44);
+  g.fillStyle = '#e8504f';
+  g.fillRect(0, 44, 100, 44);
+  g.fillStyle = '#c9cdd3';
+  g.fillRect(80, 0, 20, 88);
+  g.lineWidth = 2.5;
+  g.strokeStyle = '#111';
+  g.beginPath();
+  g.moveTo(0, 44);
+  g.lineTo(31, 44);
+  g.moveTo(80, 0);
+  g.lineTo(80, 30);
+  g.moveTo(80, 58);
+  g.lineTo(80, 88);
+  g.stroke();
+  glitter(g, 100, 88);
+  g.restore();
+  magnetPath(g);
+  g.lineJoin = 'round';
+  g.lineWidth = 3.5;
+  g.strokeStyle = '#111';
+  g.stroke();
+}
+// Fixed specks of glitter (a seeded sequence, so every load looks the same).
+function glitter(g, w, h) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 160; k++) {
+    g.fillStyle = `rgba(255,255,255,${0.15 + rnd() * 0.35})`;
+    g.fillRect(rnd() * w, rnd() * h, 0.9, 0.9);
+  }
+}
+// A canvas texture of a shape drawn in a box of the given units, with a margin.
+function shapeTex(w, h, draw) {
+  const px = 160;
+  const k = px / (w + 8);
+  const c = document.createElement('canvas');
+  c.width = px;
+  c.height = Math.round((h + 8) * k);
+  const g = c.getContext('2d');
+  g.scale(k, k);
+  g.translate(4, 4);
+  draw(g);
+  return Texture.from(c);
+}
+
+// An ability shows while it lasts; in its last ABILITY_WARN seconds it blinks, faster and faster, then stops.
+function abilityShows(left) {
+  if (left <= 0) return false;
+  if (left > ABILITY_WARN) return true;
+  const e = ABILITY_WARN - left; // 4 blinks a second at first, 10 at the end
+  return Math.floor(2 * (4 * e + 1.5 * e * e)) % 2 === 0;
+}
+
+const FLAME_COLORS = [0xffe14d, 0xffb43a, 0xff7a2e, 0xff4d3d];
+const MAGNET_BLUE = 0x3d8bff;
+const MAGNET_RED = 0xff5a5a;
+
+// opts.art: 'drawing' (the kids' drawings, cut out) or 'shapes' (the same redrawn) for the Power-ups.
+export async function createRenderer(host, opts = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -81,6 +217,33 @@ export async function createRenderer(host) {
       g.fillStyle = gr;
       g.fillRect(0, 0, s, s);
     }),
+    // A flame off a Snake with Super Speed: a tapering tongue pointing right (+x), soft at the tip.
+    flame: canvasTex(64, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, s, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.6, 'rgba(255,255,255,0.85)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(2, s / 2);
+      g.quadraticCurveTo(s * 0.12, s * 0.1, s * 0.4, s * 0.3);
+      g.lineTo(s - 2, s / 2);
+      g.lineTo(s * 0.4, s * 0.7);
+      g.quadraticCurveTo(s * 0.12, s * 0.9, 2, s / 2);
+      g.fill();
+    }),
+    // A four-pointed glint: the twinkle of glitter on a Power-up.
+    star: canvasTex(32, (g, s) => {
+      g.fillStyle = '#fff';
+      g.beginPath();
+      const c = s / 2;
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const r = k % 2 ? s * 0.09 : s / 2 - 1;
+        g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r);
+      }
+      g.fill();
+    }),
     dots: canvasTex(48, (g, s) => {
       g.fillStyle = 'rgba(255,255,255,0.09)';
       g.beginPath();
@@ -89,17 +252,25 @@ export async function createRenderer(host) {
     }),
   };
 
+  const art = opts.art === 'shapes' ? 'shapes' : 'drawing';
+  const POWER_TEX =
+    art === 'shapes'
+      ? { speed: shapeTex(100, 72, drawComet), magnet: shapeTex(100, 88, drawMagnet) }
+      : { speed: await Assets.load(speedDrawing), magnet: await Assets.load(magnetDrawing) };
+
   // ---- world layers
   const world = new Container({ isRenderGroup: true });
   app.stage.addChild(world);
   const arenaLayer = new Container();
   const foodLayer = new Container();
   const remainsLayer = new Container();
+  const powerLayer = new Container(); // Power-ups in the Arena
+  const abilityLayer = new Container(); // under the Snakes: Super Magnet rings, Super Speed flames
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, foodLayer, remainsLayer, snakeLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -167,6 +338,135 @@ export async function createRenderer(host) {
         sp.alpha = (0.75 + 0.25 * Math.sin(time * 6 + i)) * fade;
       }
     }
+  }
+
+  // ---- Power-ups (w.powerUps: { x, y, kind: 'speed' | 'magnet' }). Each breathes slowly in a soft white
+  // halo and twinkles, so it looks alive and never like Food. It doesn't spin: the comet always points right.
+  const powerViews = [];
+  function updatePowerUps(w, view, time) {
+    const P = w.powerUps ?? [];
+    while (powerViews.length < P.length) {
+      const c = new Container();
+      const halo = new Sprite(TEX.glow);
+      halo.anchor.set(0.5);
+      halo.blendMode = 'add';
+      halo.alpha = 0.4;
+      const pic = new Sprite(Texture.EMPTY);
+      pic.anchor.set(0.5);
+      const stars = [0, 1, 2].map(() => {
+        const st = new Sprite(TEX.star);
+        st.anchor.set(0.5);
+        st.blendMode = 'add';
+        return st;
+      });
+      c.addChild(halo, pic, ...stars);
+      powerLayer.addChild(c);
+      powerViews.push({ c, halo, pic, stars });
+    }
+    for (let i = 0; i < powerViews.length; i++) {
+      const pv = powerViews[i];
+      const p = P[i];
+      pv.c.visible = !!p && p.x > view.x0 - 60 && p.x < view.x1 + 60 && p.y > view.y0 - 60 && p.y < view.y1 + 60;
+      if (!pv.c.visible) continue;
+      const tex = POWER_TEX[p.kind];
+      if (pv.pic.texture !== tex) pv.pic.texture = tex;
+      const breathe = 1 + 0.07 * Math.sin(time * 4.5 + i * 1.7);
+      pv.c.position.set(p.x, p.y);
+      pv.pic.scale.set((POWER_UP_R * 2.2 * breathe) / tex.width);
+      pv.halo.scale.set((POWER_UP_R * 3.6 * breathe) / 64);
+      pv.halo.alpha = 0.3 + 0.12 * Math.sin(time * 4.5 + i * 1.7);
+      // Three glints, each popping up at a new spot on the drawing every 0.9 s.
+      for (let k = 0; k < pv.stars.length; k++) {
+        const st = pv.stars[k];
+        const ph = time / 0.9 + k / 3 + i * 0.37;
+        const n = Math.floor(ph);
+        const f = ph - n;
+        const h = Math.sin((n * 12.9898 + k * 78.233 + i * 37.7) * 43758.5453);
+        const h2 = Math.sin((n * 93.989 + k * 17.13 + i * 11.1) * 24634.6345);
+        st.position.set((h - Math.floor(h) - 0.5) * POWER_UP_R * 1.6, (h2 - Math.floor(h2) - 0.5) * POWER_UP_R * 1.2);
+        const size = Math.sin(f * Math.PI);
+        st.scale.set((POWER_UP_R * 0.55 * size) / 32);
+        st.rotation = f * 0.8;
+        st.alpha = 0.9 * size;
+      }
+    }
+  }
+
+  // Super Speed: the Snake becomes the comet, flames streaming off the back of its body.
+  const flames = [];
+  const flameSpare = [];
+  function emitFlames(s, dt) {
+    const len = bodyLength(s.L);
+    const rate = dt * (s.isPlayer ? 110 : 60);
+    const n = Math.min(40, Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0));
+    for (let k = 0; k < n; k++) {
+      // Mostly off the tail, some along the back third of the body.
+      const d = len * (1 - 0.3 * Math.random() ** 3);
+      const [x, y] = pointAlong(s, d);
+      const [x2, y2] = pointAlong(s, Math.min(len, d + 6));
+      let a = Math.atan2(y2 - y, x2 - x); // pointing backward along the body
+      if (!Number.isFinite(a)) a = s.angle + Math.PI;
+      a += (Math.random() - 0.5) * 0.7;
+      let f = flameSpare.pop();
+      if (!f) {
+        const sp = new Sprite(TEX.flame);
+        sp.anchor.set(0.15, 0.5);
+        sp.blendMode = 'add';
+        abilityLayer.addChild(sp);
+        f = { sp };
+      }
+      const side = (Math.random() - 0.5) * s.r * 1.6;
+      f.sp.visible = true;
+      f.sp.position.set(x - Math.sin(a) * side, y + Math.cos(a) * side);
+      f.sp.rotation = a;
+      f.sp.tint = FLAME_COLORS[Math.floor(Math.random() * FLAME_COLORS.length)];
+      f.vx = Math.cos(a) * 120;
+      f.vy = Math.sin(a) * 120;
+      f.size = s.r * (3 + Math.random() * 2.5);
+      f.t = 0;
+      f.life = 0.35 + Math.random() * 0.25;
+      flames.push(f);
+    }
+  }
+  function updateFlames(dt) {
+    for (let i = flames.length - 1; i >= 0; i--) {
+      const f = flames[i];
+      f.t += dt;
+      const k = f.t / f.life;
+      if (k >= 1) {
+        f.sp.visible = false;
+        flames[i] = flames[flames.length - 1];
+        flames.pop();
+        flameSpare.push(f);
+        continue;
+      }
+      f.sp.x += f.vx * dt;
+      f.sp.y += f.vy * dt;
+      f.sp.scale.set((f.size * (1 - 0.5 * k)) / 64, (f.size * 0.5 * (1 - 0.8 * k)) / 64);
+      f.sp.alpha = 1 - k * k;
+    }
+  }
+
+  // Super Magnet: a ring of blue and red dashes, turning slowly, shows how far the magnet now reaches.
+  function drawMagnetRing(v, s, time) {
+    if (!v.ring) {
+      v.ring = new Graphics();
+      abilityLayer.addChild(v.ring);
+    }
+    const g = v.ring.clear();
+    const R = magnetReach(s);
+    const lw = Math.max(2.5, 3 / cam.zoom);
+    g.circle(s.x, s.y, R).fill({ color: 0xffffff, alpha: 0.04 });
+    const segs = 12;
+    const turn = time * 0.5;
+    for (let k = 0; k < segs; k++) {
+      const a0 = turn + (k * Math.PI * 2) / segs;
+      const a1 = a0 + ((Math.PI * 2) / segs) * 0.62;
+      g.moveTo(s.x + Math.cos(a0) * R, s.y + Math.sin(a0) * R)
+        .arc(s.x, s.y, R, a0, a1)
+        .stroke({ width: lw, color: k % 2 ? MAGNET_RED : MAGNET_BLUE, alpha: 0.7, cap: 'round' });
+    }
+    v.ring.visible = true;
   }
 
   // ---- Snakes
@@ -276,6 +576,11 @@ export async function createRenderer(host) {
     v.label.position.set(s.x, s.y - hr - 5);
     v.label.scale.set((17 + (r - MIN_R) * 0.6) / (40 * cam.zoom));
     v.label.tint = s.isPlayer ? PLAYER_COLOR : 0xffffff;
+    // Abilities (Power-ups prototype), Bots' too, on Snakes near the screen.
+    const near = s.x > view.x0 - 300 && s.x < view.x1 + 300 && s.y > view.y0 - 300 && s.y < view.y1 + 300;
+    if (near && abilityShows(s.speedLeft ?? 0)) emitFlames(s, frameDt);
+    if (near && abilityShows(s.magnetLeft ?? 0)) drawMagnetRing(v, s, time);
+    else if (v.ring) v.ring.visible = false;
   }
 
   // ---- effects
@@ -357,6 +662,7 @@ export async function createRenderer(host) {
   const cam = { x: 0, y: 0, zoom: 1 };
   const seen = new Set();
   let time = 0;
+  let frameDt = 0;
 
   return {
     app,
@@ -366,6 +672,7 @@ export async function createRenderer(host) {
       for (const v of views.values()) {
         v.c.removeFromParent();
         v.label.visible = false;
+        if (v.ring) v.ring.visible = false;
         spare.push(v);
       }
       views.clear();
@@ -407,6 +714,7 @@ export async function createRenderer(host) {
     // opts.hands: show the finger rings (only while playing).
     draw(w, input, dt, opts = {}) {
       time += dt;
+      frameDt = dt;
       const W = app.screen.width;
       const H = app.screen.height;
       const p = w.player;
@@ -426,6 +734,7 @@ export async function createRenderer(host) {
       const view = { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh };
 
       updateFood(w, view, time);
+      updatePowerUps(w, view, time);
 
       seen.clear();
       for (const s of w.snakes) {
@@ -444,11 +753,13 @@ export async function createRenderer(host) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
           v.label.visible = false;
+          if (v.ring) v.ring.visible = false;
           views.delete(id);
           spare.push(v);
         }
       }
       updateFx(dt);
+      updateFlames(dt);
 
       // Waiting for a touch (Round start, paused): a pulsing ring around the Player's head, same size on screen.
       hint.visible = !!opts.ring && p.alive;

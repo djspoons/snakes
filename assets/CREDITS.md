@@ -10,6 +10,8 @@ link to this repository, and note the license (CC BY-SA 4.0).
 
 - `icons/`: the Home Screen and manifest icons. `icon.svg` is the drawing; the PNGs
   are rendered from it by `scripts/icons.mjs`.
+- `power-ups/`: the Power-ups, drawn by the owner's kids. `photos/` holds the photos of their drawings;
+  `super-speed.png` (the comet) and `super-magnet.png` are cut out of them by `scripts/cutout-drawing.py`.
 
 ## Third-party assets
 

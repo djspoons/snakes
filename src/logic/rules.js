@@ -55,6 +55,14 @@ export const MAGNET_REACH = 3; // a piece within (head radius × MAGNET_REACH + 
 export const MAGNET_PAD = 10;
 export const MAGNET_SPEED = 260; // how fast a pulled piece moves toward the head, units per second
 
+// ---- Power-ups (prototype starting values, from the map "Power-ups in the Arena"; not yet in the spec)
+export const POWER_UP_R = 20; // a Power-up in the Arena is about 40 units across
+export const ABILITY_TIME = 10; // seconds an ability lasts; eating the same kind again starts it over
+export const ABILITY_WARN = 2; // its last seconds, when it shows it's about to stop
+export const SUPER_SPEED_MULT = 1.5; // Super Speed: always this much faster; Boost still doubles on top
+export const SUPER_MAGNET_REACH = 3; // Super Magnet: the magnet reaches this many times as far
+export const SUPER_MAGNET_PULL = 1.5; // and pulls this many times as fast
+
 // ---- collisions (spec 4.6)
 export const HIT_SCALE = 0.75; // every collision distance × this (a 25% collision margin)
 export const HEAD_ON_TIE = 0.5; // Lengths within this of each other: both die

@@ -9,6 +9,7 @@
 //   --scale <n>           device pixel ratio of the screenshots (default 1)
 //   --no-insets           leave out the Home Screen app's safe-area insets (as in a Safari tab)
 //   --out <dir>           where to write (default screens/)
+//   --query <a=b&c=d>     more for every page's address, e.g. art=shapes for the Power-ups redrawn as shapes
 // Chromium is not Safari: fonts differ (no SF Pro Rounded) and so can a few CSS details. It is for layout:
 // overlaps, clipping, wrapping, things too big or too small. Check anything close on a real iPad.
 import { createRequire } from 'node:module';
@@ -36,6 +37,7 @@ const DEVICES = {
 const deviceKeys = option('--devices', Object.keys(DEVICES).join(',')).split(',');
 for (const d of deviceKeys) if (!DEVICES[d]) throw new Error(`unknown device ${d} (one of ${Object.keys(DEVICES).join(', ')})`);
 const only = option('--only', null)?.split(',');
+const query = option('--query', '');
 const screens = only ? SCREENS.filter((s) => only.includes(s.name)) : SCREENS;
 if (!screens.length) throw new Error('no screens match --only');
 
@@ -46,6 +48,7 @@ await build({
   bundle: true,
   format: 'esm',
   target: 'safari16',
+  loader: { '.png': 'dataurl' }, // art from assets/ goes inside main.js, so it works offline
   outfile: join(site, 'main.js'),
   define: { __VERSION__: JSON.stringify('dev') },
   logLevel: 'warning',
@@ -84,7 +87,7 @@ await Promise.all(
     const page = await context.newPage();
     page.on('pageerror', (e) => problems.push(`${v.d} ${v.o}: ${e.message}`));
     for (const s of screens) {
-      await page.goto(`${origin}/?screen=${s.name}&bar=0`);
+      await page.goto(`${origin}/?screen=${s.name}&bar=0${query ? `&${query}` : ''}`);
       await page.waitForFunction(() => window.__game?.state);
       await page.waitForTimeout(((s.settle ?? 0) + 0.8) * 1000);
       await page.screenshot({ path: join(out, `${s.name}--${v.d}-${v.o}.png`) });

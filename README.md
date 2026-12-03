@@ -19,7 +19,7 @@ src/        game code                                GPL-3.0-or-later
   launcher/   what sits at game/ and never changes: launcher page, service worker, manifest
 test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
-assets/     art: the app icons                       CC-BY-SA-4.0
+assets/     art: the app icons, the Power-ups         CC-BY-SA-4.0
 docs/       the spec (the game today), the process   CC-BY-SA-4.0 (prose)
 research/   surveys, simulation reports, prototypes  CC-BY-SA-4.0 (prose), GPL-3.0-or-later (code)
 LICENSES/   full license texts
@@ -66,7 +66,9 @@ same way.
 **Checking every screen** without playing to it: `?screen=<name>` opens the game straight into one screen
 (Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
 the bottom right steps through them all (◀ ▶, or pick from the list), so on an iPad open
-`?screen=start-round-1` and tap ▶. The screens are listed in `src/app/screenshow.js`. To reach `npm run dev`
+`?screen=start-round-1` and tap ▶. The screens are listed in `src/app/screenshow.js`. The `power-up` screens (the
+Power-ups prototype) have one more button, to switch the Power-ups' art between the kids' drawings and the same
+redrawn as shapes (`&art=shapes`). To reach `npm run dev`
 from an iPad on the same Wi-Fi, use the computer's address, e.g. `http://192.168.1.20:8082/?screen=start-round-1`.
 
 ```bash
@@ -74,7 +76,7 @@ npm run screens
 ```
 
 screenshots every screen on three iPad sizes in both orientations, in Chromium, and writes a contact sheet to
-`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). Chromium
+`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`, `--query art=shapes`). Chromium
 isn't Safari, so it's for layout; check anything close on a real iPad.
 
 **After changing rules, Bots or the Round table,** rerun the Round simulation so Target Times stay true:
@@ -97,7 +99,7 @@ is saved.
 ## Publishing a version
 
 Publishing is automatic. The Publish workflow (`.github/workflows/publish.yml`) runs when a merge to
-`main` changes what the build reads: `src/`, `assets/icons/`, `docs/spec/rounds.json`,
+`main` changes what the build reads: `src/`, `assets/icons/`, the Power-ups' art, `docs/spec/rounds.json`,
 `scripts/build.mjs` or the npm package files. A spec-only or docs-only merge publishes nothing. To
 publish anyway, run it by hand: Actions → Publish → Run workflow.
 

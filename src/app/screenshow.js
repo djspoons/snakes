@@ -12,6 +12,8 @@
 // `settle` is how long, in seconds, its animations take to come to rest (for screenshots).
 
 import { roundPoints } from '../logic/game.js';
+import { spawnFood, REMAINS } from '../logic/world.js';
+import { ABILITY_WARN } from '../logic/rules.js';
 
 const best = (score, round) => ({ score, round });
 const noBest = { score: 0, round: 0 };
@@ -50,6 +52,44 @@ function end(g, o) {
     best: o.best ?? noBest,
     newBest: false,
     ...o,
+  });
+}
+
+// ---- Power-ups prototype (the map "Power-ups in the Arena"). Power-ups aren't in the game's logic yet, so
+// these screens put them in the world for the renderer to draw (nobody eats them), and hold abilities on Snakes.
+
+// Power-ups near the Player's Snake: [ahead, to the side, kind], in units, in the Snake's own frame.
+function placePowerUps(g, list) {
+  const p = g.world.player;
+  const ca = Math.cos(p.angle);
+  const sa = Math.sin(p.angle);
+  g.world.powerUps = list.map(([ahead, side, kind]) => ({ x: p.x + ca * ahead - sa * side, y: p.y + sa * ahead + ca * side, kind }));
+}
+
+// Keeps abilities going on the Snakes pick(world) returns: { speed, magnet } are true or false per Snake.
+function holdAbilities(g, pick) {
+  g.everyFrame(() => {
+    for (const s of g.world.snakes) {
+      const a = pick(s);
+      if (!a) continue;
+      if (a.speed) s.speedLeft = Math.max(s.speedLeft, ABILITY_WARN + 5);
+      if (a.magnet) s.magnetLeft = Math.max(s.magnetLeft, ABILITY_WARN + 5);
+    }
+  });
+}
+
+// The Player's Snake with both abilities ending, over and over: Super Speed's last seconds, then Super Magnet's,
+// then a pause with neither.
+function loopEnding(g) {
+  let wait = 0;
+  g.everyFrame((dt) => {
+    const p = g.world.player;
+    if (p.speedLeft > 0 || p.magnetLeft > 0) return;
+    wait += dt;
+    if (wait < 1.5) return;
+    wait = 0;
+    p.speedLeft = ABILITY_WARN + 1.5;
+    p.magnetLeft = ABILITY_WARN + 4;
   });
 }
 
@@ -100,6 +140,45 @@ export const SCREENS = [
     name: 'end-big', round: 87, settle: 1.5, about: 'End screen with long numbers (widths)',
     show: (g) => end(g, { progress: 0.97, score: 12345, best: best(15678, 103) }),
   },
+
+  // ---- Power-ups prototype: how Power-ups and their abilities look. &art=shapes for the redrawn art.
+  {
+    name: 'power-ups', round: 2, art: true,
+    about: 'Power-ups in the Arena (the comet is Super Speed, the magnet Super Magnet), by Food and Remains',
+    show: (g) => {
+      placePowerUps(g, [[150, -110, 'speed'], [150, 110, 'magnet'], [330, 0, 'speed'], [-200, 170, 'magnet']]);
+      const p = g.world.player;
+      for (let k = 0; k < 5; k++) {
+        const a = p.angle + 0.9;
+        spawnFood(g.world, { x: p.x + Math.cos(a) * (230 + k * 14) + k * 6, y: p.y + Math.sin(a) * (230 + k * 14) - k * 9 }, 3, REMAINS);
+      }
+    },
+  },
+  {
+    name: 'power-up-speed', round: 2, art: true, about: 'The Player with Super Speed: the Snake becomes the comet',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { speed: true })),
+  },
+  {
+    name: 'power-up-magnet', round: 2, art: true, about: "The Player with Super Magnet: the ring is how far the magnet reaches",
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { magnet: true })),
+  },
+  {
+    name: 'power-up-both', round: 2, art: true, about: 'The Player with both abilities at once',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { speed: true, magnet: true })),
+  },
+  {
+    name: 'power-up-ending', round: 2, art: true,
+    about: 'Abilities ending: each blinks faster and faster in its last 2 seconds, then stops (Super Speed first)',
+    show: (g) => (g.play(12), loopEnding(g)),
+  },
+  {
+    name: 'power-up-bots', round: 6, art: true, about: 'Bots with abilities, and Power-ups around the Player',
+    show: (g) => {
+      g.play(10);
+      placePowerUps(g, [[180, -140, 'speed'], [220, 160, 'magnet'], [-160, -200, 'magnet'], [-120, 220, 'speed']]);
+      holdAbilities(g, (s) => !s.isPlayer && [{ speed: true }, { magnet: true }, { speed: true, magnet: true }][s.id % 3]);
+    },
+  },
 ];
 
 export const findScreen = (name) => SCREENS.find((s) => s.name === name) ?? null;
@@ -130,6 +209,20 @@ export function mountPicker(current) {
   list.title = current.about;
   list.addEventListener('change', () => go(findScreen(list.value)));
   bar.append(btn('◀', i - 1), list, btn('▶', i + 1));
+  // Power-up screens: switch between the kids' drawings and the same redrawn as shapes.
+  if (current.art) {
+    const p = new URLSearchParams(location.search);
+    const shapes = p.get('art') === 'shapes';
+    const sw = document.createElement('button');
+    sw.textContent = shapes ? 'shapes' : 'drawing';
+    sw.title = 'Power-up art: the kids\' drawings or shapes';
+    sw.style.cssText = 'height:44px;padding:0 10px;border:0;border-radius:10px;background:#2a3442;color:#fff;font:inherit;';
+    sw.addEventListener('click', () => {
+      p.set('art', shapes ? 'drawing' : 'shapes');
+      location.search = p.toString();
+    });
+    bar.prepend(sw);
+  }
   // Keep the page's own touch handling (no scrolling or zooming) from swallowing taps on the picker.
   for (const ev of ['pointerdown', 'touchstart']) bar.addEventListener(ev, (e) => e.stopPropagation());
   document.body.appendChild(bar);

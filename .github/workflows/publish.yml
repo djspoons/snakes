@@ -9,6 +9,7 @@ on:
     paths:
       - 'src/**'
       - 'assets/icons/**'
+      - 'assets/power-ups/*.png' # the build puts the Power-ups' art into main.js
       - 'docs/spec/rounds.json' # the game imports the Round table
       - 'scripts/build.mjs'
       - 'package.json'

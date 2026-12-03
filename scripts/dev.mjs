@@ -11,6 +11,7 @@ const ctx = await context({
   bundle: true,
   format: 'esm',
   target: 'safari16',
+  loader: { '.png': 'dataurl' }, // art from assets/ goes inside main.js, so it works offline
   sourcemap: true,
   outfile: 'src/main.js',
   define: { __VERSION__: JSON.stringify('dev') },

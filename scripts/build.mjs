@@ -36,6 +36,7 @@ await build({
   minify: true,
   format: 'esm',
   target: 'safari16',
+  loader: { '.png': 'dataurl' }, // art from assets/ goes inside main.js, so it works offline
   outfile: join(folder, 'main.js'),
   define: { __VERSION__: String(version) },
   logLevel: 'warning',
