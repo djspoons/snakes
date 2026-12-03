@@ -144,8 +144,9 @@ function summarise(round, table, opt, results) {
   const measured = special ? null : measuredTargetTime(goodClears);
   const c = playRound(table, special ? round : { ...round, targetTime: measured });
   const limit = c.limit;
-  // How each run ends, as play would end it: a clear after the time limit is a time out.
-  const ending = (r) => (!special && r.outcome === 'cleared' && limit != null && r.time > limit ? 'timeout' : r.outcome);
+  // How each run ends, as play would end it: a regular run still going at the time limit times out there,
+  // whatever ended it later (a clear, a death or the safety cap).
+  const ending = (r) => (!special && limit != null && r.time > limit ? 'timeout' : r.outcome);
   const bySkill = {};
   for (const skill of SKILLS) {
     const rs = get(skill);
