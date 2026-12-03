@@ -4,8 +4,8 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
-// a rollback whose first download fails and that the end screen's Play again takes up, and, without a service
-// worker, what the launcher opens and overlapping update checks.
+// a rollback whose first download fails and that the end screen's Play again takes up, a Review Build beside the
+// game, and, without a service worker, what the launcher opens and overlapping update checks.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -318,9 +318,48 @@ try {
   await reached('after the rollback, a cold start opens v1', opened(page, 1));
   await reached("v2's files are cleaned up once v1 runs", waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2'))));
 
+  // 10. A Review Build (spec 14) on the same origin, while the game runs v1: review/pr7/ holds the launcher,
+  //     latest.json and its own v1/, and no service worker (scripts/build.mjs --review). Its launcher opens its own
+  //     v1, though the game's v1 is downloaded too, and the game's caches are left as they were. Its next push, v2,
+  //     is offered from latest.json, and a new Game opens it.
+  {
+    const review = join(site, 'snakes', 'review', 'pr7');
+    for (const v of [1, 2]) {
+      const r = spawnSync('node', ['scripts/build.mjs', String(v), '--review', '7', '--out', join(tmp, `review${v}`), ...buildArgs], { cwd: root, stdio: 'inherit' });
+      if (r.status !== 0) throw new Error(`Review Build ${v} failed`);
+    }
+    cpSync(join(tmp, 'review1'), review, { recursive: true });
+    const before = (await cacheNames(page)).sort().join(', ');
+    const rp = await ctx.newPage();
+    const inReview = (v) => waitFor(rp, (v) => location.pathname === `/snakes/review/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v);
+    await rp.goto(`${origin}/snakes/review/pr7/`);
+    await reached("a Review Build's launcher opens its own v1", inReview(1));
+    ok(!(await rp.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Review Build');
+    ok((await cacheNames(page)).sort().join(', ') === before && (await complete(page, 1)), `the game's caches are left as they were (${before})`);
+    cpSync(join(tmp, 'review2/v2'), join(review, 'v2'), { recursive: true });
+    writeFileSync(join(review, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    await rp.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await reached("the Review Build's next push is offered", waitFor(rp, () => document.documentElement.dataset.nextVersion === '2'));
+    if (stub) {
+      await rp.evaluate(() => window.playNextVersion());
+    } else {
+      const text = await rp.evaluate(() => document.getElementById('version').textContent);
+      ok(text === 'PR 7 v1 (update to v2 available)', `the version corner names the pull request and offers its next push (${text})`);
+      await rp.mouse.click(300, 300);
+      await waitFor(rp, () => window.__game.state === 'playing');
+      await rp.click('#pausebtn');
+      await waitFor(rp, () => window.__game.state === 'paused');
+      await rp.click('.restart');
+      await rp.click('.restart');
+    }
+    await reached('a new Game opens the next push through the Review Build\'s launcher', inReview(2));
+    ok((await cacheNames(page)).sort().join(', ') === before, "the game's caches are still as they were");
+    await rp.close();
+  }
+
   await ctx.close();
 
-  // 10. Without a service worker (Lockdown Mode), the page asks latest.json itself. Two checks overlap and
+  // 11. Without a service worker (Lockdown Mode), the page asks latest.json itself. Two checks overlap and
   //     the earlier one is answered last: its stale answer (v2) must not undo the later one (v1, no offer).
   {
     const browser = await chromium.launch();

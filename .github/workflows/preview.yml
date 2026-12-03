@@ -1,0 +1,66 @@
+name: Preview
+
+# Publishes a Review Build of a pull request to review/pr<N>/ on GitHub Pages (spec section 14), so the owner can
+# play it on the iPad before it merges, and comments the link on the pull request. Runs for the pull requests that
+# would publish a version once merged: the same paths as the Publish workflow. Preview Cleanup
+# (preview-cleanup.yml) removes the Review Build when the pull request closes. Steps: scripts/preview.sh.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'src/**'
+      - 'assets/icons/**'
+      - 'docs/spec/rounds.json'
+      - 'scripts/build.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: write # push to gh-pages
+  actions: read # wait for the Pages deploy
+  pull-requests: write # comment the link
+
+# One run per pull request at a time, shared with Preview Cleanup; a newer push replaces a run still going.
+concurrency:
+  group: review-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # A pull request from a fork gets a read-only token, so it can't push to gh-pages.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # the branch as it is, not the merge with main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Publish the Review Build
+        id: publish
+        run: |
+          bash scripts/preview.sh publish "$PR" | tee "$RUNNER_TEMP/preview.log"
+          echo "url=$(tail -n 1 "$RUNNER_TEMP/preview.log")" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -n 's/^Publishing .* as \(v[0-9]*\) .*/\1/p' "$RUNNER_TEMP/preview.log")" >> "$GITHUB_OUTPUT"
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      - name: Comment the link
+        run: |
+          bash scripts/preview-comment.sh "$PR" "Review Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
+
+          It never saves a Best Score. A Review Build already open offers each new push at its next new Game (Play again or Start over). It is removed when this pull request closes."
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          VERSION: ${{ steps.publish.outputs.version }}
+          URL: ${{ steps.publish.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}

@@ -118,6 +118,22 @@ downloads the named version the next time the iPad is online, then drops newer o
 opens the named version. A game already open switches at its next new Game. The next publish still
 takes a new number, one past the highest folder.
 
+## Review Builds
+
+A pull request that changes what the build reads (the same paths as Publish) also gets a Review Build, to play on
+the iPad before it merges. The Preview workflow (`.github/workflows/preview.yml`) runs `scripts/preview.sh publish
+<N>` on each push: it builds the branch with `npm run build -- <K> --review <N>` and pushes it to
+`review/pr<N>/v<K>/` on `gh-pages`, then points `review/pr<N>/latest.json` at it. The workflow then comments the link,
+`https://djspoons.github.io/snakes/review/pr<N>/`, on the pull request, editing the same comment on each push. A
+Review Build never saves a Best Score, names the pull request in the version corner (`PR 42 v3`), and has no
+service worker, so it never touches the game's offline copy. When the pull request closes, Preview Cleanup
+(`.github/workflows/preview-cleanup.yml`) runs `scripts/preview.sh remove <N>`. Pull requests from forks get no
+Review Build.
+
+Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
+race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later
+deploy that holds the commit. `DRY_RUN=1 scripts/preview.sh publish <N>` builds and commits without pushing.
+
 ## License
 
 This project is [REUSE](https://reuse.software)-compliant; `REUSE.toml` is the
@@ -147,7 +163,8 @@ Files without a header fall back to `REUSE.toml`. Check compliance with:
 uvx --from 'reuse[charset-normalizer]' reuse lint
 ```
 
-CI runs the tests, a build, the browser checks and this check on every pull request. How a change goes
+CI runs the tests, a build, the browser checks and this check on every pull request, and Preview publishes a
+Review Build of it if it changes the game. How a change goes
 from an issue to a merged pull request is in [`docs/process.md`](docs/process.md).
 
 By contributing, you agree that your code is licensed under GPL-3.0-or-later

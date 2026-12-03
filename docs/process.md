@@ -75,6 +75,9 @@ Every change, however small, goes through a pull request to `main`.
 - **Stacked:** when a change needs another open pull request, base it on that branch and say so at the
   top: "Stacked on #43; merge that first, then retarget this to `main`."
 
+If the pull request changes what the build reads, the Preview workflow publishes a Review Build of it and
+comments the link (README, *Review Builds*). Each push updates it. If no comment comes, check the Preview run.
+
 Then request a review from Copilot:
 
 ```sh
@@ -120,6 +123,9 @@ Assign the pull request to the owner and wait for them to merge it:
 gh api -X POST repos/djspoons/snakes/issues/<N>/assignees -f 'assignees[]=djspoons'
 ```
 
+When it has a Review Build, say so in a comment that links it, and list what to try on the iPad. The owner
+can play it before merging.
+
 Answer the owner's review comments as in step 3. If they ask for changes, make them on the same pull
 request.
 
@@ -131,8 +137,8 @@ runs on `main` for the merge. Done when both are green, or when a fix is open:
 
 - **Publish red** means the change is **not live**. Find the cause, open an issue for it, and fix it
   through these same steps.
-- **A change to publishing itself** (`scripts/publish.sh`, `.github/workflows/publish.yml`) publishes
-  nothing when merged, since those paths don't trigger Publish. Ask the owner to run it by hand (Actions →
+- **A change to publishing itself** (`scripts/publish.sh`, `scripts/gh-pages.sh`,
+  `.github/workflows/publish.yml`) publishes nothing when merged, since those paths don't trigger Publish. Ask the owner to run it by hand (Actions →
   Publish → Run workflow), and watch that run. The same goes after a fix for a red Publish: what it was
   publishing isn't live until a run succeeds.
 - iPads take the new version at the next new Game.
