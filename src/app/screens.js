@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The screens (DOM over the canvas, spec sections 8.4 to 8.9): the top strip, the middle of the screen
-// (Round start, pause, the clear celebration, a failed Special Round), the end screen and the version corner.
+// (Round start, pause, the card for a clear or a Special Round's end), the end screen and the version corner.
 
 import { SYM, KIND_WORD } from './symbols.js';
+import { lengthGained } from '../logic/game.js';
 
 const $ = (sel) => document.querySelector(sel);
 const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
@@ -24,8 +25,10 @@ function countUp(el, from, to, ms, prefix = '') {
 export function createScreens({ version, preview = null, onPlayAgain, onPause, onResume, onRestart }) {
   const strip = $('#strip');
   const badge = $('#badge');
+  const track = $('#track');
   const fill = $('#fill');
   const goal = $('#goal');
+  const grown = $('#grown');
   const clock = $('#clock');
   const clockNum = clock.querySelector('span');
   const center = $('#center');
@@ -63,7 +66,7 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
   });
   end.addEventListener('pointerdown', (e) => e.stopPropagation());
 
-  let shown = { fill: -1, secs: -1, hurry: null };
+  let shown = { fill: -1, grown: -1, secs: -1, hurry: null };
   let cur = null;
 
   function setCenter(html, cls = 'enter above') {
@@ -78,20 +81,31 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
       // Playtest feedback: the word makes the number readable among the others. A Special Round is still
       // "Round 8", with its kind's symbol as a hint that this one is different.
       badge.innerHTML = `<span class="w">Round</span><span>${c.n}</span>${c.special ? SYM[c.kind] : ''}`;
-      goal.innerHTML = `${SYM.flag}<span>${c.r.goalLength}</span>`;
+      // A regular Round fills a bar toward the Goal; a Special Round has no Goal, so it counts the Length grown.
+      track.hidden = goal.hidden = c.special;
+      grown.hidden = !c.special;
+      if (!c.special) goal.innerHTML = `${SYM.flag}<span>${c.r.goalLength}</span>`;
       goal.classList.remove('pop');
       clock.hidden = !c.limit;
       clock.classList.remove('hurry');
-      shown = { fill: -1, secs: -1, hurry: null };
+      shown = { fill: -1, grown: -1, secs: -1, hurry: null };
       strip.hidden = false;
     },
     // Length now, and seconds left (null if untimed).
     updateStrip(L, left) {
-      const f = Math.max(0, Math.min(1, (L - cur.r.startLength) / (cur.r.goalLength - cur.r.startLength)));
-      const fr = Math.round(f * 400) / 4;
-      if (fr !== shown.fill) {
-        fill.style.width = fr + '%';
-        shown.fill = fr;
+      if (cur.special) {
+        const g = lengthGained(cur.r.startLength, L);
+        if (g !== shown.grown) {
+          grown.textContent = `+${fmt(g)}`;
+          shown.grown = g;
+        }
+      } else {
+        const f = Math.max(0, Math.min(1, (L - cur.r.startLength) / (cur.r.goalLength - cur.r.startLength)));
+        const fr = Math.round(f * 400) / 4;
+        if (fr !== shown.fill) {
+          fill.style.width = fr + '%';
+          shown.fill = fr;
+        }
       }
       if (left != null) {
         const secs = Math.max(0, Math.ceil(left));
@@ -202,28 +216,37 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
       }
     },
 
-    // ---- Round cleared (about 5 s, Arena frozen). Playtest feedback: words help here. Line by line: the clear,
-    // the speed bonus with the time against the Target Time, this Round's points, then those points fly
-    // into the Score.
-    // Returns how long it lasts, in seconds.
-    celebrate({ c, time, points, before, after }) {
-      this.popFlag();
-      const title = c.special ? `${KIND_WORD[c.kind]} cleared!` : 'Round cleared!';
-      const secs = (t) => `${Math.round(t)} seconds`;
-      const gained = points.clear + points.speed;
+    // ---- the card for a Round that scores (about 5 s, Arena frozen): a clear, or a Special Round's end at its
+    // bell or at a death. Playtest feedback: words help here. Line by line: the Length gained, then for a clear
+    // the speed bonus with the time against the Target Time, or for a Special Round its multiplier; this Round's
+    // points; then those points fly into the Score.
+    // outcome: 'cleared', or for a Special Round 'bell' or 'died'. Returns how long it lasts, in seconds.
+    celebrate({ c, outcome, time, points, before, after }) {
+      const special = c.special;
+      if (!special) this.popFlag();
+      const title = special ? `${KIND_WORD[c.kind]} over!` : 'Round cleared!';
+      const why = outcome === 'died' ? '<div class="sub">A bigger Snake got you</div>' : '';
+      const secs = (t) => `${t} seconds`;
       const fast = points.speed > 0;
+      // The times as the speed bonus counts them: yours rounded up, Target Time rounded down (#27).
+      const second = special
+        ? ''
+        : `<div class="row r2">${icon('lightning')}<div class="lab">Speed bonus<div class="sub">Your time: ${secs(Math.ceil(time))}</div><div class="sub">Target time: ${secs(Math.floor(c.target))}</div></div><div class="val ${fast ? '' : 'none'}">+0</div></div>`;
       center.innerHTML = `<div class="big above cel-wrap"><div class="cel">
-        <div class="row r1">${icon(c.special ? c.kind : 'flag', 'flag')}<div class="lab">${title}</div><div class="val">+${points.clear}</div></div>
-        <div class="row r2">${icon('lightning')}<div class="lab">Speed bonus<div class="sub">Your time: ${secs(time)}</div><div class="sub">Target time: ${secs(c.target)}</div></div><div class="val ${fast ? '' : 'none'}">+0</div></div>
-        <div class="row r3 sum"><div class="lab">Round ${c.n}</div><div class="val">+${gained}</div></div>
+        <div class="row r1">${icon(special ? c.kind : 'flag', 'flag')}<div class="lab">${title}${why}</div><div class="val">+${fmt(points.gained)}</div>${special ? `<div class="mult">×${points.mult}</div>` : ''}</div>
+        ${second}
+        <div class="row r3 sum"><div class="lab">Round ${c.n}</div><div class="val">+${fmt(points.total)}</div></div>
         <div class="row r4 total">${icon('star')}<div class="lab">Score</div><div class="val">${fmt(before)}</div></div>
       </div></div>`;
       const q = (sel) => center.querySelector(sel);
       const show = (sel) => q(sel).classList.add('in');
       setTimeout(() => show('.r1'), 150);
       setTimeout(() => {
-        show('.r2');
-        if (fast) countUp(q('.r2 .val'), 0, points.speed, 600, '+');
+        if (special) show('.mult');
+        else {
+          show('.r2');
+          if (fast) countUp(q('.r2 .val'), 0, points.speed, 600, '+');
+        }
       }, 1100);
       setTimeout(() => show('.r3'), 2100);
       setTimeout(() => show('.r4'), 2900);
@@ -233,7 +256,7 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
         const to = q('.r4 .val').getBoundingClientRect();
         const fl = document.createElement('div');
         fl.className = 'flyer';
-        fl.textContent = `+${gained}`;
+        fl.textContent = `+${fmt(points.total)}`;
         fl.style.left = from.left + 'px';
         fl.style.top = from.top + 'px';
         document.body.appendChild(fl);
@@ -248,22 +271,6 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
         }, 700);
       }, 3500);
       return 5.4;
-    },
-
-    // ---- a failed Special Round (playtest feedback: it needs words and time). A card like the clear card,
-    // one line at a time: what happened, no points, and that the Game goes on. Returns how long it lasts, in seconds.
-    specialFail(c, outcome) {
-      const why = outcome === 'timeout' ? 'Time ran out' : 'A bigger Snake got you';
-      center.innerHTML = `<div class="big above cel-wrap"><div class="cel">
-        <div class="row r1">${icon(c.kind, 'flag')}<div class="lab">${KIND_WORD[c.kind]} not cleared<div class="sub">${why}</div></div><div class="val none">+0</div></div>
-        <div class="row r2 sum"><div class="lab">Round ${c.n}</div><div class="val none">+0</div></div>
-        <div class="row r3">${icon('flag', 'flag')}<div class="lab">Special Rounds don't end the Game<div class="sub">On to Round ${c.n + 1}!</div></div></div>
-      </div></div>`;
-      const show = (sel) => center.querySelector(sel)?.classList.add('in');
-      setTimeout(() => show('.r1'), 150);
-      setTimeout(() => show('.r2'), 1200);
-      setTimeout(() => show('.r3'), 2200);
-      return 4.8;
     },
 
     clearCenter() {

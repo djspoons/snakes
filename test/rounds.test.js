@@ -8,7 +8,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  roundSettings, targetTimeFor, specialKind, TARGET_TIME_CALIBRATION, START_STEP, AIM_STEP, GOAL_STEP, BOT_RANGE_GROWTH,
+  roundSettings, targetTimeFor, measuredTargetTime, specialKind, TARGET_TIME_CALIBRATION, START_STEP, AIM_STEP, GOAL_STEP, BOT_RANGE_GROWTH,
   EXTRA_BOT_LENGTH, BOT_CAP, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, runRound,
 } from '../src/logic/rounds.js';
 import { SIM_DT } from '../src/logic/rules.js';
@@ -25,10 +25,14 @@ describe('the Round table (spec 6.1)', () => {
   test('rounds.json loads with Rounds 1–10 and every field a row needs', () => {
     assert.equal(table.rounds.length, 10);
     assert.deepEqual(table.rounds.map((r) => r.round), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    const fields = ['round', 'kind', 'startLength', 'goalLength', 'food', 'density', 'bots', 'timeLimitFactor', 'aimSeconds', 'targetTime'];
+    const fields = ['round', 'kind', 'startLength', 'food', 'density', 'bots'];
+    const regular = ['goalLength', 'timeLimitFactor', 'aimSeconds', 'targetTime'];
+    const special = ['bellSeconds', 'botLimitBase'];
     for (const r of table.rounds) {
-      for (const f of fields) assert.ok(f in r, `Round ${r.round} has ${f}`);
       assert.ok(['regular', 'swarm', 'feast', 'giant'].includes(r.kind));
+      const [has, hasNot] = r.kind === 'regular' ? [regular, special] : [special, regular];
+      for (const f of [...fields, ...has]) assert.ok(f in r, `Round ${r.round} has ${f}`);
+      for (const f of hasNot) assert.ok(!(f in r), `Round ${r.round} (${r.kind}) has no ${f}`);
       for (const g of r.bots) {
         assert.ok(['passive', 'easy', 'medium', 'good'].includes(g.skill));
         assert.ok(Number.isInteger(g.count) && g.count > 0);
@@ -73,14 +77,16 @@ describe('the Special rotation (spec 6.2)', () => {
     for (let n = 1; n <= 40; n++) if (n % 4) assert.equal(roundSettings(table, n).kind, 'regular', `Round ${n}`);
   });
 
-  test('Special Rounds are always timed', () => {
+  test('a Special Round runs to its bell: its time limit is its bellSeconds, with no Goal Length and no Target Time', () => {
     for (let n = 4; n <= 48; n += 4) {
       const r = roundSettings(table, n);
-      assert.ok(r.timeLimitFactor > 0, `Round ${n} has a time limit`);
+      assert.ok(r.bellSeconds > 0, `Round ${n} has a bell`);
+      assert.equal(r.goalLength, undefined, `Round ${n} has no Goal Length`);
       const g = createGame(table, { startRound: n });
       const c = nextRound(g);
       assert.equal(c.special, true);
-      assert.ok(c.limit > 0, `Round ${n} limit ${c.limit}`);
+      assert.equal(c.limit, r.bellSeconds, `Round ${n} limit ${c.limit}`);
+      assert.equal(c.target, null);
     }
   });
 });
@@ -101,14 +107,14 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
     }
   });
 
-  test('a regular formula Round: Goal grows by GOAL_STEP a Round; timeLimitFactor falls by TIME_LIMIT_STEP, rounded to 0.1, never below TIME_LIMIT_MIN', () => {
+  test('a regular formula Round: Goal grows by GOAL_STEP a Round; timeLimitFactor falls by TIME_LIMIT_STEP, rounded to 0.01, never below TIME_LIMIT_MIN', () => {
     for (const n of FORMULA) {
       if (specialKind(n)) continue;
       const k = n - last.round;
       const r = roundSettings(table, n);
       assert.equal(r.kind, 'regular');
       assert.equal(r.goalLength, last.goalLength + GOAL_STEP * k, `Round ${n} goal`);
-      const want = Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 10) / 10);
+      const want = Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 100) / 100);
       close(r.timeLimitFactor, want, 1e-9, `Round ${n} limit ${r.timeLimitFactor}`);
     }
   });
@@ -136,7 +142,7 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
     }
   });
 
-  test('a Special formula Round takes its kind\'s row in SPECIAL_ROWS; a Giant starts at max(GIANT_START.min, GIANT_START.times × Start)', () => {
+  test('a Special formula Round takes its kind\'s row in SPECIAL_ROWS, botLimitBase from the Start Length; a Giant starts at max(GIANT_START.min, GIANT_START.times × Start)', () => {
     for (const n of FORMULA) {
       const kind = specialKind(n);
       if (!kind) continue;
@@ -147,16 +153,18 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
       const r = roundSettings(table, n);
       assert.equal(r.kind, kind);
       assert.equal(r.startLength, from, `Round ${n} start`);
-      assert.equal(r.goalLength, from + row.goalOverStart, `Round ${n} goal`);
+      assert.equal(r.botLimitBase, from + row.botLimitOverStart, `Round ${n} botLimitBase`);
       assert.deepEqual(r.bots, row.bots, `Round ${n} Bots`);
-      for (const f of ['food', 'density', 'timeLimitFactor', 'aimSeconds']) assert.equal(r[f], row[f], `Round ${n} ${f}`);
+      for (const f of ['food', 'density', 'bellSeconds']) assert.equal(r[f], row[f], `Round ${n} ${f}`);
     }
   });
 });
 
 describe('Target Time and the time limit (spec 6.4)', () => {
-  test('a measured Target Time is the simulation\'s × TARGET_TIME_CALIBRATION: the table rows and the formula Rounds it ran', () => {
-    for (const row of table.rounds) close(targetTimeFor(table, roundSettings(table, row.round)), row.targetTime * TARGET_TIME_CALIBRATION);
+  test('a measured Target Time is the simulation\'s × TARGET_TIME_CALIBRATION: the regular table rows and the formula Rounds it ran', () => {
+    for (const row of table.rounds) {
+      if (row.kind === 'regular') close(targetTimeFor(table, roundSettings(table, row.round)), row.targetTime * TARGET_TIME_CALIBRATION);
+    }
     for (const [n, p] of Object.entries(table.formulaTargetTimes)) {
       const r = roundSettings(table, +n);
       assert.equal(r.targetTime, p, `Round ${n}`);
@@ -171,17 +179,27 @@ describe('Target Time and the time limit (spec 6.4)', () => {
     const m = s.length >> 1;
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   };
-  const ratios = (special) => table.rounds.filter((r) => (r.kind !== 'regular') === special && r.targetTime).map((r) => r.targetTime / r.aimSeconds);
+  const ratios = table.rounds.filter((r) => r.kind === 'regular').map((r) => r.targetTime / r.aimSeconds);
 
-  test('an estimated Target Time is aimSeconds × the median of targetTime ÷ aimSeconds over the same sort of rows, × TARGET_TIME_CALIBRATION', () => {
+  test('the Target Time play reads is the median of the Good Simulated Player\'s clear times × TARGET_TIME_CALIBRATION, applied once (spec 13)', () => {
+    const row = table.rounds.find((r) => r.kind === 'regular');
+    for (const times of [[30], [40, 20, 31.24], [12.5, 25, 18, 50], [61.06, 61.04]]) {
+      const r = { ...roundSettings(table, row.round), targetTime: measuredTargetTime(times) };
+      // The simulation writes to 0.1 s.
+      close(targetTimeFor(table, r), median(times) * TARGET_TIME_CALIBRATION, 0.05 * TARGET_TIME_CALIBRATION, `${times}: ${targetTimeFor(table, r)}`);
+    }
+    assert.equal(measuredTargetTime([]), null, 'no clears, no Target Time');
+  });
+
+  test('an estimated Target Time is aimSeconds × the median of targetTime ÷ aimSeconds over the regular rows, × TARGET_TIME_CALIBRATION', () => {
     // A copy of the table with no formula Rounds simulated, so every formula Round is estimated, whichever
     // Rounds the Round simulation last ran.
     const unsimulated = { ...table, formulaTargetTimes: {} };
-    const median_ = { regular: median(ratios(false)), special: median(ratios(true)) };
     for (const n of FORMULA) {
       const r = roundSettings(unsimulated, n);
+      if (r.kind !== 'regular') continue;
       assert.equal(r.targetTime, null, `Round ${n} was not simulated`);
-      const want = r.aimSeconds * median_[r.kind === 'regular' ? 'regular' : 'special'] * TARGET_TIME_CALIBRATION;
+      const want = r.aimSeconds * median(ratios) * TARGET_TIME_CALIBRATION;
       close(targetTimeFor(unsimulated, r), want, 1e-9, `Round ${n}: ${targetTimeFor(unsimulated, r)} vs ${want}`);
     }
   });
@@ -192,6 +210,7 @@ describe('Target Time and the time limit (spec 6.4)', () => {
       const c = nextRound(g);
       assert.equal(c.n, n);
       const r = roundSettings(table, n);
+      if (r.kind !== 'regular') continue;
       close(c.target, targetTimeFor(table, r));
       if (r.timeLimitFactor == null) assert.equal(c.limit, null, `Round ${n} untimed`);
       else close(c.limit, r.timeLimitFactor * c.target, 1e-9, `Round ${n} limit`);
@@ -200,15 +219,16 @@ describe('Target Time and the time limit (spec 6.4)', () => {
 });
 
 describe('the Round simulation (spec 13)', () => {
-  test('playing to the bell, a run ignores the Goal Length and ends at the bell; otherwise it ends at the Goal (#27)', () => {
-    // The Goal is reached from the start. No Food, and one Passive Bot shorter than the Player, which can't
-    // Bite it or win a Head-on, so the Player can't die and nothing depends on where Food or Bots go.
-    const round = handRound({ startLength: 10, goalLength: 10, food: 0, bots: [{ skill: 'passive', count: 1, length: [5, 5] }] });
+  test('a run of a regular Round ends at its Goal Length; a run of a Special Round, with no Goal, ends at its bell (#27)', () => {
+    // No Food, and one Passive Bot shorter than the Player, which can't Bite it or win a Head-on, so the
+    // Player can't die and nothing depends on where Food or Bots go. The regular Round's Goal is reached at the start.
+    const bots = [{ skill: 'passive', count: 1, length: [5, 5] }];
     const bell = 5;
-    const toGoal = runRound(round, 'good', 1, bell);
-    assert.equal(toGoal.outcome, 'cleared');
-    assert.ok(toGoal.time <= SIM_DT, `ended at ${toGoal.time} s, at the first step`);
-    const toBell = runRound(round, 'good', 1, bell, { toBell: true });
+    const regular = runRound(handRound({ startLength: 10, goalLength: 10, food: 0, bots }), 'good', 1, bell);
+    assert.equal(regular.outcome, 'cleared');
+    assert.ok(regular.time <= SIM_DT, `ended at ${regular.time} s, at the first step`);
+    const special = handRound({ kind: 'swarm', startLength: 10, goalLength: undefined, botLimitBase: 10, bellSeconds: bell, food: 0, bots });
+    const toBell = runRound(special, 'good', 1, bell);
     assert.equal(toBell.outcome, 'bell');
     close(toBell.time, bell, SIM_DT, `ended at ${toBell.time} s`);
   });

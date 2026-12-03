@@ -258,10 +258,12 @@ describe('the Bot Length limit (spec 4.9)', () => {
     return w;
   }
 
-  test('the limit is BOT_LIMIT_FRAC × the Round\'s Goal Length', () => {
+  test('the limit is BOT_LIMIT_FRAC × the Round\'s Goal Length; a Special Round, with no Goal, has its botLimitBase instead', () => {
     for (let n = 1; n <= 16; n++) {
       const r = roundSettings(table, n);
-      close(botLimit({ round: r }), BOT_LIMIT_FRAC * r.goalLength, 1e-9);
+      const base = r.kind === 'regular' ? r.goalLength : r.botLimitBase;
+      assert.ok(base > 0, `Round ${n}`);
+      close(botLimit({ round: r }), BOT_LIMIT_FRAC * base, 1e-9);
     }
   });
 

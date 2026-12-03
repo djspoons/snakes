@@ -17,15 +17,18 @@ import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules
 const best = (score, round) => ({ score, round });
 const noBest = { score: 0, round: 0 };
 
-// The Round-cleared card, as clearRound() in main.js shows it, for a clear in `time` seconds.
-function cleared(g, time) {
+// The card scoreRound() in main.js shows: for a clear in `time` seconds, or a Special Round's end ('bell', or
+// 'died' after `time` seconds) with the Snake `grown` Lengths past its Start Length.
+function scored(g, outcome, time, grown) {
   g.play(12);
   g.freeze();
-  const points = roundPoints(time, g.cur.target);
-  const before = 100 * (g.cur.n - 1) + 17 * (g.cur.n - 1);
-  g.screens.updateStrip(g.cur.r.goalLength, g.cur.limit ? g.cur.limit - time : null);
-  g.renderer.sparkle(g.world);
-  g.screens.celebrate({ c: g.cur, time, points, before, after: before + points.total });
+  const c = g.cur;
+  const length = c.special ? c.r.startLength + grown : c.r.goalLength;
+  const points = roundPoints(c, outcome, time, length);
+  const before = 160 * (c.n - 1);
+  g.screens.updateStrip(length, c.limit ? c.limit - time : null);
+  if (outcome !== 'died') g.renderer.sparkle(g.world);
+  g.screens.celebrate({ c, outcome, time, points, before, after: before + points.total });
 }
 
 // Short Snakes, close up: the Player and four Bots, cut down as a Bite would (world.js, bite()) to Lengths
@@ -61,14 +64,6 @@ function shortSnakes(g) {
   g.freeze();
 }
 
-function specialFail(g, outcome) {
-  g.play(8);
-  if (outcome === 'timeout') g.holdClock(0);
-  g.freeze();
-  g.screens.updateStrip(g.world.player.L, g.cur.limit ? (outcome === 'timeout' ? 0 : g.cur.limit / 2) : null);
-  g.screens.specialFail(g.cur, outcome);
-}
-
 // The end screen, as endGame() in main.js shows it. o: what differs from a plain death in this Round.
 function end(g, o) {
   g.play(o.playFor ?? 6);
@@ -100,7 +95,7 @@ export const SCREENS = [
   { name: 'playing', round: 2, about: 'Playing an untimed Round', show: (g) => g.play(15) },
   { name: 'playing-timed', round: 9, about: 'Playing a timed Round: the clock in the strip', show: (g) => g.play(20) },
   { name: 'playing-hurry', round: 10, about: 'The last 10 seconds: the clock turns red and pulses', show: (g) => (g.play(20), g.holdClock(6)) },
-  { name: 'playing-swarm', round: 4, about: 'Playing a Swarm: its floor, badge symbol and clock', show: (g) => g.play(10) },
+  { name: 'playing-swarm', round: 4, about: 'Playing a Swarm: its floor, badge symbol, the Length grown and the clock', show: (g) => g.play(10) },
   { name: 'playing-giant', round: 12, about: 'Playing a Giant: the biggest Snakes', show: (g) => g.play(10) },
   {
     name: 'playing-short', round: 1, about: 'Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet',
@@ -113,13 +108,13 @@ export const SCREENS = [
   { name: 'paused-round-1', round: 1, about: 'Paused before the first touch in Round 1 (the drawn hand hides)', show: (g) => g.pause() },
 
   // ---- Round cleared (spec 8.7)
-  { name: 'cleared', round: 3, settle: 5, about: 'Round cleared, fast: a speed bonus', show: (g) => cleared(g, g.cur.target * 0.5) },
-  { name: 'cleared-slow', round: 7, settle: 5, about: 'Round cleared after the Target Time: no speed bonus', show: (g) => cleared(g, g.cur.target * 1.2) },
-  { name: 'cleared-feast', round: 8, settle: 5, about: 'A Special Round cleared', show: (g) => cleared(g, g.cur.target * 0.8) },
+  { name: 'cleared', round: 3, settle: 5, about: 'Round cleared, fast: a speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 0.5) },
+  { name: 'cleared-slow', round: 7, settle: 5, about: 'Round cleared after the Target Time: no speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 1.2) },
 
-  // ---- a failed Special Round (spec 8.8)
-  { name: 'special-fail-died', round: 4, settle: 3, about: 'A Special Round failed by dying', show: (g) => specialFail(g, 'died') },
-  { name: 'special-fail-timeout', round: 12, settle: 3, about: 'A Special Round failed by running out of time', show: (g) => specialFail(g, 'timeout') },
+  // ---- a Special Round's end (spec 8.8)
+  { name: 'special-bell', round: 8, settle: 5, about: 'A Feast run to the bell: the Length grown × 3', show: (g) => scored(g, 'bell', g.cur.limit, 142) },
+  { name: 'special-died', round: 4, settle: 5, about: 'A Swarm ended by dying: it keeps the Length grown, × 2', show: (g) => scored(g, 'died', 30, 47) },
+  { name: 'special-bell-giant', round: 12, settle: 5, about: 'A Giant run to the bell: the Length grown × 4', show: (g) => scored(g, 'bell', g.cur.limit, 188) },
 
   // ---- the end screen (spec 8.9)
   { name: 'end', round: 5, settle: 1.5, about: 'End screen, the first Game on this device (no Best yet)', show: (g) => end(g, { score: 434 }) },

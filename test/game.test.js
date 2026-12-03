@@ -1,58 +1,103 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Spec 6.5, 7 and 12 "Game": points for a clear, what failing does, Score sums, the Best Score, in terms of
+// Spec 6.5, 7 and 12 "Game": the points for a Round, what failing does, Score sums, the Best Score, in terms of
 // the named constants. Which Rounds are Special is what play gets: each Round's kind from roundSettings.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { roundPoints, createGame, nextRound, finishRound, CLEAR_POINTS, SPEED_POINTS } from '../src/logic/game.js';
+import { createGame, nextRound, finishRound, SPEED_POINTS } from '../src/logic/game.js';
 import { loadBest, saveBest, BEST_KEY, BEST_FORMAT } from '../src/logic/best.js';
 import { roundSettings } from '../src/logic/rounds.js';
 import { table } from './helpers.js';
 
-const points = (time, target) => CLEAR_POINTS + Math.round(SPEED_POINTS * Math.max(0, 1 - time / target));
 const ROUNDS = Array.from({ length: 60 }, (_, i) => i + 1);
 const kindOf = (n) => roundSettings(table, n).kind;
 const REGULAR = ROUNDS.filter((n) => kindOf(n) === 'regular');
 const SPECIAL = ROUNDS.filter((n) => kindOf(n) !== 'regular');
 
+// A Game at Round n.
+const at = (n) => {
+  const g = createGame(table, { startRound: n });
+  nextRound(g);
+  return g;
+};
+// Spec 7, as the clear card shows it: whole Lengths gained, and SPEED_POINTS for each second between the
+// clear time rounded up and Target Time rounded down.
+const gainedFrom = (start, length) => Math.max(0, Math.floor(length) - start);
+const clearPoints = (c, time, length) => gainedFrom(c.r.startLength, length) + SPEED_POINTS * Math.max(0, Math.floor(c.target) - Math.ceil(time));
+// The first regular Round, the last one in the table, and the first past it.
+const SOME_REGULAR = [REGULAR[0], REGULAR.filter((r) => r <= table.rounds.length).at(-1), REGULAR.find((r) => r > table.rounds.length)];
+
 describe('points for a clear (spec 7)', () => {
-  test('CLEAR_POINTS plus round(SPEED_POINTS × max(0, 1 − clear time ÷ Target Time))', () => {
-    // From no time at all, through Target Time, to well past it.
-    const cases = [[0, 40], [10, 40], [20, 40], [30, 40], [39, 40], [40, 40], [80, 40], [25.6, 25.6], [12.8, 25.6]];
-    for (const [t, target] of cases) {
-      const p = roundPoints(t, target);
-      assert.equal(p.clear, CLEAR_POINTS);
-      assert.equal(p.speed, Math.round(SPEED_POINTS * Math.max(0, 1 - t / target)));
-      assert.equal(p.total, points(t, target), `${t} s against Target Time ${target}`);
+  test('the Length gained, plus SPEED_POINTS for each whole second the clear time (rounded up) beats Target Time (rounded down)', () => {
+    for (const n of SOME_REGULAR) {
+      const T = at(n).current.target;
+      const goal = roundSettings(table, n).goalLength;
+      // From no time at all, through whole and part seconds under Target Time, to Target Time and past it;
+      // at the Goal Length and a little past it (the last piece eaten can overshoot).
+      const cases = [[0, goal], [T / 2, goal], [Math.floor(T) - 3, goal], [Math.floor(T) - 2.5, goal + 2.6], [Math.floor(T) - 0.01, goal], [T, goal], [T + 9, goal + 1]];
+      for (const [time, length] of cases) {
+        const g = at(n);
+        const p = finishRound(g, 'cleared', time, length);
+        const gained = gainedFrom(g.current.r.startLength, length);
+        assert.equal(p.gained, gained);
+        assert.equal(p.total, clearPoints(g.current, time, length), `Round ${n}: ${time} s against Target Time ${T}, Length ${length}`);
+        assert.equal(p.total - p.gained, p.speed);
+        assert.ok(Number.isInteger(p.total));
+      }
     }
   });
 
-  test('clearing always counts for more than speed: the bonus never exceeds SPEED_POINTS, never goes below 0', () => {
-    assert.ok(CLEAR_POINTS > SPEED_POINTS);
-    for (let t = 0; t <= 200; t += 0.7) {
-      const p = roundPoints(t, 50);
-      assert.ok(p.speed >= 0 && p.speed <= SPEED_POINTS && p.speed < p.clear);
-      assert.ok(Number.isInteger(p.speed));
-    }
+  test('the speed bonus is 0 from Target Time on, and grows by SPEED_POINTS a second below it', () => {
+    const n = REGULAR[0];
+    const T = Math.floor(at(n).current.target);
+    const goal = roundSettings(table, n).goalLength;
+    const speed = (time) => finishRound(at(n), 'cleared', time, goal).speed;
+    assert.equal(speed(T), 0);
+    assert.equal(speed(T + 0.4), 0);
+    assert.equal(speed(T + 30), 0);
+    assert.equal(speed(T - 1), SPEED_POINTS);
+    assert.equal(speed(T - 0.5), 0, 'the clear time rounds up: half a second under shows as no time under');
+    assert.equal(speed(T - 1.5), SPEED_POINTS, '… and a second and a half as one');
+    assert.equal(speed(T - 10), 10 * SPEED_POINTS);
+  });
+});
+
+describe('points for a Special Round (spec 6.2, 7)', () => {
+  test('the Length gained × 1 + how many Special Rounds there have been, at the bell or at a death, with no speed bonus', () => {
+    SPECIAL.slice(0, 6).forEach((n, k) => {
+      for (const outcome of ['bell', 'died']) {
+        for (const grown of [0, 1, 37, 142.7]) {
+          const g = at(n);
+          const c = g.current;
+          const p = finishRound(g, outcome, outcome === 'bell' ? c.limit : 3, c.r.startLength + grown);
+          assert.equal(p.mult, 1 + (k + 1), `Round ${n} is Special Round ${k + 1}`);
+          assert.equal(p.gained, Math.floor(grown));
+          assert.equal(p.speed, 0);
+          assert.equal(p.total, Math.floor(grown) * p.mult, `Round ${n} ${outcome}, grown ${grown}`);
+          assert.equal(g.score, p.total);
+        }
+      }
+    });
+  });
+
+  test('a Special Round that ends shorter than it started earns 0, never less', () => {
+    const n = SPECIAL[0];
+    const g = at(n);
+    const p = finishRound(g, 'died', 5, g.current.r.startLength - 4);
+    assert.equal(p.total, 0);
+    assert.equal(g.score, 0);
   });
 });
 
 describe('clearing and failing (spec 6.5, 6.2)', () => {
-  const at = (n) => {
-    const g = createGame(table, { startRound: n });
-    nextRound(g);
-    return g;
-  };
-
-  // The first regular Round, one more in the table, and the first past it.
-  for (const n of [REGULAR[0], REGULAR.filter((r) => r <= table.rounds.length).at(-1), REGULAR.find((r) => r > table.rounds.length)]) {
+  for (const n of SOME_REGULAR) {
     for (const outcome of ['died', 'timeout']) {
       test(`failing regular Round ${n} (${outcome}) ends the Game and adds nothing`, () => {
         const g = at(n);
         assert.equal(g.current.special, false);
-        assert.equal(finishRound(g, outcome, 30, 50), null);
+        assert.equal(finishRound(g, outcome, 30, g.current.r.goalLength - 1), null);
         assert.equal(g.over, true);
         assert.equal(g.score, 0);
       });
@@ -60,54 +105,64 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
   }
 
   for (const n of SPECIAL.slice(0, 5)) {
-    for (const outcome of ['died', 'timeout']) {
-      test(`failing Special Round ${n} (${outcome}) earns 0 and the Game goes on to Round ${n + 1}`, () => {
+    for (const outcome of ['bell', 'died']) {
+      test(`Special Round ${n} ending (${outcome}) never ends the Game: it goes on to Round ${n + 1}`, () => {
         const g = at(n);
         assert.equal(g.current.special, true);
-        assert.equal(finishRound(g, outcome, 10, 20), null);
+        finishRound(g, outcome, 10, g.current.r.startLength + 20);
         assert.equal(g.over, false);
-        assert.equal(g.score, 0);
         assert.equal(nextRound(g).n, n + 1);
       });
     }
   }
 
-  test('a clear scores and the Game goes on, regular or Special', () => {
-    for (const n of [REGULAR[0], SPECIAL[0]]) {
-      const g = at(n);
-      const p = finishRound(g, 'cleared', g.current.target / 2, 100);
-      assert.equal(p.total, points(1, 2));
-      assert.equal(g.score, p.total);
-      assert.equal(g.over, false);
-    }
+  test('a clear scores and the Game goes on', () => {
+    const g = at(REGULAR[0]);
+    const c = g.current;
+    const p = finishRound(g, 'cleared', c.target / 2, c.r.goalLength);
+    assert.equal(p.total, clearPoints(c, c.target / 2, c.r.goalLength));
+    assert.equal(g.score, p.total);
+    assert.equal(g.over, false);
   });
 
-  test('the Score is the sum of the points of every clear', () => {
-    // Clear regular Rounds at these fractions of Target Time (one slower than it), time out on any Special
-    // Round, and once four clears and a Special Round are behind it, die in the next regular Round.
+  test('the Score is the sum of the points of every Round that scores', () => {
+    // Clear regular Rounds at these fractions of Target Time (one slower than it); end Special Rounds at the
+    // bell and then at a death, alternately, having grown 40; once four clears and two Special Rounds are
+    // behind it, die in the next regular Round.
     const fractions = [0.5, 1.2, 0, 0.9];
     const g = createGame(table);
     let sum = 0;
     let clears = 0;
-    let special = false;
+    let specials = 0;
     const outcomes = [];
     while (!g.over) {
       assert.ok(outcomes.length < ROUNDS.length, 'the Game ends');
       const c = nextRound(g);
-      const outcome = c.special ? 'timeout' : clears < fractions.length || !special ? 'cleared' : 'died';
-      const f = fractions[clears % fractions.length];
-      const p = finishRound(g, outcome, c.target * (outcome === 'cleared' ? f : 2), 50);
+      let outcome, time, length;
+      if (c.special) {
+        outcome = specials % 2 ? 'died' : 'bell';
+        time = c.limit / 2;
+        length = c.r.startLength + 40;
+      } else {
+        outcome = clears < fractions.length || specials < 2 ? 'cleared' : 'died';
+        time = c.target * fractions[clears % fractions.length];
+        length = outcome === 'cleared' ? c.r.goalLength : c.r.startLength + 10;
+      }
+      const p = finishRound(g, outcome, time, length);
       outcomes.push(outcome);
-      if (c.special) special = true;
-      if (outcome === 'cleared') {
-        assert.equal(p.total, points(f, 1));
+      if (c.special) {
+        specials++;
+        assert.equal(p.total, 40 * (1 + specials));
+        sum += p.total;
+      } else if (outcome === 'cleared') {
+        assert.equal(p.total, clearPoints(c, time, length));
         sum += p.total;
         clears++;
       } else assert.equal(p, null);
       assert.equal(g.score, sum);
-      if (outcome === 'died') assert.equal(g.over, true, 'dying in a regular Round ends the Game');
+      if (outcome === 'died' && !c.special) assert.equal(g.over, true, 'dying in a regular Round ends the Game');
     }
-    assert.ok(outcomes.includes('timeout') && outcomes.at(-1) === 'died');
+    assert.ok(outcomes.includes('bell') && outcomes.filter((o) => o === 'died').length >= 2);
     assert.deepEqual(g.history.map((h) => h.outcome), outcomes);
     assert.deepEqual(g.history.map((h) => h.round), outcomes.map((_, i) => i + 1));
   });
@@ -117,7 +172,7 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
     const a = nextRound(g);
     assert.equal(a.n, 7);
     assert.equal(a.firstOfGame, true);
-    finishRound(g, 'cleared', 10, 100);
+    finishRound(g, 'cleared', 10, a.r.goalLength);
     const b = nextRound(g);
     assert.equal(b.n, 8);
     assert.equal(b.firstOfGame, false);
@@ -169,29 +224,33 @@ describe('the Best Score (spec 7)', () => {
     assert.deepEqual(loadBest(s), { score: 301, round: 5, known: true });
   });
 
-  test('during a Game: saved at a clear that beats it, and again at the Game end only if the total still beats it', () => {
-    // Which Round goes in `round` (the next Round at a clear, the failed one at the end) is chosen by
-    // the caller; here the logic is fed what spec 7 says.
-    // The stored Best sits between one fast clear's points and two.
-    const fast = points(0, 1);
-    const s = store(JSON.stringify({ format: 1, score: Math.round(1.5 * fast), round: 3 }));
+  test('during a Game: saved at a Round that adds points and beats it, and again at the Game end only if the total still beats it', () => {
+    // Which Round goes in `round` (the next Round after a Round that scores, the failed one at the end) is
+    // chosen by the caller; here the logic is fed what spec 7 says. The stored Best sits between Round 1's
+    // points and Rounds 1 and 2's.
+    const first = finishRound(at(1), 'cleared', 0, roundSettings(table, 1).goalLength).total;
+    const s = store(JSON.stringify({ format: 1, score: first + 1, round: 3 }));
     const g = createGame(table);
-    nextRound(g);
-    finishRound(g, 'cleared', 0, 50);
-    assert.equal(saveBest(s, g.score, 2), false);
-    nextRound(g);
-    finishRound(g, 'cleared', 0, 50);
-    assert.equal(saveBest(s, g.score, 3), true);
-    assert.deepEqual(loadBest(s), { score: 2 * fast, round: 3, known: true });
     let c = nextRound(g);
-    while (c.special) {
-      assert.ok(c.n < ROUNDS.length, 'a regular Round comes');
-      finishRound(g, 'timeout', 5, 20); // a Special Round can't end the Game
+    finishRound(g, 'cleared', 0, c.r.goalLength);
+    assert.equal(saveBest(s, g.score, 2), false);
+    c = nextRound(g);
+    finishRound(g, 'cleared', 0, c.r.goalLength);
+    assert.equal(saveBest(s, g.score, 3), true);
+    assert.deepEqual(loadBest(s), { score: g.score, round: 3, known: true });
+    c = nextRound(g);
+    while (!c.special) {
+      finishRound(g, 'cleared', 0, c.r.goalLength);
       c = nextRound(g);
     }
-    finishRound(g, 'died', 5, 20);
+    finishRound(g, 'died', 5, c.r.startLength + 20); // a Special Round scores even at a death
+    assert.equal(saveBest(s, g.score, c.n + 1), true);
+    const best = g.score;
+    c = nextRound(g);
+    finishRound(g, 'died', 5, c.r.startLength);
     assert.equal(g.over, true);
-    assert.equal(saveBest(s, g.score, 3), false, 'the total no longer beats the Best it set itself');
+    assert.equal(saveBest(s, g.score, c.n), false, 'the total no longer beats the Best it set itself');
+    assert.equal(loadBest(s).score, best);
   });
 
   const UNREADABLE = {

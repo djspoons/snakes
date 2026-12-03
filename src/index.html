@@ -29,7 +29,8 @@
   #fade { position: fixed; inset: 0; background: #07090d; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 8; }
   #fade.on { opacity: 1; }
 
-  /* ---- top strip: "Round" and its number (plus a Special Round's symbol), progress to the Goal, the clock */
+  /* ---- top strip: "Round" and its number (plus a Special Round's symbol), progress to the Goal (or in a Special
+     Round, the Length grown), the clock */
   #strip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(500px, 100%);
     display: flex; align-items: center; gap: 12px; padding: 6px 10px; box-sizing: border-box;
     background: rgba(10,14,20,0.55); border-radius: 999px; }
@@ -46,6 +47,8 @@
   #goal .sym { width: 30px; height: 34px; color: #ff6b8b; }
   #goal span { font-size: 20px; margin-left: 2px; }
   #goal.pop { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+  #track[hidden], #goal[hidden], #grown[hidden] { display: none; }
+  #grown { flex: 1; text-align: center; font-size: 26px; color: var(--me); font-variant-numeric: tabular-nums; }
   @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.9) rotate(-8deg); } 100% { transform: scale(1); } }
   #clock { flex: none; position: relative; width: 44px; height: 44px; border-radius: 50%;
     --f: 1; --c: #dfe7ef; background: conic-gradient(var(--c) calc(var(--f) * 1turn), rgba(255,255,255,0.12) 0); }
@@ -57,7 +60,7 @@
     color: #fff; pointer-events: auto; touch-action: none; }
   #pausebtn:active { background: rgba(255,255,255,0.3); }
 
-  /* ---- middle of the screen: Round start, pause, celebration, a failed Special Round */
+  /* ---- middle of the screen: Round start, pause, the card for a Round that scores */
   #center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   /* No CSS filter here: iPad Safari drew a filter's drop shadow as a dark rectangle around the whole block. */
   .big { display: flex; flex-direction: column; align-items: center; gap: 6px; text-shadow: 0 3px 10px rgba(0,0,0,0.7); }
@@ -75,6 +78,8 @@
   .cel .sub { font-size: 0.62em; color: #aeb8c4; margin-top: 2px; font-weight: 600; }
   .cel .val { font-size: 1.25em; color: #ffd23f; }
   .cel .val.none { color: #7d8794; }
+  .cel .mult { font-size: 1.6em; color: #ffd23f; opacity: 0; transform: scale(2.2); transition: opacity 0.3s, transform 0.45s cubic-bezier(.2,1.6,.4,1); }
+  .cel .mult.in { opacity: 1; transform: none; }
   .cel .sum { border-top: 2px solid rgba(255,255,255,0.15); padding-top: 12px; }
   .cel .total .val { font-size: 1.6em; color: #fff; }
   .cel .total.bump .val { animation: bump 0.4s ease-out 0.9s; }
@@ -161,7 +166,7 @@
 <div class="safe" id="safe">
   <div id="strip" hidden>
     <div id="badge"></div>
-    <div id="bar"><div id="track"><div id="fill"></div></div><div id="goal"></div></div>
+    <div id="bar"><div id="track"><div id="fill"></div></div><div id="goal"></div><div id="grown" hidden></div></div>
     <div id="clock" hidden><span></span></div>
     <button id="pausebtn" aria-label="Pause" hidden></button>
   </div>
