@@ -2,16 +2,16 @@
 # SPDX-FileCopyrightText: 2026 The Snakes contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Keeps one comment about the Review Build on a pull request (the Preview and Preview Cleanup workflows): edits
+# Keeps one comment about the Preview Build on a pull request (the Preview and Preview Cleanup workflows): edits
 # it if it's there, posts it if not. It is found by a hidden marker in its text.
 #   scripts/preview-comment.sh <pull request number> <text> [--only-if-there]
-# --only-if-there edits the comment but never posts one (for a pull request that never had a Review Build).
+# --only-if-there edits the comment but never posts one (for a pull request that never had a Preview Build).
 # Uses `gh api` (GH_TOKEN in a workflow).
 set -euo pipefail
 
 repo=${GITHUB_REPOSITORY:-djspoons/snakes}
 pr=$1
-marker='<!-- snakes-review-build -->'
+marker='<!-- snakes-preview-build -->'
 body="$marker
 $2"
 

@@ -1,9 +1,9 @@
 name: Preview
 
-# Publishes a Review Build of a pull request to review/pr<N>/ on GitHub Pages (spec section 14), so the owner can
+# Publishes a Preview Build of a pull request to preview/pr<N>/ on GitHub Pages (spec section 14), so the owner can
 # play it on the iPad before it merges, and comments the link on the pull request. Runs for the pull requests that
 # would publish a version once merged: the same paths as the Publish workflow. Preview Cleanup
-# (preview-cleanup.yml) removes the Review Build when the pull request closes. Steps: scripts/preview.sh.
+# (preview-cleanup.yml) removes the Preview Build when the pull request closes. Steps: scripts/preview.sh.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -22,7 +22,7 @@ permissions:
 
 # One run per pull request at a time, shared with Preview Cleanup; a newer push replaces a run still going.
 concurrency:
-  group: review-pr-${{ github.event.pull_request.number }}
+  group: preview-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Publish the Review Build
+      - name: Publish the Preview Build
         id: publish
         shell: bash # with pipefail, so a failed publish fails here and comments nothing, not tee's success
         run: |
@@ -56,9 +56,9 @@ jobs:
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       - name: Comment the link
         run: |
-          bash scripts/preview-comment.sh "$PR" "Review Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
+          bash scripts/preview-comment.sh "$PR" "Preview Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
 
-          It never saves a Best Score. A Review Build already open offers each new push at its next new Game (Play again or Start over). It is removed when this pull request closes."
+          It never saves a Best Score. A Preview Build already open offers each new push at its next new Game (Play again or Start over). It is removed when this pull request closes."
         env:
           PR: ${{ github.event.pull_request.number }}
           VERSION: ${{ steps.publish.outputs.version }}

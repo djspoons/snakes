@@ -9,9 +9,9 @@
 //   dist/v<N>/                 this version: index.html, main.js and files.json (the list of the folder's
 //                              files, which the service worker downloads). Once published it never changes.
 // Options (used by scripts/offline-check.mjs): --out <dir>, --page <html file>, --entry <js file>.
-// --review <pull request number> builds a Review Build (spec section 14) for scripts/preview.sh: the page never saves
+// --preview <pull request number> builds a Preview Build (spec section 14) for scripts/preview.sh: the page never saves
 // a Best Score and says which pull request it is, and dist/ holds only the launcher page, latest.json and v<N>/,
-// ready to copy into review/pr<number>/. No service worker, manifest or icons: the origin's caches are shared, and
+// ready to copy into preview/pr<number>/. No service worker, manifest or icons: the origin's caches are shared, and
 // a second service worker would delete the real game's offline copy.
 // Spec: docs/spec/v1.md section 10.
 import { build } from 'esbuild';
@@ -23,9 +23,9 @@ const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name
 const out = option('--out', 'dist');
 const page = option('--page', 'src/index.html');
 const entry = option('--entry', 'src/app/main.js');
-const review = option('--review', null);
-if (review !== null && !/^[1-9]\d*$/.test(review)) {
-  console.error('--review takes a pull request number');
+const preview = option('--preview', null);
+if (preview !== null && !/^[1-9]\d*$/.test(preview)) {
+  console.error('--preview takes a pull request number');
   process.exit(1);
 }
 
@@ -46,16 +46,16 @@ await build({
   format: 'esm',
   target: 'safari16',
   outfile: join(folder, 'main.js'),
-  define: { __VERSION__: String(version), __REVIEW__: review === null ? 'null' : review },
+  define: { __VERSION__: String(version), __PREVIEW__: preview === null ? 'null' : preview },
   logLevel: 'warning',
 });
 copyFileSync(page, join(folder, 'index.html'));
 writeFileSync(join(folder, 'files.json'), JSON.stringify([...readdirSync(folder), 'files.json'].sort()) + '\n');
 
 copyFileSync('src/launcher/index.html', join(out, 'index.html'));
-if (review === null) {
+if (preview === null) {
   for (const file of ['manifest.webmanifest', 'sw.js']) copyFileSync(join('src/launcher', file), join(out, file));
   for (const file of ['icon-180.png', 'icon-192.png', 'icon-512.png']) copyFileSync(join('assets/icons', file), join(out, file));
 }
 writeFileSync(join(out, 'latest.json'), JSON.stringify({ version }) + '\n');
-console.log(`Built ${review === null ? '' : `the Review Build of pull request ${review}, `}version ${version} into ${out}/`);
+console.log(`Built ${preview === null ? '' : `the Preview Build of pull request ${preview}, `}version ${version} into ${out}/`);

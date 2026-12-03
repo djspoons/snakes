@@ -21,7 +21,7 @@ function countUp(el, from, to, ms, prefix = '') {
   requestAnimationFrame(tick);
 }
 
-export function createScreens({ version, review = null, onPlayAgain, onPause, onResume, onRestart }) {
+export function createScreens({ version, preview = null, onPlayAgain, onPause, onResume, onRestart }) {
   const strip = $('#strip');
   const badge = $('#badge');
   const fill = $('#fill');
@@ -44,10 +44,10 @@ export function createScreens({ version, review = null, onPlayAgain, onPause, on
   hand.innerHTML = SYM.hand;
   again.querySelector('button').innerHTML = SYM.replay;
   // The version corner (spec 10): `v7`, or `v7 (update to v8 available)`. It shows only at the start of a
-  // Game (its first Round, until the first touch), while paused and on the end screen. A Review Build (spec 14)
+  // Game (its first Round, until the first touch), while paused and on the end screen. A Preview Build (spec 14)
   // names its pull request first: `PR 42 v3`.
   const versionEl = $('#version');
-  const running = (review === null ? '' : `PR ${review} `) + `v${version}`;
+  const running = (preview === null ? '' : `PR ${preview} `) + `v${version}`;
   versionEl.textContent = running;
   const versionWhy = { intro: false, pause: false, end: false };
   const showVersion = (why, on) => {

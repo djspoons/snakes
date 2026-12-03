@@ -4,7 +4,7 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
-// a rollback whose first download fails and that the end screen's Play again takes up, a Review Build beside the
+// a rollback whose first download fails and that the end screen's Play again takes up, a Preview Build beside the
 // game, and, without a service worker, what the launcher opens and overlapping update checks.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
@@ -318,41 +318,41 @@ try {
   await reached('after the rollback, a cold start opens v1', opened(page, 1));
   await reached("v2's files are cleaned up once v1 runs", waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2'))));
 
-  // 10. A Review Build (spec 14) on the same origin, while the game runs v1: review/pr7/ holds the launcher,
-  //     latest.json and its own v1/, and no service worker (scripts/build.mjs --review). Its launcher opens its own
+  // 10. A Preview Build (spec 14) on the same origin, while the game runs v1: preview/pr7/ holds the launcher,
+  //     latest.json and its own v1/, and no service worker (scripts/build.mjs --preview). Its launcher opens its own
   //     v1, though the game's v1 is downloaded too, and the game's caches are left as they were. Its next push, v2,
   //     is offered from latest.json, and a new Game opens it.
   {
-    const review = join(site, 'snakes', 'review', 'pr7');
+    const preview = join(site, 'snakes', 'preview', 'pr7');
     for (const v of [1, 2]) {
-      const r = spawnSync('node', ['scripts/build.mjs', String(v), '--review', '7', '--out', join(tmp, `review${v}`), ...buildArgs], { cwd: root, stdio: 'inherit' });
-      if (r.status !== 0) throw new Error(`Review Build ${v} failed`);
+      const r = spawnSync('node', ['scripts/build.mjs', String(v), '--preview', '7', '--out', join(tmp, `preview${v}`), ...buildArgs], { cwd: root, stdio: 'inherit' });
+      if (r.status !== 0) throw new Error(`Preview Build ${v} failed`);
     }
-    cpSync(join(tmp, 'review1'), review, { recursive: true });
+    cpSync(join(tmp, 'preview1'), preview, { recursive: true });
     // In the game's tab, as on the iPad: caches belong to the origin, so this page sees the game's caches too.
     const before = (await cacheNames(page)).sort().join(', ');
-    const inReview = (v) => waitFor(page, (v) => location.pathname === `/snakes/review/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v)
+    const inPreview = (v) => waitFor(page, (v) => location.pathname === `/snakes/preview/pr7/v${v}/` && document.documentElement.dataset.version === String(v), v)
       .catch(async (err) => {
         const where = await page.evaluate(() => `${location.pathname}, state ${window.__game?.state}`).catch(() => 'navigating');
         throw new Error(`${err.message} (on ${where})`);
       });
-    await page.goto(`${origin}/snakes/review/pr7/`);
-    await reached("a Review Build's launcher opens its own v1", inReview(1));
-    ok(!(await page.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Review Build');
+    await page.goto(`${origin}/snakes/preview/pr7/`);
+    await reached("a Preview Build's launcher opens its own v1", inPreview(1));
+    ok(!(await page.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Preview Build');
     ok((await cacheNames(page)).sort().join(', ') === before && (await complete(page, 1)), `the game's caches are left as they were (${before})`);
-    cpSync(join(tmp, 'review2/v2'), join(review, 'v2'), { recursive: true });
-    writeFileSync(join(review, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    cpSync(join(tmp, 'preview2/v2'), join(preview, 'v2'), { recursive: true });
+    writeFileSync(join(preview, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
     await check();
-    await reached("the Review Build's next push is offered", waitFor(page, () => document.documentElement.dataset.nextVersion === '2'));
-    //     The game's service worker tells every page on the origin about the game's versions, the Review Build's
-    //     included. The Review Build ignores it: here the game's newest is v1, the version the Review Build runs,
+    await reached("the Preview Build's next push is offered", waitFor(page, () => document.documentElement.dataset.nextVersion === '2'));
+    //     The game's service worker tells every page on the origin about the game's versions, the Preview Build's
+    //     included. The Preview Build ignores it: here the game's newest is v1, the version the Preview Build runs,
     //     which would withdraw the offer.
     await page.evaluate(async () => {
       const heard = new Promise((r) => navigator.serviceWorker.addEventListener('message', r, { once: true }));
       (await navigator.serviceWorker.getRegistration('/snakes/game/')).active.postMessage({ type: 'snakes-check' });
       await heard;
     });
-    ok((await page.evaluate(() => document.documentElement.dataset.nextVersion)) === '2', "the game's service worker doesn't change what the Review Build offers");
+    ok((await page.evaluate(() => document.documentElement.dataset.nextVersion)) === '2', "the game's service worker doesn't change what the Preview Build offers");
     if (stub) {
       await page.evaluate(() => window.playNextVersion());
     } else {
@@ -365,7 +365,7 @@ try {
       await page.click('.restart');
       await page.click('.restart');
     }
-    await reached('a new Game opens the next push through the Review Build\'s launcher', inReview(2));
+    await reached('a new Game opens the next push through the Preview Build\'s launcher', inPreview(2));
     ok((await cacheNames(page)).sort().join(', ') === before, "the game's caches are still as they were");
   }
 

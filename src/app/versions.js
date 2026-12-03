@@ -25,7 +25,7 @@ export function initVersions(version) {
   running = version;
   document.documentElement.dataset.version = String(version); // for scripts/offline-check.mjs
   // Only from this page's own service worker, the launcher's sw.js one folder up. Another service worker on the
-  // origin, such as the game's seen from a Review Build (spec 14), tells about versions this page doesn't have.
+  // origin, such as the game's seen from a Preview Build (spec 14), tells about versions this page doesn't have.
   const own = new URL('../sw.js', location.href).href;
   navigator.serviceWorker?.addEventListener('message', (e) => {
     if (e.data?.type === 'snakes-newest' && e.source?.scriptURL === own) selected(e.data.version);
