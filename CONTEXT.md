@@ -32,6 +32,10 @@ _Avoid_: Cap, max size, Bot ceiling
 How long a Snake is. A Snake grows by eating Food and shrinks only by being Bitten. Length is not the score.
 _Avoid_: Size, mass, score
 
+**Slither**:
+The side-to-side wave drawn along a Snake's body behind its neck, while the head and neck point straight where it's going. It's drawn only: collisions use the trail.
+_Avoid_: Wiggle, wave (alone), undulation
+
 **Food**:
 Pieces in the Arena that a Snake eats to gain Length.
 _Avoid_: Pellets, orbs, dots

@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Spec 8.2: the Slither, the sideways wave drawn along a Snake's body behind its neck (issue #95). It's drawn
+// only, so these tests compare where the body is drawn (slitherPoint) with where it is (pointAlong, the trail
+// that collisions use).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pointAlong } from '../src/logic/world.js';
+import {
+  SPEED, NECK, HIT_SCALE, SLITHER_RAMP, radiusFor, headRadius, turnRateFor, bodyLength,
+} from '../src/logic/rules.js';
+import { slitherPoint, slitherSize } from '../src/app/slither.js';
+import { scene, place, placeAlong, run, NONE } from './helpers.js';
+
+// A world with only the Player in it, its body laid straight behind (0, 0), heading along +x.
+function solo(L) {
+  const w = scene();
+  w.snakes = w.snakes.filter((s) => s.isPlayer);
+  place(w.player, { x: 0, y: 0, angle: 0, L });
+  return w;
+}
+
+// How far the body is drawn off the trail at arc length d.
+function sway(s, d) {
+  const [tx, ty] = pointAlong(s, d);
+  const [x, y] = slitherPoint(s, d);
+  return Math.hypot(x - tx, y - ty);
+}
+
+// Arc lengths along the whole body, every half unit.
+function along(s, from = 0) {
+  const ds = [];
+  for (let d = from; d <= bodyLength(s.L); d += 0.5) ds.push(d);
+  return ds;
+}
+
+// Lengths from small to past full size; each body is long enough for whole waves behind the ramp.
+const LENGTHS = [40, 120, 250, 400];
+
+test('the neck is drawn on the trail, straight toward where the Snake heads (spec 8.2)', () => {
+  for (const L of LENGTHS) {
+    const s = solo(L).player;
+    const neck = NECK * headRadius(s);
+    for (let d = 0; d <= neck; d += 0.5) assert.equal(sway(s, d), 0, `Length ${L}, ${d} behind the head`);
+  }
+});
+
+test('the body sways up to the hidden collision margin against the smallest head, never past it (spec 8.2, 4.6)', () => {
+  // A head of radius h hits a trail point closer than HIT_SCALE × (h + r), and looks to touch the body when
+  // closer than h + r to where it's drawn. Swaying at most (1 − HIT_SCALE) × (h + r) off the trail, for the
+  // smallest head there can be, means a head never hits a body it visibly hasn't touched.
+  const smallestHead = headRadius({ r: radiusFor(0) });
+  for (const L of LENGTHS) {
+    const s = solo(L).player;
+    const margin = (1 - HIT_SCALE) * (smallestHead + s.r);
+    const most = Math.max(...along(s).map((d) => sway(s, d)));
+    assert.ok(most <= margin + 1e-9, `Length ${L}: sways ${most}, past the margin ${margin}`);
+    // Sampling every half unit lands within a quarter unit of a crest; a crest that close is within
+    // 1 − cos(2π × 0.25 / wave) of its height, far less than 1%.
+    assert.ok(most >= margin * 0.99, `Length ${L}: sways only ${most} of ${margin}`);
+  }
+});
+
+test('every bend of a straight Snake\'s drawn body is within its turning circle (spec 8.2, 4.2)', () => {
+  // The curvature of the drawn body, from the circle through drawn points 2 units either side along it.
+  for (const L of LENGTHS) {
+    const s = solo(L).player;
+    const tightest = turnRateFor(s.L) / SPEED; // 1 / the turning circle's radius, without Boost
+    let most = 0;
+    for (const d of along(s, 2).slice(0, -4)) {
+      const [ax, ay] = slitherPoint(s, d - 2);
+      const [bx, by] = slitherPoint(s, d);
+      const [cx, cy] = slitherPoint(s, d + 2);
+      const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+      const k = (2 * Math.abs(cross)) / (Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by) * Math.hypot(ax - cx, ay - cy));
+      most = Math.max(most, k);
+    }
+    assert.ok(most <= tightest, `Length ${L}: bends at ${most}, tighter than the turning circle's ${tightest}`);
+  }
+});
+
+test('the wave is pinned to the ground: a spot the body slides over keeps its sway (spec 8.2)', () => {
+  const w = solo(120);
+  const s = w.player;
+  const { wave } = slitherSize(s);
+  const d = NECK * headRadius(s) + SLITHER_RAMP * wave + 20; // past the ramp, so the sway is full here
+  const before = slitherPoint(s, d);
+  const x0 = s.x;
+  run(w, 30, NONE); // straight ahead, half a second
+  const moved = s.x - x0;
+  const after = slitherPoint(s, d + moved);
+  // Trail points are stored as 32-bit floats, good to about a thousandth of a unit near the origin.
+  assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) < 0.01, `${before} moved to ${after}`);
+  // And the body did slide: the trail point under that spot is a different one.
+  assert.ok(moved > 0);
+});
+
+test('a body already curving as tightly as the Snake can turn doesn\'t sway (spec 8.2)', () => {
+  const w = solo(120);
+  const s = w.player;
+  const R = SPEED / turnRateFor(120); // the turning circle
+  // The body along a circle of that radius, head at (0, 0) heading +x, curving to the left behind it.
+  placeAlong(s, { L: 120, angle: 0, path: (d) => [R * Math.sin(-d / R), R - R * Math.cos(d / R)] });
+  for (const d of along(s)) assert.ok(sway(s, d) < 1e-9, `sways ${sway(s, d)} at ${d} behind the head`);
+});
