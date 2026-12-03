@@ -92,6 +92,7 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
     let special = false;
     const outcomes = [];
     while (!g.over) {
+      assert.ok(outcomes.length < ROUNDS.length, 'the Game ends');
       const c = nextRound(g);
       const outcome = c.special ? 'timeout' : clears < fractions.length || !special ? 'cleared' : 'died';
       const f = fractions[clears % fractions.length];
@@ -104,6 +105,7 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
         clears++;
       } else assert.equal(p, null);
       assert.equal(g.score, sum);
+      if (outcome === 'died') assert.equal(g.over, true, 'dying in a regular Round ends the Game');
     }
     assert.ok(outcomes.includes('timeout') && outcomes.at(-1) === 'died');
     assert.deepEqual(g.history.map((h) => h.outcome), outcomes);
@@ -183,6 +185,7 @@ describe('the Best Score (spec 7)', () => {
     assert.deepEqual(loadBest(s), { score: 2 * fast, round: 3, known: true });
     let c = nextRound(g);
     while (c.special) {
+      assert.ok(c.n < ROUNDS.length, 'a regular Round comes');
       finishRound(g, 'timeout', 5, 20); // a Special Round can't end the Game
       c = nextRound(g);
     }
