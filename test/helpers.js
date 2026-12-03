@@ -80,14 +80,16 @@ export function setLength(s, L) {
 
 // Puts a Snake's body along a path given head first as a function of arc length d (0 = head):
 // path(d) -> [x, y]. Trail points are at d = 4, 8, 12, ...
-export function placeAlong(s, { L, path, angle }) {
+// `travelled`: how far the head has already come along the path (path(d) for d past the tail is where it was).
+export function placeAlong(s, { L, path, angle, travelled = 0 }) {
   const [x, y] = path(0);
   reset(s, L, x, y, angle);
   const t = new Trail(1024);
   const n = Math.ceil(bodyLength(L) / SP) + 1;
-  for (let i = n - 1; i >= 0; i--) {
+  for (let i = n - 1 + Math.round(travelled / SP); i >= 0; i--) {
     const [px, py] = path(SP * (i + 1));
     t.push(px, py);
+    t.trim(n);
   }
   s.trail = t;
   return s;

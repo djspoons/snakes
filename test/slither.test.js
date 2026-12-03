@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pointAlong } from '../src/logic/world.js';
 import {
-  SPEED, NECK, HIT_SCALE, SLITHER_RAMP, BITE_DEATH, SIZE_FROM, radiusFor, headRadius, turnRateFor, bodyLength,
+  SP, SPEED, NECK, HIT_SCALE, SLITHER_RAMP, BITE_DEATH, SIZE_FROM, radiusFor, headRadius, turnRateFor, bodyLength,
 } from '../src/logic/rules.js';
 import { slitherPoint, slitherSize, taperAt } from '../src/app/slither.js';
 import { scene, place, placeAlong, setLength, run, NONE, DT } from './helpers.js';
@@ -67,9 +67,49 @@ test('the body sways up to the hidden collision margin of its drawn width, never
   }
 });
 
+// A path given as stretches from the head back, each { length, curve } with curve the signed curvature
+// (1 / radius), the head at (0, 0) heading +x; the last stretch goes on for ever. Returns path(d) -> [x, y]
+// by arc length d back from the head, for placeAlong.
+function stretches(list) {
+  const STEP = 0.25;
+  const xs = [0], ys = [0];
+  let x = 0, y = 0, heading = 0, at = 0;
+  for (let k = 0; at < 20000; k++) {
+    let left = at;
+    const st = list.find(({ length }) => (left -= length) < 0) ?? list[list.length - 1];
+    heading += st.curve * STEP;
+    x -= Math.cos(heading) * STEP;
+    y -= Math.sin(heading) * STEP;
+    xs.push(x);
+    ys.push(y);
+    at += STEP;
+  }
+  return (d) => {
+    const i = Math.min(xs.length - 2, Math.floor(d / STEP));
+    const k = d / STEP - i;
+    return [xs[i] + (xs[i + 1] - xs[i]) * k, ys[i] + (ys[i + 1] - ys[i]) * k];
+  };
+}
+
+// The sharpest bend of the drawn body over the whole Snake, and where it is: the circle through drawn points
+// SP either side along it. The trail is straight pieces SP long that turn at their ends, so points closer
+// together than SP would see a whole end's turn over too short a stretch and read it too tight.
+function sharpest(s) {
+  let most = 0;
+  let at = 0;
+  for (const d of along(s, SP).slice(0, -2 * SP)) {
+    const [ax, ay] = slitherPoint(s, d - SP);
+    const [bx, by] = slitherPoint(s, d);
+    const [cx, cy] = slitherPoint(s, d + SP);
+    const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+    const k = (2 * Math.abs(cross)) / (Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by) * Math.hypot(ax - cx, ay - cy));
+    if (k > most) [most, at] = [k, d];
+  }
+  return [most, at];
+}
+
 test('every bend of a straight Snake\'s drawn body is within its turning circle, at every point of the wave (spec 8.2, 4.2)', () => {
-  // The curvature of the drawn body, from the circle through drawn points 2 units either side along it. The
-  // Snake drives straight between looks, so the wave slides along its body through a whole cycle. Lengths
+  // The Snake drives straight between looks, so the wave slides along its body through a whole cycle. Lengths
   // from the shortest a Bite leaves (BITE_DEATH), where the neck ramp and the tail's easing overlap.
   for (const L of [BITE_DEATH, 5, SIZE_FROM, ...LENGTHS]) {
     const w = solo(L);
@@ -78,18 +118,37 @@ test('every bend of a straight Snake\'s drawn body is within its turning circle,
     const { wave } = slitherSize(s);
     const looks = 12;
     for (let look = 0; look < looks; look++) {
-      let most = 0;
-      let at = 0;
-      for (const d of along(s, 2).slice(0, -4)) {
-        const [ax, ay] = slitherPoint(s, d - 2);
-        const [bx, by] = slitherPoint(s, d);
-        const [cx, cy] = slitherPoint(s, d + 2);
-        const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-        const k = (2 * Math.abs(cross)) / (Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by) * Math.hypot(ax - cx, ay - cy));
-        if (k > most) [most, at] = [k, d];
-      }
+      const [most, at] = sharpest(s);
       assert.ok(most <= tightest, `Length ${L}, look ${look}: bends at ${most} at ${at}, tighter than the turning circle's ${tightest}`);
       run(w, Math.ceil(wave / looks / (SPEED * DT)), NONE); // on about a twelfth of a wave
+    }
+  }
+});
+
+test('turning into or out of a turn, and S-turns, bend the drawn body at most a little tighter than the turning circle (spec 8.2, 4.2)', () => {
+  for (const L of [40, 120, 250]) {
+    const s = solo(L).player;
+    const tight = turnRateFor(L) / SPEED; // the turning circle's curvature
+    const half = Math.PI / tight; // half a circle at full lock
+    const cases = {
+      'turning in, body behind straight': [{ length: 150, curve: tight }, { length: 1, curve: 0 }],
+      'coming out of a turn': [{ length: 150, curve: 0 }, { length: 1, curve: tight }],
+      'a short sharp turn a little way back': [{ length: 60, curve: 0 }, { length: 80, curve: tight * 0.8 }, { length: 1, curve: 0 }],
+      'S-turns at full lock': [0, 1, 2, 3].map((k) => ({ length: half, curve: k % 2 ? -tight : tight })),
+      'quick S-turns at full lock': [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ length: half / 2, curve: k % 2 ? -tight : tight })),
+      'gentle S-turns': [0, 1, 2, 3].map((k) => ({ length: 3 * half, curve: (k % 2 ? -tight : tight) / 3 })),
+    };
+    const { wave } = slitherSize(s);
+    for (const [name, list] of Object.entries(cases)) {
+      const path = stretches(list);
+      // Eight looks an eighth of a wave apart, as if the Snake had come that much further along this path.
+      for (let look = 0; look < 8; look++) {
+        placeAlong(s, { L, path, angle: 0, travelled: (look * wave) / 8 });
+        const [most, at] = sharpest(s);
+        // Spec 8.2: where the sway fades in or out next to a turn, a bend may be up to a third tighter than
+        // the turning circle.
+        assert.ok(most <= (tight * 4) / 3, `Length ${L}, ${name}, look ${look}: bends at ${most} at ${at}, tighter than ${tight}`);
+      }
     }
   }
 });

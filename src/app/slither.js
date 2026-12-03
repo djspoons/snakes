@@ -12,12 +12,13 @@
 // - Pinned to the ground: the wave's phase moves on with the ground the head covers, so the body slides
 //   through a wave that stays put on the floor.
 // - The neck: no sway within NECK × head radius of the head, then up to full over SLITHER_RAMP waves.
-// - Already turning: a stretch of body sways less the more the trail under it already curves, and not at
-//   all where it curves as sharply as the Slither's own bends.
+// - Already turning: a stretch of body sways less the more the trail around it already turns, either way,
+//   and not at all where it turns SLITHER_STILL × as sharply as the tightest turn.
 
 import { pointAlong } from '../logic/world.js';
+import { wrapAngle } from '../logic/util.js';
 import {
-  SP, SPEED, NECK, HIT_SCALE, SLITHER_BEND, SLITHER_RAMP,
+  SP, SPEED, NECK, HIT_SCALE, SLITHER_BEND, SLITHER_RAMP, SLITHER_TURN_WINDOW, SLITHER_STILL,
   radiusFor, headRadius, turnRateFor, bodyLength,
 } from '../logic/rules.js';
 
@@ -61,7 +62,6 @@ function tailShare(s, d, sway) {
 
 const A = [0, 0];
 const B = [0, 0];
-const M = [0, 0];
 const C = [0, 0];
 
 // How much of the full sway the body has at arc length d, before any fading on curves: none in the neck,
@@ -74,11 +74,15 @@ function envelope(s, d, sway, wave) {
 }
 
 // Per Snake: the wave's phase at the head, and how much the whole sway is scaled down to fit its Length.
-const state = new WeakMap(); // Snake → { ground, phase, L, fit }
+const state = new WeakMap(); // Snake → its phase, its fit for its Length, and its turn profile
 function stateOf(s) {
   let p = state.get(s);
   if (!p) {
-    p = { ground: null, phase: 0, L: null, fit: 1 };
+    p = {
+      ground: null, phase: 0, L: null, fit: 1,
+      turnsPushed: -1, turnsD0: -1, turnsL: -1, turnsTrail: null,
+      turns: new Float64Array(0), inBody: new Float64Array(0), tmp: new Float64Array(0),
+    };
     state.set(s, p);
   }
   return p;
@@ -126,6 +130,64 @@ function fit(s, sway, wave, bend) {
   return p.fit;
 }
 
+// How sharply the trail already turns around arc length d, per unit length. At each trail point the change
+// of direction, left or right alike, so an S-turn can't cancel itself out and read as straight; then
+// averaged along the body over about SLITHER_TURN_WINDOW waves, with a smooth bell-shaped weighting (three
+// running averages in a row) cut off at the head and tail, so the reading changes smoothly as the point moves
+// along the body. Worked out once each time the Snake moves, then read off for every point.
+function turning(s, d, wave) {
+  const t = s.trail;
+  const p = stateOf(s);
+  const n = Math.min(t.n, Math.ceil(bodyLength(s.L) / SP) + 1);
+  const d0 = Math.hypot(s.x - t.x(0), s.y - t.y(0));
+  if (p.turnsPushed !== t.pushed || p.turnsD0 !== d0 || p.turnsL !== s.L || p.turnsTrail !== t) {
+    p.turnsPushed = t.pushed;
+    p.turnsD0 = d0;
+    p.turnsL = s.L;
+    p.turnsTrail = t;
+    if (p.turns.length < n) {
+      p.turns = new Float64Array(n * 2);
+      p.inBody = new Float64Array(n * 2);
+      p.tmp = new Float64Array(n * 2);
+    }
+    // The turn at trail point i, between the piece ahead of it (from the head, for i = 0) and the one behind.
+    let ax = s.x, ay = s.y;
+    for (let i = 0; i < n; i++) {
+      const bx = t.x(i), by = t.y(i);
+      const cx = i + 1 < t.n ? t.x(i + 1) : bx, cy = i + 1 < t.n ? t.y(i + 1) : by;
+      const ok = (ax !== bx || ay !== by) && (cx !== bx || cy !== by);
+      p.turns[i] = ok ? Math.abs(wrapAngle(Math.atan2(by - cy, bx - cx) - Math.atan2(ay - by, ax - bx))) / SP : 0;
+      p.inBody[i] = 1;
+      ax = bx;
+      ay = by;
+    }
+    const half = Math.max(1, Math.round((SLITHER_TURN_WINDOW * wave) / 3 / SP / 2));
+    for (let pass = 0; pass < 3; pass++) {
+      runningAverage(p.turns, p.tmp, n, half);
+      runningAverage(p.inBody, p.tmp, n, half);
+    }
+  }
+  const f = Math.max(0, (d - d0) / SP);
+  const i = Math.min(n - 1, Math.floor(f));
+  const j = Math.min(n - 1, i + 1);
+  const k = Math.min(1, f - i);
+  const turns = p.turns[i] + (p.turns[j] - p.turns[i]) * k;
+  const weight = p.inBody[i] + (p.inBody[j] - p.inBody[i]) * k;
+  return weight > 0 ? turns / weight : 0;
+}
+
+// Replaces a[0 .. n) with the sum of a over each index ± half (nothing past either end), using tmp.
+function runningAverage(a, tmp, n, half) {
+  let sum = 0;
+  for (let i = 0; i < Math.min(n, half); i++) sum += a[i];
+  for (let i = 0; i < n; i++) {
+    if (i + half < n) sum += a[i + half];
+    tmp[i] = sum;
+    if (i - half >= 0) sum -= a[i - half];
+  }
+  for (let i = 0; i < n; i++) a[i] = tmp[i];
+}
+
 // Where the body is drawn at arc length d back from the head, as [x, y] (into `out` if given).
 export function slitherPoint(s, d, out = [0, 0]) {
   const { sway, wave, bend } = slitherSize(s, size);
@@ -137,22 +199,19 @@ export function slitherPoint(s, d, out = [0, 0]) {
   const share = envelope(s, d, sway, wave);
   if (share === 0) return out;
 
-  // How sharply the trail already bends here: the circle through three points a quarter wave apart, the
-  // window slid to stay on the body near the head and the tail.
-  const h = wave / 4;
-  const lo = Math.max(0, Math.min(d - h, len - 2 * h));
-  const hi = Math.min(len, lo + 2 * h);
-  pointAlong(s, lo, A);
-  pointAlong(s, (lo + hi) / 2, M);
-  pointAlong(s, hi, C);
-  const abx = M[0] - A[0], aby = M[1] - A[1];
-  const bcx = C[0] - M[0], bcy = C[1] - M[1];
-  const cax = A[0] - C[0], cay = A[1] - C[1];
-  const ab = Math.hypot(abx, aby), bc = Math.hypot(bcx, bcy), ca = Math.hypot(cax, cay);
-  if (ca < 1e-6) return out;
-  const curve = ab * bc > 1e-6 ? (2 * Math.abs(abx * bcy - aby * bcx)) / (ab * bc * ca) : 0;
-  const fade = Math.max(0, 1 - curve / bend);
+  const curve = turning(s, d, wave);
+  // No sway where the trail turns SLITHER_STILL × as sharply as the Snake's tightest turn, eased with a
+  // smoothstep so the sway fades in and out without a corner.
+  const x = Math.min(1, curve / ((SLITHER_STILL * bend) / SLITHER_BEND));
+  const fade = 1 - x * x * (3 - 2 * x);
   if (fade === 0) return out;
+
+  // Sideways: across the trail here.
+  pointAlong(s, Math.max(0, d - SP), A);
+  pointAlong(s, Math.min(len, d + SP), C);
+  const cax = A[0] - C[0], cay = A[1] - C[1];
+  const ca = Math.hypot(cax, cay);
+  if (ca < 1e-6) return out;
 
   const off = sway * fit(s, sway, wave, bend) * share * fade * Math.sin(headPhase(s, wave) - (2 * Math.PI * d) / wave);
 
