@@ -137,12 +137,13 @@ describe('the Boost budget (spec 4.3)', () => {
 
   test('holds at most BOOST_MAX of Boost: a held Boost lasts that long, then the Snake goes at normal speed', () => {
     const w = solo();
+    // Circle while holding Boost, so the Snake stays clear of the wall, and measure each step's distance.
+    const CIRCLE_BOOST = (ww) => ({ angle: ww.player.angle + 1, boost: true });
     let fast = 0;
-    let lastX = w.player.x;
     for (let k = 0; k < 2 * steps(BOOST_MAX); k++) {
-      step(w, DT, BOOST);
-      if (w.player.x - lastX > (STEP * (1 + BOOST_MULT)) / 2) fast++;
-      lastX = w.player.x;
+      const [x0, y0] = [w.player.x, w.player.y];
+      step(w, DT, CIRCLE_BOOST(w));
+      if (Math.hypot(w.player.x - x0, w.player.y - y0) > (STEP * (1 + BOOST_MULT)) / 2) fast++;
     }
     assert.ok(Math.abs(fast - steps(BOOST_MAX)) <= 1, `Boosted for ${fast} steps, expected ${steps(BOOST_MAX)}`);
   });
@@ -209,7 +210,7 @@ describe('the soft wall (spec 4.4)', () => {
   test('a head heading straight out is held at the radius minus its body radius and slides along', () => {
     const w = solo();
     const R = w.R;
-    place(w.player, { x: R - radiusFor(10) - 1, y: 0, angle: 0, L: 10 });
+    place(w.player, { x: R - radiusFor(10) - 0.4 * STEP, y: 0, angle: 0, L: 10 });
     step(w, DT, NONE);
     const p = w.player;
     assert.ok(Math.hypot(p.x, p.y) <= R - p.r + 1e-9, 'held inside');
@@ -220,7 +221,7 @@ describe('the soft wall (spec 4.4)', () => {
   test('a head meeting the wall at an angle keeps its sideways direction', () => {
     const w = solo();
     const R = w.R;
-    place(w.player, { x: R - radiusFor(10) - 1, y: 0, angle: deg(45), L: 10 });
+    place(w.player, { x: R - radiusFor(10) - 0.4 * STEP, y: 0, angle: deg(45), L: 10 }); // a step at 45° reaches the wall
     step(w, DT, NONE);
     const p = w.player;
     assert.ok(Math.hypot(p.x, p.y) <= R - p.r + 1e-9);
