@@ -159,6 +159,7 @@ function abilityShows(left) {
 const FLAME_COLORS = [0xffe14d, 0xffb43a, 0xff7a2e, 0xff4d3d];
 const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
+const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
 // opts.art: 'shapes' (the default: the kids' drawings redrawn in code) or 'drawing' (their drawings, cut out)
 // for the Power-ups.
@@ -218,31 +219,13 @@ export async function createRenderer(host, opts = {}) {
       g.fillStyle = gr;
       g.fillRect(0, 0, s, s);
     }),
-    // Super Magnet's field: blue on one side, red on the other, brightest at the head and fading to
-    // nothing at the magnet's reach, with no edge. The seam between the colours is soft.
-    field: (() => {
-      const n = 128;
-      const c = document.createElement('canvas');
-      c.width = c.height = n;
-      const g = c.getContext('2d');
-      const img = g.createImageData(n, n);
-      const [b, r] = [MAGNET_BLUE, MAGNET_RED].map((h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255]);
-      for (let y = 0; y < n; y++) {
-        for (let x = 0; x < n; x++) {
-          const dx = (x + 0.5) / (n / 2) - 1;
-          const dy = (y + 0.5) / (n / 2) - 1;
-          const d = Math.hypot(dx, dy);
-          const i = (y * n + x) * 4;
-          if (d >= 1) continue;
-          const k = Math.min(1, Math.max(0, 0.5 + dx / (2 * Math.max(d, 0.001)) * 1.4)); // 0 blue .. 1 red
-          const m = k * k * (3 - 2 * k);
-          for (let j = 0; j < 3; j++) img.data[i + j] = b[j] * (1 - m) + r[j] * m;
-          img.data[i + 3] = 255 * (1 - d) ** 1.6;
-        }
-      }
-      g.putImageData(img, 0, 0);
-      return Texture.from(c);
-    })(),
+    // Super Magnet's field: brightest at the head, fading to nothing at the magnet's reach, with no edge.
+    field: canvasTex(128, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      for (let k = 0; k <= 8; k++) gr.addColorStop(k / 8, `rgba(255,255,255,${(1 - k / 8) ** 1.6})`);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    }),
     // A soft ring: one ripple of Super Magnet's field, closing in on the head.
     ripple: canvasTex(128, (g, s) => {
       const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -482,8 +465,8 @@ export async function createRenderer(host, opts = {}) {
     }
   }
 
-  // Super Magnet: a field around the head, not a hard ring. A soft red and blue glow, turning slowly, fades
-  // out at the magnet's reach, and red and blue ripples close in on the head to show the pull.
+  // Super Magnet: a field around the head, not a hard ring. A soft purple glow fades out at the magnet's
+  // reach, and blue and red ripples close in on the head to show the pull.
   const RIPPLES = 3;
   const RIPPLE_TIME = 1.8; // seconds for a ripple to close in from the reach to the head
   function drawMagnetField(v, s, time) {
@@ -493,6 +476,7 @@ export async function createRenderer(host, opts = {}) {
       glow.anchor.set(0.5);
       glow.blendMode = 'add';
       glow.alpha = 0.5;
+      glow.tint = MAGNET_FIELD;
       v.ring.addChild(glow);
       for (let k = 0; k < RIPPLES; k++) {
         const rp = new Sprite(TEX.ripple);
@@ -507,7 +491,6 @@ export async function createRenderer(host, opts = {}) {
     v.ring.position.set(s.x, s.y);
     const [glow, ...ripples] = v.ring.children;
     glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
-    glow.rotation = time * 0.4;
     for (let k = 0; k < RIPPLES; k++) {
       const ph = (time / RIPPLE_TIME + k / RIPPLES) % 1; // 0 at the reach .. 1 at the head
       const rr = R * 1.1 * (1 - ph) + headRadius(s) * ph;
