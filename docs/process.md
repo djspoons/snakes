@@ -85,6 +85,11 @@ The response's reviewer list comes back empty even when this works; a `review_re
 Copilot on the pull request (`gh api repos/djspoons/snakes/issues/<N>/events`) confirms it. Copilot's
 review arrives as a check run and a review a few minutes later.
 
+If no Copilot run starts within about 10 minutes, tell the owner: the account's Copilot budget may be
+spent. From here that looks just like a GitHub outage: the request returns no error, but no
+`review_requested` event appears and no run starts. On [#74](https://github.com/djspoons/snakes/pull/74),
+nothing happened until the owner raised the budget and requested the review themselves.
+
 ## 3. Answer CI and Copilot
 
 CI runs the tests, a build, the game page check, both offline checks and `reuse lint` on every push.
