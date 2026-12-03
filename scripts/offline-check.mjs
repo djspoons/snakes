@@ -344,6 +344,15 @@ try {
     writeFileSync(join(review, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
     await check();
     await reached("the Review Build's next push is offered", waitFor(page, () => document.documentElement.dataset.nextVersion === '2'));
+    //     The game's service worker tells every page on the origin about the game's versions, the Review Build's
+    //     included. The Review Build ignores it: here the game's newest is v1, the version the Review Build runs,
+    //     which would withdraw the offer.
+    await page.evaluate(async () => {
+      const heard = new Promise((r) => navigator.serviceWorker.addEventListener('message', r, { once: true }));
+      (await navigator.serviceWorker.getRegistration('/snakes/game/')).active.postMessage({ type: 'snakes-check' });
+      await heard;
+    });
+    ok((await page.evaluate(() => document.documentElement.dataset.nextVersion)) === '2', "the game's service worker doesn't change what the Review Build offers");
     if (stub) {
       await page.evaluate(() => window.playNextVersion());
     } else {

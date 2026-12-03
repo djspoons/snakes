@@ -42,6 +42,7 @@ jobs:
       - run: npm ci
       - name: Publish the Review Build
         id: publish
+        shell: bash # with pipefail, so a failed publish fails here and comments nothing, not tee's success
         run: |
           bash scripts/preview.sh publish "$PR" | tee "$RUNNER_TEMP/preview.log"
           echo "url=$(tail -n 1 "$RUNNER_TEMP/preview.log")" >> "$GITHUB_OUTPUT"
