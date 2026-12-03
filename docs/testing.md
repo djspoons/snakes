@@ -16,7 +16,9 @@ How a test supplies inputs and observes outcomes. A good one is:
 
 Snakes' interfaces, most stable first:
 1. **What reaches beyond the code:** the stored Best Score (`snakes.bestScore`, format 1); the published
-   layout (`game/v<N>/`, `latest.json`) and what the launcher opens, online and offline; the URL testing aids.
+   layout (`game/v<N>/`, `latest.json`) and what the launcher opens, online and offline; the caches the
+   launcher reads (`snakes-game-v<N>`, fully downloaded once it holds `v<N>/.complete`), which never change
+   because the launcher never does; the URL testing aids.
 2. **What the Player sees, through the headless logic:**
    - A Round, run from a seed with `createWorld`, `start` and `step`, with the Player's control
      (`{ angle, boost }`) as input. It is observed through where each Snake is and where it heads, its

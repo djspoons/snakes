@@ -4,7 +4,8 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
-// a rollback whose first download fails, and, without a service worker, overlapping update checks.
+// a rollback whose first download fails and that the end screen's Play again takes up, and, without a service
+// worker, what the launcher opens and overlapping update checks.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -96,6 +97,22 @@ async function waitFor(page, fn, arg) {
   throw new Error('timed out waiting for: ' + String(fn).slice(0, 100));
 }
 const opened = (page, v) => waitFor(page, (v) => location.pathname === `/snakes/game/v${v}/` && document.documentElement.dataset.version === String(v), v);
+// Polls cond (on the server's side, such as what it was asked for) until it's true, for up to 20 seconds.
+async function serverSees(cond) {
+  for (const end = Date.now() + 20000; !cond(); await new Promise((r) => setTimeout(r, 100))) {
+    if (Date.now() > end) throw new Error('timed out waiting for: ' + String(cond).slice(0, 100));
+  }
+}
+// A check that is a state to reach: reports it once reached, and names it if waiting times out (which ends
+// the run, since the steps after it start from that state).
+async function reached(what, waiting) {
+  try {
+    await waiting;
+  } catch (err) {
+    throw new Error(`${what}: ${err.message}`);
+  }
+  ok(true, what);
+}
 
 try {
   let ctx = await open();
@@ -128,9 +145,10 @@ try {
   const onFailed = (req) => triedNetwork.push(new URL(req.url()).pathname + (req.serviceWorker() ? '[sw]' : '[page]'));
   ctx.on('requestfailed', onFailed);
   await page.goto(launcher);
-  await opened(page, 1);
-  if (stub) await waitFor(page, () => Number(document.getElementById('t').textContent) > 3);
-  ok(true, 'offline launch opens and runs v1');
+  await reached('offline launch opens and runs v1', (async () => {
+    await opened(page, 1);
+    if (stub) await waitFor(page, () => Number(document.getElementById('t').textContent) > 3);
+  })());
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // returning to the app
   await new Promise((r) => setTimeout(r, 2000));
   ctx.off('requestfailed', onFailed);
@@ -210,8 +228,7 @@ try {
   ctx = await open();
   page = ctx.pages()[0] || (await ctx.newPage());
   await page.goto(launcher);
-  await opened(page, 2);
-  ok(true, 'cold start opens v2');
+  await reached('cold start opens v2', opened(page, 2));
 
   // 5. Once v2 runs, v1's cache and the partial are deleted; the other project's cache is left alone.
   await waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v1') && !k.includes('snakes-game-v5')));
@@ -245,8 +262,7 @@ try {
   await ctx.setOffline(true);
   page = ctx.pages()[0] || (await ctx.newPage());
   await page.goto(launcher);
-  await opened(page, 2);
-  ok(true, 'offline after a failed rollback, a cold start opens v2');
+  await reached('offline after a failed rollback, a cold start opens v2', opened(page, 2));
 
   // 8. Back online with v1's files in place, the next check retries the rollback: v1 is downloaded, and
   //    only then does v2 stop counting (its files stay while it runs).
@@ -254,9 +270,10 @@ try {
   await ctx.setOffline(false);
   down = false;
   await check();
-  await waitFor(page, () => caches.match('/snakes/game/v1/.complete', { cacheName: 'snakes-game-v1' }).then(Boolean));
-  await waitFor(page, () => caches.match('/snakes/game/v2/.complete', { cacheName: 'snakes-game-v2' }).then((m) => !m));
-  ok(true, 'a retried rollback downloads v1, then v2 stops counting as downloaded');
+  await reached('a retried rollback downloads v1, then v2 stops counting as downloaded', (async () => {
+    await waitFor(page, () => caches.match('/snakes/game/v1/.complete', { cacheName: 'snakes-game-v1' }).then(Boolean));
+    await waitFor(page, () => caches.match('/snakes/game/v2/.complete', { cacheName: 'snakes-game-v2' }).then((m) => !m));
+  })());
   ok((await cacheNames(page)).includes('snakes-game-v2'), "v2's files stay while v2 runs");
 
   //    A later check from the v2 page keeps v1, though v1 is older than the version running: nothing
@@ -272,21 +289,25 @@ try {
   await waitFor(page, () => document.documentElement.dataset.nextVersion === '1');
   if (stub) {
     await page.evaluate(() => window.playNextVersion());
-    await opened(page, 1);
-    ok(true, 'after the rollback, playNextVersion() opens v1 through the launcher');
+    await reached('after the rollback, playNextVersion() opens v1 through the launcher', opened(page, 1));
   } else {
     ok((await corner()) === 'v2 (update to v1 available)', 'the version corner offers the rollback');
     await page.mouse.click(300, 300);
     await waitFor(page, () => window.__game.state === 'playing');
+    answer = answered();
     await check();
-    await new Promise((r) => setTimeout(r, 1000));
-    ok((await page.evaluate(() => location.pathname)) === '/snakes/game/v2/', 'the rollback waits for a new Game');
-    await page.click('#pausebtn');
-    await waitFor(page, () => window.__game.state === 'paused');
-    await page.click('.restart');
-    await page.click('.restart');
-    await opened(page, 1);
-    ok(true, 'after the rollback, Start over opens v1 through the launcher');
+    await answer; // the service worker's answer, with v1 still the version a new Game would open
+    const where = await page.evaluate(() => location.pathname).catch(() => 'another page (it navigated)');
+    ok(where === '/snakes/game/v2/', `the rollback waits for a new Game${where === '/snakes/game/v2/' ? '' : ': it is on ' + where}`);
+    // The Game ends (set up by reaching in, as scripts/game-check.mjs does): the end screen checks again,
+    // offers the rollback, and Play again starts the new Game in v1. (The update above went through Start over.)
+    const asked = hits['/snakes/game/latest.json'] || 0;
+    await page.evaluate(() => { window.__game.world.player.alive = false; });
+    await waitFor(page, () => window.__game.state === 'over');
+    await reached('the end screen checks for a new version', serverSees(() => hits['/snakes/game/latest.json'] > asked));
+    ok((await corner()) === 'v2 (update to v1 available)', 'the version corner shows on the end screen');
+    await page.click('#again.ready button');
+    await reached('after the rollback, Play again opens v1 through the launcher', opened(page, 1));
   }
 
   // 9. A cold start opens v1, and once it runs v2's leftover files are deleted.
@@ -294,10 +315,8 @@ try {
   ctx = await open();
   page = ctx.pages()[0] || (await ctx.newPage());
   await page.goto(launcher);
-  await opened(page, 1);
-  ok(true, 'after the rollback, a cold start opens v1');
-  await waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2')));
-  ok(true, "v2's files are cleaned up once v1 runs");
+  await reached('after the rollback, a cold start opens v1', opened(page, 1));
+  await reached("v2's files are cleaned up once v1 runs", waitFor(page, () => caches.keys().then((k) => !k.includes('snakes-game-v2'))));
 
   await ctx.close();
 
@@ -306,6 +325,15 @@ try {
   {
     const browser = await chromium.launch();
     const bare = await browser.newContext({ serviceWorkers: 'block' });
+    // The launcher opens the version latest.json names (v2 here, while v1 is the newest anyone downloaded). On
+    // a page of its own, closed before the next one, so its v2 page's check can't be counted below.
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    const lp = await bare.newPage();
+    lp.on('pageerror', (e) => errors.push(e.message));
+    await lp.goto(launcher);
+    await reached('without a service worker, the launcher opens the version latest.json names', opened(lp, 2));
+    await lp.close();
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
     const p = await bare.newPage();
     p.on('pageerror', (e) => errors.push(e.message));
     const asked = [];
@@ -320,15 +348,16 @@ try {
     });
     await p.goto(`${origin}/snakes/game/v1/?round=1`); // its first check is held
     await waitFor(p, (v) => document.documentElement.dataset.version === v, '1');
-    for (const end = Date.now() + 10000; asked.length < 1 && Date.now() < end; ) await new Promise((r) => setTimeout(r, 50));
+    for (const end = Date.now() + 10000; asked.length < 1; await new Promise((r) => setTimeout(r, 50))) {
+      if (Date.now() > end) throw new Error('without a service worker, the page never asked latest.json');
+    }
     await p.evaluate(() => dispatchEvent(new Event('online'))); // a second check
     await second;
     await new Promise((r) => setTimeout(r, 1000));
     ok(asked.length === 2, 'without a service worker, the page asks latest.json at each check');
     ok((await p.evaluate(() => document.documentElement.dataset.nextVersion)) === undefined, 'a late answer to an earlier check offers nothing');
     await p.evaluate(() => dispatchEvent(new Event('online'))); // a third check, answered v2 at once
-    await waitFor(p, () => document.documentElement.dataset.nextVersion === '2');
-    ok(true, 'and the next check, answered v2, offers v2');
+    await reached('and the next check, answered v2, offers v2', waitFor(p, () => document.documentElement.dataset.nextVersion === '2'));
     await browser.close();
   }
 
