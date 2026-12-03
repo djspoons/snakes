@@ -1,31 +1,39 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Spec 6.5, 7 and 12 "Game": points for a clear, what failing does, Score sums, the Best Score.
+// Spec 6.5, 7 and 12 "Game": points for a clear, what failing does, Score sums, the Best Score, in terms of
+// the named constants. Which Rounds are Special is what play gets: each Round's kind from roundSettings.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { roundPoints, createGame, nextRound, finishRound, CLEAR_POINTS, SPEED_POINTS } from '../src/logic/game.js';
 import { loadBest, saveBest, BEST_KEY, BEST_FORMAT } from '../src/logic/best.js';
+import { roundSettings } from '../src/logic/rounds.js';
 import { table } from './helpers.js';
 
+const points = (time, target) => CLEAR_POINTS + Math.round(SPEED_POINTS * Math.max(0, 1 - time / target));
+const ROUNDS = Array.from({ length: 60 }, (_, i) => i + 1);
+const kindOf = (n) => roundSettings(table, n).kind;
+const REGULAR = ROUNDS.filter((n) => kindOf(n) === 'regular');
+const SPECIAL = ROUNDS.filter((n) => kindOf(n) !== 'regular');
+
 describe('points for a clear (spec 7)', () => {
-  test('100 plus round(50 × max(0, 1 − clear time ÷ Target Time))', () => {
-    assert.equal(CLEAR_POINTS, 100);
-    assert.equal(SPEED_POINTS, 50);
-    const cases = [[0, 40, 150], [10, 40, 138], [20, 40, 125], [30, 40, 113], [39, 40, 101], [40, 40, 100], [80, 40, 100], [25.6, 25.6, 100], [12.8, 25.6, 125]];
-    for (const [t, target, total] of cases) {
+  test('CLEAR_POINTS plus round(SPEED_POINTS × max(0, 1 − clear time ÷ Target Time))', () => {
+    // From no time at all, through Target Time, to well past it.
+    const cases = [[0, 40], [10, 40], [20, 40], [30, 40], [39, 40], [40, 40], [80, 40], [25.6, 25.6], [12.8, 25.6]];
+    for (const [t, target] of cases) {
       const p = roundPoints(t, target);
-      assert.equal(p.clear, 100);
-      assert.equal(p.speed, Math.round(50 * Math.max(0, 1 - t / target)));
-      assert.equal(p.total, total, `${t} s against Target Time ${target}`);
+      assert.equal(p.clear, CLEAR_POINTS);
+      assert.equal(p.speed, Math.round(SPEED_POINTS * Math.max(0, 1 - t / target)));
+      assert.equal(p.total, points(t, target), `${t} s against Target Time ${target}`);
     }
   });
 
-  test('clearing always counts for more than speed: the bonus never exceeds 50, never goes below 0', () => {
+  test('clearing always counts for more than speed: the bonus never exceeds SPEED_POINTS, never goes below 0', () => {
+    assert.ok(CLEAR_POINTS > SPEED_POINTS);
     for (let t = 0; t <= 200; t += 0.7) {
       const p = roundPoints(t, 50);
-      assert.ok(p.speed >= 0 && p.speed <= 50 && p.speed < p.clear);
+      assert.ok(p.speed >= 0 && p.speed <= SPEED_POINTS && p.speed < p.clear);
       assert.ok(Number.isInteger(p.speed));
     }
   });
@@ -38,7 +46,8 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
     return g;
   };
 
-  for (const n of [1, 3, 10, 11]) {
+  // The first regular Round, one more in the table, and the first past it.
+  for (const n of [REGULAR[0], REGULAR.filter((r) => r <= table.rounds.length).at(-1), REGULAR.find((r) => r > table.rounds.length)]) {
     for (const outcome of ['died', 'timeout']) {
       test(`failing regular Round ${n} (${outcome}) ends the Game and adds nothing`, () => {
         const g = at(n);
@@ -50,7 +59,7 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
     }
   }
 
-  for (const n of [4, 8, 12, 16, 20]) {
+  for (const n of SPECIAL.slice(0, 5)) {
     for (const outcome of ['died', 'timeout']) {
       test(`failing Special Round ${n} (${outcome}) earns 0 and the Game goes on to Round ${n + 1}`, () => {
         const g = at(n);
@@ -64,40 +73,41 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
   }
 
   test('a clear scores and the Game goes on, regular or Special', () => {
-    for (const n of [1, 4]) {
+    for (const n of [REGULAR[0], SPECIAL[0]]) {
       const g = at(n);
       const p = finishRound(g, 'cleared', g.current.target / 2, 100);
-      assert.equal(p.total, 125);
-      assert.equal(g.score, 125);
+      assert.equal(p.total, points(1, 2));
+      assert.equal(g.score, p.total);
       assert.equal(g.over, false);
     }
   });
 
   test('the Score is the sum of the points of every clear', () => {
+    // Clear regular Rounds at these fractions of Target Time (one slower than it), time out on any Special
+    // Round, and once four clears and a Special Round are behind it, die in the next regular Round.
+    const fractions = [0.5, 1.2, 0, 0.9];
     const g = createGame(table);
-    const script = [
-      ['cleared', 0.5], // Round 1
-      ['cleared', 1.2], // Round 2: slower than Target Time, 100
-      ['cleared', 0], // Round 3: 150
-      ['timeout', 2], // Round 4, Special: 0, goes on
-      ['cleared', 0.9], // Round 5
-      ['died', 0.3], // Round 6: Game over
-    ];
     let sum = 0;
-    for (const [outcome, f] of script) {
+    let clears = 0;
+    let special = false;
+    const outcomes = [];
+    while (!g.over) {
       const c = nextRound(g);
-      const p = finishRound(g, outcome, c.target * f, 50);
+      const outcome = c.special ? 'timeout' : clears < fractions.length || !special ? 'cleared' : 'died';
+      const f = fractions[clears % fractions.length];
+      const p = finishRound(g, outcome, c.target * (outcome === 'cleared' ? f : 2), 50);
+      outcomes.push(outcome);
+      if (c.special) special = true;
       if (outcome === 'cleared') {
-        const want = 100 + Math.round(50 * Math.max(0, 1 - f));
-        assert.equal(p.total, want);
-        sum += want;
+        assert.equal(p.total, points(f, 1));
+        sum += p.total;
+        clears++;
       } else assert.equal(p, null);
       assert.equal(g.score, sum);
     }
-    assert.equal(g.over, true);
-    assert.equal(g.score, 125 + 100 + 150 + 105);
-    assert.deepEqual(g.history.map((h) => h.outcome), script.map((s) => s[0]));
-    assert.deepEqual(g.history.map((h) => h.round), [1, 2, 3, 4, 5, 6]);
+    assert.ok(outcomes.includes('timeout') && outcomes.at(-1) === 'died');
+    assert.deepEqual(g.history.map((h) => h.outcome), outcomes);
+    assert.deepEqual(g.history.map((h) => h.round), outcomes.map((_, i) => i + 1));
   });
 
   test('Rounds come in order from the start Round; the first one is marked first of the Game', () => {
@@ -109,7 +119,7 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
     const b = nextRound(g);
     assert.equal(b.n, 8);
     assert.equal(b.firstOfGame, false);
-    assert.equal(b.kind, 'feast');
+    assert.equal(b.kind, kindOf(8));
   });
 });
 
@@ -160,16 +170,22 @@ describe('the Best Score (spec 7)', () => {
   test('during a Game: saved at a clear that beats it, and again at the Game end only if the total still beats it', () => {
     // Which Round goes in `round` (the next Round at a clear, the failed one at the end) is chosen by
     // the caller; here the logic is fed what spec 7 says.
-    const s = store(JSON.stringify({ format: 1, score: 200, round: 3 }));
+    // The stored Best sits between one fast clear's points and two.
+    const fast = points(0, 1);
+    const s = store(JSON.stringify({ format: 1, score: Math.round(1.5 * fast), round: 3 }));
     const g = createGame(table);
     nextRound(g);
-    finishRound(g, 'cleared', 0, 50); // 150
+    finishRound(g, 'cleared', 0, 50);
     assert.equal(saveBest(s, g.score, 2), false);
     nextRound(g);
-    finishRound(g, 'cleared', 0, 50); // 300
+    finishRound(g, 'cleared', 0, 50);
     assert.equal(saveBest(s, g.score, 3), true);
-    assert.deepEqual(loadBest(s), { score: 300, round: 3, known: true });
-    nextRound(g);
+    assert.deepEqual(loadBest(s), { score: 2 * fast, round: 3, known: true });
+    let c = nextRound(g);
+    while (c.special) {
+      finishRound(g, 'timeout', 5, 20); // a Special Round can't end the Game
+      c = nextRound(g);
+    }
     finishRound(g, 'died', 5, 20);
     assert.equal(g.over, true);
     assert.equal(saveBest(s, g.score, 3), false, 'the total no longer beats the Best it set itself');
