@@ -141,7 +141,7 @@ export const SCREENS = [
     show: (g) => end(g, { progress: 0.97, score: 12345, best: best(15678, 103) }),
   },
 
-  // ---- Power-ups prototype: how Power-ups and their abilities look. &art=shapes for the redrawn art.
+  // ---- Power-ups prototype: how Power-ups and their abilities look. &art=drawing for the cut-out drawings.
   {
     name: 'power-ups', round: 2, art: true,
     about: 'Power-ups in the Arena (the comet is Super Speed, the magnet Super Magnet), by Food and Remains',
@@ -212,7 +212,7 @@ export function mountPicker(current) {
   // Power-up screens: switch between the kids' drawings and the same redrawn as shapes.
   if (current.art) {
     const p = new URLSearchParams(location.search);
-    const shapes = p.get('art') === 'shapes';
+    const shapes = p.get('art') !== 'drawing';
     const sw = document.createElement('button');
     sw.textContent = shapes ? 'shapes' : 'drawing';
     sw.title = 'Power-up art: the kids\' drawings or shapes';

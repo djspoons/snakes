@@ -31,7 +31,7 @@ function mix(a, b, k) {
   return (r << 16) | (g << 8) | bl;
 }
 
-// The Power-ups redrawn as shapes (the other choice of art, Power-ups prototype): the kids' comet, pointing
+// The Power-ups redrawn as shapes (the art in the Arena; the cut-out drawings are the other choice): the kids' comet, pointing
 // right (a blue head, a yellow tail with a jagged edge and red and orange flames), and their horseshoe
 // magnet (blue and red, silver tips). Drawn in a 100-unit box, black outlines, a sprinkle of glitter.
 function cometPath(g) {
@@ -160,7 +160,8 @@ const FLAME_COLORS = [0xffe14d, 0xffb43a, 0xff7a2e, 0xff4d3d];
 const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 
-// opts.art: 'drawing' (the kids' drawings, cut out) or 'shapes' (the same redrawn) for the Power-ups.
+// opts.art: 'shapes' (the default: the kids' drawings redrawn in code) or 'drawing' (their drawings, cut out)
+// for the Power-ups.
 export async function createRenderer(host, opts = {}) {
   const app = new Application();
   await app.init({
@@ -217,6 +218,40 @@ export async function createRenderer(host, opts = {}) {
       g.fillStyle = gr;
       g.fillRect(0, 0, s, s);
     }),
+    // Super Magnet's field: blue on one side, red on the other, brightest at the head and fading to
+    // nothing at the magnet's reach, with no edge. The seam between the colours is soft.
+    field: (() => {
+      const n = 128;
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const g = c.getContext('2d');
+      const img = g.createImageData(n, n);
+      const [b, r] = [MAGNET_BLUE, MAGNET_RED].map((h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255]);
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          const dx = (x + 0.5) / (n / 2) - 1;
+          const dy = (y + 0.5) / (n / 2) - 1;
+          const d = Math.hypot(dx, dy);
+          const i = (y * n + x) * 4;
+          if (d >= 1) continue;
+          const k = Math.min(1, Math.max(0, 0.5 + dx / (2 * Math.max(d, 0.001)) * 1.4)); // 0 blue .. 1 red
+          const m = k * k * (3 - 2 * k);
+          for (let j = 0; j < 3; j++) img.data[i + j] = b[j] * (1 - m) + r[j] * m;
+          img.data[i + 3] = 255 * (1 - d) ** 1.6;
+        }
+      }
+      g.putImageData(img, 0, 0);
+      return Texture.from(c);
+    })(),
+    // A soft ring: one ripple of Super Magnet's field, closing in on the head.
+    ripple: canvasTex(128, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0.5, 'rgba(255,255,255,0)');
+      gr.addColorStop(0.88, 'rgba(255,255,255,1)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    }),
     // A flame off a Snake with Super Speed: a tapering tongue pointing right (+x), soft at the tip.
     flame: canvasTex(64, (g, s) => {
       const gr = g.createLinearGradient(0, 0, s, 0);
@@ -252,7 +287,7 @@ export async function createRenderer(host, opts = {}) {
     }),
   };
 
-  const art = opts.art === 'shapes' ? 'shapes' : 'drawing';
+  const art = opts.art === 'drawing' ? 'drawing' : 'shapes';
   const POWER_TEX =
     art === 'shapes'
       ? { speed: shapeTex(100, 72, drawComet), magnet: shapeTex(100, 88, drawMagnet) }
@@ -265,7 +300,7 @@ export async function createRenderer(host, opts = {}) {
   const foodLayer = new Container();
   const remainsLayer = new Container();
   const powerLayer = new Container(); // Power-ups in the Arena
-  const abilityLayer = new Container(); // under the Snakes: Super Magnet rings, Super Speed flames
+  const abilityLayer = new Container(); // under the Snakes: Super Magnet fields, Super Speed flames
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
@@ -447,24 +482,37 @@ export async function createRenderer(host, opts = {}) {
     }
   }
 
-  // Super Magnet: a ring of blue and red dashes, turning slowly, shows how far the magnet now reaches.
-  function drawMagnetRing(v, s, time) {
+  // Super Magnet: a field around the head, not a hard ring. A soft red and blue glow, turning slowly, fades
+  // out at the magnet's reach, and red and blue ripples close in on the head to show the pull.
+  const RIPPLES = 3;
+  const RIPPLE_TIME = 1.8; // seconds for a ripple to close in from the reach to the head
+  function drawMagnetField(v, s, time) {
     if (!v.ring) {
-      v.ring = new Graphics();
+      v.ring = new Container();
+      const glow = new Sprite(TEX.field);
+      glow.anchor.set(0.5);
+      glow.blendMode = 'add';
+      glow.alpha = 0.5;
+      v.ring.addChild(glow);
+      for (let k = 0; k < RIPPLES; k++) {
+        const rp = new Sprite(TEX.ripple);
+        rp.anchor.set(0.5);
+        rp.blendMode = 'add';
+        rp.tint = k % 2 ? MAGNET_RED : MAGNET_BLUE;
+        v.ring.addChild(rp);
+      }
       abilityLayer.addChild(v.ring);
     }
-    const g = v.ring.clear();
     const R = magnetReach(s);
-    const lw = Math.max(2.5, 3 / cam.zoom);
-    g.circle(s.x, s.y, R).fill({ color: 0xffffff, alpha: 0.04 });
-    const segs = 12;
-    const turn = time * 0.5;
-    for (let k = 0; k < segs; k++) {
-      const a0 = turn + (k * Math.PI * 2) / segs;
-      const a1 = a0 + ((Math.PI * 2) / segs) * 0.62;
-      g.moveTo(s.x + Math.cos(a0) * R, s.y + Math.sin(a0) * R)
-        .arc(s.x, s.y, R, a0, a1)
-        .stroke({ width: lw, color: k % 2 ? MAGNET_RED : MAGNET_BLUE, alpha: 0.7, cap: 'round' });
+    v.ring.position.set(s.x, s.y);
+    const [glow, ...ripples] = v.ring.children;
+    glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
+    glow.rotation = time * 0.4;
+    for (let k = 0; k < RIPPLES; k++) {
+      const ph = (time / RIPPLE_TIME + k / RIPPLES) % 1; // 0 at the reach .. 1 at the head
+      const rr = R * 1.1 * (1 - ph) + headRadius(s) * ph;
+      ripples[k].scale.set((rr * 2) / (128 * 0.88));
+      ripples[k].alpha = 0.3 * Math.sin(Math.PI * ph);
     }
     v.ring.visible = true;
   }
@@ -579,7 +627,7 @@ export async function createRenderer(host, opts = {}) {
     // Abilities (Power-ups prototype), Bots' too, on Snakes near the screen.
     const near = s.x > view.x0 - 300 && s.x < view.x1 + 300 && s.y > view.y0 - 300 && s.y < view.y1 + 300;
     if (near && abilityShows(s.speedLeft ?? 0)) emitFlames(s, frameDt);
-    if (near && abilityShows(s.magnetLeft ?? 0)) drawMagnetRing(v, s, time);
+    if (near && abilityShows(s.magnetLeft ?? 0)) drawMagnetField(v, s, time);
     else if (v.ring) v.ring.visible = false;
   }
 

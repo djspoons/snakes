@@ -9,7 +9,7 @@
 //   --scale <n>           device pixel ratio of the screenshots (default 1)
 //   --no-insets           leave out the Home Screen app's safe-area insets (as in a Safari tab)
 //   --out <dir>           where to write (default screens/)
-//   --query <a=b&c=d>     more for every page's address, e.g. art=shapes for the Power-ups redrawn as shapes
+//   --query <a=b&c=d>     more for every page's address, e.g. art=drawing for the Power-ups as the kids' cut-out drawings
 // Chromium is not Safari: fonts differ (no SF Pro Rounded) and so can a few CSS details. It is for layout:
 // overlaps, clipping, wrapping, things too big or too small. Check anything close on a real iPad.
 import { createRequire } from 'node:module';

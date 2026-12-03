@@ -42,7 +42,7 @@ const storage = (() => {
   }
 })();
 
-// &art=shapes draws the Power-ups as shapes instead of the kids' drawings (Power-ups prototype).
+// &art=drawing draws the Power-ups as the kids' cut-out drawings instead of shapes (Power-ups prototype).
 const R = await createRenderer(document.getElementById('game'), { art: params.get('art') });
 const input = new Input(R.app.canvas);
 const screens = createScreens({

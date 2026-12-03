@@ -67,8 +67,8 @@ same way.
 (Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
 the bottom right steps through them all (◀ ▶, or pick from the list), so on an iPad open
 `?screen=start-round-1` and tap ▶. The screens are listed in `src/app/screenshow.js`. The `power-up` screens (the
-Power-ups prototype) have one more button, to switch the Power-ups' art between the kids' drawings and the same
-redrawn as shapes (`&art=shapes`). To reach `npm run dev`
+Power-ups prototype) have one more button, to switch the Power-ups' art between shapes (the default) and the kids'
+cut-out drawings (`&art=drawing`). To reach `npm run dev`
 from an iPad on the same Wi-Fi, use the computer's address, e.g. `http://192.168.1.20:8082/?screen=start-round-1`.
 
 ```bash
@@ -76,7 +76,7 @@ npm run screens
 ```
 
 screenshots every screen on three iPad sizes in both orientations, in Chromium, and writes a contact sheet to
-`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`, `--query art=shapes`). Chromium
+`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`, `--query art=drawing`). Chromium
 isn't Safari, so it's for layout; check anything close on a real iPad.
 
 **After changing rules, Bots or the Round table,** rerun the Round simulation so Target Times stay true:
