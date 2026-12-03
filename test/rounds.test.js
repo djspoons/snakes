@@ -200,17 +200,16 @@ describe('Target Time and the time limit (spec 6.4)', () => {
 });
 
 describe('the Round simulation (spec 13)', () => {
-  test('playing to the bell, a run goes past the Goal Length and ends at the bell; otherwise it ends at the Goal (#27)', () => {
-    // Plenty of Food, a Goal just above the Start Length, and one Passive Bot shorter than the Player,
-    // which can't Bite it or win a Head-on, so the Player can't die.
-    const round = handRound({ startLength: 10, goalLength: 12, food: 3, bots: [{ skill: 'passive', count: 1, length: [5, 5] }] });
-    const bell = 20;
+  test('playing to the bell, a run ignores the Goal Length and ends at the bell; otherwise it ends at the Goal (#27)', () => {
+    // The Goal is reached from the start. No Food, and one Passive Bot shorter than the Player, which can't
+    // Bite it or win a Head-on, so the Player can't die and nothing depends on where Food or Bots go.
+    const round = handRound({ startLength: 10, goalLength: 10, food: 0, bots: [{ skill: 'passive', count: 1, length: [5, 5] }] });
+    const bell = 5;
     const toGoal = runRound(round, 'good', 1, bell);
     assert.equal(toGoal.outcome, 'cleared');
-    assert.ok(toGoal.time < bell && toGoal.playerL >= round.goalLength);
+    assert.ok(toGoal.time <= SIM_DT, `ended at ${toGoal.time} s, at the first step`);
     const toBell = runRound(round, 'good', 1, bell, { toBell: true });
     assert.equal(toBell.outcome, 'bell');
     close(toBell.time, bell, SIM_DT, `ended at ${toBell.time} s`);
-    assert.ok(toBell.playerL > toGoal.playerL, `grew on past the Goal: ${toGoal.playerL} → ${toBell.playerL}`);
   });
 });

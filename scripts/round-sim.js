@@ -179,7 +179,7 @@ function summarise(round, opt, results) {
     }
     bySkill[skill] = {
       score: scoreRuns(round, rs, limit, medianGood, opt, get(skill, '|bell')),
-      oldScore: oldScoreRuns(round, rs, limit, targetTime),
+      oldScore: oldScoreRuns(round, rs, targetTime),
       clearRate: times.length / runs,
       p25: quantile(times, 0.25),
       median: quantile(times, 0.5),
@@ -238,15 +238,19 @@ function scoreRuns(round, rs, limit, medianGood, opt, bellRuns) {
   const speed = (r) => (target == null ? 0 : opt.perSecond * Math.floor(Math.max(0, target - r.time)));
   const g = clears.map(gained);
   const sp = clears.map(speed);
+  // With no clears, the averages over clears are unknown (null), not 0; per attempt they are 0.
+  if (!clears.length) return { runs: 0, mean: null, perAttempt: 0, gained: null, speed: null, target, fastShare: 0 };
   return { runs: clears.length, mean: mean(g) + mean(sp), perAttempt: ((mean(g) + mean(sp)) * clears.length) / rs.length, gained: mean(g), speed: mean(sp), target, fastShare: clears.length && target != null ? clears.filter((r) => r.time < target).length / clears.length : 0 };
 }
 
 // The game's Score today (spec 7), for comparison, through the game's own code: roundPoints against the
 // Target Time play would read once this run is written (targetTimeFor). Every Round, Specials included,
-// stops at the Goal: a clear within the time limit scores, a death or a time-out scores 0.
-function oldScoreRuns(round, rs, limit, targetTime) {
+// stops at the Goal: a clear within the time limit scores, a death or a time-out scores 0. The time limit
+// comes from the same Target Time, as nextRound's does.
+function oldScoreRuns(round, rs, targetTime) {
   if (targetTime == null) return { runs: 0, mean: null, perAttempt: null };
   const target = targetTimeFor(null, { ...round, targetTime: Math.round(targetTime * 10) / 10 });
+  const limit = round.timeLimitFactor ? round.timeLimitFactor * target : null;
   const pts = rs.filter((r) => r.outcome === 'cleared' && (limit == null || r.time <= limit)).map((r) => roundPoints(r.time, target).total);
   return { runs: pts.length, mean: pts.length ? mean(pts) : null, perAttempt: mean(pts) * (pts.length / rs.length) };
 }
@@ -277,7 +281,7 @@ function printScores(rows, opt) {
   console.log(`Proposed Score (#27): calibration ${opt.calibration}, ${opt.perSecond} points per second, bells ${JSON.stringify(opt.bell)}, Special multiplier ${opt.specialMult.base} + ${opt.specialMult.step} × (n ÷ ${SPECIAL_EVERY})`);
   rows.forEach((row, k) => {
     const s = row.bySkill[SCORE_SKILL].score;
-    total += s.mean;
+    total += s.mean ?? 0;
     console.log(
       `  Round ${row.round.round} (${row.round.kind}): average E/M/G ${SKILLS.map((x) => f0(row.bySkill[x].score.mean)).join('/')}` +
         (s.mult ? ` | Medium ${f0(s.gained)} grown × ${s.mult}` : ` | Medium ${f0(s.gained)} grown + ${f0(s.speed)} speed`) + (ratios[k] ? `, ×${ratios[k].toFixed(2)}` : '') + `, Game so far ${f0(total)}` +
@@ -373,7 +377,7 @@ function scoreSection(rows, opt) {
   rows.forEach((row, k) => {
     const r = row.round;
     const s = row.bySkill[SCORE_SKILL].score;
-    total += s.mean;
+    total += s.mean ?? 0;
     const special = r.kind !== 'regular';
     L.push(
       `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${special ? `bell ${opt.bell[r.kind]} s` : `${f0(s.target)} s`} | ${SKILLS.map((x) => f0(row.bySkill[x].score.mean)).join(' / ')} | ${special ? `${f0(s.gained)} × ${s.mult}` : `${f0(s.gained)} + ${f0(s.speed)}`} | ${s.runs}, ${pct(special ? s.survived : s.fastShare)} | ${ratios[k] ? `×${ratios[k].toFixed(2)}` : '–'} | ${f0(total)} |`,
