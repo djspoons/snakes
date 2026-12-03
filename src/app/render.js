@@ -6,7 +6,7 @@
 
 import { Application, Container, Sprite, Texture, Graphics, TilingSprite, BitmapText, BitmapFont } from 'pixi.js';
 import { pointAlong, REMAINS } from '../logic/world.js';
-import { slitherPoint } from './slither.js';
+import { slitherPoint, taperAt } from './slither.js';
 import { bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR } from '../logic/rules.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
@@ -227,9 +227,7 @@ export async function createRenderer(host) {
       sp.visible = true;
       slitherPoint(s, d, at);
       sp.position.set(at[0], at[1]);
-      const u = d / len;
-      const taper = u > 0.7 ? 1 - ((u - 0.7) / 0.3) * 0.45 : 1;
-      sp.scale.set((r * 2 * taper) / 64);
+      sp.scale.set((r * 2 * taperAt(s, d)) / 64);
       sp.tint = Math.floor(d / 34) % 2 ? light : s.color;
     }
     // Boost glow

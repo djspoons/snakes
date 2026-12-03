@@ -11,7 +11,7 @@ import { pointAlong } from '../src/logic/world.js';
 import {
   SPEED, NECK, HIT_SCALE, SLITHER_RAMP, radiusFor, headRadius, turnRateFor, bodyLength,
 } from '../src/logic/rules.js';
-import { slitherPoint, slitherSize } from '../src/app/slither.js';
+import { slitherPoint, slitherSize, taperAt } from '../src/app/slither.js';
 import { scene, place, placeAlong, setLength, run, NONE } from './helpers.js';
 
 // A world with only the Player in it, its body laid straight behind (0, 0), heading along +x.
@@ -47,19 +47,23 @@ test('the neck is drawn on the trail, straight toward where the Snake heads (spe
   }
 });
 
-test('the body sways up to the hidden collision margin against the smallest head, never past it (spec 8.2, 4.6)', () => {
+test('the body sways up to the hidden collision margin of its drawn width, never past it (spec 8.2, 4.6, 4.1)', () => {
   // A head of radius h hits a trail point closer than HIT_SCALE × (h + r), and looks to touch the body when
-  // closer than h + r to where it's drawn. Swaying at most (1 − HIT_SCALE) × (h + r) off the trail, for the
-  // smallest head there can be, means a head never hits a body it visibly hasn't touched.
+  // closer than h + (drawn width) to where it's drawn; the drawn width is r, less along the tail's taper.
+  // Swaying at most the difference, for the smallest head there can be, means a head never hits a body it
+  // visibly hasn't touched.
   const smallestHead = headRadius({ r: radiusFor(0) });
   for (const L of LENGTHS) {
     const s = solo(L).player;
-    const margin = (1 - HIT_SCALE) * (smallestHead + s.r);
-    const most = Math.max(...along(s).map((d) => sway(s, d)));
-    assert.ok(most <= margin + 1e-9, `Length ${L}: sways ${most}, past the margin ${margin}`);
-    // Sampling every half unit lands within a quarter unit of a crest; a crest that close is within
-    // 1 − cos(2π × 0.25 / wave) of its height, far less than 1%.
-    assert.ok(most >= margin * 0.99, `Length ${L}: sways only ${most} of ${margin}`);
+    const margin = (d) => Math.max(0, smallestHead + taperAt(s, d) * s.r - HIT_SCALE * (smallestHead + s.r));
+    for (const d of along(s)) {
+      assert.ok(sway(s, d) <= margin(d) + 1e-9, `Length ${L}: sways ${sway(s, d)} at ${d}, past the margin ${margin(d)}`);
+    }
+    // Where the body is drawn full width, it sways all of that margin: sampling every half unit lands within
+    // a quarter unit of a crest, within 1 − cos(2π × 0.25 / wave) of its height, far less than 1%.
+    const full = along(s).filter((d) => taperAt(s, d) === 1);
+    const most = Math.max(...full.map((d) => sway(s, d)));
+    assert.ok(most >= margin(0) * 0.99, `Length ${L}: sways only ${most} of ${margin(0)}`);
   }
 });
 

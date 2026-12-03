@@ -6,7 +6,8 @@
 //
 // - How big: the sway each side is the hidden collision margin against the smallest possible head,
 //   (1 − HIT_SCALE) × (smallest head radius + this body's radius), so a head never hits a body it visibly
-//   hasn't touched.
+//   hasn't touched. Along the tail's taper the drawn body is narrower and the margin smaller, so the sway
+//   eases down to stay within it.
 // - How long: the bends are SLITHER_BEND × as sharp as the Snake's tightest turn without Boost.
 // - Pinned to the ground: the wave's phase moves on with the ground the head covers, so the body slides
 //   through a wave that stays put on the floor.
@@ -33,6 +34,30 @@ export function slitherSize(s, out = {}) {
 }
 
 const size = {};
+
+// How wide the body is drawn at arc length d back from the head, as a share of its radius: full, then
+// tapering evenly over the last TAPER_FROM of the body to TAPER_TIP at the tail tip (spec 4.1).
+const TAPER_FROM = 0.7;
+const TAPER_TIP = 0.55;
+export function taperAt(s, d) {
+  const u = d / bodyLength(s.L);
+  return u > TAPER_FROM ? 1 - ((u - TAPER_FROM) / (1 - TAPER_FROM)) * (1 - TAPER_TIP) : 1;
+}
+
+// How much of the full sway is left at arc length d, toward the tail. The room to sway is the part of a hit
+// distance the drawn shapes leave out, for the smallest head: a head of radius h hits closer than
+// HIT_SCALE × (h + r) to the trail and looks to touch closer than h + taper × r to where the body is drawn,
+// and that gap only grows with h. Along the taper the room shrinks evenly, from the full sway to nothing at
+// `zero` (past the tail tip on a small Snake). A smoothstep from 1 down to 0 over 1.5 × that stretch, ending
+// at `zero`, stays under it all the way and has no corner to put a sharp bend in the body.
+function tailShare(s, d, sway) {
+  const len = bodyLength(s.L);
+  const from = TAPER_FROM * len;
+  const zero = from + (sway * len * (1 - TAPER_FROM)) / ((1 - TAPER_TIP) * s.r);
+  const width = 1.5 * (zero - from);
+  const u = Math.min(1, Math.max(0, (d - (zero - width)) / width));
+  return 1 - u * u * (3 - 2 * u);
+}
 
 const A = [0, 0];
 const B = [0, 0];
@@ -90,7 +115,7 @@ export function slitherPoint(s, d, out = [0, 0]) {
   const fade = Math.max(0, 1 - curve / bend);
   if (fade === 0) return out;
 
-  const off = sway * ramp * fade * Math.sin(headPhase(s, wave) - (2 * Math.PI * d) / wave);
+  const off = sway * tailShare(s, d, sway) * ramp * fade * Math.sin(headPhase(s, wave) - (2 * Math.PI * d) / wave);
 
   // Sideways: across the line from the point behind to the point ahead.
   out[0] += (-cay / ca) * off;
