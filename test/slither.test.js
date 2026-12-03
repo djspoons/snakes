@@ -9,10 +9,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pointAlong } from '../src/logic/world.js';
 import {
-  SPEED, NECK, HIT_SCALE, SLITHER_RAMP, radiusFor, headRadius, turnRateFor, bodyLength,
+  SPEED, NECK, HIT_SCALE, SLITHER_RAMP, BITE_DEATH, SIZE_FROM, radiusFor, headRadius, turnRateFor, bodyLength,
 } from '../src/logic/rules.js';
 import { slitherPoint, slitherSize, taperAt } from '../src/app/slither.js';
-import { scene, place, placeAlong, setLength, run, NONE } from './helpers.js';
+import { scene, place, placeAlong, setLength, run, NONE, DT } from './helpers.js';
 
 // A world with only the Player in it, its body laid straight behind (0, 0), heading along +x.
 function solo(L) {
@@ -67,21 +67,30 @@ test('the body sways up to the hidden collision margin of its drawn width, never
   }
 });
 
-test('every bend of a straight Snake\'s drawn body is within its turning circle (spec 8.2, 4.2)', () => {
-  // The curvature of the drawn body, from the circle through drawn points 2 units either side along it.
-  for (const L of LENGTHS) {
-    const s = solo(L).player;
+test('every bend of a straight Snake\'s drawn body is within its turning circle, at every point of the wave (spec 8.2, 4.2)', () => {
+  // The curvature of the drawn body, from the circle through drawn points 2 units either side along it. The
+  // Snake drives straight between looks, so the wave slides along its body through a whole cycle. Lengths
+  // from the shortest a Bite leaves (BITE_DEATH), where the neck ramp and the tail's easing overlap.
+  for (const L of [BITE_DEATH, 5, SIZE_FROM, ...LENGTHS]) {
+    const w = solo(L);
+    const s = w.player;
     const tightest = turnRateFor(s.L) / SPEED; // 1 / the turning circle's radius, without Boost
-    let most = 0;
-    for (const d of along(s, 2).slice(0, -4)) {
-      const [ax, ay] = slitherPoint(s, d - 2);
-      const [bx, by] = slitherPoint(s, d);
-      const [cx, cy] = slitherPoint(s, d + 2);
-      const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-      const k = (2 * Math.abs(cross)) / (Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by) * Math.hypot(ax - cx, ay - cy));
-      most = Math.max(most, k);
+    const { wave } = slitherSize(s);
+    const looks = 12;
+    for (let look = 0; look < looks; look++) {
+      let most = 0;
+      let at = 0;
+      for (const d of along(s, 2).slice(0, -4)) {
+        const [ax, ay] = slitherPoint(s, d - 2);
+        const [bx, by] = slitherPoint(s, d);
+        const [cx, cy] = slitherPoint(s, d + 2);
+        const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+        const k = (2 * Math.abs(cross)) / (Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by) * Math.hypot(ax - cx, ay - cy));
+        if (k > most) [most, at] = [k, d];
+      }
+      assert.ok(most <= tightest, `Length ${L}, look ${look}: bends at ${most} at ${at}, tighter than the turning circle's ${tightest}`);
+      run(w, Math.ceil(wave / looks / (SPEED * DT)), NONE); // on about a twelfth of a wave
     }
-    assert.ok(most <= tightest, `Length ${L}: bends at ${most}, tighter than the turning circle's ${tightest}`);
   }
 });
 

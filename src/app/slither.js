@@ -64,24 +64,66 @@ const B = [0, 0];
 const M = [0, 0];
 const C = [0, 0];
 
+// How much of the full sway the body has at arc length d, before any fading on curves: none in the neck,
+// a smoothstep up to full over SLITHER_RAMP waves, and easing down along the tail.
+function envelope(s, d, sway, wave) {
+  const neck = NECK * headRadius(s);
+  if (d <= neck) return 0;
+  const u = Math.min(1, (d - neck) / (SLITHER_RAMP * wave));
+  return u * u * (3 - 2 * u) * tailShare(s, d, sway);
+}
+
+// Per Snake: the wave's phase at the head, and how much the whole sway is scaled down to fit its Length.
+const state = new WeakMap(); // Snake → { ground, phase, L, fit }
+function stateOf(s) {
+  let p = state.get(s);
+  if (!p) {
+    p = { ground: null, phase: 0, L: null, fit: 1 };
+    state.set(s, p);
+  }
+  return p;
+}
+
 // The wave's phase at the head. It moves on by 2π per wave of ground the head covers, so a spot the body
 // slides over keeps its phase. It's kept per Snake, not worked out from the whole distance travelled, so a
 // change of wave length (eating, a Bite) bends the body only a little, more toward the tail, instead of
 // jumping by a share of every wave the Snake has ever travelled.
-const phases = new WeakMap(); // Snake → { ground, phase }
 function headPhase(s, wave) {
   // How far along its path the head is: trail point i was the (pushed − 1 − i)th laid down.
   const t = s.trail;
   const ground = (t.pushed - 1) * SP + Math.hypot(s.x - t.x(0), s.y - t.y(0));
-  let p = phases.get(s);
-  if (!p) {
-    p = { ground, phase: 0 };
-    phases.set(s, p);
-  } else if (ground !== p.ground) {
+  const p = stateOf(s);
+  if (p.ground !== null && ground !== p.ground) {
     p.phase = (p.phase + (2 * Math.PI * (ground - p.ground)) / wave) % (2 * Math.PI);
-    p.ground = ground;
   }
+  p.ground = ground;
   return p.phase;
+}
+
+// How much the whole sway is scaled down so every bend stays within the turning circle. A body point at d is
+// drawn sway × e(d) × sin(phase − kd) off the trail (k = 2π / wave), which bends at most
+// sway × √((e'' − e k²)² + (2 e' k)²) at the worst phase. On a long body that's within the turning circle
+// everywhere; on a short one the neck ramp and the tail's easing overlap and can bend it tighter, so the sway
+// shrinks until it fits. Worked out again only when the Length changes.
+function fit(s, sway, wave, bend) {
+  const p = stateOf(s);
+  if (p.L === s.L) return p.fit;
+  const k = (2 * Math.PI) / wave;
+  const tightest = bend / SLITHER_BEND;
+  const len = bodyLength(s.L);
+  const h = 0.5;
+  let most = 0;
+  for (let d = h; d <= len - h; d += 1) {
+    const e = envelope(s, d, sway, wave);
+    const e0 = envelope(s, d - h, sway, wave);
+    const e1 = envelope(s, d + h, sway, wave);
+    const de = (e1 - e0) / (2 * h);
+    const dde = (e1 - 2 * e + e0) / (h * h);
+    most = Math.max(most, sway * Math.hypot(dde - e * k * k, 2 * de * k));
+  }
+  p.L = s.L;
+  p.fit = most > tightest ? tightest / most : 1;
+  return p.fit;
 }
 
 // Where the body is drawn at arc length d back from the head, as [x, y] (into `out` if given).
@@ -92,11 +134,8 @@ export function slitherPoint(s, d, out = [0, 0]) {
   out[0] = B[0];
   out[1] = B[1];
 
-  // The neck, then the ramp up to full sway (smoothstep).
-  const neck = NECK * headRadius(s);
-  if (d <= neck) return out;
-  const u = Math.min(1, (d - neck) / (SLITHER_RAMP * wave));
-  const ramp = u * u * (3 - 2 * u);
+  const share = envelope(s, d, sway, wave);
+  if (share === 0) return out;
 
   // How sharply the trail already bends here: the circle through three points a quarter wave apart, the
   // window slid to stay on the body near the head and the tail.
@@ -115,7 +154,7 @@ export function slitherPoint(s, d, out = [0, 0]) {
   const fade = Math.max(0, 1 - curve / bend);
   if (fade === 0) return out;
 
-  const off = sway * tailShare(s, d, sway) * ramp * fade * Math.sin(headPhase(s, wave) - (2 * Math.PI * d) / wave);
+  const off = sway * fit(s, sway, wave, bend) * share * fade * Math.sin(headPhase(s, wave) - (2 * Math.PI * d) / wave);
 
   // Sideways: across the line from the point behind to the point ahead.
   out[0] += (-cay / ca) * off;
