@@ -19,7 +19,8 @@ import { execSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { roundSettings, runRound, TARGET_TIME_CALIBRATION, SPECIAL_EVERY } from '../src/logic/rounds.js';
+import { roundSettings, runRound, targetTimeFor, TARGET_TIME_CALIBRATION, SPECIAL_EVERY } from '../src/logic/rounds.js';
+import { roundPoints } from '../src/logic/game.js';
 import { BOT_LIMIT_FRAC, HIT_SCALE } from '../src/logic/rules.js';
 
 const SKILLS = ['easy', 'medium', 'good'];
@@ -178,6 +179,7 @@ function summarise(round, opt, results) {
     }
     bySkill[skill] = {
       score: scoreRuns(round, rs, limit, medianGood, opt, get(skill, '|bell')),
+      oldScore: oldScoreRuns(round, rs, limit, targetTime),
       clearRate: times.length / runs,
       p25: quantile(times, 0.25),
       median: quantile(times, 0.5),
@@ -222,34 +224,55 @@ function summarise(round, opt, results) {
 
 // The proposed Score (#27) for one skill's runs. A regular Round averages over its clears (within the time
 // limit) only. A Special Round averages over every run to the bell, a death keeping what was grown.
+// perAttempt: the average over every run, a run that scores nothing counting as 0.
 function scoreRuns(round, rs, limit, medianGood, opt, bellRuns) {
   const gained = (r) => Math.max(0, r.playerL - round.startLength);
   if (round.kind !== 'regular') {
     const g = bellRuns.map(gained);
     const mult = specialMultiplier(round.round, opt);
-    return { runs: g.length, mean: mean(g) * mult, gained: mean(g), mult, speed: 0, survived: bellRuns.filter((r) => r.outcome === 'bell').length / bellRuns.length };
+    const m = mean(g) * mult;
+    return { runs: g.length, mean: m, perAttempt: m, gained: mean(g), mult, speed: 0, survived: bellRuns.filter((r) => r.outcome === 'bell').length / bellRuns.length };
   }
   const target = medianGood == null ? null : medianGood * opt.calibration;
   const clears = rs.filter((r) => r.outcome === 'cleared' && (limit == null || r.time <= limit));
   const speed = (r) => (target == null ? 0 : opt.perSecond * Math.floor(Math.max(0, target - r.time)));
   const g = clears.map(gained);
   const sp = clears.map(speed);
-  return { runs: clears.length, mean: mean(g) + mean(sp), gained: mean(g), speed: mean(sp), target, fastShare: clears.length && target != null ? clears.filter((r) => r.time < target).length / clears.length : 0 };
+  return { runs: clears.length, mean: mean(g) + mean(sp), perAttempt: ((mean(g) + mean(sp)) * clears.length) / rs.length, gained: mean(g), speed: mean(sp), target, fastShare: clears.length && target != null ? clears.filter((r) => r.time < target).length / clears.length : 0 };
+}
+
+// The game's Score today (spec 7), for comparison, through the game's own code: roundPoints against the
+// Target Time play would read once this run is written (targetTimeFor). Every Round, Specials included,
+// stops at the Goal: a clear within the time limit scores, a death or a time-out scores 0.
+function oldScoreRuns(round, rs, limit, targetTime) {
+  if (targetTime == null) return { runs: 0, mean: null, perAttempt: null };
+  const target = targetTimeFor(null, { ...round, targetTime: Math.round(targetTime * 10) / 10 });
+  const pts = rs.filter((r) => r.outcome === 'cleared' && (limit == null || r.time <= limit)).map((r) => roundPoints(r.time, target).total);
+  return { runs: pts.length, mean: pts.length ? mean(pts) : null, perAttempt: mean(pts) * (pts.length / rs.length) };
 }
 
 // For each Round, its Medium average × what it's compared with: a regular Round with the regular Round
 // before it (the ramp skips the Specials), a Special Round with the Round just before it.
+// which: 'score' (the Score decided on #27) or 'oldScore' (the game's today).
 const SCORE_SKILL = 'medium';
-function scoreRatios(rows) {
+function scoreRatios(rows, which = 'score') {
   return rows.map((row, k) => {
     const before = row.round.kind === 'regular' ? rows.slice(0, k).reverse().find((r) => r.round.kind === 'regular') : rows[k - 1];
-    const a = before?.bySkill[SCORE_SKILL].score.mean;
-    return a ? row.bySkill[SCORE_SKILL].score.mean / a : null;
+    const a = before?.bySkill[SCORE_SKILL][which].mean;
+    const b = row.bySkill[SCORE_SKILL][which].mean;
+    return a && b != null ? b / a : null;
   });
+}
+
+// Each Round's share of the whole Game: its Medium average over clears ÷ the sum of them over every Round run.
+function scoreShares(rows, which) {
+  const total = rows.reduce((a, row) => a + (row.bySkill[SCORE_SKILL][which].mean ?? 0), 0);
+  return rows.map((row) => (total ? (row.bySkill[SCORE_SKILL][which].mean ?? 0) / total : null));
 }
 
 function printScores(rows, opt) {
   const ratios = scoreRatios(rows);
+  const oldRatios = scoreRatios(rows, 'oldScore');
   let total = 0;
   console.log(`Proposed Score (#27): calibration ${opt.calibration}, ${opt.perSecond} points per second, bells ${JSON.stringify(opt.bell)}, Special multiplier ${opt.specialMult.base} + ${opt.specialMult.step} × (n ÷ ${SPECIAL_EVERY})`);
   rows.forEach((row, k) => {
@@ -257,7 +280,8 @@ function printScores(rows, opt) {
     total += s.mean;
     console.log(
       `  Round ${row.round.round} (${row.round.kind}): average E/M/G ${SKILLS.map((x) => f0(row.bySkill[x].score.mean)).join('/')}` +
-        (s.mult ? ` | Medium ${f0(s.gained)} grown × ${s.mult}` : ` | Medium ${f0(s.gained)} grown + ${f0(s.speed)} speed`) + (ratios[k] ? `, ×${ratios[k].toFixed(2)}` : '') + `, Game so far ${f0(total)}`,
+        (s.mult ? ` | Medium ${f0(s.gained)} grown × ${s.mult}` : ` | Medium ${f0(s.gained)} grown + ${f0(s.speed)} speed`) + (ratios[k] ? `, ×${ratios[k].toFixed(2)}` : '') + `, Game so far ${f0(total)}` +
+        ` | today's Score ${f0(row.bySkill[SCORE_SKILL].oldScore.mean)}` + (oldRatios[k] ? ` ×${oldRatios[k].toFixed(2)}` : ''),
     );
   });
 }
@@ -354,6 +378,37 @@ function scoreSection(rows, opt) {
     L.push(
       `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${special ? `bell ${opt.bell[r.kind]} s` : `${f0(s.target)} s`} | ${SKILLS.map((x) => f0(row.bySkill[x].score.mean)).join(' / ')} | ${special ? `${f0(s.gained)} × ${s.mult}` : `${f0(s.gained)} + ${f0(s.speed)}`} | ${s.runs}, ${pct(special ? s.survived : s.fastShare)} | ${ratios[k] ? `×${ratios[k].toFixed(2)}` : '–'} | ${f0(total)} |`,
     );
+  });
+  L.push('');
+  L.push(...comparisonSection(rows));
+  return L;
+}
+
+// The Score decided on #27 against the game's Score today, from the same runs (the seeds are fixed), so the
+// difference is the scoring alone.
+function comparisonSection(rows) {
+  const L = [];
+  const pick = (row, which) => row.bySkill[SCORE_SKILL][which];
+  const ratio = { old: scoreRatios(rows, 'oldScore'), now: scoreRatios(rows, 'score') };
+  const share = { old: scoreShares(rows, 'oldScore'), now: scoreShares(rows, 'score') };
+  const x = (r) => (r == null ? '–' : `×${r.toFixed(2)}`);
+  const sh = (v) => (v == null ? '–' : `${(v * 100).toFixed(1)}%`);
+  L.push('## The game\'s Score today against the Score decided on #27');
+  L.push('');
+  L.push(`The same runs, scored both ways, for the Medium Simulated Player. The seeds are fixed, so only the scoring differs.`);
+  L.push('');
+  L.push(`- **Today's Score** (spec 7), worked out with the game's own \`roundPoints\` and \`targetTimeFor\`: a clear earns 100 plus a speed bonus of up to 50 that shrinks to 0 at Target Time. Every Round stops at its Goal, Special Rounds included. A death or a time-out earns 0.`);
+  L.push(`- **The decided Score:** as in the table above.`);
+  L.push(`- **Over clears** averages the runs that score, as the table above does. **Per attempt** averages every run, one that scores nothing counting as 0. In a Special Round today a death or a time-out scores 0, but under the decided Score a death keeps what was grown, so the two Scores' Specials compare best per attempt.`);
+  L.push(`- **×** is as in the table above, over clears. **Share of the Game** is each Round's average over clears as a share of the sum over Rounds ${rows[0].round.round}–${rows[rows.length - 1].round.round}: how much that Round counts in a Game that clears every one of them.`);
+  L.push('');
+  L.push('| Round | Kind | Today: over clears / per attempt | Decided: over clears / per attempt | Today × | Decided × | Today: share of the Game | Decided: share of the Game |');
+  L.push('|' + '---|'.repeat(8));
+  rows.forEach((row, k) => {
+    const r = row.round;
+    const o = pick(row, 'oldScore');
+    const n = pick(row, 'score');
+    L.push(`| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${f0(o.mean)} / ${f0(o.perAttempt)} | ${f0(n.mean)} / ${f0(n.perAttempt)} | ${x(ratio.old[k])} | ${x(ratio.now[k])} | ${sh(share.old[k])} | ${sh(share.now[k])} |`);
   });
   L.push('');
   return L;
