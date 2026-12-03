@@ -29,8 +29,9 @@ REUSE.toml  which license applies to which path
 In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's simulation; `bots.js` the
 Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game
 and its Score; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
-PixiJS; `screens.js` is the DOM over the canvas (top strip, cards, pause, end screen); `input.js` turns
-fingers into steering and Boost; `versions.js` talks to the service worker.
+PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
+canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
+talks to the service worker.
 
 ## Working on it
 

@@ -52,6 +52,7 @@ export class Trail {
     this.ys = new Float32Array(cap);
     this.head = -1;
     this.n = 0;
+    this.pushed = 0; // points ever pushed, so a point keeps its place in the count as newer ones arrive
   }
   push(x, y) {
     if (this.n === this.cap) this._grow();
@@ -59,6 +60,7 @@ export class Trail {
     this.xs[this.head] = x;
     this.ys[this.head] = y;
     this.n++;
+    this.pushed++;
   }
   _grow() {
     const cap = this.cap * 2;
