@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Diagnostics mode (spec 14): a grown-ups' readout of how the game is running, for now the frame rate.
+// A triple tap on the Round badge turns it on or off, and the device keeps the choice until the next triple tap.
+// The taps aren't taken from the game: they reach the Arena like any other touch, so they also steer, and the
+// first one starts a waiting Round or resumes a paused one.
+
+const KEY = 'snakes.diagnostics';
+const TAPS = 3;
+const GAP_MS = 500; // the most time between one tap and the next
+const WINDOW_MS = 1000; // the frame rate is counted over a second
+
+// storage: localStorage, or null when the device blocks it (then the mode lasts until the page closes).
+// badge: the Round badge, where the triple tap lands. readout: the element that shows the numbers.
+export function createDiagnostics({ storage, badge, readout }) {
+  let on = false;
+  try {
+    on = storage?.getItem(KEY) === '1';
+  } catch {
+    // blocked site data: starts off
+  }
+
+  // The current second: when it started and the frames drawn in it. start is null until the next frame.
+  let start = null;
+  let frames = 0;
+  let fps = null; // the last whole second
+  let lowest = null; // the lowest second so far in this Round
+
+  function show() {
+    readout.hidden = !on;
+    if (!on) return;
+    if (fps === null) readout.textContent = '… fps';
+    else readout.textContent = lowest === null ? `${fps} fps` : `${fps} fps · lowest ${lowest}`;
+  }
+  function restartWindow() {
+    start = null;
+    frames = 0;
+  }
+
+  function toggle() {
+    on = !on;
+    try {
+      if (on) storage?.setItem(KEY, '1');
+      else storage?.removeItem(KEY);
+    } catch {
+      // the choice lasts until the page closes
+    }
+    restartWindow();
+    fps = lowest = null;
+    show();
+  }
+
+  // The triple tap: three new touches on the badge, each within GAP_MS of the one before. It listens on the
+  // window before the game does, and lets every touch go on to the Arena.
+  let taps = 0;
+  let lastTap = -Infinity;
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      const r = badge.getBoundingClientRect();
+      const onBadge = r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!onBadge) {
+        taps = 0;
+        return;
+      }
+      taps = e.timeStamp - lastTap <= GAP_MS ? taps + 1 : 1;
+      lastTap = e.timeStamp;
+      if (taps === TAPS) {
+        taps = 0;
+        toggle();
+      }
+    },
+    { capture: true },
+  );
+
+  // Time spent in the background isn't frames that were slow.
+  document.addEventListener('visibilitychange', restartWindow);
+
+  show();
+
+  return {
+    // Called once per drawn frame.
+    frame(now = performance.now()) {
+      if (!on) return;
+      if (start === null) {
+        start = now;
+        frames = 0;
+        return;
+      }
+      frames++;
+      if (now - start < WINDOW_MS) return;
+      fps = Math.round((frames * 1000) / (now - start));
+      lowest = lowest === null ? fps : Math.min(lowest, fps);
+      start = now;
+      frames = 0;
+      show();
+    },
+    // A new Round: the lowest starts again, from the Round's first whole second.
+    newRound() {
+      restartWindow();
+      lowest = null;
+      show();
+    },
+    get on() {
+      return on;
+    },
+  };
+}

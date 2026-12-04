@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // `npm run build -- <N>` writes dist/, ready to copy into the gh-pages branch's game/ folder:
-//   dist/index.html            the launcher (never changes; the Home Screen icon points at it)
+//   dist/index.html            the launcher (the Home Screen icon points at it)
 //   dist/sw.js                 the service worker
-//   dist/manifest.webmanifest  and the icons, so the Home Screen app opens full screen
+//   dist/manifest.webmanifest  only for older versions, which still link it (spec section 10); and the icons
 //   dist/latest.json           { "version": N }; publish it last, after the version folder
 //   dist/v<N>/                 this version: index.html, main.js and files.json (the list of the folder's
 //                              files, which the service worker downloads). Once published it never changes.

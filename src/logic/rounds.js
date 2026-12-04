@@ -8,8 +8,9 @@ import { SIM_DT } from './rules.js';
 import { createWorld, step, start, roundStatus, inGrace } from './world.js';
 import { makeBrain, botControl } from './bots.js';
 
-// Target Time = the Good Simulated Player's median clear time × this factor (spec 6.4).
-export const TARGET_TIME_CALIBRATION = 1.0;
+// Target Time = the Good Simulated Player's median clear time × this factor (spec 6.4). Set on #27 so a
+// fair, not perfect, run beats Target Time and earns a speed bonus.
+export const TARGET_TIME_CALIBRATION = 1.25;
 
 // Special Rounds: every 4th Round, in this rotation (spec 6.2).
 export const SPECIAL_EVERY = 4;
@@ -24,14 +25,16 @@ export const GOAL_STEP = 20; // Goal Length = that row's + GOAL_STEP × k
 export const BOT_RANGE_GROWTH = 0.05; // that row's Bot groups, each Length range × (1 + BOT_RANGE_GROWTH × k), rounded
 export const EXTRA_BOT_LENGTH = [0.8, 1.2]; // extra single Bots (⌊(k + 1) ÷ 2⌋ of them, Medium then Good), × the Start Length
 export const BOT_CAP = 12; // extra Bots stop once the Round has this many in all
-export const TIME_LIMIT_STEP = 0.3; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.1 …
-export const TIME_LIMIT_MIN = 1.3; // … but never below this
-// A Special formula Round: its row, built from the Start Length (Giant's from GIANT_START instead).
+export const TIME_LIMIT_STEP = 0.24; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.01 …
+export const TIME_LIMIT_MIN = 1.04; // … but never below this
+// A Special formula Round: its row, built from the Start Length (Giant's from GIANT_START instead). It runs to
+// its bell, bellSeconds after the first touch, with no Goal Length. botLimitBase = the Start Length +
+// botLimitOverStart stands in for a Goal Length in the Bot Length limit only (spec 4.9), and nothing shows it.
 export const SPECIAL_ROWS = {
-  swarm: { goalOverStart: 55, food: 0.35, density: 7, timeLimitFactor: 2, aimSeconds: 22, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
-  feast: { goalOverStart: 125, food: 3.5, density: 1.4, timeLimitFactor: 1.5, aimSeconds: 22, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
+  swarm: { botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 55, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
+  feast: { botLimitOverStart: 125, food: 3.5, density: 1.4, bellSeconds: 25, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
   giant: {
-    goalOverStart: 175, food: 0, density: 5, timeLimitFactor: 2.5, aimSeconds: 50,
+    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 52,
     bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
   },
 };
@@ -41,25 +44,38 @@ export const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min,
 export const specialKind = (n) =>
   n % SPECIAL_EVERY === 0 ? SPECIAL_ROTATION[(n / SPECIAL_EVERY - 1) % SPECIAL_ROTATION.length] : null;
 
-// The settings for Round n: the table row, or past the table the formula. A formula Round takes its
+// The settings for Round n: the table row, or past the table the formula. A regular formula Round takes its
 // Target Time from the table's formulaTargetTimes when the simulation ran it, else targetTime is null.
 export function roundSettings(table, n) {
   const row = table.rounds.find((r) => r.round === n);
   if (row) return normalise({ ...row, fromFormula: false });
-  return normalise({ ...formulaRound(table, n), targetTime: table.formulaTargetTimes?.[n] ?? null, fromFormula: true });
+  const r = formulaRound(table, n);
+  if (r.kind === 'regular') r.targetTime = table.formulaTargetTimes?.[n] ?? null;
+  return normalise({ ...r, fromFormula: true });
 }
 
-// Target Time for play: the measured one, or for a Round the simulation never ran, its aimSeconds scaled
-// by the median targetTime ÷ aimSeconds of the simulated table rows of the same sort (spec 6.4).
+// Target Time for play, in a regular Round: the measured one × calibration, or for a Round the simulation
+// never ran, its aimSeconds scaled by the median targetTime ÷ aimSeconds of the simulated regular table rows,
+// × calibration (spec 6.4). A Special Round has none: it runs to its bell.
 export function targetTimeFor(table, r, calibration = TARGET_TIME_CALIBRATION) {
+  if (r.kind !== 'regular') return null;
   if (r.targetTime != null) return r.targetTime * calibration;
-  const special = r.kind !== 'regular';
   const known = [];
-  for (const row of table.rounds) if ((row.kind !== 'regular') === special && row.targetTime) known.push(row.targetTime / row.aimSeconds);
+  for (const row of table.rounds) if (row.kind === 'regular' && row.targetTime) known.push(row.targetTime / row.aimSeconds);
   known.sort((a, b) => a - b);
   const mid = known.length >> 1;
   const ratio = !known.length ? 1 : known.length % 2 ? known[mid] : (known[mid - 1] + known[mid]) / 2;
   return r.aimSeconds * ratio * calibration;
+}
+
+// The targetTime the Round simulation writes for a regular Round (spec 13): the median of the Good Simulated
+// Player's clear times, rounded to 0.1 s, or null with no clears. Play applies the calibration (targetTimeFor).
+export function measuredTargetTime(goodClearTimes) {
+  if (!goodClearTimes.length) return null;
+  const s = [...goodClearTimes].sort((x, y) => x - y);
+  const mid = s.length >> 1;
+  const median = s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  return Math.round(median * 10) / 10;
 }
 
 // Replacement Bots take the Length range of the Round's shortest Bot group (spec 4.7).
@@ -74,15 +90,16 @@ function formulaRound(table, n) {
   const k = n - last.round;
   const start = last.startLength + START_STEP * k;
   const kind = specialKind(n);
-  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k, targetTime: null, powerUps: ['speed', 'magnet'] }; // powerUps: PROTOTYPE
   if (kind) {
     const row = SPECIAL_ROWS[kind];
     const from = kind === 'giant' ? Math.max(GIANT_START.min, start * GIANT_START.times) : start;
     return {
-      ...base, kind, ...(kind === 'giant' ? { startLength: from } : {}), goalLength: from + row.goalOverStart, food: row.food, density: row.density,
-      timeLimitFactor: row.timeLimitFactor, aimSeconds: row.aimSeconds, bots: row.bots.map((g) => ({ ...g, length: [...g.length] })),
+      round: n, kind, startLength: from, botLimitBase: from + row.botLimitOverStart, food: row.food, density: row.density,
+      bellSeconds: row.bellSeconds, bots: row.bots.map((g) => ({ ...g, length: [...g.length] })),
+      powerUps: ['speed', 'magnet'], // PROTOTYPE
     };
   }
+  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k, powerUps: ['speed', 'magnet'] }; // powerUps: PROTOTYPE
   const bots = last.bots.map((g) => ({ ...g, length: g.length.map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k))) }));
   const extra = Math.floor((k + 1) / 2);
   let count = bots.reduce((a, g) => a + g.count, 0);
@@ -94,7 +111,7 @@ function formulaRound(table, n) {
     ...base,
     kind: 'regular',
     goalLength: last.goalLength + GOAL_STEP * k,
-    timeLimitFactor: Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 10) / 10),
+    timeLimitFactor: Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 100) / 100),
     bots,
   };
 }
@@ -102,9 +119,8 @@ function formulaRound(table, n) {
 // One simulated Round (spec 13): a Simulated Player at `skill` steers the Player's Snake from the first step
 // until it reaches the Goal Length, dies, or capSeconds of simulated time pass. Time limits aren't
 // applied: the run is the same up to any limit, so the caller judges time-outs against Target Time.
-// opts.toBell: ignore the Goal Length and play on until the Snake dies or capSeconds (the bell) pass,
-// as a Special Round that runs to the bell would (#27). The outcome is then 'bell' or 'died'.
-export function runRound(round, skill, seed, capSeconds, { toBell = false } = {}) {
+// A Special Round has no Goal Length: given its bell as capSeconds, it ends as play would, 'bell' or 'died'.
+export function runRound(round, skill, seed, capSeconds) {
   const w = createWorld(round, seed);
   w.player.brain = makeBrain(w, skill, { simulatedPlayer: true });
   start(w);
@@ -122,11 +138,10 @@ export function runRound(round, skill, seed, capSeconds, { toBell = false } = {}
       if (e.type === 'death' && e.snake.isPlayer) cause = e.cause;
     }
     status = roundStatus(w);
-    if (toBell && status === 'cleared') status = 'playing';
   }
   const botLs = w.snakes.filter((s) => !s.isPlayer && s.alive).map((s) => s.L).sort((a, b) => a - b);
   return {
-    outcome: status === 'playing' ? (toBell ? 'bell' : 'cap') : status,
+    outcome: status === 'playing' ? (round.kind === 'regular' ? 'cap' : 'bell') : status,
     time: w.t,
     cause,
     playerL: w.player.L,
