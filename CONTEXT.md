@@ -44,6 +44,18 @@ _Avoid_: Pellets, orbs, dots
 The Food a dead Snake leaves along where its body was; it stands out from ordinary Food and is worth more.
 _Avoid_: Death food, loot, corpse
 
+**Power-up**:
+An item that appears in the Arena and gives the Snake that eats it a special ability for a short time. Any Snake can eat one, Bots included. It isn't Food: it adds no Length. Each Power-up is one kind: **Super Speed** or **Super Magnet**.
+_Avoid_: Pickup, item, orb, bonus (Bonus means points)
+
+**Super Speed**:
+A Power-up that makes the Snake that eats it faster for a while, with no finger needed. Boost still adds its extra speed on top, from the Boost budget as usual.
+_Avoid_: Speed-up, speed boost (Boost is the held burst)
+
+**Super Magnet**:
+A Power-up that makes the pull every Snake has on nearby Food and Remains reach much further, and pull faster, for a while.
+_Avoid_: Big magnet, magnet (the ordinary pull every Snake always has)
+
 **Boost**:
 A held burst of extra speed, triggered by holding a second finger anywhere. It costs no Length; how long it lasts is limited by the Boost budget.
 _Avoid_: Sprint, dash, turbo
