@@ -144,8 +144,7 @@ export function runRound(round, skill, seed, capSeconds) {
       if (e.type === 'bite' && e.snake.isPlayer) bitten++;
       if (e.type === 'death' && e.snake.isPlayer) {
         cause = e.cause;
-        // The raw timers: a Snake that died in the same Head-on still had its ability when it caused this death.
-        byAbility = e.by ? KINDS.some((k) => e.by.abilities[k] > 0) : null;
+        byAbility = e.byAbilities ? KINDS.some((k) => e.byAbilities[k] > 0) : null;
       }
       if (e.type === 'power-up') {
         if (e.snake.isPlayer) powerUpsPlayer++;

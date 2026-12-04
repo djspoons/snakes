@@ -471,7 +471,9 @@ function kill(w, s, cause, by) {
   if (!s.alive) return;
   dropRemains(w, s, 0, bodyLength(s.L), Math.max(s.L, REMAINS_DEATH_MIN));
   s.alive = false;
-  w.events.push({ type: 'death', snake: s, cause, by, x: s.x, y: s.y });
+  // byAbilities: the abilities of the Snake that caused it, as they were at this moment; it may eat a Power-up later
+  // in the step. The raw timers: a Snake that died in the same Head-on still had its ability.
+  w.events.push({ type: 'death', snake: s, cause, by, byAbilities: by ? { ...by.abilities } : null, x: s.x, y: s.y });
   if (!s.isPlayer) w.pendingBots.push({ at: w.t + BOT_REPLACE_DELAY, skill: s.brain.skill });
 }
 

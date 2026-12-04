@@ -136,11 +136,15 @@ export function park(w, x, y) {
   }
 }
 
-// Takes one parked ordinary piece and puts it at (x, y), worth v.
-export function pieceAt(w, x, y, v = 1) {
+// Takes one parked ordinary piece and puts it at (x, y), worth v; with kind REMAINS, as a piece of Remains.
+export function pieceAt(w, x, y, v = 1, kind = FOOD) {
   const f = w.food.find((p) => p.alive && p.kind === FOOD && !p.used);
   assert.ok(f, 'the scenario needs more Food in the Round');
   f.used = true;
+  if (kind !== FOOD) {
+    f.kind = kind;
+    w.ordinaryAlive--; // as if it had been eaten and the piece spawned again as this kind
+  }
   f.x = x;
   f.y = y;
   f.v = v;

@@ -7,12 +7,12 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, step, start, inGrace } from '../src/logic/world.js';
+import { createWorld, step, start, inGrace, FOOD, REMAINS } from '../src/logic/world.js';
 import { KINDS, has } from '../src/logic/power-ups.js';
 import { makeBrain, botControl } from '../src/logic/bots.js';
 import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
-  FOOD_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY,
+  FOOD_R, REMAINS_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY,
   POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
   SUPER_MAGNET_TIME,
 } from '../src/logic/rules.js';
@@ -197,17 +197,17 @@ describe('Super Speed (spec 4.10)', () => {
 });
 
 describe('Super Magnet (spec 4.10)', () => {
-  for (const L of [10, 150]) {
-    test(`the magnet reaches SUPER_MAGNET_REACH × as far and pulls at MAGNET_SPEED × SUPER_MAGNET_PULL (Length ${L})`, () => {
+  for (const [L, kind, pieceR] of [[10, FOOD, FOOD_R], [150, FOOD, FOOD_R], [10, REMAINS, REMAINS_R], [150, REMAINS, REMAINS_R]]) {
+    test(`the magnet reaches SUPER_MAGNET_REACH × as far and pulls at MAGNET_SPEED × SUPER_MAGNET_PULL (Length ${L}, ${kind === FOOD ? 'Food' : 'Remains'})`, () => {
       const w = solo({ L, round: { food: 0.05 } });
       park(w, -600, -600);
       giveAbility(w.player, 'magnet', Infinity);
-      const magnet = (headRadius(w.player) * MAGNET_REACH + MAGNET_PAD) * SUPER_MAGNET_REACH + FOOD_R;
+      const magnet = (headRadius(w.player) * MAGNET_REACH + MAGNET_PAD) * SUPER_MAGNET_REACH + pieceR;
       // Where the head will be after the step: one piece just inside the magnet straight ahead of it, one just
       // outside it straight behind.
       const hx = STEP;
-      const near = pieceAt(w, hx + magnet - 0.3, 0);
-      const far = pieceAt(w, hx - magnet - 0.3, 0);
+      const near = pieceAt(w, hx + magnet - 0.3, 0, 1, kind);
+      const far = pieceAt(w, hx - magnet - 0.3, 0, 1, kind);
       const farAt = [far.x, far.y];
       step(w, DT, NONE);
       close(near.x - w.player.x, magnet - 0.3 - MAGNET_SPEED * SUPER_MAGNET_PULL * DT);
@@ -284,6 +284,36 @@ describe('how long an ability lasts (spec 4.10)', () => {
   test('the end of a Round ends every ability: a new Round\'s Snakes start with none', () => {
     const w = createWorld(handRound({ powerUps: KINDS, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] }), 3);
     for (const s of w.snakes) for (const k of KINDS) assert.ok(!has(s, k));
+  });
+
+  test('a death records the abilities its cause had as it happened: not one eaten later in the step, still one of a Snake that died with it', () => {
+    // Head-ons: the longer Bot kills the Player, and in the same step eats a Super Magnet lying just behind its head.
+    const hr = (L) => radiusFor(L) * HEAD_SCALE;
+    const w = scene();
+    const b = bots(w)[0];
+    const bx = (hr(60) + hr(10)) * HIT_SCALE + STEP;
+    place(w.player, { x: 0, y: 0, angle: 0, L: 10 });
+    place(b, { x: bx, y: 0, angle: Math.PI, L: 60 });
+    setPowerUps(w, [{ x: bx + hr(60) / 2, y: 0, kind: 'magnet' }]);
+    step(w, DT, NONE);
+    const [death] = events(w, 'death');
+    assert.equal(death.snake, w.player);
+    assert.equal(death.by, b);
+    assert.deepEqual(events(w, 'power-up').map((e) => e.snake), [b], 'the Bot ate it in that step');
+    assert.ok(has(b, 'magnet'));
+    for (const k of KINDS) assert.equal(death.byAbilities[k], 0, `no ${k} when it caused the death`);
+
+    // Lengths alike: both die, the Bot with Super Speed.
+    const tie = scene();
+    const t = bots(tie)[0];
+    place(tie.player, { x: 0, y: 0, angle: 0, L: 40 });
+    place(t, { x: 2 * hr(40) * HIT_SCALE + STEP, y: 0, angle: Math.PI, L: 40 });
+    giveAbility(t, 'speed', Infinity);
+    step(tie, DT, NONE);
+    const playerDeath = events(tie, 'death').find((e) => e.snake === tie.player);
+    assert.equal(t.alive, false);
+    assert.equal(playerDeath.by, t);
+    assert.ok(playerDeath.byAbilities.speed > 0, 'its Super Speed counts');
   });
 
   test('a Bite doesn\'t end one: a bitten Snake that lives keeps its abilities', () => {

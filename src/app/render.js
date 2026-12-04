@@ -156,6 +156,8 @@ function abilityShows(s, kind) {
   return Math.floor(2 * (4 * e + 1.5 * e * e)) % 2 === 0;
 }
 
+// How far flames reach off a Snake's body: a tail flame is up to 5.5 × its radius long and drifts about 70 units.
+const FLAME_REACH = 150;
 const FLAME_COLORS = [0xffe14d, 0xffb43a, 0xff7a2e, 0xff4d3d];
 const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
@@ -450,6 +452,14 @@ export async function createRenderer(host) {
     f.life = body ? 0.2 + Math.random() * 0.15 : 0.35 + Math.random() * 0.25;
     flames.push(f);
   }
+  // Hides every flame, at a Round's reset: a flame belongs to a Snake of the Round before.
+  function clearFlames() {
+    for (const f of flames) {
+      f.sp.visible = false;
+      flameSpare.push(f);
+    }
+    flames.length = 0;
+  }
   function updateFlames(dt) {
     for (let i = flames.length - 1; i >= 0; i--) {
       const f = flames[i];
@@ -549,6 +559,7 @@ export async function createRenderer(host) {
     }
     const light = mix(s.color, 0xffffff, 0.28);
     const pad = r * 2;
+    let bodyNear = false; // any of the body within FLAME_REACH of the screen, for the abilities below
     for (let j = 0; j < v.sprites.length; j++) {
       const sp = v.sprites[j];
       if (j >= m) {
@@ -558,6 +569,7 @@ export async function createRenderer(host) {
       const d = (m - 1 - j) * gap;
       // Cull on the trail (the Slither sways less than `pad` off it), then draw where the Slither puts it.
       const [x, y] = pointAlong(s, d, at);
+      if (!bodyNear && x > view.x0 - FLAME_REACH && x < view.x1 + FLAME_REACH && y > view.y0 - FLAME_REACH && y < view.y1 + FLAME_REACH) bodyNear = true;
       if (x < view.x0 - pad || x > view.x1 + pad || y < view.y0 - pad || y > view.y1 + pad) {
         sp.visible = false;
         continue;
@@ -616,9 +628,10 @@ export async function createRenderer(host) {
     v.label.position.set(s.x, s.y - hr - 5);
     v.label.scale.set((17 + (r - MIN_R) * 0.6) / (40 * cam.zoom));
     v.label.tint = s.isPlayer ? PLAYER_COLOR : 0xffffff;
-    // Abilities (spec 8.2), Bots' too, on Snakes near the screen.
+    // Abilities (spec 8.2), Bots' too, on Snakes near the screen: flames anywhere along the body, the field
+    // around the head.
     const near = s.x > view.x0 - 300 && s.x < view.x1 + 300 && s.y > view.y0 - 300 && s.y < view.y1 + 300;
-    if (near && abilityShows(s, 'speed')) emitFlames(s, frameDt);
+    if ((near || bodyNear) && abilityShows(s, 'speed')) emitFlames(s, frameDt);
     if (near && abilityShows(s, 'magnet')) drawMagnetField(v, s, time);
     else if (v.ring) v.ring.visible = false;
   }
@@ -709,6 +722,7 @@ export async function createRenderer(host) {
     cam,
     reset(w, kind = 'regular') {
       clearFx();
+      clearFlames();
       for (const v of views.values()) {
         v.c.removeFromParent();
         v.label.visible = false;
