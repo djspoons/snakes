@@ -19,6 +19,7 @@ import {
   bodyLength, radiusFor, headRadius, turnRateFor, canBite, arenaRadius,
 } from './rules.js';
 import { makeBrain, botControl } from './bots.js';
+import { setUpPowerUps, eatPowerUps, topUpPowerUps, noAbilities, runDown, speedMult, magnetReachMult, magnetPullMult } from './power-ups.js';
 
 export const FOOD = 0; // a piece's kind: ordinary Food
 export const REMAINS = 1; // or Remains
@@ -60,7 +61,7 @@ export function createWorld(round, seed = 1) {
     foodGrid: new Grid(R + GRID_PAD, FOOD_CELL),
     pendingBots: [],
     gridSnakes: [], // the Snakes as they were when the body grid was built (grid items index into it)
-    events: [], // what happened in the last step: eat, death, bite, bounce
+    events: [], // what happened in the last step: eat, death, bite, bounce, power-up
     player: null,
     round,
     botCount,
@@ -70,6 +71,7 @@ export function createWorld(round, seed = 1) {
     for (let i = 0; i < g.count; i++) spawnBot(w, { skill: g.skill, L: w.rng.range(g.length[0], g.length[1]) });
   }
   while (w.ordinaryAlive < w.foodTarget) spawnFood(w, randomInArena(w, FOOD_WALL_GAP), 1, FOOD);
+  setUpPowerUps(w, seed);
   return w;
 }
 
@@ -112,6 +114,7 @@ function addSnake(w, { x, y, angle, L, isPlayer = false, skill = null }) {
     boostBudget: BOOST_MAX, // seconds of Boost stored
     boostArmed: true, // after running dry, Boost waits for the gesture to be let go
     boosting: false,
+    abilities: noAbilities(), // seconds left of each Power-up's ability (spec 4.10)
     r: radiusFor(L),
     trail: new Trail(512),
     alive: true,
@@ -155,7 +158,7 @@ function spawnBot(w, { skill, L }) {
   return addSnake(w, { x: p.x, y: p.y, angle, L, skill });
 }
 
-function spawnFood(w, p, v, kind) {
+export function spawnFood(w, p, v, kind) {
   let i;
   if (w.freeFood.length) i = w.freeFood.pop();
   else {
@@ -246,6 +249,7 @@ export function step(w, dt, playerControl) {
     if (f.kind === REMAINS && f.age > REMAINS_LIFE) removeFood(w, i);
   }
   for (let k = 0; k < FOOD_TOP_UP && w.ordinaryAlive < w.foodTarget; k++) spawnFood(w, randomInArena(w, FOOD_WALL_GAP), 1, FOOD);
+  topUpPowerUps(w);
 
   const alive = w.snakes.filter((s) => s.alive);
   if (alive.length !== w.snakes.length) w.snakes = alive;
@@ -280,7 +284,9 @@ function move(w, s, c, dt) {
   } else {
     s.boostBudget = Math.min(BOOST_MAX, s.boostBudget + dt / BOOST_RECHARGE);
   }
-  const speed = SPEED * (s.boosting ? BOOST_MULT : 1);
+  // Super Speed counts if the Snake had it at the start of the step; its abilities then run down (spec 4.10).
+  const speed = SPEED * (s.boosting ? BOOST_MULT : 1) * speedMult(s);
+  runDown(s, dt);
   s.r = radiusFor(s.L);
   s.px = s.x;
   s.py = s.y;
@@ -494,7 +500,8 @@ function eat(w, dt) {
   for (const s of w.snakes) {
     if (!s.alive) continue;
     const hr = headRadius(s);
-    const magnet = hr * MAGNET_REACH + MAGNET_PAD;
+    const magnet = magnetReach(s);
+    const pull = MAGNET_SPEED * magnetPullMult(s);
     w.foodGrid.query(s.x, s.y, magnet + REMAINS_R, (i) => {
       const f = w.food[i];
       if (!f.alive) return;
@@ -507,11 +514,15 @@ function eat(w, dt) {
         removeFood(w, i);
         w.events.push({ type: 'eat', snake: s, x: f.x, y: f.y, kind: f.kind, color: f.color });
       } else if (d < magnet + fr) {
-        const k = Math.min(1, (MAGNET_SPEED * dt) / d);
+        const k = Math.min(1, (pull * dt) / d);
         f.x += dx * k;
         f.y += dy * k;
         f.ver++;
       }
     });
+    eatPowerUps(w, s, hr);
   }
 }
+
+// How far Snake s's magnet reaches, to a piece's edge (spec 4.5), with Super Magnet if it has it (spec 4.10).
+export const magnetReach = (s) => (headRadius(s) * MAGNET_REACH + MAGNET_PAD) * magnetReachMult(s);

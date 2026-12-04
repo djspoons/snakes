@@ -9,13 +9,14 @@
 import { wrapAngle, clamp } from './util.js';
 import { SPEED, BOOST_MULT, BOOST_MAX, BOT_FULL_FRAC, bodyLength, canBite } from './rules.js';
 import { pointAlong, botLimit, REMAINS } from './world.js';
+import { speedMult } from './power-ups.js';
 
 // The levels (spec 5), each adding to the one before. react: reaction time, s. aim: standard deviation of the
 // aim error, rad (normally distributed, so not a bound).
 // blunder: chance of a careless move per decision. look: look-ahead distance for a clear path. view: how far
 // Medium and Good look for threats and prey. remains: how much more a piece of Remains counts than Food of the
 // same worth. loose: Passive minds bodies only loosely. powerUp: how much a Power-up counts, × POWER_UP_WORTH (spec
-// 4.10; not used yet: the pull request that builds Power-ups does).
+// 5).
 const PROFILES = {
   passive: { react: 0.6, aim: 0.25, blunder: 0.12, look: 110, attack: false, boostFood: false, remains: 1.2, loose: 0.5, powerUp: 0.5 },
   easy: { react: 0.45, aim: 0.15, blunder: 0.05, look: 170, attack: false, boostFood: true, remains: 2.5, loose: 0, powerUp: 1 },
@@ -34,7 +35,7 @@ const PROFILES = {
 
 export const SKILLS = Object.keys(PROFILES);
 
-// To a Bot, a Power-up in view counts like Food worth POWER_UP_WORTH × its level's powerUp (spec 5; not used yet).
+// To a Bot, a Power-up in view counts like Food worth POWER_UP_WORTH × its level's powerUp (spec 5).
 export const POWER_UP_WORTH = 4;
 
 export const VARIATION = 0.15; // each Bot's react, aim and look are its level's × a random factor within ±VARIATION
@@ -77,7 +78,7 @@ export function botControl(w, s, dt, grace) {
   return { angle: b.want, boost: w.t < b.boostUntil };
 }
 
-const speedOf = (o) => SPEED * (o.boosting ? BOOST_MULT : 1);
+const speedOf = (o) => SPEED * (o.boosting ? BOOST_MULT : 1) * speedMult(o);
 
 function think(w, s, grace) {
   const b = s.brain;
@@ -101,8 +102,8 @@ function think(w, s, grace) {
     if (a) [target, targetDist] = a;
   }
 
-  // Eat: the best Food or Remains in view, preferring what's ahead. A full Bot doesn't go after Food
-  // (it still eats what it runs over).
+  // Eat: the best Food, Remains or Power-up in view, preferring what's ahead. A full Bot doesn't go after any
+  // of them (it still eats what it runs over).
   const full = !s.isPlayer && s.L >= botLimit(w) * BOT_FULL_FRAC;
   if (target == null && !full) {
     if (p.patch) {
@@ -128,6 +129,21 @@ function think(w, s, grace) {
           bestKind = f.kind;
         }
       });
+      for (const pu of w.powerUps) {
+        const dx = pu.x - s.x;
+        const dy = pu.y - s.y;
+        const d = Math.hypot(dx, dy);
+        if (d > SIMPLE_VIEW) continue;
+        const a = Math.atan2(dy, dx);
+        const turn = Math.abs(wrapAngle(a - s.angle));
+        const score = (POWER_UP_WORTH * p.powerUp) / (d + 40) / (1 + 0.8 * turn);
+        if (score > best) {
+          best = score;
+          target = a;
+          targetDist = d;
+          bestKind = 0;
+        }
+      }
       const lined = target != null && Math.abs(wrapAngle(target - s.angle)) < 0.3;
       if (b.simulatedPlayer) {
         // A Simulated Player Boosts whenever it's worth it: Food close ahead, or Remains a bit further.
@@ -205,7 +221,7 @@ function escapeFrom(w, s, predict) {
     const d0 = Math.hypot(o.x - s.x, o.y - s.y);
     if (d0 > 400) continue;
     // Assume it may Boost if it has the budget.
-    const os = SPEED * (o.boosting || o.boostBudget > 0.3 * BOOST_MAX ? BOOST_MULT : 1);
+    const os = SPEED * (o.boosting || o.boostBudget > 0.3 * BOOST_MAX ? BOOST_MULT : 1) * speedMult(o);
     const biter = canBite(o, s);
     const danger = 50 + 2 * (s.r + o.r);
     let dmin = d0;
@@ -309,16 +325,23 @@ function eatPatch(w, s, b) {
     cells.set(key, (cells.get(key) ?? 0) + v);
     seen.push(i, key, d, v);
   });
+  // A Power-up counts on its own, not with a patch: its entry's index is -1 - its place in w.powerUps.
+  for (let k = 0; k < w.powerUps.length; k++) {
+    const pu = w.powerUps[k];
+    const d = Math.hypot(pu.x - s.x, pu.y - s.y);
+    if (d <= view) seen.push(-1 - k, NaN, d, POWER_UP_WORTH * p.powerUp);
+  }
   let best = 0;
   let target = null;
   let targetDist = Infinity;
   let targetFresh = false;
   for (let k = 0; k < seen.length; k += 4) {
-    const f = w.food[seen[k]];
+    const f = seen[k] >= 0 ? w.food[seen[k]] : w.powerUps[-1 - seen[k]];
+    const patch = seen[k] >= 0 ? cells.get(seen[k + 1]) : 0;
     const d = seen[k + 2];
     const a = Math.atan2(f.y - s.y, f.x - s.x);
     const turn = Math.abs(wrapAngle(a - s.angle));
-    const score = (seen[k + 3] + 0.5 * cells.get(seen[k + 1])) / (d + 40) / (1 + 0.8 * turn);
+    const score = (seen[k + 3] + 0.5 * patch) / (d + 40) / (1 + 0.8 * turn);
     if (score > best) {
       best = score;
       target = a;
