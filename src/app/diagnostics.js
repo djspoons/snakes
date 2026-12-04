@@ -21,8 +21,10 @@ export function createDiagnostics({ storage, badge, readout }) {
     // blocked site data: starts off
   }
 
-  // The current second: when it started and the frames drawn in it. start is null until the next frame.
+  // The current second: when it started and the frames drawn in it, and when the last frame was drawn. start and
+  // last are null until the next frame.
   let start = null;
+  let last = null;
   let frames = 0;
   let fps = null; // the last whole second
   let lowest = null; // the lowest second so far in this Round
@@ -34,8 +36,13 @@ export function createDiagnostics({ storage, badge, readout }) {
     else readout.textContent = lowest === null ? `${fps} fps` : `${fps} fps · lowest ${lowest}`;
   }
   function restartWindow() {
-    start = null;
+    start = last = null;
     frames = 0;
+  }
+  function record(rate) {
+    fps = rate;
+    lowest = lowest === null ? rate : Math.min(lowest, rate);
+    show();
   }
 
   function toggle() {
@@ -81,9 +88,11 @@ export function createDiagnostics({ storage, badge, readout }) {
     },
     { capture: true },
   );
-  for (const type of ['pointerup', 'pointercancel']) {
+  // A touch is lifted when it ends, or when the page stops following it, as the game's own input decides.
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     window.addEventListener(type, (e) => held.delete(e.pointerId), { capture: true });
   }
+  window.addEventListener('blur', () => held.clear());
 
   // Time spent in the background isn't frames that were slow, and touches don't outlast it.
   document.addEventListener('visibilitychange', () => {
@@ -98,17 +107,25 @@ export function createDiagnostics({ storage, badge, readout }) {
     frame(now = performance.now()) {
       if (!on) return;
       if (start === null) {
+        start = last = now;
+        frames = 0;
+        return;
+      }
+      const gap = now - last;
+      last = now;
+      if (gap >= WINDOW_MS) {
+        // A frame that took a second or more is a slow second of its own. The frames before it, in less than a
+        // second, are too few to read, so a new second starts.
+        record(Math.round(WINDOW_MS / gap));
         start = now;
         frames = 0;
         return;
       }
       frames++;
       if (now - start < WINDOW_MS) return;
-      fps = Math.round((frames * 1000) / (now - start));
-      lowest = lowest === null ? fps : Math.min(lowest, fps);
+      record(Math.round((frames * 1000) / (now - start)));
       start = now;
       frames = 0;
-      show();
     },
     // A new Round: the lowest starts again, from the Round's first whole second.
     newRound() {

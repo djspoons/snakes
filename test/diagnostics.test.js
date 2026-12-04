@@ -11,7 +11,7 @@ import { createDiagnostics } from '../src/app/diagnostics.js';
 
 // Diagnostics mode, turned on already unless `off`, with a clock (ms) that only the test moves, and the page's
 // background switch. frames(fps, seconds) draws frames at that rate; down(id) and up(id) put a finger on the Round
-// badge and lift it.
+// badge and lift it; blur() is the page losing focus.
 function diagnostics({ off = false } = {}) {
   const on = {};
   const win = {};
@@ -28,11 +28,16 @@ function diagnostics({ off = false } = {}) {
     readout,
     down: (id) => touch('pointerdown', id),
     up: (id) => touch('pointerup', id),
+    blur: () => win.blur?.(),
     wait(ms) {
       now += ms;
     },
     frames(fps, seconds) {
       for (let i = 0; i < fps * seconds; i++) d.frame((now += 1000 / fps));
+    },
+    // One frame that takes this long to draw, with the game in the foreground.
+    stall(seconds) {
+      d.frame((now += seconds * 1000));
     },
     away(seconds) {
       on.visibilitychange();
@@ -61,6 +66,15 @@ test('a new Round starts the lowest again (spec 14)', () => {
   g.d.newRound();
   g.frames(60, 2);
   assert.equal(g.readout.textContent, '60 fps · lowest 60');
+});
+
+test('a frame that takes longer than a second counts as one slow second (spec 14)', () => {
+  const g = diagnostics();
+  g.frames(60, 2.5);
+  g.stall(2);
+  g.frames(60, 2);
+  const [, lowest] = g.readout.textContent.match(/lowest (\d+)$/);
+  assert.ok(Number(lowest) <= 1, `at most one frame in that second: ${g.readout.textContent}`);
 });
 
 test('time with the game in the background is not a slow second (spec 14)', () => {
@@ -108,4 +122,18 @@ test('taps seconds apart are not a triple tap (spec 14)', () => {
     g.wait(2000);
   }
   assert.equal(g.readout.hidden, true);
+});
+
+test('a touch the page lost while the game was out of focus does not block the next triple tap (spec 14)', () => {
+  const g = diagnostics({ off: true });
+  g.down(1); // never reported lifted
+  g.blur();
+  g.wait(1000);
+  for (const id of [2, 3, 4]) {
+    g.down(id);
+    g.wait(80);
+    g.up(id);
+    g.wait(120);
+  }
+  assert.equal(g.readout.hidden, false);
 });
