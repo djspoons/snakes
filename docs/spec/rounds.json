@@ -27,7 +27,7 @@
       "targetTime": 36.9
     },
     {
-      "round": 4, "kind": "swarm", "startLength": 15, "botLimitBase": 70, "food": 0.35, "powerUps": ["speed"], "density": 7, "bellSeconds": 55,
+      "round": 4, "kind": "swarm", "startLength": 15, "botLimitBase": 70, "food": 0.35, "powerUps": ["speed"], "density": 7, "bellSeconds": 49,
       "bots": [
         { "skill": "easy", "count": 40, "length": [3, 6] }
       ]
@@ -65,7 +65,7 @@
       "targetTime": 49.6
     },
     {
-      "round": 8, "kind": "feast", "startLength": 30, "botLimitBase": 155, "food": 3.5, "powerUps": ["speed","magnet"], "density": 1.4, "bellSeconds": 25,
+      "round": 8, "kind": "feast", "startLength": 30, "botLimitBase": 155, "food": 2.9, "powerUps": ["speed","magnet"], "density": 1.4, "bellSeconds": 25,
       "bots": [
         { "skill": "easy", "count": 5, "length": [10, 20] },
         { "skill": "medium", "count": 2, "length": [40, 55] },

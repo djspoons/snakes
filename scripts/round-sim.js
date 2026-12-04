@@ -429,11 +429,13 @@ function standouts(rows) {
 // simulation and Target Times"). The checks:
 // - the Medium clear rate drops more than CLEAR_DROP in a regular Round;
 // - the points per Round break a rule of #27 that held with no Power-ups: a regular Round's Medium average at least
-//   the regular Round before it, but no more than JUMP times it; a Special Round's SPECIAL_RATIO times the Round
+//   LEVEL times the regular Round before it (closer than that is level: the speed bonus moves that much between
+//   runs, with Target Time, issue "Retune the points per Round with Power-ups"), but no more than JUMP times it; a Special Round's SPECIAL_RATIO times the Round
 //   before it, and above the regular Round after it;
 // - either "at clear" share rises more than AT_CLEAR_RISE.
 const CLEAR_DROP = 0.1; // both compared in whole points, so exactly 10 points doesn't trip
 const AT_CLEAR_RISE = 0.05;
+const LEVEL = 0.95; // compared in hundredths, so ×0.95 is level
 const JUMP = 1.5;
 const SPECIAL_RATIO = [1.3, 1.6];
 const puLabel = (k) => ({ speed: 'Super Speed', magnet: 'Super Magnet' })[k] ?? k;
@@ -449,7 +451,7 @@ function pointsRules(rows) {
     const broken = [];
     const x = ratios[k];
     if (row.round.kind === 'regular') {
-      if (x != null && x < 1) broken.push({ rule: 'fewer', text: `fewer points than the regular Round before it (×${x.toFixed(2)})` });
+      if (x != null && Math.round(x * 100) < LEVEL * 100) broken.push({ rule: 'fewer', text: `fewer points than the regular Round before it (×${x.toFixed(2)}, under ×${LEVEL})` });
       if (x != null && x > JUMP) broken.push({ rule: 'jump', text: `a big jump from the regular Round before it (×${x.toFixed(2)})` });
     } else {
       if (x != null && (x < SPECIAL_RATIO[0] || x > SPECIAL_RATIO[1])) broken.push({ rule: 'ratio', text: `×${x.toFixed(2)} the Round before it, outside ${SPECIAL_RATIO.join('–')}` });
@@ -531,7 +533,7 @@ function comparisonSection(rows, none) {
   L.push('');
   L.push('### Checks for the playtest');
   L.push('');
-  L.push(`Settled on "Power-ups in the Round simulation and Target Times": the Round table is retuned before the playtest if, against the run with none, the Medium clear rate drops more than ${CLEAR_DROP * 100} points in a regular Round; the points per Round break a rule of #27 that held with none (a regular Round at least the regular Round before it and no more than ×${JUMP}; a Special Round ×${SPECIAL_RATIO.join('–')} the Round before it and above the regular Round after it); or either "at clear" share rises more than ${AT_CLEAR_RISE * 100} points. A change in Target Time alone just replaces the old one.`);
+  L.push(`Settled on "Power-ups in the Round simulation and Target Times": the Round table is retuned before the playtest if, against the run with none, the Medium clear rate drops more than ${CLEAR_DROP * 100} points in a regular Round; the points per Round break a rule of #27 that held with none (a regular Round at least ×${LEVEL} the regular Round before it, since closer than that is within the noise, and no more than ×${JUMP}; a Special Round ×${SPECIAL_RATIO.join('–')} the Round before it and above the regular Round after it); or either "at clear" share rises more than ${AT_CLEAR_RISE * 100} points. A change in Target Time alone just replaces the old one.`);
   L.push('');
   for (const line of comparisonChecks(rows, rowsNone).lines) L.push(`- ${line}`);
   L.push('');

@@ -31,10 +31,10 @@ export const TIME_LIMIT_MIN = 1.04; // … but never below this
 // its bell, bellSeconds after the first touch, with no Goal Length. botLimitBase = the Start Length +
 // botLimitOverStart stands in for a Goal Length in the Bot Length limit only (spec 4.9), and nothing shows it.
 export const SPECIAL_ROWS = {
-  swarm: { botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 55, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
-  feast: { botLimitOverStart: 125, food: 3.5, density: 1.4, bellSeconds: 25, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
+  swarm: { botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 49, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
+  feast: { botLimitOverStart: 125, food: 2.9, density: 1.4, bellSeconds: 25, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
   giant: {
-    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 52,
+    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 42,
     bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
   },
 };
