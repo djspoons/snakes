@@ -13,6 +13,7 @@ import { createScreens } from './screens.js';
 import { createDiagnostics } from './diagnostics.js';
 import { initVersions, checkNow, onNextVersion, playNextVersion } from './versions.js';
 import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
+import { endAbilities } from '../logic/power-ups.js';
 import { makeBrain, botControl } from '../logic/bots.js';
 import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
 import { createGame, nextRound, finishRound } from '../logic/game.js';
@@ -83,6 +84,7 @@ let state = 'none'; // waiting | playing | paused | dying | frozen | over
 let pausedFrom = null; // waiting | playing
 let bestAtStart = null;
 let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
+const frameFns = []; // ?screen= only: run every frame, before drawing (see everyFrame below)
 
 // Timers run on the game's clock, so they stop while the app is in the background.
 const timers = [];
@@ -175,6 +177,7 @@ matchMedia('(orientation: portrait)').addEventListener('change', () => pause('tu
 // Score on its card, and the next Round follows.
 function scoreRound(outcome) {
   state = 'frozen';
+  endAbilities(world);
   const time = Math.min(elapsed(), cur.limit ?? Infinity);
   screens.updateStrip(world.player.L, cur.limit ? cur.limit - time : null);
   const before = game.score;
@@ -198,6 +201,7 @@ function nextRoundFade() {
 // A regular Round failed: the Game ends.
 function failRound(outcome) {
   state = 'frozen';
+  endAbilities(world);
   screens.updateStrip(world.player.L, timeLeft());
   const L = world.player.L;
   finishRound(game, outcome, elapsed(), L);
@@ -279,6 +283,7 @@ R.app.ticker.add((ticker) => {
       }
     }
   } else acc = 0;
+  for (const fn of frameFns) fn(dt);
   R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing' });
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
   screens.setPauseButton(state === 'waiting' || state === 'playing');
@@ -330,6 +335,10 @@ if (shown) {
     },
     holdClock(secondsLeft) {
       clockHeld = secondsLeft;
+    },
+    // Runs fn(dt) every frame, to hold something in place (an ability that never runs out, say).
+    everyFrame(fn) {
+      frameFns.push(fn);
     },
   });
   if (params.get('bar') !== '0') mountPicker(shown);

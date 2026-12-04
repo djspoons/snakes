@@ -5,9 +5,12 @@
 // Sprites are pooled and reused, and only what's on screen is drawn (spec 11).
 
 import { Application, Container, Sprite, Texture, Graphics, TilingSprite, BitmapText, BitmapFont } from 'pixi.js';
-import { pointAlong, REMAINS } from '../logic/world.js';
+import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
-import { bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR } from '../logic/rules.js';
+import {
+  bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
+} from '../logic/rules.js';
+import { has } from '../logic/power-ups.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -25,6 +28,140 @@ function mix(a, b, k) {
   const bl = (a & 255) * (1 - k) + (b & 255) * k;
   return (r << 16) | (g << 8) | bl;
 }
+
+// The Power-ups (spec 8.2), the kids' drawings redrawn as shapes so they stay crisp at any zoom: the comet, pointing
+// right (a blue head, a yellow tail with a jagged edge and red and orange flames), and their horseshoe
+// magnet (blue and red, silver tips). Drawn in a 100-unit box, black outlines, a sprinkle of glitter.
+function cometPath(g) {
+  const P = [[0, 36], [36, 14], [33, 7], [46, 10], [44, 3], [54, 6], [52, 0], [68, 0], [100, 36],
+    [68, 72], [52, 72], [54, 66], [44, 69], [46, 62], [33, 65], [36, 58]];
+  g.beginPath();
+  P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+}
+function drawComet(g) {
+  cometPath(g);
+  g.save();
+  g.clip();
+  g.fillStyle = '#e8c832';
+  g.fillRect(0, 0, 100, 72);
+  g.fillStyle = '#1f7fd6';
+  g.beginPath();
+  g.moveTo(68, 0);
+  g.lineTo(100, 36);
+  g.lineTo(68, 72);
+  g.fill();
+  g.lineJoin = 'round';
+  g.lineWidth = 2;
+  g.strokeStyle = '#111';
+  [14, 25, 36, 47, 58].forEach((y, k) => {
+    g.beginPath();
+    if (k % 2 === 0) {
+      g.fillStyle = '#e8504f';
+      g.moveTo(63, y - 4.5);
+      g.lineTo(63, y + 4.5);
+      g.lineTo(41, y);
+    } else {
+      g.fillStyle = '#f07a3a';
+      g.moveTo(37, y);
+      g.lineTo(51, y - 4);
+      g.lineTo(58, y);
+      g.lineTo(51, y + 4);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+  });
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(68, 0);
+  g.lineTo(68, 72);
+  g.stroke();
+  glitter(g, 100, 72);
+  g.restore();
+  cometPath(g);
+  g.lineWidth = 3.5;
+  g.stroke();
+}
+function magnetPath(g) {
+  g.beginPath();
+  g.moveTo(100, 0);
+  g.lineTo(44, 0);
+  g.arc(44, 44, 44, -Math.PI / 2, Math.PI / 2, true);
+  g.lineTo(100, 88);
+  g.lineTo(100, 58);
+  g.lineTo(44, 58);
+  g.arc(44, 44, 14, Math.PI / 2, (3 * Math.PI) / 2, false);
+  g.lineTo(100, 30);
+  g.closePath();
+}
+function drawMagnet(g) {
+  magnetPath(g);
+  g.save();
+  g.clip();
+  g.fillStyle = '#1f7fd6';
+  g.fillRect(0, 0, 100, 44);
+  g.fillStyle = '#e8504f';
+  g.fillRect(0, 44, 100, 44);
+  g.fillStyle = '#c9cdd3';
+  g.fillRect(80, 0, 20, 88);
+  g.lineWidth = 2.5;
+  g.strokeStyle = '#111';
+  g.beginPath();
+  g.moveTo(0, 44);
+  g.lineTo(31, 44);
+  g.moveTo(80, 0);
+  g.lineTo(80, 30);
+  g.moveTo(80, 58);
+  g.lineTo(80, 88);
+  g.stroke();
+  glitter(g, 100, 88);
+  g.restore();
+  magnetPath(g);
+  g.lineJoin = 'round';
+  g.lineWidth = 3.5;
+  g.strokeStyle = '#111';
+  g.stroke();
+}
+// Fixed specks of glitter (a seeded sequence, so every load looks the same).
+function glitter(g, w, h) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 160; k++) {
+    g.fillStyle = `rgba(255,255,255,${0.15 + rnd() * 0.35})`;
+    g.fillRect(rnd() * w, rnd() * h, 0.9, 0.9);
+  }
+}
+// A canvas texture of a shape drawn in a box of the given units, with a margin.
+function shapeTex(w, h, draw) {
+  const px = 160;
+  const k = px / (w + 8);
+  const c = document.createElement('canvas');
+  c.width = px;
+  c.height = Math.round((h + 8) * k);
+  const g = c.getContext('2d');
+  g.scale(k, k);
+  g.translate(4, 4);
+  draw(g);
+  return Texture.from(c);
+}
+
+// An ability shows while Snake s has it; in its last ABILITY_WARN seconds it blinks, faster and faster, then stops.
+const ABILITY_WARN = 2;
+function abilityShows(s, kind) {
+  if (!has(s, kind)) return false;
+  const left = s.abilities[kind];
+  if (left > ABILITY_WARN) return true;
+  const e = ABILITY_WARN - left; // 4 blinks a second at first, 10 at the end
+  return Math.floor(2 * (4 * e + 1.5 * e * e)) % 2 === 0;
+}
+
+// How far flames reach off a Snake's body: a tail flame is up to 5.5 × its radius long and drifts about 70 units.
+const FLAME_REACH = 150;
+const FLAME_COLORS = [0xffe14d, 0xffb43a, 0xff7a2e, 0xff4d3d];
+const MAGNET_BLUE = 0x3d8bff;
+const MAGNET_RED = 0xff5a5a;
+const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
 export async function createRenderer(host) {
   const app = new Application();
@@ -82,6 +219,49 @@ export async function createRenderer(host) {
       g.fillStyle = gr;
       g.fillRect(0, 0, s, s);
     }),
+    // Super Magnet's field: brightest at the head, fading to nothing at the magnet's reach, with no edge.
+    field: canvasTex(128, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      for (let k = 0; k <= 8; k++) gr.addColorStop(k / 8, `rgba(255,255,255,${(1 - k / 8) ** 1.6})`);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    }),
+    // A soft ring: one ripple of Super Magnet's field, closing in on the head.
+    ripple: canvasTex(128, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0.5, 'rgba(255,255,255,0)');
+      gr.addColorStop(0.88, 'rgba(255,255,255,1)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    }),
+    // A flame off a Snake with Super Speed: a tapering tongue pointing right (+x), soft at the tip.
+    flame: canvasTex(64, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, s, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.6, 'rgba(255,255,255,0.85)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(2, s / 2);
+      g.quadraticCurveTo(s * 0.12, s * 0.1, s * 0.4, s * 0.3);
+      g.lineTo(s - 2, s / 2);
+      g.lineTo(s * 0.4, s * 0.7);
+      g.quadraticCurveTo(s * 0.12, s * 0.9, 2, s / 2);
+      g.fill();
+    }),
+    // A four-pointed glint: the twinkle of glitter on a Power-up.
+    star: canvasTex(32, (g, s) => {
+      g.fillStyle = '#fff';
+      g.beginPath();
+      const c = s / 2;
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const r = k % 2 ? s * 0.09 : s / 2 - 1;
+        g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r);
+      }
+      g.fill();
+    }),
     dots: canvasTex(48, (g, s) => {
       g.fillStyle = 'rgba(255,255,255,0.09)';
       g.beginPath();
@@ -90,17 +270,22 @@ export async function createRenderer(host) {
     }),
   };
 
+  const POWER_TEX = { speed: shapeTex(100, 72, drawComet), magnet: shapeTex(100, 88, drawMagnet) };
+
   // ---- world layers
   const world = new Container({ isRenderGroup: true });
   app.stage.addChild(world);
   const arenaLayer = new Container();
   const foodLayer = new Container();
   const remainsLayer = new Container();
+  const powerLayer = new Container(); // Power-ups in the Arena
+  const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
+  const flameLayer = new Container(); // over the Snakes: Super Speed flames
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, foodLayer, remainsLayer, snakeLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -170,6 +355,169 @@ export async function createRenderer(host) {
     }
   }
 
+  // ---- Power-ups (w.powerUps: { x, y, kind: 'speed' | 'magnet' }). Each breathes slowly in a soft white
+  // halo and twinkles, so it looks alive and never like Food. It doesn't spin: the comet always points right.
+  const powerViews = [];
+  function updatePowerUps(w, view, time) {
+    const P = w.powerUps ?? [];
+    while (powerViews.length < P.length) {
+      const c = new Container();
+      const halo = new Sprite(TEX.glow);
+      halo.anchor.set(0.5);
+      halo.blendMode = 'add';
+      halo.alpha = 0.4;
+      const pic = new Sprite(Texture.EMPTY);
+      pic.anchor.set(0.5);
+      const stars = [0, 1, 2].map(() => {
+        const st = new Sprite(TEX.star);
+        st.anchor.set(0.5);
+        st.blendMode = 'add';
+        return st;
+      });
+      c.addChild(halo, pic, ...stars);
+      powerLayer.addChild(c);
+      powerViews.push({ c, halo, pic, stars });
+    }
+    for (let i = 0; i < powerViews.length; i++) {
+      const pv = powerViews[i];
+      const p = P[i];
+      pv.c.visible = !!p && p.x > view.x0 - 60 && p.x < view.x1 + 60 && p.y > view.y0 - 60 && p.y < view.y1 + 60;
+      if (!pv.c.visible) continue;
+      const tex = POWER_TEX[p.kind];
+      if (pv.pic.texture !== tex) pv.pic.texture = tex;
+      const breathe = 1 + 0.07 * Math.sin(time * 4.5 + i * 1.7);
+      pv.c.position.set(p.x, p.y);
+      pv.pic.scale.set((POWER_UP_R * 2.2 * breathe) / tex.width);
+      pv.halo.scale.set((POWER_UP_R * 3.6 * breathe) / 64);
+      pv.halo.alpha = 0.3 + 0.12 * Math.sin(time * 4.5 + i * 1.7);
+      // Three glints, each popping up at a new spot on the drawing every 0.9 s.
+      for (let k = 0; k < pv.stars.length; k++) {
+        const st = pv.stars[k];
+        const ph = time / 0.9 + k / 3 + i * 0.37;
+        const n = Math.floor(ph);
+        const f = ph - n;
+        const h = Math.sin((n * 12.9898 + k * 78.233 + i * 37.7) * 43758.5453);
+        const h2 = Math.sin((n * 93.989 + k * 17.13 + i * 11.1) * 24634.6345);
+        st.position.set((h - Math.floor(h) - 0.5) * POWER_UP_R * 1.6, (h2 - Math.floor(h2) - 0.5) * POWER_UP_R * 1.2);
+        const size = Math.sin(f * Math.PI);
+        st.scale.set((POWER_UP_R * 0.55 * size) / 32);
+        st.rotation = f * 0.8;
+        st.alpha = 0.9 * size;
+      }
+    }
+  }
+
+  // Super Speed: the Snake becomes the comet, flames streaming off the back of its body, and a lighter fire
+  // licking along the whole of it. Each flame belongs to its Snake, so the fire blinks with the ability.
+  const flames = [];
+  const flameSpare = [];
+  const count = (rate) => Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+  function emitFlames(s, dt) {
+    const len = bodyLength(s.L);
+    // The tail fire: mostly off the tail, some along the back third of the body.
+    const n = Math.min(40, count(dt * (s.isPlayer ? 110 : 60)));
+    for (let k = 0; k < n; k++) emitFlame(s, len * (1 - 0.3 * Math.random() ** 3), false);
+    // The body fire: smaller, fainter and shorter-lived, spread evenly from behind the head to the tail.
+    const m = Math.min(24, count(dt * len * (s.isPlayer ? 0.3 : 0.15)));
+    for (let k = 0; k < m; k++) emitFlame(s, s.r + (len - s.r) * Math.random(), true);
+  }
+  function emitFlame(s, d, body) {
+    const len = bodyLength(s.L);
+    const [x, y] = slitherPoint(s, d, []); // where the body is drawn, swaying
+    const [x2, y2] = slitherPoint(s, Math.min(len, d + 6), []);
+    let a = Math.atan2(y2 - y, x2 - x); // pointing backward along the body
+    if (!Number.isFinite(a)) a = s.angle + Math.PI;
+    a += (Math.random() - 0.5) * (body ? 1.6 : 0.7); // the body fire licks out to the sides too
+    let f = flameSpare.pop();
+    if (!f) {
+      const sp = new Sprite(TEX.flame);
+      sp.anchor.set(0.15, 0.5);
+      sp.blendMode = 'add';
+      flameLayer.addChild(sp);
+      f = { sp };
+    }
+    const side = (Math.random() - 0.5) * s.r * (body ? 2 : 1.6) * taperAt(s, d);
+    f.s = s;
+    f.sp.visible = true;
+    f.sp.position.set(x - Math.sin(a) * side, y + Math.cos(a) * side);
+    f.sp.rotation = a;
+    // The body fire is orange, so it shows on a yellow Snake too; the tail fire runs from yellow to red.
+    f.sp.tint = body ? FLAME_COLORS[1 + Math.floor(Math.random() * 2)] : FLAME_COLORS[Math.floor(Math.random() * FLAME_COLORS.length)];
+    const v = body ? 50 : 120;
+    f.vx = Math.cos(a) * v;
+    f.vy = Math.sin(a) * v;
+    f.size = s.r * (body ? 2.2 + Math.random() * 1.4 : 3 + Math.random() * 2.5);
+    f.peak = body ? 0.75 : 1;
+    f.t = 0;
+    f.life = body ? 0.2 + Math.random() * 0.15 : 0.35 + Math.random() * 0.25;
+    flames.push(f);
+  }
+  // Hides every flame, at a Round's reset: a flame belongs to a Snake of the Round before.
+  function clearFlames() {
+    for (const f of flames) {
+      f.sp.visible = false;
+      flameSpare.push(f);
+    }
+    flames.length = 0;
+  }
+  function updateFlames(dt) {
+    for (let i = flames.length - 1; i >= 0; i--) {
+      const f = flames[i];
+      f.t += dt;
+      const k = f.t / f.life;
+      if (k >= 1) {
+        f.sp.visible = false;
+        flames[i] = flames[flames.length - 1];
+        flames.pop();
+        flameSpare.push(f);
+        continue;
+      }
+      f.sp.x += f.vx * dt;
+      f.sp.y += f.vy * dt;
+      f.sp.scale.set((f.size * (1 - 0.5 * k)) / 64, (f.size * 0.5 * (1 - 0.8 * k)) / 64);
+      f.sp.alpha = f.peak * (1 - k * k);
+      f.sp.visible = abilityShows(f.s, 'speed'); // blinks off with the ability, like Super Magnet's field
+    }
+  }
+
+  // Super Magnet: a field around the head, not a hard ring. A soft purple glow fades out at the magnet's
+  // reach, and blue and red ripples close in on the head to show the pull.
+  const RIPPLES = 3;
+  const RIPPLE_TIME = 1.8; // seconds for a ripple to close in from the reach to the head
+  function drawMagnetField(v, s, time) {
+    if (!v.ring) {
+      v.ring = new Container();
+      const glow = new Sprite(TEX.field);
+      glow.anchor.set(0.5);
+      glow.blendMode = 'add';
+      glow.alpha = 0.5;
+      glow.tint = MAGNET_FIELD;
+      v.ring.addChild(glow);
+      for (let k = 0; k < RIPPLES; k++) {
+        const rp = new Sprite(TEX.ripple);
+        rp.anchor.set(0.5);
+        rp.blendMode = 'add';
+        v.ring.addChild(rp);
+      }
+      abilityLayer.addChild(v.ring);
+    }
+    const R = magnetReach(s);
+    v.ring.position.set(s.x, s.y);
+    const [glow, ...ripples] = v.ring.children;
+    glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
+    for (let k = 0; k < RIPPLES; k++) {
+      const t = time / RIPPLE_TIME + k / RIPPLES;
+      const ph = t % 1; // 0 at the reach .. 1 at the head
+      // Colour by the order the ripples set off in, so blue and red strictly take turns (with an odd number
+      // of ripples, a colour per ripple would put two blues together once a cycle).
+      ripples[k].tint = (Math.floor(t) * RIPPLES - k) % 2 ? MAGNET_RED : MAGNET_BLUE;
+      const rr = R * 1.1 * (1 - ph) + headRadius(s) * ph;
+      ripples[k].scale.set((rr * 2) / (128 * 0.88));
+      ripples[k].alpha = 0.3 * Math.sin(Math.PI * ph);
+    }
+    v.ring.visible = true;
+  }
+
   // ---- Snakes
   const views = new Map();
   const spare = [];
@@ -211,6 +559,7 @@ export async function createRenderer(host) {
     }
     const light = mix(s.color, 0xffffff, 0.28);
     const pad = r * 2;
+    let bodyNear = false; // any of the body within FLAME_REACH of the screen, for the abilities below
     for (let j = 0; j < v.sprites.length; j++) {
       const sp = v.sprites[j];
       if (j >= m) {
@@ -220,6 +569,7 @@ export async function createRenderer(host) {
       const d = (m - 1 - j) * gap;
       // Cull on the trail (the Slither sways less than `pad` off it), then draw where the Slither puts it.
       const [x, y] = pointAlong(s, d, at);
+      if (!bodyNear && x > view.x0 - FLAME_REACH && x < view.x1 + FLAME_REACH && y > view.y0 - FLAME_REACH && y < view.y1 + FLAME_REACH) bodyNear = true;
       if (x < view.x0 - pad || x > view.x1 + pad || y < view.y0 - pad || y > view.y1 + pad) {
         sp.visible = false;
         continue;
@@ -278,6 +628,12 @@ export async function createRenderer(host) {
     v.label.position.set(s.x, s.y - hr - 5);
     v.label.scale.set((17 + (r - MIN_R) * 0.6) / (40 * cam.zoom));
     v.label.tint = s.isPlayer ? PLAYER_COLOR : 0xffffff;
+    // Abilities (spec 8.2), Bots' too, on Snakes near the screen: flames anywhere along the body, the field
+    // around the head.
+    const near = s.x > view.x0 - 300 && s.x < view.x1 + 300 && s.y > view.y0 - 300 && s.y < view.y1 + 300;
+    if ((near || bodyNear) && abilityShows(s, 'speed')) emitFlames(s, frameDt);
+    if (near && abilityShows(s, 'magnet')) drawMagnetField(v, s, time);
+    else if (v.ring) v.ring.visible = false;
   }
 
   // ---- effects
@@ -359,15 +715,18 @@ export async function createRenderer(host) {
   const cam = { x: 0, y: 0, zoom: 1 };
   const seen = new Set();
   let time = 0;
+  let frameDt = 0;
 
   return {
     app,
     cam,
     reset(w, kind = 'regular') {
       clearFx();
+      clearFlames();
       for (const v of views.values()) {
         v.c.removeFromParent();
         v.label.visible = false;
+        if (v.ring) v.ring.visible = false;
         spare.push(v);
       }
       views.clear();
@@ -388,6 +747,7 @@ export async function createRenderer(host) {
       for (const e of w.events) {
         if (e.type === 'eat' && e.snake.isPlayer) addFx(e.x, e.y, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25);
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
+        if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }
@@ -409,6 +769,7 @@ export async function createRenderer(host) {
     // opts.hands: show the finger rings (only while playing).
     draw(w, input, dt, opts = {}) {
       time += dt;
+      frameDt = dt;
       const W = app.screen.width;
       const H = app.screen.height;
       const p = w.player;
@@ -428,6 +789,7 @@ export async function createRenderer(host) {
       const view = { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh };
 
       updateFood(w, view, time);
+      updatePowerUps(w, view, time);
 
       seen.clear();
       for (const s of w.snakes) {
@@ -446,11 +808,13 @@ export async function createRenderer(host) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
           v.label.visible = false;
+          if (v.ring) v.ring.visible = false;
           views.delete(id);
           spare.push(v);
         }
       }
       updateFx(dt);
+      updateFlames(dt);
 
       // Waiting for a touch (Round start, paused): a pulsing ring around the Player's head, same size on screen.
       hint.visible = !!opts.ring && p.alive;

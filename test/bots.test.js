@@ -14,7 +14,7 @@ import {
   SPAWN_CLEAR_HEADS, SPAWN_CLEAR_BODIES,
 } from '../src/logic/rules.js';
 import { wrapAngle } from '../src/logic/util.js';
-import { scene, place, bots, fixedBrain, events, run, handRound, table, DT, NONE } from './helpers.js';
+import { scene, place, bots, fixedBrain, events, run, handRound, setPowerUps, table, DT, NONE } from './helpers.js';
 
 describe('Bot levels (spec 5)', () => {
   test('four skills: Passive, Easy, Medium, Good', () => {
@@ -45,7 +45,7 @@ describe('Bot levels (spec 5)', () => {
     });
   }
 
-  test('each level reacts faster, aims better, blunders less, looks further and wants Remains more than the one before; only Medium and Good have a view', () => {
+  test('each level reacts faster, aims better, blunders less, looks further and wants Remains and Power-ups more than the one before; only Medium and Good have a view', () => {
     const w = createWorld(handRound(), 1);
     const P = SKILLS.map((skill) => makeBrain(w, skill).p);
     for (let i = 1; i < P.length; i++) {
@@ -55,6 +55,7 @@ describe('Bot levels (spec 5)', () => {
       assert.ok(P[i].blunder < P[i - 1].blunder, `${name}: blunders less`);
       assert.ok(P[i].look > P[i - 1].look, `${name}: looks further`);
       assert.ok(P[i].remains > P[i - 1].remains, `${name}: wants Remains more`);
+      assert.ok(P[i].powerUp > P[i - 1].powerUp, `${name}: wants Power-ups more`);
     }
     assert.deepEqual(P.map((p) => p.view != null), [false, false, true, true]);
   });
@@ -81,13 +82,13 @@ describe('Bot levels (spec 5)', () => {
   });
 });
 
-describe('a full Bot stops going after Food (spec 4.9)', () => {
-  // A Bot at (0, 0) heading +x, one piece of Food 150 to its left (at +90°), nothing else in its view. After
-  // a decision, a hungry Bot wants to turn toward the Food; a full one doesn't (it wanders on).
+describe('a full Bot stops going after Food and Power-ups (spec 4.9, 5)', () => {
+  // A Bot at (0, 0) heading +x, one piece of Food (or a Power-up) 150 to its left (at +90°), nothing else in its
+  // view. After a decision, a hungry Bot wants to turn toward it; a full one doesn't (it wanders on).
   const GOAL = 100;
   const FULL_AT = GOAL * BOT_LIMIT_FRAC * BOT_FULL_FRAC;
   const offFood = (want) => Math.abs(wrapAngle(want - Math.PI / 2));
-  function decide(skill, L, seed) {
+  function decide(skill, L, seed, what = 'Food') {
     const w = createWorld(handRound({ food: 0.01, goalLength: GOAL }), seed);
     for (const s of w.snakes) if (!s.isPlayer) s.brain = fixedBrain({ skill: s.brain.skill });
     start(w);
@@ -99,8 +100,10 @@ describe('a full Bot stops going after Food (spec 4.9)', () => {
       f.x = 900;
       f.y = -600;
     }
-    pieces[0].x = 0;
-    pieces[0].y = 150;
+    if (what === 'Food') {
+      pieces[0].x = 0;
+      pieces[0].y = 150;
+    } else setPowerUps(w, [{ x: 0, y: 150, kind: 'speed' }]);
     step(w, DT, NONE); // builds the Food grid
     b.brain = makeBrain(w, skill);
     b.brain.aim = 0;
@@ -109,14 +112,16 @@ describe('a full Bot stops going after Food (spec 4.9)', () => {
   }
 
   for (const skill of SKILLS) {
-    test(`${skill}: hungry below BOT_FULL_FRAC of the limit, full from it`, () => {
-      for (let seed = 1; seed <= 6; seed++) {
-        const hungry = decide(skill, FULL_AT - 0.1, seed);
-        assert.ok(offFood(hungry.want) < 0.5, `hungry just below ${FULL_AT}: wants ${hungry.want.toFixed(2)} rad, toward the Food`);
-        const full = decide(skill, FULL_AT, seed);
-        assert.ok(offFood(full.want) > 0.5, `full at ${FULL_AT}: wants ${full.want.toFixed(2)} rad, not the Food`);
-      }
-    });
+    for (const what of ['Food', 'a Power-up']) {
+      test(`${skill}: hungry below BOT_FULL_FRAC of the limit, it goes after ${what} in view; full from it, it doesn't`, () => {
+        for (let seed = 1; seed <= 6; seed++) {
+          const hungry = decide(skill, FULL_AT - 0.1, seed, what);
+          assert.ok(offFood(hungry.want) < 0.5, `hungry just below ${FULL_AT}: wants ${hungry.want.toFixed(2)} rad, toward ${what}`);
+          const full = decide(skill, FULL_AT, seed, what);
+          assert.ok(offFood(full.want) > 0.5, `full at ${FULL_AT}: wants ${full.want.toFixed(2)} rad, not ${what}`);
+        }
+      });
+    }
   }
 });
 

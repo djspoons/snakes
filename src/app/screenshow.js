@@ -8,10 +8,11 @@
 // it. scripts/screens.mjs screenshots every screen here at several iPad sizes.
 //
 // Each screen names the Round it opens in and a `show(g)` that sets it up, where g is the game page's hook
-// from src/app/main.js (world, cur, game, screens, renderer, play, pause, freeze, holdClock).
+// from src/app/main.js (world, cur, game, screens, renderer, play, pause, freeze, holdClock, everyFrame).
 // `settle` is how long, in seconds, its animations take to come to rest (for screenshots).
 
 import { roundPoints } from '../logic/game.js';
+import { spawnFood, REMAINS } from '../logic/world.js';
 import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
 
 const best = (score, round) => ({ score, round });
@@ -82,6 +83,49 @@ function end(g, o) {
   });
 }
 
+// ---- Power-ups (spec 8.2): these screens put Power-ups where they show well (in place of the Round's own) and
+// hold abilities on Snakes.
+
+// Power-ups near the Player's Snake: [ahead, to the side, kind], in units, in the Snake's own frame.
+function placePowerUps(g, list) {
+  const p = g.world.player;
+  const ca = Math.cos(p.angle);
+  const sa = Math.sin(p.angle);
+  g.world.powerUps = list.map(([ahead, side, kind]) => ({ x: p.x + ca * ahead - sa * side, y: p.y + sa * ahead + ca * side, kind }));
+  g.world.powerUpsDue = [];
+}
+
+// Keeps abilities going on the Snakes pick(s) names: { speed, magnet }, true or false per Snake. Held at 7 s
+// left, past the 2 s warning, so they never blink.
+function holdAbilities(g, pick) {
+  g.everyFrame(() => {
+    for (const s of g.world.snakes) {
+      const a = pick(s);
+      if (!a) continue;
+      for (const k of ['speed', 'magnet']) if (a[k]) s.abilities[k] = Math.max(s.abilities[k], 7);
+    }
+  });
+}
+
+// The Player's Snake with both abilities ending, over and over: Super Speed's last seconds, then Super Magnet's,
+// then a pause with neither. The first goes at once, so the screenshot (taken 0.8 s in) has both abilities.
+function loopEnding(g) {
+  const p = g.world.player;
+  const begin = () => {
+    p.abilities.speed = 3.5; // the 2 s warning starts 1.5 s in …
+    p.abilities.magnet = 6; // … and Super Magnet's 2.5 s after Super Speed's ends
+  };
+  begin();
+  let wait = 0;
+  g.everyFrame((dt) => {
+    if (p.abilities.speed > 0 || p.abilities.magnet > 0) return;
+    wait += dt;
+    if (wait < 1.5) return;
+    wait = 0;
+    begin();
+  });
+}
+
 export const SCREENS = [
   // ---- Round start (spec 8.5): waiting for the first touch
   { name: 'start-round-1', round: 1, about: 'Round start, first Round of a Game: the big number and the drawn hand', show: () => {} },
@@ -132,6 +176,45 @@ export const SCREENS = [
   {
     name: 'end-big', round: 87, settle: 1.5, about: 'End screen with long numbers (widths)',
     show: (g) => end(g, { progress: 0.97, score: 12345, best: best(15678, 103) }),
+  },
+
+  // ---- Power-ups (spec 8.2): how Power-ups and their abilities look.
+  {
+    name: 'power-ups', round: 5,
+    about: 'Power-ups in the Arena (the comet is Super Speed, the magnet Super Magnet), by Food and Remains',
+    show: (g) => {
+      placePowerUps(g, [[150, -110, 'speed'], [150, 110, 'magnet'], [330, 0, 'speed'], [-200, 170, 'magnet']]);
+      const p = g.world.player;
+      for (let k = 0; k < 5; k++) {
+        const a = p.angle + 0.9;
+        spawnFood(g.world, { x: p.x + Math.cos(a) * (230 + k * 14) + k * 6, y: p.y + Math.sin(a) * (230 + k * 14) - k * 9 }, 3, REMAINS);
+      }
+    },
+  },
+  {
+    name: 'power-up-speed', round: 5, about: 'The Player with Super Speed: comet flames off the tail, fire along the body',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { speed: true })),
+  },
+  {
+    name: 'power-up-magnet', round: 5, about: "The Player with Super Magnet: the field fades out at the magnet's reach",
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { magnet: true })),
+  },
+  {
+    name: 'power-up-both', round: 5, about: 'The Player with both abilities at once',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { speed: true, magnet: true })),
+  },
+  {
+    name: 'power-up-ending', round: 5,
+    about: 'Abilities ending: each blinks faster and faster in its last 2 seconds, then stops (Super Speed first)',
+    show: (g) => (g.play(12), loopEnding(g)),
+  },
+  {
+    name: 'power-up-bots', round: 6, about: 'Bots with abilities, and Power-ups around the Player',
+    show: (g) => {
+      g.play(10);
+      placePowerUps(g, [[180, -140, 'speed'], [220, 160, 'magnet'], [-160, -200, 'magnet'], [-120, 220, 'speed']]);
+      holdAbilities(g, (s) => !s.isPlayer && [{ speed: true }, { magnet: true }, { speed: true, magnet: true }][s.id % 3]);
+    },
   },
 ];
 

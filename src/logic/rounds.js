@@ -7,6 +7,7 @@
 import { SIM_DT } from './rules.js';
 import { createWorld, step, start, roundStatus, inGrace } from './world.js';
 import { makeBrain, botControl } from './bots.js';
+import { KINDS } from './power-ups.js';
 
 // Target Time = the Good Simulated Player's median clear time × this factor (spec 6.4). Set on #27 so a
 // fair, not perfect, run beats Target Time and earns a speed bonus.
@@ -31,13 +32,14 @@ export const TIME_LIMIT_MIN = 1.04; // … but never below this
 // its bell, bellSeconds after the first touch, with no Goal Length. botLimitBase = the Start Length +
 // botLimitOverStart stands in for a Goal Length in the Bot Length limit only (spec 4.9), and nothing shows it.
 export const SPECIAL_ROWS = {
-  swarm: { botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 55, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
-  feast: { botLimitOverStart: 125, food: 3.5, density: 1.4, bellSeconds: 25, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
+  swarm: { botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 49, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
+  feast: { botLimitOverStart: 125, food: 2.9, density: 1.4, bellSeconds: 25, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
   giant: {
-    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 52,
+    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 42,
     bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
   },
 };
+export const FORMULA_POWER_UPS = ['speed', 'magnet']; // every formula Round, regular and Special, has both kinds (spec 6.3)
 export const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min, times × the formula's Start Length)
 
 // 'swarm', 'feast' or 'giant' for a Special Round, else null.
@@ -96,9 +98,12 @@ function formulaRound(table, n) {
     return {
       round: n, kind, startLength: from, botLimitBase: from + row.botLimitOverStart, food: row.food, density: row.density,
       bellSeconds: row.bellSeconds, bots: row.bots.map((g) => ({ ...g, length: [...g.length] })),
+      powerUps: [...FORMULA_POWER_UPS],
     };
   }
-  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k };
+  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k,
+    powerUps: [...FORMULA_POWER_UPS],
+  };
   const bots = last.bots.map((g) => ({ ...g, length: g.length.map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k))) }));
   const extra = Math.floor((k + 1) / 2);
   let count = bots.reduce((a, g) => a + g.count, 0);
@@ -126,6 +131,9 @@ export function runRound(round, skill, seed, capSeconds) {
   let bounces = 0;
   let bitten = 0;
   let cause = null;
+  let powerUpsPlayer = 0; // Power-ups eaten by the Player …
+  let powerUpsBots = 0; // … and by Bots
+  let byAbility = null; // at the Player's death, whether the Snake that caused it had an ability (null: none did)
   const steps = Math.ceil(capSeconds / SIM_DT);
   let status = 'playing';
   for (let k = 0; k < steps && status === 'playing'; k++) {
@@ -134,7 +142,14 @@ export function runRound(round, skill, seed, capSeconds) {
     for (const e of w.events) {
       if (e.type === 'bounce' && e.snake.isPlayer) bounces++;
       if (e.type === 'bite' && e.snake.isPlayer) bitten++;
-      if (e.type === 'death' && e.snake.isPlayer) cause = e.cause;
+      if (e.type === 'death' && e.snake.isPlayer) {
+        cause = e.cause;
+        byAbility = e.byAbilities ? KINDS.some((k) => e.byAbilities[k] > 0) : null;
+      }
+      if (e.type === 'power-up') {
+        if (e.snake.isPlayer) powerUpsPlayer++;
+        else powerUpsBots++;
+      }
     }
     status = roundStatus(w);
   }
@@ -149,5 +164,8 @@ export function runRound(round, skill, seed, capSeconds) {
     botsLongerThanPlayer: botLs.filter((L) => L > w.player.L).length,
     bounces,
     bitten,
+    powerUpsPlayer,
+    powerUpsBots,
+    byAbility,
   };
 }

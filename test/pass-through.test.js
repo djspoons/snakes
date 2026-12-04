@@ -2,24 +2,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Spec 4.6 "Never pass through" and section 12 "No pass-through": a shorter (or equally long) Snake
-// steered into another Snake's body, at every angle, Boosting and not, never ends up on the other side;
-// and over whole simulated Rounds, no head crosses a longer body's centre line.
+// steered into another Snake's body, at every angle, Boosting and not, with Super Speed and not, never ends up on the
+// other side; and over whole simulated Rounds, no head crosses a longer body's centre line.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace } from '../src/logic/world.js';
 import { makeBrain, botControl } from '../src/logic/bots.js';
 import { roundSettings } from '../src/logic/rounds.js';
-import { radiusFor, bodyLength, SP, NECK, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, headRadius } from '../src/logic/rules.js';
-import { scene, place, bots, fixedBrain, events, table, segmentsCross, DT, NONE, deg } from './helpers.js';
+import {
+  radiusFor, bodyLength, SP, NECK, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, SUPER_SPEED_MULT, headRadius,
+} from '../src/logic/rules.js';
+import { scene, place, bots, fixedBrain, events, table, segmentsCross, giveAbility, DT, NONE, deg } from './helpers.js';
 
 const hr = (L) => radiusFor(L) * HEAD_SCALE;
 const STEP = SPEED * DT; // how far a head moves in a step without Boost
 
 // The longer Snake B lies along the x axis heading +x; the shorter Snake A starts just outside the hit
 // distance below it, heading `angle` (from +x) toward the middle of the body, and keeps steering in:
-// either holding that direction ("hold") or straight across ("across"). Returns the first failure, or null.
-function drive({ angle, boost, mode, AL, BL, aIsBot }) {
+// either holding that direction ("hold") or straight across ("across"). With superSpeed, A has Super Speed
+// (spec 4.10). Returns the first failure, or null.
+function drive({ angle, boost, mode, AL, BL, aIsBot, superSpeed = false }) {
   const w = scene();
   const bot = bots(w)[0];
   const [A, B] = aIsBot ? [bot, w.player] : [w.player, bot];
@@ -29,10 +32,11 @@ function drive({ angle, boost, mode, AL, BL, aIsBot }) {
   // n steps; seen from B (which moves +x at STEP per step), A drifts n × vx sideways meanwhile. Start A
   // so that it meets the middle of B's body.
   const d0 = hd + 3;
-  const v = boost ? STEP * BOOST_MULT : STEP;
+  const v = (boost ? STEP * BOOST_MULT : STEP) * (superSpeed ? SUPER_SPEED_MULT : 1);
   const n = 3 / (v * Math.sin(angle));
   const x0 = -bodyLength(BL) / 2 - n * (v * Math.cos(angle) - STEP);
   place(A, { x: x0, y: -d0, angle, L: AL });
+  if (superSpeed) giveAbility(A, 'speed', Infinity);
   const want = mode === 'hold' ? angle : Math.PI / 2;
   if (aIsBot) bot.brain = fixedBrain({ want, boostUntil: boost ? Infinity : 0 });
   const ctl = aIsBot ? NONE : { angle: want, boost };
@@ -100,6 +104,26 @@ describe('never pass through: a head driven into a longer body (spec 4.6, 12)', 
           for (const mode of ['hold', 'across']) {
             const f = drive({ angle: deg(a), boost, mode, AL, BL, aIsBot: false });
             if (f) fails.push(`${AL}→${BL} ${a}° ${boost ? 'Boost' : 'no Boost'} ${mode}: ${f}`);
+          }
+        }
+      }
+    }
+    assert.deepEqual(fails, []);
+  });
+});
+
+// Super Speed with Boost on top is the fastest a head can go: SPEED × BOOST_MULT × SUPER_SPEED_MULT.
+describe('never pass through at Super Speed (spec 4.6, 4.10, 12)', () => {
+  test('every Length pair, the Player or a Bot, every angle 5°–175°, Boosting and not, holding or turning in', () => {
+    const fails = [];
+    for (const [AL, BL] of lengths) {
+      for (const aIsBot of [false, true]) {
+        for (const a of [...angles, ...behind]) {
+          for (const boost of [false, true]) {
+            for (const mode of ['hold', 'across']) {
+              const f = drive({ angle: deg(a), boost, mode, AL, BL, aIsBot, superSpeed: true });
+              if (f) fails.push(`${AL}→${BL} ${aIsBot ? 'Bot' : 'Player'} ${a}° ${boost ? 'Boost' : 'no Boost'} ${mode}: ${f}`);
+            }
           }
         }
       }
