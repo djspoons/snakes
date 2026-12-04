@@ -220,8 +220,13 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
     // bell or at a death. Playtest feedback: words help here. Line by line: the Length gained, then for a clear
     // the speed bonus with the time against the Target Time, or for a Special Round its multiplier; this Round's
     // points; then those points fly into the Score.
-    // outcome: 'cleared', or for a Special Round 'bell' or 'died'. Returns how long it lasts, in seconds.
+    // outcome: 'cleared', or for a Special Round 'bell' or 'died'. Returns how long it lasts, in seconds: until a
+    // second after the Score has finished counting up.
     celebrate({ c, outcome, time, points, before, after }) {
+      const FLY_AT = 3.5; // the points leave "Round N"
+      const FLY = 0.7; // … land in the Score
+      const COUNT = 0.9; // … and the Score counts up
+      const HOLD = 1; // then the card stays this long before the next Round
       const special = c.special;
       if (!special) this.popFlag();
       const title = special ? `${KIND_WORD[c.kind]} over!` : 'Round cleared!';
@@ -267,10 +272,10 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
         setTimeout(() => {
           fl.remove();
           q('.r4').classList.add('bump');
-          countUp(q('.r4 .val'), before, after, 900);
-        }, 700);
-      }, 3500);
-      return 5.4;
+          countUp(q('.r4 .val'), before, after, COUNT * 1000);
+        }, FLY * 1000);
+      }, FLY_AT * 1000);
+      return FLY_AT + FLY + COUNT + HOLD;
     },
 
     clearCenter() {

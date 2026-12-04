@@ -108,13 +108,13 @@ export const SCREENS = [
   { name: 'paused-round-1', round: 1, about: 'Paused before the first touch in Round 1 (the drawn hand hides)', show: (g) => g.pause() },
 
   // ---- Round cleared (spec 8.7)
-  { name: 'cleared', round: 3, settle: 5, about: 'Round cleared, fast: a speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 0.5) },
-  { name: 'cleared-slow', round: 7, settle: 5, about: 'Round cleared after the Target Time: no speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 1.2) },
+  { name: 'cleared', round: 3, settle: 5.5, about: 'Round cleared, fast: a speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 0.5) },
+  { name: 'cleared-slow', round: 7, settle: 5.5, about: 'Round cleared after the Target Time: no speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 1.2) },
 
   // ---- a Special Round's end (spec 8.8)
-  { name: 'special-bell', round: 8, settle: 5, about: 'A Feast run to the bell: the Length grown × 3', show: (g) => scored(g, 'bell', g.cur.limit, 142) },
-  { name: 'special-died', round: 4, settle: 5, about: 'A Swarm ended by dying: it keeps the Length grown, × 2', show: (g) => scored(g, 'died', 30, 47) },
-  { name: 'special-bell-giant', round: 12, settle: 5, about: 'A Giant run to the bell: the Length grown × 4', show: (g) => scored(g, 'bell', g.cur.limit, 188) },
+  { name: 'special-bell', round: 8, settle: 5.5, about: 'A Feast run to the bell: the Length grown × 3', show: (g) => scored(g, 'bell', g.cur.limit, 142) },
+  { name: 'special-died', round: 4, settle: 5.5, about: 'A Swarm ended by dying: it keeps the Length grown, × 2', show: (g) => scored(g, 'died', 30, 47) },
+  { name: 'special-bell-giant', round: 12, settle: 5.5, about: 'A Giant run to the bell: the Length grown × 4', show: (g) => scored(g, 'bell', g.cur.limit, 188) },
 
   // ---- the end screen (spec 8.9)
   { name: 'end', round: 5, settle: 1.5, about: 'End screen, the first Game on this device (no Best yet)', show: (g) => end(g, { score: 434 }) },
