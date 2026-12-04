@@ -405,6 +405,30 @@ try {
     await ctx.close();
   }
 
+  // 10. The end of a Round ends every ability (spec 4.10): a clear, and a death that ends the Game, with every
+  //     Snake given both abilities just before.
+  {
+    const giveAll = (page) =>
+      page.evaluate(() => {
+        for (const s of window.__game.world.snakes) s.abilities = { speed: 30, magnet: 30 };
+      });
+    const anyLeft = (page) =>
+      page.evaluate(() => window.__game.world.snakes.filter((s) => s.abilities.speed > 0 || s.abilities.magnet > 0).length);
+    const { ctx, page } = await fresh();
+    await startRound(page);
+    await giveAll(page);
+    await endRound(page, 'clear');
+    await waitFor(page, () => window.__game.state === 'frozen');
+    ok((await anyLeft(page)) === 0, 'a cleared Round ends every ability, under its card');
+    await nextRoundWaits(page);
+    await startRound(page);
+    await giveAll(page);
+    await endRound(page, 'die');
+    await waitFor(page, () => window.__game.state === 'over');
+    ok((await anyLeft(page)) === 0, 'a failed Round ends every ability, behind the end screen');
+    await ctx.close();
+  }
+
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (err) {
   console.log('FAIL', err.message);

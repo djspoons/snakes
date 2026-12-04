@@ -13,6 +13,7 @@ import { createScreens } from './screens.js';
 import { createDiagnostics } from './diagnostics.js';
 import { initVersions, checkNow, onNextVersion, playNextVersion } from './versions.js';
 import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
+import { endAbilities } from '../logic/power-ups.js';
 import { makeBrain, botControl } from '../logic/bots.js';
 import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
 import { createGame, nextRound, finishRound } from '../logic/game.js';
@@ -176,6 +177,7 @@ matchMedia('(orientation: portrait)').addEventListener('change', () => pause('tu
 // Score on its card, and the next Round follows.
 function scoreRound(outcome) {
   state = 'frozen';
+  endAbilities(world);
   const time = Math.min(elapsed(), cur.limit ?? Infinity);
   screens.updateStrip(world.player.L, cur.limit ? cur.limit - time : null);
   const before = game.score;
@@ -199,6 +201,7 @@ function nextRoundFade() {
 // A regular Round failed: the Game ends.
 function failRound(outcome) {
   state = 'frozen';
+  endAbilities(world);
   screens.updateStrip(world.player.L, timeLeft());
   const L = world.player.L;
   finishRound(game, outcome, elapsed(), L);

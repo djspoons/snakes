@@ -26,6 +26,12 @@ export const noAbilities = () => ({ speed: 0, magnet: 0 });
 // starts with none, and so does every Snake in a new Round).
 export const has = (s, kind) => s.alive && s.abilities[kind] > 0;
 
+// The end of a Round ends every ability (spec 4.10): the Arena stays on screen, frozen, behind the Round's card
+// or the end screen, with no ability showing.
+export function endAbilities(w) {
+  for (const s of w.snakes) for (const k of KINDS) s.abilities[k] = 0;
+}
+
 // What Super Speed and Super Magnet multiply, for a Snake with or without them.
 export const speedMult = (s) => (has(s, 'speed') ? SUPER_SPEED_MULT : 1);
 export const magnetReachMult = (s) => (has(s, 'magnet') ? SUPER_MAGNET_REACH : 1);

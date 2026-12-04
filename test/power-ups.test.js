@@ -8,7 +8,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace, FOOD, REMAINS } from '../src/logic/world.js';
-import { KINDS, has } from '../src/logic/power-ups.js';
+import { KINDS, has, endAbilities } from '../src/logic/power-ups.js';
 import { makeBrain, botControl } from '../src/logic/bots.js';
 import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
@@ -292,6 +292,13 @@ describe('how long an ability lasts (spec 4.10)', () => {
     for (const s of before.snakes) for (const k of KINDS) assert.ok(has(s, k), 'the Round before ends with abilities');
     const w = createWorld(round, 4);
     for (const s of w.snakes) for (const k of KINDS) assert.ok(!has(s, k));
+  });
+
+  test('the end of a Round ends every ability on every Snake, as the Round\'s card or the end screen comes up', () => {
+    const w = scene({ bots: [{ skill: 'passive', count: 3, length: [40, 40] }] });
+    for (const s of w.snakes) for (const k of KINDS) giveAbility(s, k, TIME[k]);
+    endAbilities(w);
+    for (const s of w.snakes) for (const k of KINDS) assert.ok(!has(s, k), `${s.isPlayer ? 'the Player' : 'a Bot'}: ${k} ended`);
   });
 
   test('a death records the abilities its cause had as it happened: not one eaten later in the step, still one of a Snake that died with it', () => {
