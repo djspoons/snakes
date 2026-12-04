@@ -83,6 +83,7 @@ let state = 'none'; // waiting | playing | paused | dying | frozen | over
 let pausedFrom = null; // waiting | playing
 let bestAtStart = null;
 let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
+const frameFns = []; // ?screen= only: run every frame, before drawing (see everyFrame below)
 
 // Timers run on the game's clock, so they stop while the app is in the background.
 const timers = [];
@@ -279,6 +280,7 @@ R.app.ticker.add((ticker) => {
       }
     }
   } else acc = 0;
+  for (const fn of frameFns) fn(dt);
   R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing' });
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
   screens.setPauseButton(state === 'waiting' || state === 'playing');
@@ -330,6 +332,10 @@ if (shown) {
     },
     holdClock(secondsLeft) {
       clockHeld = secondsLeft;
+    },
+    // Runs fn(dt) every frame, to hold something in place (an ability that never runs out, say).
+    everyFrame(fn) {
+      frameFns.push(fn);
     },
   });
   if (params.get('bar') !== '0') mountPicker(shown);
