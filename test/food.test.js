@@ -144,6 +144,22 @@ describe('eating (spec 4.5)', () => {
       close(w.player.L, L + 1, 1e-9);
     });
   }
+
+  test('a head eats whichever piece it reaches, however much Food the Round holds', () => {
+    // Thousands of pieces, more than a Feast holds, then a sample from across them put in the head's way one at a time.
+    const area = Math.PI * scene().R ** 2;
+    const w = scene({ food: (5000 * FOOD_AREA) / area });
+    w.snakes = [w.player];
+    const pieces = ordinary(w);
+    assert.ok(pieces.length >= 4900, `${pieces.length} pieces`);
+    for (let k = 7; k < pieces.length; k += 61) {
+      const f = pieces[k];
+      [f.x, f.y] = nextHead(w.player);
+      const at = [f.x, f.y];
+      step(w, DT, NONE);
+      assert.ok(eatenAt(w, ...at), `piece ${k} of ${pieces.length} not eaten`);
+    }
+  });
 });
 
 describe('Remains (spec 4.5, 4.7)', () => {

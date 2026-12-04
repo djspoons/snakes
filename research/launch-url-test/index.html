@@ -19,6 +19,7 @@
       <li><a href="b/"><b>B</b>: manifest without <code>start_url</code></a> (the candidate fix)</li>
       <li><a href="c/"><b>C</b>: no manifest</a></li>
       <li><a href="d/"><b>D</b>: dynamic <code>data:</code> URL manifest</a> (a long shot)</li>
+      <li><a href="e/"><b>E</b>: launcher + version page, no manifest</a> (added 2026-12-02 for <a href="https://github.com/djspoons/snakes/issues/24">issue 24</a>)</li>
     </ul>
   </section>
 
@@ -50,6 +51,19 @@
       <li>In Messages, long-press the link from Test 2 and tap Copy.</li>
       <li>Open any variant's Home Screen icon and tap <b>Paste</b>. Does iPadOS show a Paste bubble, and does the page read the link?</li>
     </ol>
+  </section>
+
+  <section>
+    <h2>Test 4: variant E, the game's layout</h2>
+    <p>Like the game, <code>e/</code> is a launcher that opens the version page <code>e/v1/</code>. The version page has no manifest and replaces its own address with <code>e/</code>, keeping the query and fragment. If Safari saves that address, a shared link can install its contents and the icon still opens the launcher, which is how updates arrive. Variants A–D only ever changed the address within the same folder.</p>
+    <ol>
+      <li>Open <a href="e/">variant E</a> in Safari. Check that Safari's address bar ends in <code>/e/</code>, not <code>/e/v1/</code>.</li>
+      <li>Run Test 1 on it: tap <b>Query + fragment</b>, Add to Home Screen, open the <b>Test E</b> icon. Record <b>Launcher opened as</b> and the query and fragment. Swipe it away and open it again.</li>
+      <li>Delete the icon and run Test 2 on it, with a link to <code>e/?s=link-test#f=link-test</code>.</li>
+      <li>Also run Test 2 with a link straight to the version page, <code>e/v1/?s=link-test#f=link-test</code>.</li>
+      <li>If an iPad on iPadOS 18 is handy, repeat step 2 there.</li>
+    </ol>
+    <p>Passes when <b>Launcher opened as</b> ends in <code>/e/</code> plus the query and fragment, on every launch.</p>
   </section>
 
   <section>

@@ -8,7 +8,8 @@
 //
 //   npm run round-sim                       # 100 runs per Round and skill, Rounds 1-16
 //   npm run round-sim -- --runs 20          # quick check
-//   options: --runs N  --rounds 1-16  --workers 4  --no-write (leave rounds.json and the report alone)
+//   options: --runs N  --rounds 1-16  --workers N (default: one per core)  --no-write (leave rounds.json and the report alone)
+//   The number of workers doesn't change the results.
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -41,7 +42,7 @@ if (!isMainThread) {
 
 function parseArgs() {
   const a = process.argv.slice(2);
-  const opt = { runs: 100, rounds: [1, 16], workers: Math.min(4, availableParallelism()), write: true };
+  const opt = { runs: 100, rounds: [1, 16], workers: availableParallelism(), write: true };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--runs') opt.runs = Number(a[++i]);
     else if (a[i] === '--rounds') opt.rounds = a[++i].split('-').map(Number);

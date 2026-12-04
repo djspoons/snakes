@@ -16,7 +16,7 @@ src/        game code                                GPL-3.0-or-later
   logic/      the rules, headless (no DOM, runs in Node)
   app/        the page: PixiJS drawing, screens, input, updates
   index.html  the game page, one per version
-  launcher/   what sits at game/ and never changes: launcher page, service worker, manifest
+  launcher/   what sits at game/: launcher page, service worker, manifest (for older versions)
 test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0
@@ -86,7 +86,8 @@ npm run round-sim
 ```
 
 It writes `targetTime` into `docs/spec/rounds.json` and a report into `research/reports/` (`--runs 20`
-for a quick look, `--no-write` to leave both alone).
+for a quick look, `--no-write` to leave both alone). It runs one worker thread per core (`--workers N` to
+use fewer); the results don't depend on how many.
 
 `node scripts/diff-check.mjs` compares the logic with the playtested prototype's, Round by Round. The
 game has diverged from the prototype on purpose since Remains became whole numbers, so this no longer runs
@@ -129,8 +130,10 @@ the iPad before it merges. The Preview workflow (`.github/workflows/preview.yml`
 `https://djspoons.github.io/snakes/preview/pr<N>/`, on the pull request, editing the same comment on each push. A
 Preview Build never saves a Best Score, names the pull request in the version corner (`PR 42 v3`), and has no
 service worker, so it never touches the game's offline copy. When the pull request closes, Preview Cleanup
-(`.github/workflows/preview-cleanup.yml`) runs `scripts/preview.sh remove <N>`. Pull requests from forks get no
-Preview Build.
+(`.github/workflows/preview-cleanup.yml`) runs `scripts/preview.sh sweep`, which removes the Preview Build of every
+closed pull request. It also runs daily, for a pull request closed while it had a merge conflict (GitHub runs no
+pull request workflow then), and by hand (Actions → Preview Cleanup → Run workflow). Pull requests from forks get
+no Preview Build.
 
 Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
 race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later
