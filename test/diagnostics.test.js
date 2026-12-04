@@ -1,27 +1,36 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Spec 14, Diagnostics mode: what the frame-rate readout says. Here stand-ins take the place of the page: frames
-// arrive at a set cadence through frame(now), and the outcome is the readout's text, as the iPad shows it.
+// Spec 14, Diagnostics mode: turning it on with a triple tap on the Round badge, and what the frame-rate readout
+// says. Here stand-ins take the place of the page: touches arrive as pointer events on the window, frames at a set
+// cadence through frame(now), and the outcome is the readout, as the iPad shows it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDiagnostics } from '../src/app/diagnostics.js';
 
-// Diagnostics mode, already turned on, with a clock (ms) that only the test moves, and the page's background
-// switch. frames(fps, seconds) draws frames at that rate.
-function diagnostics() {
+// Diagnostics mode, turned on already unless `off`, with a clock (ms) that only the test moves, and the page's
+// background switch. frames(fps, seconds) draws frames at that rate; down(id) and up(id) put a finger on the Round
+// badge and lift it.
+function diagnostics({ off = false } = {}) {
   const on = {};
-  globalThis.window = { addEventListener: () => {} };
+  const win = {};
+  globalThis.window = { addEventListener: (type, fn) => (win[type] = fn) };
   globalThis.document = { addEventListener: (type, fn) => (on[type] = fn) };
   const readout = { hidden: true, textContent: '' };
-  const storage = { getItem: () => '1', setItem() {}, removeItem() {} };
-  const badge = { getBoundingClientRect: () => ({ width: 0 }) };
+  const storage = { getItem: () => (off ? null : '1'), setItem() {}, removeItem() {} };
+  const badge = { getBoundingClientRect: () => ({ left: 100, right: 200, top: 10, bottom: 54, width: 100 }) };
   const d = createDiagnostics({ storage, badge, readout });
   let now = 0;
+  const touch = (type, pointerId) => win[type]?.({ pointerId, clientX: 150, clientY: 30, timeStamp: now });
   return {
     d,
     readout,
+    down: (id) => touch('pointerdown', id),
+    up: (id) => touch('pointerup', id),
+    wait(ms) {
+      now += ms;
+    },
     frames(fps, seconds) {
       for (let i = 0; i < fps * seconds; i++) d.frame((now += 1000 / fps));
     },
@@ -61,4 +70,42 @@ test('time with the game in the background is not a slow second (spec 14)', () =
   g.away(10);
   g.frames(60, 2);
   assert.equal(g.readout.textContent, '60 fps · lowest 60');
+});
+
+test('three taps on the Round badge, one after another, turn it on, and three more turn it off (spec 14)', () => {
+  const g = diagnostics({ off: true });
+  assert.equal(g.readout.hidden, true, 'off to start with');
+  const tap = (id) => {
+    g.down(id);
+    g.wait(80);
+    g.up(id);
+    g.wait(120);
+  };
+  tap(1);
+  tap(2);
+  tap(3);
+  assert.equal(g.readout.hidden, false, 'on');
+  tap(4);
+  tap(5);
+  tap(6);
+  assert.equal(g.readout.hidden, true, 'off again');
+});
+
+test('fingers pressed on the Round badge together are not taps (spec 14)', () => {
+  const g = diagnostics({ off: true });
+  for (const id of [1, 2, 3]) {
+    g.down(id);
+    g.wait(50);
+  }
+  assert.equal(g.readout.hidden, true);
+});
+
+test('taps seconds apart are not a triple tap (spec 14)', () => {
+  const g = diagnostics({ off: true });
+  for (const id of [1, 2, 3]) {
+    g.down(id);
+    g.up(id);
+    g.wait(2000);
+  }
+  assert.equal(g.readout.hidden, true);
 });

@@ -51,16 +51,24 @@ export function createDiagnostics({ storage, badge, readout }) {
     show();
   }
 
-  // The triple tap: three new touches on the badge, each within GAP_MS of the one before. It listens on the
-  // window before the game does, and lets every touch go on to the Arena.
+  // The triple tap: three touches on the badge, one after another, each within GAP_MS of the one before. A touch
+  // that lands while another is still on the badge starts the count again, so fingers pressed on it together
+  // aren't taps. It listens on the window before the game does, and lets every touch go on to the Arena.
   let taps = 0;
   let lastTap = -Infinity;
+  const held = new Set(); // touches on the badge not yet lifted
   window.addEventListener(
     'pointerdown',
     (e) => {
       const r = badge.getBoundingClientRect();
       const onBadge = r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       if (!onBadge) {
+        taps = 0;
+        return;
+      }
+      const together = held.size > 0;
+      held.add(e.pointerId);
+      if (together) {
         taps = 0;
         return;
       }
@@ -73,9 +81,15 @@ export function createDiagnostics({ storage, badge, readout }) {
     },
     { capture: true },
   );
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, (e) => held.delete(e.pointerId), { capture: true });
+  }
 
-  // Time spent in the background isn't frames that were slow.
-  document.addEventListener('visibilitychange', restartWindow);
+  // Time spent in the background isn't frames that were slow, and touches don't outlast it.
+  document.addEventListener('visibilitychange', () => {
+    restartWindow();
+    held.clear();
+  });
 
   show();
 
