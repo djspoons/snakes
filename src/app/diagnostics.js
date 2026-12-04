@@ -1,0 +1,140 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Diagnostics mode (spec 14): a grown-ups' readout of how the game is running, for now the frame rate.
+// A triple tap on the Round badge turns it on or off, and the device keeps the choice until the next triple tap.
+// The taps aren't taken from the game: they reach the Arena like any other touch, so they also steer, and the
+// first one starts a waiting Round or resumes a paused one.
+
+const KEY = 'snakes.diagnostics';
+const TAPS = 3;
+const GAP_MS = 500; // the most time between one tap and the next
+const WINDOW_MS = 1000; // the frame rate is counted over a second
+
+// storage: localStorage, or null when the device blocks it (then the mode lasts until the page closes).
+// badge: the Round badge, where the triple tap lands. readout: the element that shows the numbers.
+export function createDiagnostics({ storage, badge, readout }) {
+  let on = false;
+  try {
+    on = storage?.getItem(KEY) === '1';
+  } catch {
+    // blocked site data: starts off
+  }
+
+  // The current second: when it started and the frames drawn in it, and when the last frame was drawn. start and
+  // last are null until the next frame.
+  let start = null;
+  let last = null;
+  let frames = 0;
+  let fps = null; // the last whole second
+  let lowest = null; // the lowest second so far in this Round
+
+  function show() {
+    readout.hidden = !on;
+    if (!on) return;
+    if (fps === null) readout.textContent = '… fps';
+    else readout.textContent = lowest === null ? `${fps} fps` : `${fps} fps · lowest ${lowest}`;
+  }
+  function restartWindow() {
+    start = last = null;
+    frames = 0;
+  }
+  function record(rate) {
+    fps = rate;
+    lowest = lowest === null ? rate : Math.min(lowest, rate);
+    show();
+  }
+
+  function toggle() {
+    on = !on;
+    try {
+      if (on) storage?.setItem(KEY, '1');
+      else storage?.removeItem(KEY);
+    } catch {
+      // the choice lasts until the page closes
+    }
+    restartWindow();
+    fps = lowest = null;
+    show();
+  }
+
+  // The triple tap: three touches on the badge, one after another, each within GAP_MS of the one before. A touch
+  // that lands while another is still on the badge starts the count again, so fingers pressed on it together
+  // aren't taps. It listens on the window before the game does, and lets every touch go on to the Arena.
+  let taps = 0;
+  let lastTap = -Infinity;
+  const held = new Set(); // touches on the badge not yet lifted
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      const r = badge.getBoundingClientRect();
+      const onBadge = r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!onBadge) {
+        taps = 0;
+        return;
+      }
+      const together = held.size > 0;
+      held.add(e.pointerId);
+      if (together) {
+        taps = 0;
+        return;
+      }
+      taps = e.timeStamp - lastTap <= GAP_MS ? taps + 1 : 1;
+      lastTap = e.timeStamp;
+      if (taps === TAPS) {
+        taps = 0;
+        toggle();
+      }
+    },
+    { capture: true },
+  );
+  // A touch is lifted when it ends, or when the page stops following it, as the game's own input decides.
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    window.addEventListener(type, (e) => held.delete(e.pointerId), { capture: true });
+  }
+  window.addEventListener('blur', () => held.clear());
+
+  // Time spent in the background isn't frames that were slow, and touches don't outlast it.
+  document.addEventListener('visibilitychange', () => {
+    restartWindow();
+    held.clear();
+  });
+
+  show();
+
+  return {
+    // Called once per drawn frame.
+    frame(now = performance.now()) {
+      if (!on) return;
+      if (start === null) {
+        start = last = now;
+        frames = 0;
+        return;
+      }
+      const gap = now - last;
+      last = now;
+      if (gap >= WINDOW_MS) {
+        // A frame that took a second or more is a slow second of its own. The frames before it, in less than a
+        // second, are too few to read, so a new second starts.
+        record(Math.round(WINDOW_MS / gap));
+        start = now;
+        frames = 0;
+        return;
+      }
+      frames++;
+      if (now - start < WINDOW_MS) return;
+      record(Math.round((frames * 1000) / (now - start)));
+      start = now;
+      frames = 0;
+    },
+    // A new Round: the lowest starts again, from the Round's first whole second.
+    newRound() {
+      restartWindow();
+      lowest = null;
+      show();
+    },
+    get on() {
+      return on;
+    },
+  };
+}

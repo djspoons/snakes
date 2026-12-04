@@ -46,7 +46,7 @@ export function createTiming(on) {
   const panel = document.createElement('div');
   panel.id = 'timing';
   panel.style.cssText =
-    'position:fixed;z-index:7;left:calc(var(--sal) + 10px);top:calc(var(--sat) + 74px);max-width:calc(100vw - 20px);' +
+    'position:fixed;z-index:7;left:calc(var(--sal) + 10px);top:calc(var(--sat) + 112px);max-width:calc(100vw - 20px);' +
     'padding:8px 10px;border-radius:10px;background:rgba(10,14,20,0.8);color:#c9d2dc;pointer-events:none;' +
     'font:600 12px/1.45 ui-monospace,Menlo,monospace;white-space:pre';
   const title = launcher ? 'ms since the launcher opened' : 'ms since this page opened (no launcher)';

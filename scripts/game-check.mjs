@@ -4,7 +4,8 @@
 // Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
 // the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), how a Special Round
-// ends (spec 6.5), when a Best Score is saved (spec 7 and 14), and what the ?timing panel lists (spec 14).
+// ends (spec 6.5), when a Best Score is saved (spec 7 and 14), turning Diagnostics mode on and off, and what the
+// ?timing panel lists (spec 14).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -332,7 +333,42 @@ try {
     await ctx.close();
   }
 
-  // 8. ?timing (spec 14, issue 108) shows the page's start-up steps in order, timed from the page's opening, since
+  // 8. Diagnostics mode (spec 14): a triple tap on the Round badge shows the frame rate, and the device keeps it on
+  //    until another triple tap. The taps also reach the Arena: the first starts the waiting Round.
+  {
+    const { ctx, page } = await fresh();
+    const shown = () => page.evaluate(() => !document.getElementById('diag').hidden);
+    const tapThrice = async ([x, y]) => {
+      for (let i = 0; i < 3; i++) await page.mouse.click(x, y);
+    };
+    const b = await page.locator('#badge').boundingBox();
+    const BADGE = [b.x + b.width / 2, b.y + b.height / 2];
+    const reload = async () => {
+      await page.reload();
+      await waitFor(page, () => window.__game?.state === 'waiting');
+    };
+    ok(!(await shown()), 'Diagnostics mode starts off');
+    await tapThrice(LEFT);
+    ok(!(await shown()), 'three taps on the Arena do not turn it on');
+    await reload();
+    await tapThrice(BADGE);
+    ok(await shown(), 'a triple tap on the Round badge turns it on');
+    ok((await state(page)) === 'playing', 'and the taps reach the Arena: the first starts the waiting Round');
+    const fps = /^\d+ fps · lowest \d+$/;
+    ok(
+      await until(page, (re) => new RegExp(re).test(document.getElementById('diag').textContent), fps.source),
+      `it shows the frame rate and the lowest second (${await page.evaluate(() => document.getElementById('diag').textContent)})`,
+    );
+    await reload();
+    ok(await shown(), 'it stays on when the game opens again');
+    await tapThrice(BADGE);
+    ok(!(await shown()), 'another triple tap turns it off');
+    await reload();
+    ok(!(await shown()), 'and it stays off');
+    await ctx.close();
+  }
+
+  // 9. ?timing (spec 14, issue 108) shows the page's start-up steps in order, timed from the page's opening, since
   //    no launcher opened it here. Without it, there's no panel.
   {
     const { ctx, page } = await fresh('?timing');

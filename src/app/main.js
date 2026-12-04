@@ -10,6 +10,7 @@
 import { createRenderer } from './render.js';
 import { Input } from './input.js';
 import { createScreens } from './screens.js';
+import { createDiagnostics } from './diagnostics.js';
 import { initVersions, checkNow, onNextVersion, playNextVersion } from './versions.js';
 import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
 import { makeBrain, botControl } from '../logic/bots.js';
@@ -63,6 +64,13 @@ const screens = createScreens({
   onRestart: () => restart(),
 });
 
+// Diagnostics mode (spec 14): a triple tap on the Round badge shows the frame rate.
+const diagnostics = createDiagnostics({
+  storage,
+  badge: document.getElementById('badge'),
+  readout: document.getElementById('diag'),
+});
+
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
 
@@ -92,6 +100,7 @@ function beginRound() {
   if (simSkill) world.player.brain = makeBrain(world, simSkill, { simulatedPlayer: true });
   R.reset(world, cur.kind);
   input.reset();
+  diagnostics.newRound();
   screens.clearCenter();
   screens.setRound(cur);
   screens.updateStrip(world.player.L, cur.limit);
@@ -247,6 +256,7 @@ function tick() {
 
 let acc = 0;
 R.app.ticker.add((ticker) => {
+  diagnostics.frame();
   const dt = Math.min(MAX_FRAME, ticker.deltaMS / 1000);
   for (let i = timers.length - 1; i >= 0; i--) {
     timers[i].t -= dt;
