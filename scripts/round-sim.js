@@ -432,7 +432,7 @@ function standouts(rows) {
 //   the regular Round before it, but no more than JUMP times it; a Special Round's SPECIAL_RATIO times the Round
 //   before it, and above the regular Round after it;
 // - either "at clear" share rises more than AT_CLEAR_RISE.
-const CLEAR_DROP = 0.1;
+const CLEAR_DROP = 0.1; // both compared in whole points, so exactly 10 points doesn't trip
 const AT_CLEAR_RISE = 0.05;
 const JUMP = 1.5;
 const SPECIAL_RATIO = [1.3, 1.6];
@@ -471,7 +471,7 @@ function comparisonChecks(rows, rowsNone) {
     const r = row.round;
     if (r.kind === 'regular') {
       const drop = n.bySkill.medium.clearRate - row.bySkill.medium.clearRate;
-      if (drop > CLEAR_DROP) {
+      if (Math.round(drop * 100) > CLEAR_DROP * 100) {
         tripped = true;
         lines.push(`Round ${r.round}: the Medium clear rate drops ${Math.round(drop * 100)} points, ${pct(n.bySkill.medium.clearRate)} → ${pct(row.bySkill.medium.clearRate)}.`);
       }
@@ -483,7 +483,7 @@ function comparisonChecks(rows, rowsNone) {
     }
     for (const [key, label] of [['overGoal', 'a Bot over the Goal'], ['overPlayer', 'a Bot longer than the Player']]) {
       const rise = share(row.atClear[key], row.atClear.clears) - share(n.atClear[key], n.atClear.clears);
-      if (rise > AT_CLEAR_RISE) {
+      if (Math.round(rise * 100) > AT_CLEAR_RISE * 100) {
         tripped = true;
         lines.push(`Round ${r.round}, at clear: ${label} rises ${Math.round(rise * 100)} points, ${pct(share(n.atClear[key], n.atClear.clears))} → ${pct(share(row.atClear[key], row.atClear.clears))}.`);
       }
