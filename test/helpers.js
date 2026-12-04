@@ -6,6 +6,7 @@
 // Not a test file: it registers no tests.
 
 import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 import { createWorld, start, step, REMAINS, FOOD } from '../src/logic/world.js';
 import { Trail } from '../src/logic/util.js';
 import { SP, BOOST_MAX, bodyLength, radiusFor } from '../src/logic/rules.js';
@@ -122,4 +123,38 @@ export function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
   const d3 = (p2x - p1x) * (q1y - p1y) - (p2y - p1y) * (q1x - p1x);
   const d4 = (p2x - p1x) * (q2y - p1y) - (p2y - p1y) * (q2x - p1x);
   return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+// Moves every alive piece into a tidy cluster around (x, y), out of the way of a scenario.
+export function park(w, x, y) {
+  let k = 0;
+  for (const f of w.food) {
+    if (!f.alive) continue;
+    f.x = x + (k % 10) * 12;
+    f.y = y + Math.floor(k / 10) * 12;
+    k++;
+  }
+}
+
+// Takes one parked ordinary piece and puts it at (x, y), worth v.
+export function pieceAt(w, x, y, v = 1) {
+  const f = w.food.find((p) => p.alive && p.kind === FOOD && !p.used);
+  assert.ok(f, 'the scenario needs more Food in the Round');
+  f.used = true;
+  f.x = x;
+  f.y = y;
+  f.v = v;
+  return f;
+}
+
+// Makes the Power-ups lying in the Arena exactly these ({ x, y, kind }), with none due to appear. Returns them.
+export function setPowerUps(w, list) {
+  w.powerUps = list.map((p) => ({ ...p }));
+  w.powerUpsDue = [];
+  return w.powerUps;
+}
+
+// Gives Snake s a Power-up's ability (spec 4.10) with `seconds` left, as if it had eaten one.
+export function giveAbility(s, kind, seconds) {
+  s.abilities[kind] = seconds;
 }

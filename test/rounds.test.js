@@ -11,6 +11,7 @@ import {
   roundSettings, targetTimeFor, measuredTargetTime, specialKind, TARGET_TIME_CALIBRATION, START_STEP, AIM_STEP, GOAL_STEP, BOT_RANGE_GROWTH,
   EXTRA_BOT_LENGTH, BOT_CAP, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, runRound,
 } from '../src/logic/rounds.js';
+import { KINDS } from '../src/logic/power-ups.js';
 import { SIM_DT } from '../src/logic/rules.js';
 import { createGame, nextRound } from '../src/logic/game.js';
 import { table, handRound } from './helpers.js';
@@ -105,6 +106,10 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
         assert.equal(r.density, last.density);
       }
     }
+  });
+
+  test('every formula Round, regular and Special, has both kinds of Power-up', () => {
+    for (const n of FORMULA) assert.deepEqual([...roundSettings(table, n).powerUps].sort(), [...KINDS].sort(), `Round ${n}`);
   });
 
   test('a regular formula Round: Goal grows by GOAL_STEP a Round; timeLimitFactor falls by TIME_LIMIT_STEP, rounded to 0.01, never below TIME_LIMIT_MIN', () => {

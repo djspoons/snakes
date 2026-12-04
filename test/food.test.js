@@ -13,35 +13,13 @@ import {
   REMAINS_FRAC, REMAINS_MAX_PIECES, REMAINS_DEATH_MIN, REMAINS_JITTER, REMAINS_LIFE, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED,
   BOT_LIMIT_FRAC, BOT_FULL_FRAC, HIT_SCALE, SPEED, SIM_DT,
 } from '../src/logic/rules.js';
-import { scene, place, run, bots, fixedBrain, events, remains, ordinary, table, DT, NONE } from './helpers.js';
+import { scene, place, run, bots, fixedBrain, events, remains, ordinary, park, pieceAt, table, DT, NONE } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
-
-// Moves every alive piece into a tidy cluster around (x, y), out of the way of a scenario.
-function park(w, x, y) {
-  let k = 0;
-  for (const f of w.food) {
-    if (!f.alive) continue;
-    f.x = x + (k % 10) * 12;
-    f.y = y + Math.floor(k / 10) * 12;
-    k++;
-  }
-}
 
 // Whether the piece placed at (x, y) was eaten in the last step. (Pieces are pooled: an eaten piece's
 // object can come straight back as new Food elsewhere, so its alive flag doesn't tell.)
 const eatenAt = (w, x, y) => events(w, 'eat').some((e) => e.x === x && e.y === y);
-
-// Takes one parked ordinary piece and puts it at (x, y), worth v.
-function pieceAt(w, x, y, v = 1) {
-  const f = w.food.find((p) => p.alive && p.kind === FOOD && !p.used);
-  assert.ok(f, 'the scenario needs more Food in the Round');
-  f.used = true;
-  f.x = x;
-  f.y = y;
-  f.v = v;
-  return f;
-}
 
 // Where a straight-moving Snake's head will be after one step without Boost.
 const nextHead = (s) => [s.x + Math.cos(s.angle) * SPEED * SIM_DT, s.y + Math.sin(s.angle) * SPEED * SIM_DT];
