@@ -99,17 +99,20 @@ async function main() {
   });
   const wallMin = (Date.now() - t0) / 60000;
 
+  // This run's Target Times go into the table first, so that a Round the Good Simulated Player never cleared is
+  // estimated, and every Round scored, against the table play will read once it is written.
+  for (const r of rounds) {
+    if (r.kind !== 'regular') continue; // a Special Round runs to its bell, with no Target Time
+    const measured = measuredTargetTime(goodClearTimes(r, opt, results));
+    const t = table.rounds.find((x) => x.round === r.round);
+    if (t) t.targetTime = measured;
+    else (table.formulaTargetTimes ??= {})[r.round] = measured;
+  }
   const rows = rounds.map((r) => summarise(r, table, opt, results));
   for (const row of rows) printRow(row);
   printScores(rows);
 
   if (opt.write) {
-    for (const row of rows) {
-      if (row.round.kind !== 'regular') continue; // a Special Round runs to its bell, with no Target Time
-      const t = table.rounds.find((x) => x.round === row.round.round);
-      if (t) t.targetTime = row.measured;
-      else (table.formulaTargetTimes ??= {})[row.round.round] = row.measured;
-    }
     writeFileSync(TABLE, formatTable(table));
     const date = new Date().toISOString().slice(0, 10);
     // A second run on the same day gets -2, -3… so earlier reports are kept.
@@ -133,15 +136,17 @@ const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 
 // What every Round needs from its runs: clear rates and times, failures, Bot Lengths, and the points the game
 // would give each run (spec 7), through its own playRound and roundPoints. A regular Round's Target Time and time
-// limit are the ones play will read once this run's targetTime is written.
+// limit are the ones play will read once this run's targetTime is written; `table` already holds them.
 const goalOf = (r) => r.goalLength ?? r.botLimitBase; // a Special Round's botLimitBase stands in for a Goal in the Bot Length limit
+const runsOf = (round, skill, opt, results) => Array.from({ length: opt.runs }, (_, i) => results.get(`${round.round}|${skill}|${i}`));
+// The Good Simulated Player's clear times (the run is the same with or without a time limit).
+const goodClearTimes = (round, opt, results) => runsOf(round, 'good', opt, results).filter((r) => r.outcome === 'cleared').map((r) => r.time);
 function summarise(round, table, opt, results) {
   const runs = opt.runs;
   const special = round.kind !== 'regular';
-  const get = (skill) => Array.from({ length: runs }, (_, i) => results.get(`${round.round}|${skill}|${i}`));
-  // Target Time from the Good Simulated Player's clears (the run is the same with or without a time limit).
+  const get = (skill) => runsOf(round, skill, opt, results);
   const good = get('good');
-  const goodClears = good.filter((r) => r.outcome === 'cleared').map((r) => r.time);
+  const goodClears = goodClearTimes(round, opt, results);
   const measured = special ? null : measuredTargetTime(goodClears);
   const c = playRound(table, special ? round : { ...round, targetTime: measured });
   const limit = c.limit;
