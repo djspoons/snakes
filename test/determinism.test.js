@@ -71,6 +71,6 @@ test('runRound gives the same result twice for the same Round, skill and seed', 
     const x = runRound(r, skill, seed, 60);
     const y = runRound(r, skill, seed, 60);
     assert.deepEqual(x, y, `Round ${n}`);
-    assert.ok(['cleared', 'died', 'cap'].includes(x.outcome));
+    assert.ok(['cleared', 'died', 'cap', 'bell'].includes(x.outcome));
   }
 });

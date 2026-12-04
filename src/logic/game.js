@@ -1,17 +1,48 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A Game (spec sections 6.5 and 7): which Round comes next, its Target Time and time limit, and the Score.
+// A Game (spec sections 6.5 and 7): which Round comes next, its Target Time and time limit or bell, and the Score.
 // Headless: no DOM, no renderer.
 
-import { roundSettings, targetTimeFor, TARGET_TIME_CALIBRATION } from './rounds.js';
+import { roundSettings, targetTimeFor, TARGET_TIME_CALIBRATION, SPECIAL_EVERY } from './rounds.js';
 
-export const CLEAR_POINTS = 100; // every clear, so clearing always counts for more than speed
-export const SPEED_POINTS = 50; // the speed bonus for a clear in no time, shrinking to 0 at Target Time
+export const SPEED_POINTS = 10; // the speed bonus, for each whole second a clear beats Target Time by
 
-export function roundPoints(time, target) {
-  const speed = Math.round(SPEED_POINTS * Math.max(0, 1 - time / target));
-  return { clear: CLEAR_POINTS, speed, total: CLEAR_POINTS + speed };
+// Length gained: the Length a Round ends with less its Start Length, in whole Lengths, never below 0.
+export const lengthGained = (startLength, length) => Math.max(0, Math.floor(length) - startLength);
+
+// The speed bonus counts the seconds the clear card shows: the clear time rounded up, against Target Time
+// rounded down (#27).
+export const speedBonus = (time, target) => SPEED_POINTS * Math.max(0, Math.floor(target) - Math.ceil(time));
+
+// A Special Round's points are its Length gained × 1 + which Special it is: ×2 at Round 4, ×3 at 8, … (#27).
+export const specialMultiplier = (n) => 1 + n / SPECIAL_EVERY;
+
+// What play needs to know about Round n, from its settings r: its Target Time and time limit, or for a
+// Special Round, its bell (the time limit) and multiplier.
+export function playRound(table, r, calibration = TARGET_TIME_CALIBRATION) {
+  const special = r.kind !== 'regular';
+  const target = targetTimeFor(table, r, calibration);
+  return {
+    n: r.round,
+    r,
+    kind: r.kind,
+    special,
+    target,
+    limit: special ? r.bellSeconds : r.timeLimitFactor ? r.timeLimitFactor * target : null,
+    mult: special ? specialMultiplier(r.round) : null,
+  };
+}
+
+// The points for a Round that ended (spec 7), or null for a failed regular Round. c: from playRound.
+// outcome: 'cleared', 'died' or 'timeout' in a regular Round; 'bell' or 'died' in a Special Round, which
+// scores either way. length: the Player's Length at the end (at a death, the Length it died at).
+export function roundPoints(c, outcome, time, length) {
+  const gained = lengthGained(c.r.startLength, length);
+  if (c.special) return { gained, speed: 0, mult: c.mult, total: gained * c.mult };
+  if (outcome !== 'cleared') return null;
+  const speed = speedBonus(time, c.target);
+  return { gained, speed, mult: null, total: gained + speed };
 }
 
 // opts.startRound: grown-ups' testing only (?round=N).
@@ -22,29 +53,17 @@ export function createGame(table, { startRound = 1, calibration = TARGET_TIME_CA
 // Moves the Game on to its next Round and returns what play needs to know about it.
 export function nextRound(g) {
   g.round++;
-  const r = roundSettings(g.table, g.round);
-  const target = targetTimeFor(g.table, r, g.calibration);
-  g.current = {
-    n: g.round,
-    r,
-    kind: r.kind,
-    special: r.kind !== 'regular',
-    target,
-    limit: r.timeLimitFactor ? r.timeLimitFactor * target : null,
-    firstOfGame: g.round === g.startRound,
-  };
+  g.current = { ...playRound(g.table, roundSettings(g.table, g.round), g.calibration), firstOfGame: g.round === g.startRound };
   return g.current;
 }
 
-// outcome: 'cleared', 'died' or 'timeout'. A clear scores; failing a regular Round ends the Game;
-// failing a Special Round earns nothing and the Game goes on. Returns the points, or null.
+// A clear, or a Special Round's end at the bell or at a death, adds its points to the Score. Failing a
+// regular Round ends the Game; a Special Round never does. Returns the points, or null.
 export function finishRound(g, outcome, time, length) {
   const c = g.current;
-  let points = null;
-  if (outcome === 'cleared') {
-    points = roundPoints(time, c.target);
-    g.score += points.total;
-  } else if (!c.special) g.over = true;
+  const points = roundPoints(c, outcome, time, length);
+  if (points) g.score += points.total;
+  else g.over = true;
   g.history.push({ round: c.n, kind: c.kind, outcome, time, target: c.target, limit: c.limit, length, points });
   return points;
 }
