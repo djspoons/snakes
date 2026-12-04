@@ -6,8 +6,9 @@
 // grown-ups' tuning settings change while playing (src/app/tuning.js), so they live in one mutable object.
 //
 // - Where and how often (decided on "Where and how often Power-ups appear"): one per AREA square units, at least
-//   MIN, × the Round's `powerUps` factor, all placed when the Round is set up; the next one DELAY s after one is
-//   eaten; at least WALL from the wall and HEADS from every head; it stays until eaten; the kind there are fewer of.
+//   MIN, all placed when the Round is set up; the next one DELAY s after one is eaten; at least WALL from the wall
+//   and HEADS from every head; it stays until eaten; of the Round's kinds (its `powerUps`), the one there are fewer
+//   of. The owner's playtest: Super Speed from Round 3, Super Magnet from Round 5, none before.
 // - What eating one does ("How long an ability lasts"): its ability for its time; the same kind again starts it
 //   over; both kinds at once on their own timers. No magnet pulls a Power-up, and it adds no Length.
 // - Placement draws from its own random generator, so the world's sequence (and with it every Round without
@@ -27,7 +28,7 @@ export const DEFAULTS = Object.freeze({
   magnetReach: 3, // Super Magnet: the magnet reaches this many times as far
   magnetPull: 1.5, // and pulls this many times as fast
   area: 2_000_000, // one Power-up per this many square units of Arena …
-  min: 2, // … but at least this many (both before the Round's powerUps factor)
+  min: 2, // … but at least this many
   delay: 5, // seconds after one is eaten before the next appears
   wall: 200, // a new one is at least this far inside the wall …
   heads: 400, // … and at least this far from every head
@@ -40,12 +41,14 @@ export const DEFAULTS = Object.freeze({
 
 export const tuning = { ...DEFAULTS };
 
-// How many Power-ups a Round has: its Arena's area and its powerUps factor (0 or missing: none).
+// The kinds of Power-up a Round has (its powerUps; none or missing: no Power-ups).
+const kindsOf = (w) => KINDS.filter((k) => w.round.powerUps?.includes(k));
+
+// How many Power-ups a Round has: from its Arena's area, if it has any kind.
 export function powerUpCount(w) {
-  const f = w.round.powerUps ?? 0;
-  if (!(f > 0)) return 0;
+  if (!kindsOf(w).length) return 0;
   const area = Math.PI * w.R * w.R;
-  return Math.round(Math.max(tuning.min, area / tuning.area) * f);
+  return Math.round(Math.max(tuning.min, area / tuning.area));
 }
 
 // Called once the world's Snakes and Food are placed.
@@ -67,9 +70,11 @@ function place(w) {
     const x = Math.cos(a) * r;
     const y = Math.sin(a) * r;
     if (w.snakes.some((s) => s.alive && Math.hypot(s.x - x, s.y - y) < tuning.heads)) continue;
-    // The kind there are fewer of, at random on a tie.
-    const n = KINDS.map((k) => w.powerUps.filter((p) => p.kind === k).length);
-    const kind = n[0] < n[1] ? KINDS[0] : n[1] < n[0] ? KINDS[1] : KINDS[rng() < 0.5 ? 0 : 1];
+    // Of the Round's kinds, the one there are fewer of, at random on a tie.
+    const kinds = kindsOf(w);
+    const n = kinds.map((k) => w.powerUps.filter((p) => p.kind === k).length);
+    const fewest = kinds.filter((k, i) => n[i] === Math.min(...n));
+    const kind = fewest.length > 1 ? fewest[Math.floor(rng() * fewest.length)] : fewest[0];
     w.powerUps.push({ x, y, kind });
     return true;
   }

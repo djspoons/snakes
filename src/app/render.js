@@ -412,41 +412,50 @@ export async function createRenderer(host, opts = {}) {
     }
   }
 
-  // Super Speed: the Snake becomes the comet, flames streaming off the back of its body.
+  // Super Speed: the Snake becomes the comet, flames streaming off the back of its body, and a lighter fire
+  // licking along the whole of it. Each flame belongs to its Snake, so the fire blinks with the ability.
   const flames = [];
   const flameSpare = [];
+  const count = (rate) => Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
   function emitFlames(s, dt) {
     const len = bodyLength(s.L);
-    const rate = dt * (s.isPlayer ? 110 : 60);
-    const n = Math.min(40, Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0));
-    for (let k = 0; k < n; k++) {
-      // Mostly off the tail, some along the back third of the body.
-      const d = len * (1 - 0.3 * Math.random() ** 3);
-      const [x, y] = slitherPoint(s, d, []); // where the body is drawn, swaying
-      const [x2, y2] = slitherPoint(s, Math.min(len, d + 6), []);
-      let a = Math.atan2(y2 - y, x2 - x); // pointing backward along the body
-      if (!Number.isFinite(a)) a = s.angle + Math.PI;
-      a += (Math.random() - 0.5) * 0.7;
-      let f = flameSpare.pop();
-      if (!f) {
-        const sp = new Sprite(TEX.flame);
-        sp.anchor.set(0.15, 0.5);
-        sp.blendMode = 'add';
-        flameLayer.addChild(sp);
-        f = { sp };
-      }
-      const side = (Math.random() - 0.5) * s.r * 1.6 * taperAt(s, d);
-      f.sp.visible = true;
-      f.sp.position.set(x - Math.sin(a) * side, y + Math.cos(a) * side);
-      f.sp.rotation = a;
-      f.sp.tint = FLAME_COLORS[Math.floor(Math.random() * FLAME_COLORS.length)];
-      f.vx = Math.cos(a) * 120;
-      f.vy = Math.sin(a) * 120;
-      f.size = s.r * (3 + Math.random() * 2.5);
-      f.t = 0;
-      f.life = 0.35 + Math.random() * 0.25;
-      flames.push(f);
+    // The tail fire: mostly off the tail, some along the back third of the body.
+    const n = Math.min(40, count(dt * (s.isPlayer ? 110 : 60)));
+    for (let k = 0; k < n; k++) emitFlame(s, len * (1 - 0.3 * Math.random() ** 3), false);
+    // The body fire: smaller, fainter and shorter-lived, spread evenly from behind the head to the tail.
+    const m = Math.min(24, count(dt * len * (s.isPlayer ? 0.3 : 0.15)));
+    for (let k = 0; k < m; k++) emitFlame(s, s.r + (len - s.r) * Math.random(), true);
+  }
+  function emitFlame(s, d, body) {
+    const len = bodyLength(s.L);
+    const [x, y] = slitherPoint(s, d, []); // where the body is drawn, swaying
+    const [x2, y2] = slitherPoint(s, Math.min(len, d + 6), []);
+    let a = Math.atan2(y2 - y, x2 - x); // pointing backward along the body
+    if (!Number.isFinite(a)) a = s.angle + Math.PI;
+    a += (Math.random() - 0.5) * (body ? 1.6 : 0.7); // the body fire licks out to the sides too
+    let f = flameSpare.pop();
+    if (!f) {
+      const sp = new Sprite(TEX.flame);
+      sp.anchor.set(0.15, 0.5);
+      sp.blendMode = 'add';
+      flameLayer.addChild(sp);
+      f = { sp };
     }
+    const side = (Math.random() - 0.5) * s.r * (body ? 2 : 1.6) * taperAt(s, d);
+    f.s = s;
+    f.sp.visible = true;
+    f.sp.position.set(x - Math.sin(a) * side, y + Math.cos(a) * side);
+    f.sp.rotation = a;
+    // The body fire is orange, so it shows on a yellow Snake too; the tail fire runs from yellow to red.
+    f.sp.tint = body ? FLAME_COLORS[1 + Math.floor(Math.random() * 2)] : FLAME_COLORS[Math.floor(Math.random() * FLAME_COLORS.length)];
+    const v = body ? 50 : 120;
+    f.vx = Math.cos(a) * v;
+    f.vy = Math.sin(a) * v;
+    f.size = s.r * (body ? 2.2 + Math.random() * 1.4 : 3 + Math.random() * 2.5);
+    f.peak = body ? 0.75 : 1;
+    f.t = 0;
+    f.life = body ? 0.2 + Math.random() * 0.15 : 0.35 + Math.random() * 0.25;
+    flames.push(f);
   }
   function updateFlames(dt) {
     for (let i = flames.length - 1; i >= 0; i--) {
@@ -463,7 +472,8 @@ export async function createRenderer(host, opts = {}) {
       f.sp.x += f.vx * dt;
       f.sp.y += f.vy * dt;
       f.sp.scale.set((f.size * (1 - 0.5 * k)) / 64, (f.size * 0.5 * (1 - 0.8 * k)) / 64);
-      f.sp.alpha = 1 - k * k;
+      f.sp.alpha = f.peak * (1 - k * k);
+      f.sp.visible = abilityShows(f.s.speedLeft ?? 0); // blinks off with the ability, like Super Magnet's field
     }
   }
 

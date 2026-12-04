@@ -1,15 +1,15 @@
 {
-  "about": "The v1 Round table, Rounds 1-10 (see docs/spec/v1.md, section 6). Rounds beyond 10 come from the formula in section 6.3. density: Bots per million square units; the Arena is sized for it (radius clamped to ARENA_MIN_R-ARENA_MAX_R in src/logic/rules.js). bots: Bot mix, Length range per group. timeLimitFactor: time limit as a multiple of Target Time (null = untimed). aimSeconds: the clear time the row aims for (also estimates Target Time where none was measured, and sets the simulation's safety cap). targetTime: seconds, written by the Round simulation; do not edit by hand. formulaTargetTimes: the same for the formula Rounds the simulation ran. powerUps (PROTOTYPE, Power-ups): the number of Power-ups × this; 0 = none.",
+  "about": "The v1 Round table, Rounds 1-10 (see docs/spec/v1.md, section 6). Rounds beyond 10 come from the formula in section 6.3. density: Bots per million square units; the Arena is sized for it (radius clamped to ARENA_MIN_R-ARENA_MAX_R in src/logic/rules.js). bots: Bot mix, Length range per group. timeLimitFactor: time limit as a multiple of Target Time (null = untimed). aimSeconds: the clear time the row aims for (also estimates Target Time where none was measured, and sets the simulation's safety cap). targetTime: seconds, written by the Round simulation; do not edit by hand. formulaTargetTimes: the same for the formula Rounds the simulation ran. powerUps (PROTOTYPE, Power-ups): the kinds of Power-up in the Round (speed: Super Speed, magnet: Super Magnet); none = no Power-ups.",
   "rounds": [
     {
-      "round": 1, "kind": "regular", "startLength": 10, "goalLength": 80, "food": 1.25, "powerUps": 0, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 35,
+      "round": 1, "kind": "regular", "startLength": 10, "goalLength": 80, "food": 1.25, "powerUps": [], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 35,
       "bots": [
         { "skill": "passive", "count": 8, "length": [4, 7] }
       ],
       "targetTime": 25.5
     },
     {
-      "round": 2, "kind": "regular", "startLength": 10, "goalLength": 95, "food": 1, "powerUps": 1, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 40,
+      "round": 2, "kind": "regular", "startLength": 10, "goalLength": 95, "food": 1, "powerUps": [], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 40,
       "bots": [
         { "skill": "passive", "count": 8, "length": [4, 8] },
         { "skill": "easy", "count": 2, "length": [6, 9] }
@@ -17,7 +17,7 @@
       "targetTime": 33.8
     },
     {
-      "round": 3, "kind": "regular", "startLength": 15, "goalLength": 115, "food": 1, "powerUps": 1, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 45,
+      "round": 3, "kind": "regular", "startLength": 15, "goalLength": 115, "food": 1, "powerUps": ["speed"], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 45,
       "bots": [
         { "skill": "passive", "count": 4, "length": [5, 10] },
         { "skill": "easy", "count": 5, "length": [8, 14] },
@@ -27,14 +27,14 @@
       "targetTime": 38.8
     },
     {
-      "round": 4, "kind": "swarm", "startLength": 15, "goalLength": 70, "food": 0.35, "powerUps": 1, "density": 7, "timeLimitFactor": 2, "aimSeconds": 22,
+      "round": 4, "kind": "swarm", "startLength": 15, "goalLength": 70, "food": 0.35, "powerUps": ["speed"], "density": 7, "timeLimitFactor": 2, "aimSeconds": 22,
       "bots": [
         { "skill": "easy", "count": 40, "length": [3, 6] }
       ],
       "targetTime": 23.7
     },
     {
-      "round": 5, "kind": "regular", "startLength": 20, "goalLength": 140, "food": 1, "powerUps": 1, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 55,
+      "round": 5, "kind": "regular", "startLength": 20, "goalLength": 140, "food": 1, "powerUps": ["speed", "magnet"], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 55,
       "bots": [
         { "skill": "passive", "count": 3, "length": [8, 14] },
         { "skill": "easy", "count": 6, "length": [10, 18] },
@@ -45,7 +45,7 @@
       "targetTime": 44.9
     },
     {
-      "round": 6, "kind": "regular", "startLength": 25, "goalLength": 170, "food": 1, "powerUps": 1, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 65,
+      "round": 6, "kind": "regular", "startLength": 25, "goalLength": 170, "food": 1, "powerUps": ["speed", "magnet"], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 65,
       "bots": [
         { "skill": "passive", "count": 3, "length": [10, 16] },
         { "skill": "easy", "count": 6, "length": [12, 20] },
@@ -56,7 +56,7 @@
       "targetTime": 49.3
     },
     {
-      "round": 7, "kind": "regular", "startLength": 30, "goalLength": 210, "food": 1, "powerUps": 1, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 75,
+      "round": 7, "kind": "regular", "startLength": 30, "goalLength": 210, "food": 1, "powerUps": ["speed", "magnet"], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 75,
       "bots": [
         { "skill": "passive", "count": 4, "length": [12, 18] },
         { "skill": "easy", "count": 7, "length": [15, 25] },
@@ -66,7 +66,7 @@
       "targetTime": 58.2
     },
     {
-      "round": 8, "kind": "feast", "startLength": 30, "goalLength": 155, "food": 3.5, "powerUps": 1, "density": 1.4, "timeLimitFactor": 1.5, "aimSeconds": 22,
+      "round": 8, "kind": "feast", "startLength": 30, "goalLength": 155, "food": 3.5, "powerUps": ["speed", "magnet"], "density": 1.4, "timeLimitFactor": 1.5, "aimSeconds": 22,
       "bots": [
         { "skill": "easy", "count": 5, "length": [10, 20] },
         { "skill": "medium", "count": 2, "length": [40, 55] },
@@ -75,7 +75,7 @@
       "targetTime": 19.6
     },
     {
-      "round": 9, "kind": "regular", "startLength": 35, "goalLength": 250, "food": 1, "powerUps": 1, "density": 1.4, "timeLimitFactor": 2.5, "aimSeconds": 85,
+      "round": 9, "kind": "regular", "startLength": 35, "goalLength": 250, "food": 1, "powerUps": ["speed", "magnet"], "density": 1.4, "timeLimitFactor": 2.5, "aimSeconds": 85,
       "bots": [
         { "skill": "passive", "count": 7, "length": [12, 20] },
         { "skill": "easy", "count": 7, "length": [18, 28] },
@@ -86,7 +86,7 @@
       "targetTime": 63.1
     },
     {
-      "round": 10, "kind": "regular", "startLength": 40, "goalLength": 290, "food": 1, "powerUps": 1, "density": 0.7, "timeLimitFactor": 2.2, "aimSeconds": 95,
+      "round": 10, "kind": "regular", "startLength": 40, "goalLength": 290, "food": 1, "powerUps": ["speed", "magnet"], "density": 0.7, "timeLimitFactor": 2.2, "aimSeconds": 95,
       "bots": [
         { "skill": "passive", "count": 2, "length": [12, 20] },
         { "skill": "easy", "count": 3, "length": [18, 28] },
