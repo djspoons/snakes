@@ -282,7 +282,15 @@ describe('how long an ability lasts (spec 4.10)', () => {
   });
 
   test('the end of a Round ends every ability: a new Round\'s Snakes start with none', () => {
-    const w = createWorld(handRound({ powerUps: KINDS, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] }), 3);
+    // Each Round is a new world from createWorld (beginRound in main.js). Every Snake of the Round before ends it
+    // with both abilities.
+    const round = handRound({ powerUps: KINDS, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] });
+    const before = createWorld(round, 3);
+    start(before);
+    for (const s of before.snakes) for (const k of KINDS) giveAbility(s, k, TIME[k]);
+    run(before, 10);
+    for (const s of before.snakes) for (const k of KINDS) assert.ok(has(s, k), 'the Round before ends with abilities');
+    const w = createWorld(round, 4);
     for (const s of w.snakes) for (const k of KINDS) assert.ok(!has(s, k));
   });
 

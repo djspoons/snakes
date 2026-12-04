@@ -108,17 +108,21 @@ function holdAbilities(g, pick) {
 }
 
 // The Player's Snake with both abilities ending, over and over: Super Speed's last seconds, then Super Magnet's,
-// then a pause with neither.
+// then a pause with neither. The first goes at once, so the screenshot (taken 0.8 s in) has both abilities.
 function loopEnding(g) {
+  const p = g.world.player;
+  const begin = () => {
+    p.abilities.speed = 3.5; // the 2 s warning starts 1.5 s in …
+    p.abilities.magnet = 6; // … and Super Magnet's 2.5 s after Super Speed's ends
+  };
+  begin();
   let wait = 0;
   g.everyFrame((dt) => {
-    const p = g.world.player;
     if (p.abilities.speed > 0 || p.abilities.magnet > 0) return;
     wait += dt;
     if (wait < 1.5) return;
     wait = 0;
-    p.abilities.speed = 3.5; // the 2 s warning starts 1.5 s in …
-    p.abilities.magnet = 6; // … and Super Magnet's 2.5 s after Super Speed's ends
+    begin();
   });
 }
 
