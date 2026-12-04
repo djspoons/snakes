@@ -569,7 +569,9 @@ function formatTable(table) {
   const lines = ['{', `  "about": ${JSON.stringify(table.about)},`, '  "rounds": ['];
   table.rounds.forEach((r, i) => {
     const { bots, targetTime, ...rest } = r;
-    const head = Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ');
+    // A list (powerUps) is written with a space after each comma, as the rest of the row is.
+    const value = (v) => (Array.isArray(v) ? `[${v.map((x) => JSON.stringify(x)).join(', ')}]` : JSON.stringify(v));
+    const head = Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}: ${value(v)}`).join(', ');
     lines.push('    {');
     lines.push(`      ${head},`);
     lines.push('      "bots": [');
