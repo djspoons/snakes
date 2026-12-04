@@ -127,6 +127,11 @@ export function runRound(round, skill, seed, capSeconds) {
   let bounces = 0;
   let bitten = 0;
   let cause = null;
+  // PROTOTYPE (Power-ups): Power-ups eaten, by the Player and by Bots, and at the Player's death whether the
+  // Snake that caused it had an ability.
+  let puPlayer = 0;
+  let puBots = 0;
+  let byPowered = null;
   const steps = Math.ceil(capSeconds / SIM_DT);
   let status = 'playing';
   for (let k = 0; k < steps && status === 'playing'; k++) {
@@ -135,7 +140,11 @@ export function runRound(round, skill, seed, capSeconds) {
     for (const e of w.events) {
       if (e.type === 'bounce' && e.snake.isPlayer) bounces++;
       if (e.type === 'bite' && e.snake.isPlayer) bitten++;
-      if (e.type === 'death' && e.snake.isPlayer) cause = e.cause;
+      if (e.type === 'death' && e.snake.isPlayer) {
+        cause = e.cause;
+        byPowered = e.by ? e.by.speedLeft > 0 || e.by.magnetLeft > 0 : null;
+      }
+      if (e.type === 'power-up') e.snake.isPlayer ? puPlayer++ : puBots++;
     }
     status = roundStatus(w);
   }
@@ -150,5 +159,8 @@ export function runRound(round, skill, seed, capSeconds) {
     botsLongerThanPlayer: botLs.filter((L) => L > w.player.L).length,
     bounces,
     bitten,
+    puPlayer,
+    puBots,
+    byPowered,
   };
 }

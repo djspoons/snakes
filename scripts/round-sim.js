@@ -9,6 +9,7 @@
 //   npm run round-sim                       # 100 runs per Round and skill, Rounds 1-16
 //   npm run round-sim -- --runs 20          # quick check
 //   options: --runs N  --rounds 1-16  --workers N (default: one per core)  --no-write (leave rounds.json and the report alone)
+//            --compare (PROTOTYPE, Power-ups: also play every Round with no Power-ups, on the same seeds, and compare)
 //   The number of workers doesn't change the results.
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -42,12 +43,13 @@ if (!isMainThread) {
 
 function parseArgs() {
   const a = process.argv.slice(2);
-  const opt = { runs: 100, rounds: [1, 16], workers: availableParallelism(), write: true };
+  const opt = { runs: 100, rounds: [1, 16], workers: availableParallelism(), write: true, compare: false };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--runs') opt.runs = Number(a[++i]);
     else if (a[i] === '--rounds') opt.rounds = a[++i].split('-').map(Number);
     else if (a[i] === '--workers') opt.workers = Number(a[++i]);
     else if (a[i] === '--no-write') opt.write = false;
+    else if (a[i] === '--compare') opt.compare = true;
   }
   if (opt.rounds.length === 1) opt.rounds.push(opt.rounds[0]);
   return opt;
@@ -57,17 +59,22 @@ async function main() {
   const opt = parseArgs();
   const commit = gitCommit();
   const table = JSON.parse(readFileSync(TABLE, 'utf8'));
+  const tableNone = structuredClone(table); // PROTOTYPE: --compare's run with no Power-ups keeps its own Target Times
+  const before = targetTimesOf(table); // the Target Times as they were, before this run writes any
   const rounds = [];
   for (let n = opt.rounds[0]; n <= opt.rounds[1]; n++) rounds.push(roundSettings(table, n));
+  const roundsNone = rounds.map((r) => ({ ...r, powerUps: [] }));
 
   // Longest Rounds first so the workers finish together.
   const tasks = [];
-  for (const r of rounds) {
-    for (const skill of SKILLS) {
-      for (let i = 0; i < opt.runs; i++) {
-        // A regular Round runs to its Goal or the safety cap, a Special Round to its bell.
-        const cap = r.kind === 'regular' ? CAP_FACTOR * r.aimSeconds : r.bellSeconds;
-        tasks.push({ key: `${r.round}|${skill}|${i}`, round: r, skill, seed: seedFor(r.round, i), cap });
+  for (const [variant, rs] of opt.compare ? [['with', rounds], ['none', roundsNone]] : [['with', rounds]]) {
+    for (const r of rs) {
+      for (const skill of SKILLS) {
+        for (let i = 0; i < opt.runs; i++) {
+          // A regular Round runs to its Goal or the safety cap, a Special Round to its bell.
+          const cap = r.kind === 'regular' ? CAP_FACTOR * r.aimSeconds : r.bellSeconds;
+          tasks.push({ key: `${variant}|${r.round}|${skill}|${i}`, round: r, skill, seed: seedFor(r.round, i), cap });
+        }
       }
     }
   }
@@ -75,7 +82,7 @@ async function main() {
 
   console.log(`Round simulation: Rounds ${opt.rounds[0]}-${opt.rounds[1]}, ${opt.runs} runs per Round and skill, ${opt.workers} workers, ${tasks.length} runs`);
   const t0 = Date.now();
-  const results = new Map();
+  const all = new Map();
   await new Promise((resolve, reject) => {
     let next = 0;
     let done = 0;
@@ -85,7 +92,7 @@ async function main() {
       wk.on('error', reject);
       const feed = () => wk.postMessage(next < tasks.length ? tasks[next++] : 'done');
       wk.on('message', (m) => {
-        results.set(m.key, m);
+        all.set(m.key, m);
         done++;
         if (Date.now() - lastLog > 30000 || done === tasks.length) {
           lastLog = Date.now();
@@ -98,19 +105,24 @@ async function main() {
     }
   });
   const wallMin = (Date.now() - t0) / 60000;
+  // Each variant's results under the keys summarise reads: `n|skill|i`.
+  const resultsOf = (variant) => new Map([...all].filter(([k]) => k.startsWith(`${variant}|`)).map(([k, v]) => [k.slice(variant.length + 1), v]));
+  const results = resultsOf('with');
 
   // This run's Target Times go into the table first, so that a Round the Good Simulated Player never cleared is
   // estimated, and every Round scored, against the table play will read once it is written.
-  for (const r of rounds) {
-    if (r.kind !== 'regular') continue; // a Special Round runs to its bell, with no Target Time
-    const measured = measuredTargetTime(goodClearTimes(r, opt, results));
-    const t = table.rounds.find((x) => x.round === r.round);
-    if (t) t.targetTime = measured;
-    else (table.formulaTargetTimes ??= {})[r.round] = measured;
-  }
+  measureInto(table, rounds, opt, results);
   const rows = rounds.map((r) => summarise(r, table, opt, results));
   for (const row of rows) printRow(row);
   printScores(rows);
+  // PROTOTYPE: the same Rounds with no Power-ups, against their own Target Times, never written.
+  let none = null;
+  if (opt.compare) {
+    const resultsNone = resultsOf('none');
+    measureInto(tableNone, roundsNone, opt, resultsNone);
+    none = { rows: roundsNone.map((r) => summarise(r, tableNone, opt, resultsNone)), before, after: targetTimesOf(tableNone) };
+    for (const line of comparisonChecks(rows, none.rows).lines) console.log(line);
+  }
 
   if (opt.write) {
     writeFileSync(TABLE, formatTable(table));
@@ -119,10 +131,27 @@ async function main() {
     let out = path.join(REPO, 'research/reports', `round-sim-${date}.md`);
     for (let n = 2; existsSync(out); n++) out = path.join(REPO, 'research/reports', `round-sim-${date}-${n}.md`);
     mkdirSync(path.dirname(out), { recursive: true });
-    writeFileSync(out, report(rows, opt, wallMin, commit));
+    writeFileSync(out, report(rows, opt, wallMin, commit, none));
     console.log(`Wrote Target Times to ${path.relative(REPO, TABLE)} and the report to ${path.relative(REPO, out)}`);
   }
   console.log(`Done in ${wallMin.toFixed(1)} min`);
+}
+
+// Writes this run's measured Target Times into `table` (spec 13): a table row's targetTime, or formulaTargetTimes.
+function measureInto(table, rounds, opt, results) {
+  for (const r of rounds) {
+    if (r.kind !== 'regular') continue; // a Special Round runs to its bell, with no Target Time
+    const measured = measuredTargetTime(goodClearTimes(r, opt, results));
+    const t = table.rounds.find((x) => x.round === r.round);
+    if (t) t.targetTime = measured;
+    else (table.formulaTargetTimes ??= {})[r.round] = measured;
+  }
+}
+// Every measured Target Time in a table, by Round number.
+function targetTimesOf(table) {
+  const out = { ...(table.formulaTargetTimes ?? {}) };
+  for (const r of table.rounds) if (r.kind === 'regular') out[r.round] = r.targetTime;
+  return out;
 }
 
 const quantile = (xs, q) => {
@@ -209,6 +238,10 @@ function summarise(round, table, opt, results) {
     }, {}),
     bouncesPerRun: mean(all.map((r) => r.bounces)),
     bittenPerRun: mean(all.map((r) => r.bitten)),
+    // PROTOTYPE (Power-ups): eaten per run, over all three skills, and the Player's deaths, with how many were
+    // caused by a Snake that had an ability.
+    powerUps: { player: mean(all.map((r) => r.puPlayer ?? 0)), bots: mean(all.map((r) => r.puBots ?? 0)) },
+    deaths: { all: all.filter((r) => r.outcome === 'died').length, byPowered: all.filter((r) => r.outcome === 'died' && r.byPowered).length },
   };
 }
 
@@ -292,7 +325,7 @@ function gitCommit() {
   }
 }
 
-function report(rows, opt, wallMin, commit) {
+function report(rows, opt, wallMin, commit, none) {
   const L = [];
   L.push(`# Round simulation report, ${new Date().toISOString().slice(0, 10)}`);
   L.push('');
@@ -303,6 +336,9 @@ function report(rows, opt, wallMin, commit) {
   L.push(`- **Runs:** ${opt.runs} per Round and Simulated Player skill (${opt.runs * 3 * rows.length} in all), ${opt.workers} worker threads, ${wallMin.toFixed(1)} min wall time.`);
   L.push(`- **Seeds:** run *i* of Round *n* uses world seed \`(n·100003 + (i+1)·7919 + 12345) mod 2³²\`; all three skills play the same seeds. Rerunning gives the same numbers.`);
   L.push(`- **Rules:** v1's rules (spec section 4): size decides with a ${Math.round((1 - HIT_SCALE) * 100)}% collision margin (a longer hitter Bites; a hitter that is shorter or exactly as long **bounces off**), Head-on won by the longer Snake, the Boost budget, v1's speeds and turn rates.`);
+  if (rows.some((r) => r.round.powerUps?.length)) {
+    L.push(`- **Power-ups (prototype):** each Round's kinds from its \`powerUps\` list (${rows.filter((r) => r.round.powerUps?.length).map((r) => `${r.round.round}: ${r.round.powerUps.map(puLabel).join(' + ')}`).join('; ')}), at the prototype's starting values ([\`src/logic/power-ups.js\`](../../src/logic/power-ups.js)). Bots and the Simulated Player go after them alike, by skill.`);
+  }
   L.push(`- **Target Time** = median clear time of the Good Simulated Player × calibration factor **${TARGET_TIME_CALIBRATION}** (spec 6.4), as play reads it once this run is written. Time limits are the Round's multiple of Target Time.`);
   L.push(`- **Special Rounds** have no Goal Length: each run plays to the Round's bell, or until the Snake dies.`);
   L.push(`- **Safety cap:** a run of a regular Round stops after ${CAP_FACTOR}× the Round's aimed clear time and counts as not cleared.`);
@@ -325,6 +361,7 @@ function report(rows, opt, wallMin, commit) {
   L.push('\\* from the formula, not the table. Times are in seconds. Clear rates count a clear after the time limit as a time out. A Special Round has no Goal: in brackets is its `botLimitBase`, which stands in for a Goal Length in the Bot Length limit only, and its clear rate is the share of runs that reached the bell. "Bots at end" is the Bot Lengths when the Good Simulated Player\'s run ended (about Target Time in, or at the bell), median over runs, with the largest seen in brackets; compare with the Round\'s Start and Goal and with the mix. Bots grow toward a Length limit of ' + BOT_LIMIT_FRAC * 100 + '% of the Goal Length with diminishing returns. "At clear" is over every Simulated Player\'s clears (in a Special Round, its runs that reached the bell): the share with a Bot longer than the Goal Length (the target is none) and the share with a Bot still longer than the Player. Failures are summed over all three skills; "Bitten" means Bitten down to nothing. Bounces and times Bitten (any Bite, fatal or not) are per run, averaged over all three skills.');
   L.push('');
   L.push(...scoreSection(rows));
+  if (none) L.push(...comparisonSection(rows, none));
   L.push('## What stands out');
   L.push('');
   for (const line of standouts(rows)) L.push(`- ${line}`);
@@ -386,6 +423,116 @@ function standouts(rows) {
     if (row.measured && (row.measured > r.aimSeconds * 1.4 || row.measured < r.aimSeconds * 0.6)) out.push(`Round ${r.round}: the Good Simulated Player's median clear time, ${f0(row.measured)} s, is far from the ${r.aimSeconds} s this draft aimed for.`);
   }
   return out.length ? out : ['Nothing flagged automatically.'];
+}
+
+// ---- PROTOTYPE (Power-ups): this run against the same Rounds with no Power-ups (issue "Power-ups in the Round
+// simulation and Target Times"). The checks:
+// - the Medium clear rate drops more than CLEAR_DROP in a regular Round;
+// - the points per Round break a rule of #27 that held with no Power-ups: a regular Round's Medium average at least
+//   the regular Round before it, but no more than JUMP times it; a Special Round's SPECIAL_RATIO times the Round
+//   before it, and above the regular Round after it;
+// - either "at clear" share rises more than AT_CLEAR_RISE.
+const CLEAR_DROP = 0.1;
+const AT_CLEAR_RISE = 0.05;
+const JUMP = 1.5;
+const SPECIAL_RATIO = [1.3, 1.6];
+const puLabel = (k) => ({ speed: 'Super Speed', magnet: 'Super Magnet' })[k] ?? k;
+const share = (n, d) => n / (d || 1);
+const pts = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}`;
+
+// Which of #27's rules each Round breaks, by Round number.
+function pointsRules(rows) {
+  const ratios = scoreRatios(rows);
+  const mean = (row) => row?.bySkill[SCORE_SKILL].score.mean;
+  const out = new Map();
+  rows.forEach((row, k) => {
+    const broken = [];
+    const x = ratios[k];
+    if (row.round.kind === 'regular') {
+      if (x != null && x < 1) broken.push({ rule: 'fewer', text: `fewer points than the regular Round before it (×${x.toFixed(2)})` });
+      if (x != null && x > JUMP) broken.push({ rule: 'jump', text: `a big jump from the regular Round before it (×${x.toFixed(2)})` });
+    } else {
+      if (x != null && (x < SPECIAL_RATIO[0] || x > SPECIAL_RATIO[1])) broken.push({ rule: 'ratio', text: `×${x.toFixed(2)} the Round before it, outside ${SPECIAL_RATIO.join('–')}` });
+      const next = rows.slice(k + 1).find((r) => r.round.kind === 'regular');
+      if (next && mean(row) != null && mean(next) != null && mean(row) <= mean(next)) broken.push({ rule: 'above', text: `not above Round ${next.round.round} after it (${f0(mean(row))} vs ${f0(mean(next))})` });
+    }
+    out.set(row.round.round, broken);
+  });
+  return out;
+}
+
+function comparisonChecks(rows, rowsNone) {
+  const lines = [];
+  let tripped = false;
+  const rulesWith = pointsRules(rows);
+  const rulesNone = pointsRules(rowsNone);
+  rows.forEach((row, k) => {
+    const n = rowsNone[k];
+    const r = row.round;
+    if (r.kind === 'regular') {
+      const drop = n.bySkill.medium.clearRate - row.bySkill.medium.clearRate;
+      if (drop > CLEAR_DROP) {
+        tripped = true;
+        lines.push(`Round ${r.round}: the Medium clear rate drops ${Math.round(drop * 100)} points, ${pct(n.bySkill.medium.clearRate)} → ${pct(row.bySkill.medium.clearRate)}.`);
+      }
+    }
+    const fresh = rulesWith.get(r.round).filter((b) => !rulesNone.get(r.round).some((x) => x.rule === b.rule));
+    if (fresh.length) {
+      tripped = true;
+      lines.push(`Round ${r.round}, points: ${fresh.map((b) => b.text).join('; ')}, which held with no Power-ups.`);
+    }
+    for (const [key, label] of [['overGoal', 'a Bot over the Goal'], ['overPlayer', 'a Bot longer than the Player']]) {
+      const rise = share(row.atClear[key], row.atClear.clears) - share(n.atClear[key], n.atClear.clears);
+      if (rise > AT_CLEAR_RISE) {
+        tripped = true;
+        lines.push(`Round ${r.round}, at clear: ${label} rises ${Math.round(rise * 100)} points, ${pct(share(n.atClear[key], n.atClear.clears))} → ${pct(share(row.atClear[key], row.atClear.clears))}.`);
+      }
+    }
+  });
+  if (!tripped) lines.push('No check trips: the playtest can go ahead.');
+  else lines.push('A check trips: the Round table is retuned before the playtest.');
+  return { tripped, lines };
+}
+
+function comparisonSection(rows, none) {
+  const L = [];
+  const rowsNone = none.rows;
+  L.push('## With Power-ups against none');
+  L.push('');
+  L.push(`The same Rounds, seeds and Simulated Players, played again with every Round's \`powerUps\` list emptied, so the only difference is Power-ups. Each side is scored against its own Target Times. Read each cell as **none → with**.`);
+  L.push('');
+  const same = Object.keys(none.after).every((n) => none.before[n] === none.after[n]);
+  L.push(
+    same
+      ? `- **Reproduces the game without Power-ups:** the run with none measured exactly the Target Times the table held before this run (${Object.entries(none.after).map(([n, t]) => `${n}: ${t}`).join(', ')}), so the prototype's logic without Power-ups plays as the game does.`
+      : `- **Without Power-ups, Target Times differ from the table's** before this run: ${Object.keys(none.after).filter((n) => none.before[n] !== none.after[n]).map((n) => `Round ${n} ${none.before[n]} → ${none.after[n]}`).join(', ')}.`,
+  );
+  L.push(`- **Power-ups eaten** are per run, averaged over all three skills. **Player deaths** count every run's death at all three skills; "by a Snake with an ability" means the Snake that won the Head-on or made the Bite had Super Speed or Super Magnet at that moment.`);
+  L.push('');
+  L.push('| Round | Kind | Power-ups | Target Time | Clear rate: Medium | Clear rate: Easy / Good | Clear time, Good median | Points, Medium average (×) | At clear: a Bot over the Goal | At clear: a Bot longer than the Player | Bots at end: longest | Power-ups eaten per run: Player / Bots | Player deaths, and by a Snake with an ability |');
+  L.push('|' + '---|'.repeat(13));
+  const ratiosW = scoreRatios(rows);
+  const ratiosN = scoreRatios(rowsNone);
+  rows.forEach((row, k) => {
+    const n = rowsNone[k];
+    const r = row.round;
+    const reg = r.kind === 'regular';
+    const sh = (x, key) => share(x.atClear[key], x.atClear.clears);
+    const ratio = (x) => (x ? ` (×${x.toFixed(2)})` : '');
+    L.push(
+      `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${r.powerUps?.length ? r.powerUps.map(puLabel).join(' + ') : 'none'} | ${reg ? `${f0(n.target)} → ${f0(row.target)} s` : `bell ${r.bellSeconds} s`} | ${pct(n.bySkill.medium.clearRate)} → ${pct(row.bySkill.medium.clearRate)} (${pts(row.bySkill.medium.clearRate - n.bySkill.medium.clearRate)}) | ${pct(n.bySkill.easy.clearRate)} → ${pct(row.bySkill.easy.clearRate)} / ${pct(n.bySkill.good.clearRate)} → ${pct(row.bySkill.good.clearRate)} | ${reg ? `${f0(n.bySkill.good.median)} → ${f0(row.bySkill.good.median)}` : '–'} | ${f0(n.bySkill.medium.score.mean)}${ratio(ratiosN[k])} → ${f0(row.bySkill.medium.score.mean)}${ratio(ratiosW[k])} | ${pct(sh(n, 'overGoal'))} → ${pct(sh(row, 'overGoal'))} | ${pct(sh(n, 'overPlayer'))} → ${pct(sh(row, 'overPlayer'))} | ${f0(n.drift.longestMedian)} → ${f0(row.drift.longestMedian)} | ${row.powerUps.player.toFixed(1)} / ${row.powerUps.bots.toFixed(1)} | ${row.deaths.all}, ${row.deaths.byPowered} (${pct(share(row.deaths.byPowered, row.deaths.all))}) |`,
+    );
+  });
+  L.push('');
+  L.push('\\* from the formula, not the table.');
+  L.push('');
+  L.push('### Checks for the playtest');
+  L.push('');
+  L.push(`Settled on "Power-ups in the Round simulation and Target Times": the Round table is retuned before the playtest if, against the run with none, the Medium clear rate drops more than ${CLEAR_DROP * 100} points in a regular Round; the points per Round break a rule of #27 that held with none (a regular Round at least the regular Round before it and no more than ×${JUMP}; a Special Round ×${SPECIAL_RATIO.join('–')} the Round before it and above the regular Round after it); or either "at clear" share rises more than ${AT_CLEAR_RISE * 100} points. A change in Target Time alone just replaces the old one.`);
+  L.push('');
+  for (const line of comparisonChecks(rows, rowsNone).lines) L.push(`- ${line}`);
+  L.push('');
+  return L;
 }
 
 // rounds.json, one Bot group per line so the table stays readable.

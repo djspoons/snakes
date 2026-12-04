@@ -127,22 +127,20 @@ function think(w, s, grace) {
           bestKind = f.kind;
         }
       });
-      // PROTOTYPE: a Power-up in view counts like Food worth powerUpWorth (a Simulated Player ignores them).
-      if (!b.simulatedPlayer) {
-        for (const pu of w.powerUps) {
-          const dx = pu.x - s.x;
-          const dy = pu.y - s.y;
-          const d = Math.hypot(dx, dy);
-          if (d > SIMPLE_VIEW) continue;
-          const a = Math.atan2(dy, dx);
-          const turn = Math.abs(wrapAngle(a - s.angle));
-          const score = powerUpWorth(b.skill) / (d + 40) / (1 + 0.8 * turn);
-          if (score > best) {
-            best = score;
-            target = a;
-            targetDist = d;
-            bestKind = 0;
-          }
+      // PROTOTYPE: a Power-up in view counts like Food worth powerUpWorth, for a Simulated Player too.
+      for (const pu of w.powerUps) {
+        const dx = pu.x - s.x;
+        const dy = pu.y - s.y;
+        const d = Math.hypot(dx, dy);
+        if (d > SIMPLE_VIEW) continue;
+        const a = Math.atan2(dy, dx);
+        const turn = Math.abs(wrapAngle(a - s.angle));
+        const score = powerUpWorth(b.skill) / (d + 40) / (1 + 0.8 * turn);
+        if (score > best) {
+          best = score;
+          target = a;
+          targetDist = d;
+          bestKind = 0;
         }
       }
       const lined = target != null && Math.abs(wrapAngle(target - s.angle)) < 0.3;
@@ -326,13 +324,12 @@ function eatPatch(w, s, b) {
     cells.set(key, (cells.get(key) ?? 0) + v);
     seen.push(i, key, d, v);
   });
-  // PROTOTYPE: Power-ups in view, each on its own (index −1 − k into w.powerUps), worth powerUpWorth.
-  if (!b.simulatedPlayer) {
-    for (let k = 0; k < w.powerUps.length; k++) {
-      const pu = w.powerUps[k];
-      const d = Math.hypot(pu.x - s.x, pu.y - s.y);
-      if (d <= view) seen.push(-1 - k, NaN, d, powerUpWorth(b.skill));
-    }
+  // PROTOTYPE: Power-ups in view, each on its own (index −1 − k into w.powerUps), worth powerUpWorth. A Simulated
+  // Player goes after them too, by its skill (issue "Power-ups in the Round simulation and Target Times").
+  for (let k = 0; k < w.powerUps.length; k++) {
+    const pu = w.powerUps[k];
+    const d = Math.hypot(pu.x - s.x, pu.y - s.y);
+    if (d <= view) seen.push(-1 - k, NaN, d, powerUpWorth(b.skill));
   }
   let best = 0;
   let target = null;
