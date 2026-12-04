@@ -85,7 +85,8 @@ npm run round-sim
 ```
 
 It writes `targetTime` into `docs/spec/rounds.json` and a report into `research/reports/` (`--runs 20`
-for a quick look, `--no-write` to leave both alone).
+for a quick look, `--no-write` to leave both alone). It runs one worker thread per core (`--workers N` to
+use fewer); the results don't depend on how many.
 
 `node scripts/diff-check.mjs` compares the logic with the playtested prototype's, Round by Round. The
 game has diverged from the prototype on purpose since Remains became whole numbers, so this no longer runs
