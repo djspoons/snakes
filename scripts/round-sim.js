@@ -481,6 +481,9 @@ function comparisonChecks(rows, rowsNone) {
       tripped = true;
       lines.push(`Round ${r.round}, points: ${fresh.map((b) => b.text).join('; ')}, which held with no Power-ups.`);
     }
+    // A rule broken with none as well doesn't trip the check, but is shown, so it isn't missed.
+    const old = rulesWith.get(r.round).filter((b) => !fresh.includes(b));
+    if (old.length) lines.push(`Round ${r.round}, points (broken with none too, so not a trip): ${old.map((b) => b.text).join('; ')}.`);
     for (const [key, label] of [['overGoal', 'a Bot over the Goal'], ['overPlayer', 'a Bot longer than the Player']]) {
       const rise = share(row.atClear[key], row.atClear.clears) - share(n.atClear[key], n.atClear.clears);
       if (Math.round(rise * 100) > AT_CLEAR_RISE * 100) {
