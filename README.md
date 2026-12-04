@@ -78,21 +78,23 @@ screenshots every screen on three iPad sizes in both orientations, in Chromium, 
 `screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). Chromium
 isn't Safari, so it's for layout; check anything close on a real iPad.
 
-**After changing rules, Bots or the Round table,** rerun the Round simulation so Target Times stay true:
+**After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
+and the report shows the points per Round:
 
 ```bash
 npm run round-sim
 ```
 
 It writes `targetTime` into `docs/spec/rounds.json` and a report into `research/reports/` (`--runs 20`
-for a quick look, `--no-write` to leave both alone).
+for a quick look, `--no-write` to leave both alone). It runs one worker thread per core (`--workers N` to
+use fewer); the results don't depend on how many.
 
 `node scripts/diff-check.mjs` compares the logic with the playtested prototype's, Round by Round. The
 game has diverged from the prototype on purpose since Remains became whole numbers, so this no longer runs
 in CI and is expected to report differences; use it to see how far a change moves play.
 `node scripts/offline-check.mjs` checks offline play and updates end to end in Chromium, and
-`node scripts/game-check.mjs` checks what the game page decides by itself, such as pausing and resuming, and when a Best Score
-is saved.
+`node scripts/game-check.mjs` checks what the game page decides by itself, such as pausing and resuming, how a Special Round
+ends, and when a Best Score is saved.
 `node scripts/icons.mjs` renders `assets/icons/icon.svg` to the PNG icons.
 
 ## Publishing a version

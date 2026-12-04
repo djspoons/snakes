@@ -3,8 +3,8 @@
 
 // Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
-// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), when a Best
-// Score is saved (spec 7 and 14), and what the ?timing panel lists (spec 14).
+// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), how a Special Round
+// ends (spec 6.5), when a Best Score is saved (spec 7 and 14), and what the ?timing panel lists (spec 14).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -141,26 +141,49 @@ async function bestScore(search) {
     await waitFor(page, () => window.__game.state === 'playing');
   };
   await play();
-  await page.evaluate(() => {
-    const w = window.__game.world;
-    w.player.L = w.round.goalLength;
-  });
+  await endRound(page, 'clear');
   await waitFor(page, () => window.__game.state === 'frozen');
   const cleared = await page.evaluate(() => window.__game.game.score);
   const afterClear = await read();
-  // The celebration and the fade after it (about 6 seconds) run on the game's clock, which a frame advances by
-  // at most MAX_FRAME: on a slow runner, drawing a few frames a second, they take several times as long.
-  await waitFor(page, () => window.__game.state === 'waiting', undefined, 60);
+  await nextRoundWaits(page);
   await play();
-  await page.evaluate(() => {
-    window.__game.world.player.alive = false;
-  });
+  await endRound(page, 'die');
   await waitFor(page, () => window.__game.state === 'over');
   const final = await page.evaluate(() => window.__game.game.score);
   const afterEnd = await read();
   await ctx.close();
   return { cleared, afterClear, final, afterEnd };
 }
+
+// Starts the waiting Round with a touch (or, with ?sim=, lets the Simulated Player start it).
+async function startRound(page, sim = false) {
+  if (!sim) {
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await waitFor(page, () => window.__game.state === 'playing');
+}
+
+// Ends the playing Round by reaching into the page: 'clear' sets the Length to the Goal Length, 'die' marks the
+// Snake dead, and 'bell' moves the start of the clock back by the time limit. grow: Lengths added first.
+async function endRound(page, how, grow = 0) {
+  await page.evaluate(
+    ([how, grow]) => {
+      const { world: w, cur } = window.__game;
+      w.player.L += grow;
+      if (how === 'clear') w.player.L = w.round.goalLength;
+      else if (how === 'die') w.player.alive = false;
+      else w.startT -= cur.limit;
+    },
+    [how, grow],
+  );
+}
+
+// The card after a Round that scores, and the fade after it (about 6 seconds), run on the game's clock, which a
+// frame advances by at most MAX_FRAME: on a slow runner, drawing a few frames a second, they take several times
+// as long.
+const nextRoundWaits = (page) => waitFor(page, () => window.__game.state === 'waiting', undefined, 60);
 
 try {
   // 1. The first touch starts the Round and steers. Paused while playing, a new touch on the Arena resumes, and
@@ -256,7 +279,49 @@ try {
     }
   }
 
-  // 6. A Preview Build names its pull request in the version corner (spec 14), shown at the start of a Game.
+  // 6. A Special Round (spec 6.2, 6.5, 7): it ends at its bell or at a death, scores the Length grown either way,
+  //    saves a new Best Score as a clear does, and the Game goes on. An ordinary Game is played to the first
+  //    Special Round by clearing the Rounds before it.
+  {
+    const { ctx, page } = await fresh();
+    const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.bestScore')));
+    let n = 1;
+    while (!(await page.evaluate(() => window.__game.cur.special))) {
+      await startRound(page);
+      await endRound(page, 'clear');
+      await nextRoundWaits(page);
+      n++;
+    }
+    const before = await page.evaluate(() => window.__game.game.score);
+    await startRound(page);
+    await endRound(page, 'die', 20);
+    await waitFor(page, () => window.__game.state === 'frozen');
+    const died = await page.evaluate(() => window.__game.game.score);
+    ok(died > before, `dying in Special Round ${n} keeps the Length grown: the Score goes from ${before} to ${died}`);
+    const best = await read();
+    ok(best?.score === died && best?.round === n + 1, `and saves the new Best Score with the next Round (${JSON.stringify(best)})`);
+    await nextRoundWaits(page);
+    ok(await page.evaluate((m) => window.__game.cur.n === m && !window.__game.game.over, n + 1), 'and the Game goes on to the next Round');
+    await ctx.close();
+  }
+  {
+    // ?round=8 starts at a Special Round (a Feast).
+    const { ctx, page } = await fresh('?round=8');
+    await startRound(page);
+    await page.evaluate(() => {
+      window.__game.world.player.L += 500;
+    });
+    await sleep(300);
+    ok((await state(page)) === 'playing', 'a Special Round plays on however long the Snake grows: it has no Goal to clear');
+    await endRound(page, 'bell');
+    await waitFor(page, () => window.__game.state === 'frozen');
+    ok((await page.evaluate(() => window.__game.game.score)) > 0, 'a Special Round ends at its bell and scores the Length grown');
+    await nextRoundWaits(page);
+    ok(await page.evaluate(() => window.__game.cur.n === 9), 'and the Game goes on to the next Round');
+    await ctx.close();
+  }
+
+  // 7. A Preview Build names its pull request in the version corner (spec 14), shown at the start of a Game.
   {
     const { ctx, page } = await fresh('preview/');
     const corner = await page.evaluate(() => {
@@ -267,7 +332,7 @@ try {
     await ctx.close();
   }
 
-  // 7. ?timing (spec 14, issue 108) shows the page's start-up steps in order, timed from the page's opening, since
+  // 8. ?timing (spec 14, issue 108) shows the page's start-up steps in order, timed from the page's opening, since
   //    no launcher opened it here. Without it, there's no panel.
   {
     const { ctx, page } = await fresh('?timing');

@@ -4,7 +4,8 @@
 // The game page: a whole Game, Round after Round (spec sections 7 and 8). Wires the headless logic
 // (src/logic), touch input, the renderer, the screens and versions.
 // States: waiting (Arena live, Snake waits for a new touch) → playing ⇄ paused → frozen (celebration) →
-// next Round; or dying / time out → the end screen (regular Round) or a short "0" card (Special Round).
+// next Round; or dying / time out → the end screen (regular Round). A Special Round ends at its bell or at a
+// death (after dying) with its own card, then the next Round.
 
 import { createRenderer } from './render.js';
 import { Input } from './input.js';
@@ -159,15 +160,19 @@ document.addEventListener('visibilitychange', () => {
 });
 matchMedia('(orientation: portrait)').addEventListener('change', () => pause('turn'));
 
-function clearRound() {
+// A clear, or a Special Round's end ('bell', or 'died' after the death hold): the Round's points go into the
+// Score on its card, and the next Round follows.
+function scoreRound(outcome) {
   state = 'frozen';
-  screens.updateStrip(world.player.L, timeLeft());
+  const time = Math.min(elapsed(), cur.limit ?? Infinity);
+  screens.updateStrip(world.player.L, cur.limit ? cur.limit - time : null);
   const before = game.score;
-  const points = finishRound(game, 'cleared', elapsed(), world.player.L);
-  // The Best Score is saved at every clear whose running total beats it, with the Round the Game has reached.
+  const points = finishRound(game, outcome, time, world.player.L);
+  // The Best Score is saved at every Round that adds points and takes the running total past it, with the
+  // Round the Game has reached.
   if (!testing) saveBest(storage, game.score, cur.n + 1);
-  R.sparkle(world);
-  const secs = screens.celebrate({ c: cur, time: elapsed(), points, before, after: game.score });
+  if (outcome !== 'died') R.sparkle(world);
+  const secs = screens.celebrate({ c: cur, outcome, time, points, before, after: game.score });
   after(secs, nextRoundFade);
 }
 
@@ -179,13 +184,13 @@ function nextRoundFade() {
   });
 }
 
+// A regular Round failed: the Game ends.
 function failRound(outcome) {
   state = 'frozen';
   screens.updateStrip(world.player.L, timeLeft());
   const L = world.player.L;
   finishRound(game, outcome, elapsed(), L);
-  if (cur.special) after(screens.specialFail(cur, outcome), nextRoundFade); // never ends the Game
-  else after(outcome === 'timeout' ? 0.9 : 0, () => endGame(outcome, L));
+  after(outcome === 'timeout' ? 0.9 : 0, () => endGame(outcome, L));
 }
 
 function endGame(outcome, L) {
@@ -230,10 +235,14 @@ function tick() {
   const st = roundStatus(world);
   if (st === 'died') {
     // The Snake turns into Remains; the Bots keep moving and the camera holds on the Arena.
+    // A Special Round keeps what was grown: it still scores, and never ends the Game.
     state = 'dying';
-    after(1.5, () => failRound('died'));
-  } else if (st === 'cleared') clearRound();
-  else if (cur.limit && elapsed() >= cur.limit) failRound('timeout');
+    after(1.5, () => (cur.special ? scoreRound('died') : failRound('died')));
+  } else if (st === 'cleared') scoreRound('cleared');
+  else if (cur.limit && elapsed() >= cur.limit) {
+    if (cur.special) scoreRound('bell');
+    else failRound('timeout');
+  }
 }
 
 let acc = 0;

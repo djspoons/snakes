@@ -44,19 +44,23 @@ export function segDist(px, py, ax, ay, bx, by) {
 }
 
 // A Snake's trail: points along its body, newest (nearest the head) at index 0. A ring buffer of typed
-// arrays, so moving a Snake allocates nothing; it doubles in size when a Snake outgrows it.
+// arrays, so moving a Snake allocates nothing; it doubles in size when a Snake outgrows it. Its size is
+// always a power of two, so a point is found with a bit mask: the simulation reads points millions of times.
 export class Trail {
   constructor(cap = 256) {
-    this.cap = cap;
-    this.xs = new Float32Array(cap);
-    this.ys = new Float32Array(cap);
+    let c = 1;
+    while (c < cap) c *= 2;
+    this.cap = c;
+    this.mask = c - 1;
+    this.xs = new Float32Array(c);
+    this.ys = new Float32Array(c);
     this.head = -1;
     this.n = 0;
     this.pushed = 0; // points ever pushed, so a point keeps its place in the count as newer ones arrive
   }
   push(x, y) {
     if (this.n === this.cap) this._grow();
-    this.head = (this.head + 1) % this.cap;
+    this.head = (this.head + 1) & this.mask;
     this.xs[this.head] = x;
     this.ys[this.head] = y;
     this.n++;
@@ -68,7 +72,7 @@ export class Trail {
     const ys = new Float32Array(cap);
     // Copy oldest .. newest into 0 .. n-1.
     for (let i = 0; i < this.n; i++) {
-      const src = (this.head - (this.n - 1 - i) + this.cap) % this.cap;
+      const src = (this.head - (this.n - 1 - i)) & this.mask;
       xs[i] = this.xs[src];
       ys[i] = this.ys[src];
     }
@@ -76,15 +80,17 @@ export class Trail {
     this.ys = ys;
     this.head = this.n - 1;
     this.cap = cap;
+    this.mask = cap - 1;
   }
+  // Where point i is in xs and ys, for 0 <= i < cap.
   idx(i) {
-    return (this.head - i + this.cap * 2) % this.cap;
+    return (this.head - i) & this.mask;
   }
   x(i) {
-    return this.xs[this.idx(i)];
+    return this.xs[(this.head - i) & this.mask];
   }
   y(i) {
-    return this.ys[this.idx(i)];
+    return this.ys[(this.head - i) & this.mask];
   }
   // Keeps only the newest n points.
   trim(n) {
@@ -92,29 +98,53 @@ export class Trail {
   }
 }
 
-// A uniform grid over the square [-half, half]². Items are integers; the cell lists are reused every step.
+// A uniform grid over the square [-half, half]². Items are integers. It is rebuilt every step, so it is
+// kept cheap to clear and fill: each cell's items are a linked list in typed arrays, which allocates nothing
+// and costs nothing per empty cell. A query gives a cell's items in the order they were inserted.
 export class Grid {
   constructor(half, cell) {
     this.half = half;
     this.cell = cell;
     this.dim = Math.ceil((half * 2) / cell) + 1;
-    this.cells = Array.from({ length: this.dim * this.dim }, () => []);
-    this.used = [];
+    const cells = this.dim * this.dim;
+    this.first = new Int32Array(cells).fill(-1); // per cell: its first entry, or -1 when empty
+    this.last = new Int32Array(cells); // per cell: its last entry, where the next one is linked on
+    this.used = new Int32Array(cells); // the cells with entries, so clear() visits only those
+    this.nUsed = 0;
+    this.items = new Int32Array(1024); // per entry: the item …
+    this.next = new Int32Array(1024); // … and the next entry in its cell, or -1
+    this.n = 0;
   }
+  // The cell a point falls in; points outside the square go to the nearest edge cell.
   _ci(x, y) {
-    const cx = clamp(Math.floor((x + this.half) / this.cell), 0, this.dim - 1);
-    const cy = clamp(Math.floor((y + this.half) / this.cell), 0, this.dim - 1);
-    return cy * this.dim + cx;
+    const d = this.dim;
+    const cx = clamp(Math.floor((x + this.half) / this.cell), 0, d - 1);
+    const cy = clamp(Math.floor((y + this.half) / this.cell), 0, d - 1);
+    return cy * d + cx;
   }
   clear() {
-    for (const c of this.used) this.cells[c].length = 0;
-    this.used.length = 0;
+    for (let k = 0; k < this.nUsed; k++) this.first[this.used[k]] = -1;
+    this.nUsed = 0;
+    this.n = 0;
   }
   insert(item, x, y) {
+    const k = this.n++;
+    if (k === this.items.length) {
+      const items = new Int32Array(k * 2);
+      const next = new Int32Array(k * 2);
+      items.set(this.items);
+      next.set(this.next);
+      this.items = items;
+      this.next = next;
+    }
+    this.items[k] = item;
+    this.next[k] = -1;
     const c = this._ci(x, y);
-    const arr = this.cells[c];
-    if (arr.length === 0) this.used.push(c);
-    arr.push(item);
+    if (this.first[c] === -1) {
+      this.first[c] = k;
+      this.used[this.nUsed++] = c;
+    } else this.next[this.last[c]] = k;
+    this.last[c] = k;
   }
   // Calls fn(item) for every item in the cells overlapping the square of half-size r around (x, y).
   // fn may return false to stop early.
@@ -124,10 +154,10 @@ export class Grid {
     const x1 = clamp(Math.floor((x + r + this.half) / this.cell), 0, d - 1);
     const y0 = clamp(Math.floor((y - r + this.half) / this.cell), 0, d - 1);
     const y1 = clamp(Math.floor((y + r + this.half) / this.cell), 0, d - 1);
+    const { first, next, items } = this;
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
-        const arr = this.cells[cy * d + cx];
-        for (let i = 0; i < arr.length; i++) if (fn(arr[i]) === false) return;
+        for (let k = first[cy * d + cx]; k !== -1; k = next[k]) if (fn(items[k]) === false) return;
       }
     }
   }

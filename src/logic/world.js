@@ -27,8 +27,8 @@ const BODY_CELL = 48;
 const FOOD_CELL = 64;
 const GRID_PAD = 60;
 
-// The Bot Length limit for this Round (spec 4.9).
-export const botLimit = (w) => w.round.goalLength * BOT_LIMIT_FRAC;
+// The Bot Length limit for this Round (spec 4.9). A Special Round has no Goal Length; its botLimitBase stands in.
+export const botLimit = (w) => (w.round.goalLength ?? w.round.botLimitBase) * BOT_LIMIT_FRAC;
 
 // What eating a piece worth v adds: all of it for the Player, less and less for a Bot near its limit.
 function growth(w, s, v) {
@@ -84,11 +84,11 @@ export function start(w) {
 // Whether Bots are still holding back their attacks (spec 4.8).
 export const inGrace = (w) => w.t - w.startT < GRACE;
 
-// The Round so far: 'playing', 'cleared' (Goal Length reached) or 'died'. A time limit is judged by
-// the caller, since it is a multiple of Target Time.
+// The Round so far: 'playing', 'cleared' (Goal Length reached) or 'died'. A Special Round has no Goal Length,
+// so it is never cleared. A time limit or a bell is judged by the caller.
 export function roundStatus(w) {
   if (!w.player.alive) return 'died';
-  if (w.player.L >= w.round.goalLength) return 'cleared';
+  if (w.round.goalLength != null && w.player.L >= w.round.goalLength) return 'cleared';
   return 'playing';
 }
 
