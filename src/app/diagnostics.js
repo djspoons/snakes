@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Diagnostics mode (spec 14): a grown-ups' readout of how the game is running, for now the frame rate.
-// A triple tap on the Round badge turns it on or off, and the device keeps the choice until the next triple tap.
+// Diagnostics mode (spec 14): a grown-ups' readout of how the game is running. On the left, what changes as you
+// play: the frame rate. On the right, what was measured once: this launch's start-up times, shown only while the
+// game is still (waiting for the first touch, or paused). A triple tap on the Round badge turns it on or off, and the device keeps the choice until the next triple tap.
 // The taps aren't taken from the game: they reach the Arena like any other touch, so they also steer, and the
 // first one starts a waiting Round or resumes a paused one.
 
@@ -12,8 +13,9 @@ const GAP_MS = 500; // the most time between one tap and the next
 const WINDOW_MS = 1000; // the frame rate is counted over a second
 
 // storage: localStorage, or null when the device blocks it (then the mode lasts until the page closes).
-// badge: the Round badge, where the triple tap lands. readout: the element that shows the numbers.
-export function createDiagnostics({ storage, badge, readout }) {
+// badge: the Round badge, where the triple tap lands. readout: the element that shows the frame rate. startup: the
+// element that shows the start-up times (optional).
+export function createDiagnostics({ storage, badge, readout, startup = null }) {
   let on = false;
   try {
     on = storage?.getItem(KEY) === '1';
@@ -28,12 +30,14 @@ export function createDiagnostics({ storage, badge, readout }) {
   let frames = 0;
   let fps = null; // the last whole second
   let lowest = null; // the lowest second so far in this Round
+  let still = false; // waiting for the first touch, or paused
 
   function show() {
     readout.hidden = !on;
+    if (startup) startup.hidden = !(on && still && startup.textContent);
     if (!on) return;
     if (fps === null) readout.textContent = '… fps';
-    else readout.textContent = lowest === null ? `${fps} fps` : `${fps} fps · lowest ${lowest}`;
+    else readout.textContent = lowest === null ? `${fps} fps now` : `${fps} fps now · ${lowest} lowest this Round`;
   }
   function restartWindow() {
     start = last = null;
@@ -131,6 +135,18 @@ export function createDiagnostics({ storage, badge, readout }) {
     newRound() {
       restartWindow();
       lowest = null;
+      show();
+    },
+    // Whether the game is still (waiting for the first touch, or paused): the start-up times show only then.
+    setStill(s) {
+      if (s === still) return;
+      still = s;
+      show();
+    },
+    // The start-up times' text (src/app/startup.js).
+    setStartup(text) {
+      if (!startup) return;
+      startup.textContent = text;
       show();
     },
     get on() {
