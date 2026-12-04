@@ -170,6 +170,11 @@
   #again button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
   #again .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
 
+  /* ---- Diagnostics mode (grown-ups): the frame rate, small, under the top strip */
+  #diag { position: fixed; top: calc(var(--sat) + 74px); left: 50%; transform: translateX(-50%); z-index: 6;
+    font-size: 13px; font-weight: 600; color: var(--muted); background: rgba(10,14,20,0.55); border-radius: 999px;
+    padding: 3px 10px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+
   /* ---- version, small in a corner */
   #version { position: fixed; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 10px); z-index: 6;
     font-size: 12px; font-weight: 600; color: var(--muted); opacity: 0.6; padding: 8px; pointer-events: none; }
@@ -203,6 +208,7 @@
 
 <div id="fade"></div>
 <div id="version"></div>
+<div id="diag" hidden></div>
 
 <script type="module" src="./main.js"></script>
 </body>
