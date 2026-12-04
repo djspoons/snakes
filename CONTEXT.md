@@ -113,7 +113,7 @@ The highest Score any Game has reached on this device, kept together with the Ro
 _Avoid_: High score, record
 
 **Diagnostics mode**:
-A grown-ups' readout of how the game is running, turned on and off by a triple tap on the Round badge, and kept on by the device until it is turned off. For now it shows only the frame rate.
+A grown-ups' readout of how the game is running, turned on and off by a triple tap on the Round badge, and kept on by the device until it is turned off. It shows the frame rate while playing, and this launch's start-up times while the game is still.
 _Avoid_: Debug mode, dev mode, stats overlay, FPS meter (the frame rate is one diagnostic, not the mode)
 
 **Preview Build**:
