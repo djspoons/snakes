@@ -64,6 +64,11 @@ runs the logic tests.
 Simulated Player play. A Game started either way never saves a Best Score, and Play again starts it the
 same way.
 
+**Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip shows the frame rate
+under it, e.g. `60 fps · lowest 57` (the last second, and the lowest second so far in this Round). The iPad
+keeps it on until another triple tap. Use it for the 60 fps check on a real iPad, with Low Power Mode off: it
+holds Safari at 30 fps.
+
 **Checking every screen** without playing to it: `?screen=<name>` opens the game straight into one screen
 (Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
 the bottom right steps through them all (◀ ▶, or pick from the list), so on an iPad open
