@@ -78,6 +78,20 @@ export const GRACE = 3; // seconds after the first touch with no Bot attacks
 export const BOT_LIMIT_FRAC = 0.9; // of the Round's Goal Length
 export const BOT_FULL_FRAC = 0.95; // of its limit: from here a Bot is full and stops going after Food
 
+// ---- Power-ups (spec 4.10), playtested in the Power-ups prototype (issue 88). The game doesn't use them yet:
+// the pull request that builds Power-ups does, and reruns the Round simulation then.
+export const POWER_UP_R = 20; // radius of a Power-up, for eating it
+export const POWER_UP_AREA = 2_000_000; // one Power-up per this many square units of Arena, if the Round has any kind …
+export const POWER_UP_MIN = 2; // … but at least this many
+export const POWER_UP_DELAY = 5; // seconds after one is eaten until the next appears
+export const POWER_UP_WALL_GAP = 200; // a Power-up appears at least this far inside the wall …
+export const POWER_UP_CLEAR_HEADS = 400; // … and at least this far from every live Snake's head
+export const SUPER_SPEED_MULT = 1.5; // speed with Super Speed = SPEED × this, and Boost multiplies on top
+export const SUPER_SPEED_TIME = 10; // seconds Super Speed lasts
+export const SUPER_MAGNET_REACH = 3; // with Super Magnet, the magnet reaches this many times as far …
+export const SUPER_MAGNET_PULL = 1.5; // … and pulls this many times as fast
+export const SUPER_MAGNET_TIME = 10; // seconds Super Magnet lasts
+
 // ---- colours (spec 5)
 export const PLAYER_COLOR = 0xffd23f; // the Player's Snake, always
 // Bots take these in turn.

@@ -14,24 +14,28 @@ import { pointAlong, botLimit, REMAINS } from './world.js';
 // aim error, rad (normally distributed, so not a bound).
 // blunder: chance of a careless move per decision. look: look-ahead distance for a clear path. view: how far
 // Medium and Good look for threats and prey. remains: how much more a piece of Remains counts than Food of the
-// same worth. loose: Passive minds bodies only loosely.
+// same worth. loose: Passive minds bodies only loosely. powerUp: how much a Power-up counts, × POWER_UP_WORTH (spec
+// 4.10; not used yet: the pull request that builds Power-ups does).
 const PROFILES = {
-  passive: { react: 0.6, aim: 0.25, blunder: 0.12, look: 110, attack: false, boostFood: false, remains: 1.2, loose: 0.5 },
-  easy: { react: 0.45, aim: 0.15, blunder: 0.05, look: 170, attack: false, boostFood: true, remains: 2.5, loose: 0 },
+  passive: { react: 0.6, aim: 0.25, blunder: 0.12, look: 110, attack: false, boostFood: false, remains: 1.2, loose: 0.5, powerUp: 0.5 },
+  easy: { react: 0.45, aim: 0.15, blunder: 0.05, look: 170, attack: false, boostFood: true, remains: 2.5, loose: 0, powerUp: 1 },
   // Medium: the richest patch nearby, keeps clear of longer Snakes (Boosting away), and opportunistic
   // attacks on a clearly shorter Snake crossing just ahead.
   medium: {
     react: 0.32, aim: 0.08, blunder: 0.025, look: 220, attack: true, boostFood: true, remains: 3, loose: 0,
-    patch: true, keepClear: true, view: 350,
+    patch: true, keepClear: true, view: 350, powerUp: 1.5,
   },
   // Good: deliberate attacks with Boost, reads where Snakes are heading, races to fresh Remains.
   good: {
     react: 0.25, aim: 0.04, blunder: 0.01, look: 260, attack: true, boostFood: true, remains: 3.5, loose: 0,
-    patch: true, keepClear: true, good: true, view: 450,
+    patch: true, keepClear: true, good: true, view: 450, powerUp: 2,
   },
 };
 
 export const SKILLS = Object.keys(PROFILES);
+
+// To a Bot, a Power-up in view counts like Food worth POWER_UP_WORTH × its level's powerUp (spec 5; not used yet).
+export const POWER_UP_WORTH = 4;
 
 export const VARIATION = 0.15; // each Bot's react, aim and look are its level's × a random factor within ±VARIATION
 export const REDECIDE_JITTER = 0.2; // each re-decision comes its reaction time × a random factor within ±REDECIDE_JITTER after the last
