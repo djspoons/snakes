@@ -18,6 +18,8 @@ import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
 import { createGame, nextRound, finishRound } from '../logic/game.js';
 import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
+import { createStartup } from './startup.js';
+import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
 /* global __VERSION__, __PREVIEW__ */
@@ -30,6 +32,9 @@ const PREVIEW = typeof __PREVIEW__ !== 'undefined' ? __PREVIEW__ : null;
 // ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways, ?round=1
 // included, never saves a Best Score, and neither does any Game in a Preview Build.
 const params = new URLSearchParams(location.search);
+// This launch's start-up times, for Diagnostics mode (src/app/startup.js).
+const startup = createStartup();
+startup.mark('main.js runs');
 const roundParam = Number(params.get('round'));
 const shown = params.has('screen') ? (findScreen(params.get('screen')) ?? SCREENS[0]) : null;
 const hold = shown !== null; // nothing moves on by itself, and touches on the game do nothing
@@ -48,6 +53,7 @@ const storage = (() => {
 })();
 
 const R = await createRenderer(document.getElementById('game'));
+startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({
   version: VERSION,
@@ -58,11 +64,13 @@ const screens = createScreens({
   onRestart: () => restart(),
 });
 
-// Diagnostics mode (spec 14): a triple tap on the Round badge shows the frame rate.
+// Diagnostics mode (spec 14): a triple tap on the Round badge shows the frame rate, and the start-up times while the
+// game is still.
 const diagnostics = createDiagnostics({
   storage,
   badge: document.getElementById('badge'),
   readout: document.getElementById('diag'),
+  startup: document.getElementById('diag-startup'),
 });
 
 initVersions(VERSION);
@@ -274,9 +282,19 @@ R.app.ticker.add((ticker) => {
   R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing' });
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
   screens.setPauseButton(state === 'waiting' || state === 'playing');
+  diagnostics.setStill(state === 'waiting' || state === 'paused');
 });
 
 newGame();
+// After the renderer's own listener, so the frame has been drawn.
+R.app.ticker.addOnce(
+  () => {
+    startup.mark('first frame drawn');
+    diagnostics.setStartup(startup.text());
+  },
+  null,
+  UPDATE_PRIORITY.UTILITY,
+);
 
 // ?screen=: set up the chosen screen through this hook, then show the picker.
 if (shown) {

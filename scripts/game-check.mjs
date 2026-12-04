@@ -4,7 +4,8 @@
 // Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
 // the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), how a Special Round
-// ends (spec 6.5), when a Best Score is saved (spec 7 and 14), and turning Diagnostics mode on and off (spec 14).
+// ends (spec 6.5), when a Best Score is saved (spec 7 and 14), and Diagnostics mode: turning it on and off, and where
+// and when it shows the frame rate and the start-up times (spec 14).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -353,7 +354,7 @@ try {
     await tapThrice(BADGE);
     ok(await shown(), 'a triple tap on the Round badge turns it on');
     ok((await state(page)) === 'playing', 'and the taps reach the Arena: the first starts the waiting Round');
-    const fps = /^\d+ fps · lowest \d+$/;
+    const fps = /^\d+ fps now · \d+ lowest this Round$/;
     ok(
       await until(page, (re) => new RegExp(re).test(document.getElementById('diag').textContent), fps.source),
       `it shows the frame rate and the lowest second (${await page.evaluate(() => document.getElementById('diag').textContent)})`,
@@ -364,6 +365,43 @@ try {
     ok(!(await shown()), 'another triple tap turns it off');
     await reload();
     ok(!(await shown()), 'and it stays off');
+    await ctx.close();
+  }
+
+  // 9. Diagnostics mode (spec 14, issue 108): the frame rate in the left third of the screen, and while the game is
+  //    still (waiting for the first touch, or paused) this launch's start-up times in the right third, counted from
+  //    the page opening here since no launcher opened it. While playing, only the frame rate shows.
+  {
+    const { ctx, page } = await fresh();
+    await page.evaluate(() => localStorage.setItem('snakes.diagnostics', '1')); // as a triple tap leaves it
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'waiting');
+    const box = (id) => page.evaluate((id) => {
+      const el = document.getElementById(id);
+      if (el.hidden) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, text: el.textContent };
+    }, id);
+    await waitFor(page, () => document.getElementById('diag-startup').textContent.includes('first frame drawn'));
+    const live = await box('diag');
+    const fixed = await box('diag-startup');
+    ok(live && live.right <= W / 3, `waiting: the frame rate is in the left third (${live?.left}–${live?.right})`);
+    ok(fixed && fixed.left >= (W * 2) / 3, `and the start-up times in the right third (${fixed?.left}–${fixed?.right})`);
+    const lines = fixed?.text.split('\n') ?? [];
+    const at = (what) => lines.findIndex((l) => l.endsWith(what));
+    const times = lines.filter((l) => /^\s*\d+ {2}/.test(l)).map((l) => Number(l.trim().split(/\s+/)[0]));
+    ok(lines[0] === 'Start-up, this launch' && /^\d+ ms to the first frame$/.test(lines[2]) && lines.includes('(no launcher: from the page opening)') &&
+      at('opened') > 0 && at('main.js runs') > at('opened') && at('PixiJS ready') > at('main.js runs') && at('first frame drawn') > at('PixiJS ready'),
+      `they list the page's steps in order, in whole milliseconds (${times.length} steps)`);
+    ok(times.length > 0 && times.every((t, i) => Number.isInteger(t) && t >= 0 && (i === 0 || t >= times[i - 1])), 'never going back');
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    await page.mouse.up();
+    await waitFor(page, playing);
+    // The page decides at its next frame.
+    ok((await until(page, () => document.getElementById('diag-startup').hidden)) && (await box('diag')) !== null, 'playing: only the frame rate shows');
+    await pauseButton(page);
+    ok(await until(page, () => !document.getElementById('diag-startup').hidden), 'paused: the start-up times show again');
     await ctx.close();
   }
 

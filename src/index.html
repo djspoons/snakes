@@ -170,10 +170,14 @@
   #again button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
   #again .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
 
-  /* ---- Diagnostics mode (grown-ups): the frame rate, small, under the top strip */
-  #diag { position: fixed; top: calc(var(--sat) + 74px); left: 50%; transform: translateX(-50%); z-index: 6;
-    font-size: 13px; font-weight: 600; color: var(--muted); background: rgba(10,14,20,0.55); border-radius: 999px;
-    padding: 3px 10px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+  /* ---- Diagnostics mode (grown-ups), small, under the top strip: what changes as you play (the frame rate) in the
+     left third; what was measured once (this launch's start-up times, while the game is still) in the right third */
+  #diag, #diag-startup { position: fixed; top: calc(var(--sat) + 74px); z-index: 6; max-width: calc(33vw - 16px);
+    box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--muted); background: rgba(10,14,20,0.55);
+    font-variant-numeric: tabular-nums; pointer-events: none; }
+  #diag { left: calc(var(--sal) + 16px); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  #diag-startup { right: calc(var(--sar) + 16px); border-radius: 10px; padding: 6px 10px; white-space: pre;
+    overflow: hidden; font: 600 11px/1.45 ui-monospace, Menlo, monospace; }
 
   /* ---- version, small in a corner */
   #version { position: fixed; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 10px); z-index: 6;
@@ -209,6 +213,7 @@
 <div id="fade"></div>
 <div id="version"></div>
 <div id="diag" hidden></div>
+<div id="diag-startup" hidden></div>
 
 <script type="module" src="./main.js"></script>
 </body>

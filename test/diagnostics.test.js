@@ -18,14 +18,16 @@ function diagnostics({ off = false } = {}) {
   globalThis.window = { addEventListener: (type, fn) => (win[type] = fn) };
   globalThis.document = { addEventListener: (type, fn) => (on[type] = fn) };
   const readout = { hidden: true, textContent: '' };
+  const startup = { hidden: true, textContent: '' };
   const storage = { getItem: () => (off ? null : '1'), setItem() {}, removeItem() {} };
   const badge = { getBoundingClientRect: () => ({ left: 100, right: 200, top: 10, bottom: 54, width: 100 }) };
-  const d = createDiagnostics({ storage, badge, readout });
+  const d = createDiagnostics({ storage, badge, readout, startup });
   let now = 0;
   const touch = (type, pointerId) => win[type]?.({ pointerId, clientX: 150, clientY: 30, timeStamp: now });
   return {
     d,
     readout,
+    startup,
     down: (id) => touch('pointerdown', id),
     up: (id) => touch('pointerup', id),
     blur: () => win.blur?.(),
@@ -51,21 +53,21 @@ test('the readout shows the frames drawn in the last second, and the lowest seco
   const g = diagnostics();
   assert.equal(g.readout.hidden, false, 'shown while the mode is on');
   g.frames(60, 3);
-  assert.equal(g.readout.textContent, '60 fps · lowest 60');
+  assert.equal(g.readout.textContent, '60 fps now · 60 lowest this Round');
   g.frames(40, 3); // long enough to hold a whole second, wherever the seconds fall
-  assert.equal(g.readout.textContent, '40 fps · lowest 40', 'slow seconds show, now and as the lowest');
+  assert.equal(g.readout.textContent, '40 fps now · 40 lowest this Round', 'slow seconds show, now and as the lowest');
   g.frames(60, 2);
-  assert.equal(g.readout.textContent, '60 fps · lowest 40', 'back to 60, the slowest second stays the lowest');
+  assert.equal(g.readout.textContent, '60 fps now · 40 lowest this Round', 'back to 60, the slowest second stays the lowest');
 });
 
 test('a new Round starts the lowest again (spec 14)', () => {
   const g = diagnostics();
   g.frames(30, 3);
   g.frames(60, 3);
-  assert.equal(g.readout.textContent, '60 fps · lowest 30');
+  assert.equal(g.readout.textContent, '60 fps now · 30 lowest this Round');
   g.d.newRound();
   g.frames(60, 2);
-  assert.equal(g.readout.textContent, '60 fps · lowest 60');
+  assert.equal(g.readout.textContent, '60 fps now · 60 lowest this Round');
 });
 
 test('a frame that takes longer than a second counts as one slow second (spec 14)', () => {
@@ -73,7 +75,7 @@ test('a frame that takes longer than a second counts as one slow second (spec 14
   g.frames(60, 2.5);
   g.stall(2);
   g.frames(60, 2);
-  const [, lowest] = g.readout.textContent.match(/lowest (\d+)$/);
+  const [, lowest] = g.readout.textContent.match(/(\d+) lowest this Round$/);
   assert.ok(Number(lowest) <= 1, `at most one frame in that second: ${g.readout.textContent}`);
 });
 
@@ -83,7 +85,7 @@ test('time with the game in the background is not a slow second (spec 14)', () =
   g.frames(60, 0.5); // half way through a second
   g.away(10);
   g.frames(60, 2);
-  assert.equal(g.readout.textContent, '60 fps · lowest 60');
+  assert.equal(g.readout.textContent, '60 fps now · 60 lowest this Round');
 });
 
 test('three taps on the Round badge, one after another, turn it on, and three more turn it off (spec 14)', () => {
@@ -136,4 +138,18 @@ test('a touch the page lost while the game was out of focus does not block the n
     g.wait(120);
   }
   assert.equal(g.readout.hidden, false);
+});
+
+test("the start-up times show only while the game is still, and only in Diagnostics mode (spec 14)", () => {
+  const g = diagnostics();
+  g.d.setStartup('Start-up, this launch');
+  g.d.setStill(true);
+  assert.equal(g.startup.hidden, false, 'waiting or paused: shown');
+  g.d.setStill(false);
+  assert.equal(g.startup.hidden, true, 'playing: hidden');
+  assert.equal(g.readout.hidden, false, 'while the frame rate stays');
+  const off = diagnostics({ off: true });
+  off.d.setStartup('Start-up, this launch');
+  off.d.setStill(true);
+  assert.equal(off.startup.hidden, true, 'Diagnostics mode off: hidden');
 });

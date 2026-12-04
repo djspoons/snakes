@@ -31,7 +31,7 @@ Bots and the Simulated Player; `rounds.js` the Round table, the formula and Targ
 and its Score; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
-talks to the service worker.
+talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times.
 
 ## Working on it
 
@@ -65,9 +65,10 @@ Simulated Player play. A Game started either way never saves a Best Score, and P
 same way.
 
 **Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip shows the frame rate
-under it, e.g. `60 fps · lowest 57` (the last second, and the lowest second so far in this Round). The iPad
-keeps it on until another triple tap. Use it for the 60 fps check on a real iPad, with Low Power Mode off: it
-holds Safari at 30 fps.
+at the left, e.g. `60 fps now · 57 lowest this Round`. While the game waits for the first touch or is paused, this
+launch's start-up times show at the right, step by step from the launcher to the first frame. The iPad keeps it on
+until another triple tap; the Home Screen app keeps its own setting. Use it for the 60 fps check on a real iPad, with
+Low Power Mode off (it holds Safari at 30 fps), and to see where a slow cold start goes.
 
 **Checking every screen** without playing to it: `?screen=<name>` opens the game straight into one screen
 (Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
