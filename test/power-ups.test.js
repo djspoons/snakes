@@ -13,7 +13,7 @@ import { makeBrain, botControl } from '../src/logic/bots.js';
 import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
   FOOD_R, REMAINS_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY,
-  POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
+  POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, POWER_UP_GAP, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
   SUPER_MAGNET_TIME,
 } from '../src/logic/rules.js';
 import {
@@ -65,6 +65,35 @@ describe('where and how many (spec 4.10)', () => {
         assert.ok(Math.hypot(p.x, p.y) <= w.R - POWER_UP_WALL_GAP, `seed ${seed}: ${Math.hypot(p.x, p.y).toFixed(0)} from the centre`);
         for (const s of w.snakes) assert.ok(Math.hypot(p.x - s.x, p.y - s.y) >= POWER_UP_CLEAR_HEADS, `seed ${seed}: near a head`);
       }
+    }
+  });
+
+  test('each appears at least POWER_UP_GAP from every other, whatever their kinds: at the set-up and later', () => {
+    const apart = (list, what) => {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const d = Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y);
+          assert.ok(d >= POWER_UP_GAP, `${what}: a ${list[i].kind} and a ${list[j].kind} ${d.toFixed(0)} apart`);
+        }
+      }
+    };
+    for (let seed = 1; seed <= 20; seed++) {
+      // At the set-up, in an Arena with room for many.
+      const w0 = createWorld(handRound({ bots: [{ skill: 'passive', count: 30, length: [5, 5] }], powerUps: KINDS }), seed);
+      assert.ok(w0.powerUps.length > POWER_UP_MIN, `seed ${seed}: ${w0.powerUps.length} at the set-up`);
+      apart(w0.powerUps, `seed ${seed} at the set-up`);
+      // Later: six lie on a ring around the Player, of both kinds, and it eats one under its head. Their gaps
+      // cover most of the Arena, leaving narrow spots between them near the wall. The Player is held in the middle.
+      const w = solo({ round: { powerUps: KINDS }, seed });
+      const ring = 0.6 * (w.R - POWER_UP_WALL_GAP);
+      const lying = KINDS.flatMap((kind, k) => [0, 1, 2].map((i) => {
+        const a = ((2 * i + k) * Math.PI) / 3;
+        return { x: Math.cos(a) * ring, y: Math.sin(a) * ring, kind };
+      }));
+      setPowerUps(w, [...lying, { x: w.player.x, y: w.player.y, kind: 'speed' }]);
+      run(w, steps(POWER_UP_DELAY) * 2, NONE, () => place(w.player, { x: 0, y: 0, angle: 0, L: 10 }));
+      assert.equal(w.powerUps.length, lying.length + 1, `seed ${seed}: a new one appeared`);
+      apart(w.powerUps, `seed ${seed} later`);
     }
   });
 

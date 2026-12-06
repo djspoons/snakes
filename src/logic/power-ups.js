@@ -9,7 +9,7 @@
 
 import { makeRng, TAU } from './util.js';
 import {
-  SPAWN_TRIES, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY, POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS,
+  SPAWN_TRIES, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY, POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, POWER_UP_GAP,
   SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL, SUPER_MAGNET_TIME,
 } from './rules.js';
 
@@ -55,8 +55,8 @@ export function setUpPowerUps(w, seed) {
   for (let i = 0, n = powerUpCount(w); i < n; i++) if (!place(w)) w.powerUpsDue.push(0);
 }
 
-// A spot at least POWER_UP_WALL_GAP inside the wall and POWER_UP_CLEAR_HEADS from every live head, in up to
-// SPAWN_TRIES tries. Returns whether one fit.
+// A spot at least POWER_UP_WALL_GAP inside the wall, POWER_UP_CLEAR_HEADS from every live head and POWER_UP_GAP
+// from every Power-up already in the Arena, in up to SPAWN_TRIES tries. Returns whether one fit.
 function place(w) {
   const rng = w.powerUpRng;
   for (let tries = 0; tries < SPAWN_TRIES; tries++) {
@@ -65,6 +65,7 @@ function place(w) {
     const x = Math.cos(a) * r;
     const y = Math.sin(a) * r;
     if (w.snakes.some((s) => s.alive && Math.hypot(s.x - x, s.y - y) < POWER_UP_CLEAR_HEADS)) continue;
+    if (w.powerUps.some((p) => Math.hypot(p.x - x, p.y - y) < POWER_UP_GAP)) continue;
     // Of the Round's kinds, the one there are fewer of in the Arena, at random on a tie.
     const kinds = kindsOf(w);
     const n = kinds.map((k) => w.powerUps.filter((p) => p.kind === k).length);
