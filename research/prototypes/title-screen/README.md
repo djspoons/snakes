@@ -17,5 +17,4 @@ be looked at before it's built.
   It writes `screens/title-mock/index.html` (a contact sheet; `screens/` isn't committed) and
   `screens/title-mock/standalone.html`, one self-contained page to open on an iPad and tap through the states.
 
-Chromium isn't Safari, so fonts differ. The Arena behind is held still, and the mock leaves the Player's waiting
-Snake and its ring where the game draws them, in the middle of the screen.
+Chromium isn't Safari, so fonts differ. The Player's Snake and its ring aren't drawn: they appear with Play.

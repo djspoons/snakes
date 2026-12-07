@@ -11,15 +11,6 @@
 (() => {
   const svg = (body, cls = '') => `<svg class="sym ${cls}" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
   const ICON = {
-    // Play: the Player's Snake slithering right, tongue out. Not one round head: that's the Giant's symbol.
-    play: svg(
-      `<path d="M6 70 C18 44 32 44 42 60 S62 80 70 54" fill="none" stroke="#ffd23f" stroke-width="15" stroke-linecap="round"/>
-       <path d="M90 46 L99 46 M95 46 L100 41 M95 46 L100 51" stroke="#ff4f6d" stroke-width="3.5" stroke-linecap="round"/>
-       <circle cx="74" cy="46" r="18" fill="#ffd23f" stroke="#b8860b" stroke-width="3"/>
-       <circle cx="80" cy="37" r="6.5" fill="#fff"/><circle cx="80" cy="55" r="6.5" fill="#fff"/>
-       <circle cx="83" cy="37" r="3.2" fill="#10131a"/><circle cx="83" cy="55" r="3.2" fill="#10131a"/>`,
-      'playsnake',
-    ),
     // Share: an arrow leaving an open box.
     share: svg(
       `<path d="M32 40 H22 V88 H78 V40 H68" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -46,16 +37,30 @@
   .t-col { display: flex; flex-direction: column; align-items: center; gap: min(2.2vmin, 16px); text-shadow: 0 3px 10px rgba(0,0,0,0.7); }
   .t-pre, .t-post { font-size: min(5.2vmin, 32px); color: var(--ink); line-height: 1; }
   .t-name { font-size: min(21vmin, 160px); color: var(--me); line-height: 0.95; letter-spacing: -0.01em; }
-  .t-post { margin-bottom: min(3vmin, 22px); }
-  .t-slot { min-height: 0; display: flex; justify-content: center; }
-  .t-slot .line { margin-bottom: min(1.5vmin, 10px); }
+  .t-post { margin-bottom: min(2vmin, 14px); }
+  /* Under the title: Play right below it, then the slot (Best or install card), then Share. Where the screen is
+     wider than tall, one row of three columns instead: the slot, Play, Share. */
+  .t-row { display: flex; flex-direction: column; align-items: center; gap: min(2.5vmin, 18px); }
+  .t-play { order: 1; } .t-slot { order: 2; } .t-share { order: 3; }
+  .t-slot:empty { display: none; }
+  @media (min-aspect-ratio: 1/1) {
+    .t-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+      gap: min(4vmin, 40px); width: calc(100vw - var(--sal) - var(--sar) - 32px); }
+    .t-slot, .t-play, .t-share { grid-row: 1; }
+    .t-slot { grid-column: 1; justify-self: end; } .t-play { grid-column: 2; } .t-share { grid-column: 3; justify-self: start; }
+    .t-slot:empty { display: block; }
+    /* The Best sits beside Play, so it's smaller than on the end screen. */
+    .t-slot .e-best .icon { width: min(7vmin, 48px); height: min(7vmin, 48px); }
+    .t-slot .e-best .num { font-size: min(6.5vmin, 46px); }
+    .t-slot .e-best .word { font-size: min(3vmin, 18px); }
+    .t-slot .e-best .of { font-size: min(3.6vmin, 24px); }
+  }
+  .t-slot .line, .t-slot .t-install { margin: 0; }
   .t-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .t-btn button { border: 0; border-radius: 50%; color: #fff; touch-action: none; }
   .t-btn .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
-  .t-play button { width: min(26vmin, 144px); height: min(26vmin, 144px); padding: min(3.6vmin, 22px);
-    background: #3fa34d; box-shadow: 0 6px 0 #2a7434; }
-  .t-play .word { font-size: min(5vmin, 28px); color: #fff; }
-  .t-share { margin-top: min(1.5vmin, 10px); }
+  .t-play button { border-radius: 999px; font: inherit; font-size: min(9vmin, 52px); padding: 0.3em 1.3em 0.34em;
+    background: #3fa34d; box-shadow: 0 6px 0 #2a7434; text-shadow: 0 2px 0 rgba(0,0,0,0.2); }
   .t-share button { width: min(13vmin, 72px); height: min(13vmin, 72px); padding: min(3vmin, 17px);
     background: #3a4556; box-shadow: 0 4px 0 #252d39; }
   .t-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px); white-space: nowrap;
@@ -120,10 +125,12 @@
       <div class="t-pre">The game where</div>
       <div class="t-name">Snakes</div>
       <div class="t-post">eat each other</div>
-      <div class="t-slot">${slot}</div>
-      <div class="t-btn t-play"><button aria-label="Play">${ICON.play}</button><div class="word">Play</div></div>
-      <div class="t-btn t-share">${state === 'link-copied' ? '<div class="t-note">Link copied</div>' : ''}
-        <button aria-label="Share">${ICON.share}</button><div class="word">Share</div></div>
+      <div class="t-row">
+        <div class="t-slot">${slot}</div>
+        <div class="t-btn t-play"><button>Play</button></div>
+        <div class="t-btn t-share">${state === 'link-copied' ? '<div class="t-note">Link copied</div>' : ''}
+          <button aria-label="Share">${ICON.share}</button><div class="word">Share</div></div>
+      </div>
     </div></div>`);
     add(`<div id="t-about"><button aria-label="About">${ICON.about}</button><div class="word">About</div></div>`);
     if (state === 'about')

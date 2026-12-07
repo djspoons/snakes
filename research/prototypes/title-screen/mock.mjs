@@ -81,6 +81,10 @@ await Promise.all(
     await page.goto(`${origin}/?screen=start-round-1&bar=0`);
     await page.waitForFunction(() => window.__game?.state);
     await page.waitForTimeout(1500);
+    // No Player's Snake and no pulsing ring on the title screen: they appear with Play. The mock just stops
+    // drawing them (the renderer skips a Snake that isn't alive, and the ring with it).
+    await page.evaluate(() => (window.__game.world.player.alive = false));
+    await page.waitForTimeout(200);
     await page.addScriptTag({ content: overlay });
     if (v.d === 'air') {
       await page.evaluate(() => {
