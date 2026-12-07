@@ -22,12 +22,23 @@ export const SPECIAL_ROTATION = ['swarm', 'feast', 'giant'];
 export const START_STEP = 5; // Start Length = that row's + START_STEP × k
 export const AIM_STEP = 5; // aimSeconds = that row's + AIM_STEP × k
 // A regular formula Round:
-export const GOAL_STEP = 20; // Goal Length = that row's + GOAL_STEP × k
-export const BOT_RANGE_GROWTH = 0.05; // that row's Bot groups, each Length range × (1 + BOT_RANGE_GROWTH × k), rounded
-export const EXTRA_BOT_LENGTH = [0.8, 1.2]; // extra single Bots (⌊(k + 1) ÷ 2⌋ of them, Medium then Good), × the Start Length
+export const GOAL_STEP = 25; // Goal Length = that row's + GOAL_STEP × k …
+export const GOAL_FASTER_AFTER = 10; // … + GOAL_FASTER_STEP × (k − GOAL_FASTER_AFTER) once k passes this
+export const GOAL_FASTER_STEP = 0;
+// Late extra Bots (experiment): one Expert Bot per Round past LATE_BOTS_AFTER, EXTRA_BOT_LENGTH × Start, up to LATE_BOT_CAP.
+export const LATE_BOTS_AFTER = 10;
+export const LATE_BOT_CAP = 20;
+export const BOT_RANGE_GROWTH = 0.03; // that row's Bot groups, each Length range × (1 + BOT_RANGE_GROWTH × k), rounded
+export const EXTRA_BOT_LENGTH = [0.6, 1.0]; // extra single Bots (⌊(k + 1) ÷ 2⌋ of them, Medium then Good), × the Start Length
 export const BOT_CAP = 12; // extra Bots stop once the Round has this many in all
-export const TIME_LIMIT_STEP = 0.24; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.01 …
-export const TIME_LIMIT_MIN = 1.04; // … but never below this
+// Past that, Bots get smarter (issue 123): each regular formula Round makes k − SMARTER_AFTER Bots one level smarter,
+// and k − SMARTER_FASTER_AFTER more, the shortest first, one step of SMARTER_STEPS at a time: Medium to Good until
+// no Medium is left, then Good to Expert, then Easy to Medium, then Passive to Easy.
+export const SMARTER_AFTER = 4;
+export const SMARTER_FASTER_AFTER = 10;
+export const SMARTER_STEPS = [['medium', 'good'], ['good', 'expert'], ['easy', 'medium'], ['passive', 'easy']];
+export const TIME_LIMIT_STEP = 0.06; // timeLimitFactor = that row's − TIME_LIMIT_STEP × k, rounded to 0.01 …
+export const TIME_LIMIT_MIN = 1.5; // … but never below this
 // A Special formula Round: its row, built from the Start Length (Giant's from GIANT_START instead). It runs to
 // its bell, bellSeconds after the first touch, with no Goal Length. botLimitBase = the Start Length +
 // botLimitOverStart stands in for a Goal Length in the Bot Length limit only (spec 4.9), and nothing shows it.
@@ -111,12 +122,25 @@ function formulaRound(table, n) {
     const length = EXTRA_BOT_LENGTH.map((f) => Math.round(start * f));
     bots.push({ skill: i % 2 === 0 ? 'medium' : 'good', count: 1, length });
   }
+  let smarter = Math.max(0, k - SMARTER_AFTER) + Math.max(0, k - SMARTER_FASTER_AFTER);
+  for (const [from, to] of SMARTER_STEPS) {
+    for (; smarter > 0; smarter--) {
+      let g = null; // the shortest group still holding a Bot at `from`
+      for (const x of bots) if (x.skill === from && x.count > 0 && (!g || x.length[1] < g.length[1])) g = x;
+      if (!g) break;
+      g.count--;
+      bots.push({ skill: to, count: 1, length: [...g.length] });
+    }
+  }
+  for (let i = 0; i < k - LATE_BOTS_AFTER && count < LATE_BOT_CAP; i++, count++) {
+    bots.push({ skill: 'expert', count: 1, length: EXTRA_BOT_LENGTH.map((f) => Math.round(start * f)) });
+  }
   return {
     ...base,
     kind: 'regular',
-    goalLength: last.goalLength + GOAL_STEP * k,
+    goalLength: last.goalLength + GOAL_STEP * k + GOAL_FASTER_STEP * Math.max(0, k - GOAL_FASTER_AFTER),
     timeLimitFactor: Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 100) / 100),
-    bots,
+    bots: bots.filter((g) => g.count > 0),
   };
 }
 
