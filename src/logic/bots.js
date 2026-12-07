@@ -14,9 +14,10 @@ import { speedMult } from './power-ups.js';
 // The levels (spec 5), each adding to the one before. react: reaction time, s. aim: standard deviation of the
 // aim error, rad (normally distributed, so not a bound).
 // blunder: chance of a careless move per decision. look: look-ahead distance for a clear path. view: how far
-// Medium and Good look for threats and prey. remains: how much more a piece of Remains counts than Food of the
+// Medium and up look for threats and prey. remains: how much more a piece of Remains counts than Food of the
 // same worth. loose: Passive minds bodies only loosely. powerUp: how much a Power-up counts, × POWER_UP_WORTH (spec
-// 5).
+// 5). Expert only (issue 123): simAttack: attacks as a Simulated Player too. flee: gets away from a longer Snake
+// early. hunt: attacks a threat (THREAT_SHARE) first and weighs shorter Snakes as prey. chasePowerUps: Boosts to a Power-up.
 const PROFILES = {
   passive: { react: 0.6, aim: 0.25, blunder: 0.12, look: 110, attack: false, boostFood: false, remains: 1.2, loose: 0.5, powerUp: 0.5 },
   easy: { react: 0.45, aim: 0.15, blunder: 0.05, look: 170, attack: false, boostFood: true, remains: 2.5, loose: 0, powerUp: 1 },
@@ -30,6 +31,13 @@ const PROFILES = {
   good: {
     react: 0.25, aim: 0.04, blunder: 0.01, look: 260, attack: true, boostFood: true, remains: 3.5, loose: 0,
     patch: true, keepClear: true, good: true, view: 450, powerUp: 2,
+  },
+  // Expert (issue 123): Good's play, sharper, plus what a strong kid does: gets away from longer Snakes early, cuts
+  // down the longest Snake it can still Bite before it grows past, races to Power-ups, and attacks even as a
+  // Simulated Player. It keeps a small blunder rate, so as a Bot it can be beaten.
+  expert: {
+    react: 0.2, aim: 0.03, blunder: 0.005, look: 300, attack: true, boostFood: true, remains: 4, loose: 0,
+    patch: true, keepClear: true, good: true, view: 550, powerUp: 2.5, simAttack: true, flee: true, hunt: true, chasePowerUps: true,
   },
 };
 
@@ -50,7 +58,7 @@ const WALL_ZONE = 260; // within this of the wall, steer inward
 const NECK_TARGET = 40; // Good watches the body this far behind its own head
 
 // opts.simulatedPlayer: a Simulated Player steering the Player's Snake (Round simulation, ?sim=). Same
-// skill, but it never attacks and always heads for the Goal Length, Boosting when lined up on Food.
+// skill, but it never attacks (except at Expert) and always heads for the Goal Length, Boosting when lined up on Food.
 export function makeBrain(w, skill, opts = {}) {
   const p = PROFILES[skill] ?? PROFILES.easy;
   const vary = () => w.rng.range(1 - VARIATION, 1 + VARIATION);
@@ -86,9 +94,9 @@ function think(w, s, grace) {
   let target = null; // an absolute angle
   let targetDist = Infinity;
 
-  // Medium and Good: keep clear of longer Snakes, Boosting away.
+  // Medium and up: keep clear of longer Snakes, Boosting away. Expert also gets away early.
   if (p.keepClear) {
-    const esc = escapeFrom(w, s, !!p.good);
+    const esc = escapeFrom(w, s, !!p.good) ?? (p.flee ? fleeEarly(w, s) : null);
     if (esc != null) {
       target = esc;
       targetDist = 0;
@@ -96,9 +104,11 @@ function think(w, s, grace) {
     }
   }
 
-  // Attack: Medium and Good, never during the start grace, never a Simulated Player.
-  if (target == null && p.attack && !grace && !b.simulatedPlayer) {
-    const a = p.good ? deliberateAttack(w, s, b) : opportunisticAttack(w, s);
+  // Attack: Medium and up, never during the start grace, never a Simulated Player below Expert. Expert attacks only a
+  // threat here, a Snake almost as long as it; a shorter one is prey, weighed below with what there is to eat.
+  const mayAttack = p.attack && !grace && (!b.simulatedPlayer || p.simAttack);
+  if (target == null && mayAttack) {
+    const a = p.hunt ? lineUp(w, s, b, threatTo(s, w, p.view)) : p.good ? deliberateAttack(w, s, b) : opportunisticAttack(w, s);
     if (a) [target, targetDist] = a;
   }
 
@@ -108,7 +118,11 @@ function think(w, s, grace) {
   if (target == null && !full) {
     if (p.patch) {
       const e = eatPatch(w, s, b);
-      if (e) [target, targetDist] = e;
+      // Expert: a shorter Snake in view is worth going after when it beats the best there is to eat.
+      const prey = p.hunt && mayAttack ? preyFor(w, s, p.view, e ? e[2] : 0) : null;
+      const a = prey ? lineUp(w, s, b, prey) : null;
+      if (a) [target, targetDist] = a;
+      else if (e) [target, targetDist] = e;
     } else {
       let best = 0;
       let bestKind = 0;
@@ -239,6 +253,29 @@ function escapeFrom(w, s, predict) {
   return worst ? fleeAngle(s, worst) : null;
 }
 
+// Expert: gets away from a clearly longer Snake as soon as it is close and turned its way, well before it is a
+// danger, as a strong kid does (issue 123).
+export const FLEE_RANGE = 700; // a longer Snake's head within this …
+export const FLEE_CONE = 1.0; // … heading within this angle, rad, of straight at it
+export const FLEE_CLOSE = 275; // … or this close whatever its heading
+function fleeEarly(w, s) {
+  let worst = null;
+  let worstD = Infinity;
+  for (const o of w.snakes) {
+    if (o === s || !o.alive || !canBite(o, s)) continue;
+    const dx = s.x - o.x;
+    const dy = s.y - o.y;
+    const d = Math.hypot(dx, dy);
+    if (d > FLEE_RANGE || d >= worstD) continue;
+    const toward = Math.abs(wrapAngle(Math.atan2(dy, dx) - o.angle)) < FLEE_CONE;
+    if (toward || d < FLEE_CLOSE) {
+      worstD = d;
+      worst = o;
+    }
+  }
+  return worst ? fleeAngle(s, worst) : null;
+}
+
 // Away from the threat and off its line, half and half.
 function fleeAngle(s, worst) {
   const away = Math.atan2(s.y - worst.y, s.x - worst.x);
@@ -272,7 +309,7 @@ function opportunisticAttack(w, s) {
   return [Math.atan2(best[1] - s.y, best[0] - s.x), bestD];
 }
 
-// Good: line up a Bite on the body just behind a shorter Snake's head, Boosting to close.
+// Good: line up a Bite on the body just behind the nearest shorter Snake's head, Boosting to close.
 function deliberateAttack(w, s, b) {
   let victim = null;
   let vd = b.p.view;
@@ -284,6 +321,43 @@ function deliberateAttack(w, s, b) {
       victim = o;
     }
   }
+  return lineUp(w, s, b, victim);
+}
+
+// Expert sorts the Snakes it can Bite in two (issue 123). A threat is at least THREAT_SHARE of its Length: it could
+// soon grow past, so Expert attacks the longest in view ahead of anything to eat. A shorter one is prey: worth
+// PREY_WORTH × its Length, like a piece of Food of that worth, so a tiny Snake loses to a Power-up and most lose to a
+// rich patch of Remains.
+export const THREAT_SHARE = 0.75;
+export const PREY_WORTH = 0.5;
+function threatTo(s, w, view) {
+  let victim = null;
+  for (const o of w.snakes) {
+    if (o === s || !o.alive || !canBite(s, o) || o.L < THREAT_SHARE * s.L) continue;
+    if (Math.hypot(o.x - s.x, o.y - s.y) < view && (!victim || o.L > victim.L)) victim = o;
+  }
+  return victim;
+}
+// The shorter Snake whose score, counted as eatPatch counts a piece, beats `beat`, or null.
+function preyFor(w, s, view, beat) {
+  let victim = null;
+  let best = beat;
+  for (const o of w.snakes) {
+    if (o === s || !o.alive || !canBite(s, o) || o.L >= THREAT_SHARE * s.L) continue;
+    const d = Math.hypot(o.x - s.x, o.y - s.y);
+    if (d > view) continue;
+    const turn = Math.abs(wrapAngle(Math.atan2(o.y - s.y, o.x - s.x) - s.angle));
+    const score = (PREY_WORTH * o.L) / (d + 40) / (1 + 0.8 * turn);
+    if (score > best) {
+      best = score;
+      victim = o;
+    }
+  }
+  return victim;
+}
+
+// Lines up a Bite on the body just behind the victim's head, Boosting to close; null with no victim.
+function lineUp(w, s, b, victim) {
   if (!victim) return null;
   // Trail points stay put, so any body point is a still target; nearer the head takes more Length.
   let ax;
@@ -305,6 +379,8 @@ function deliberateAttack(w, s, b) {
   if (dist < 280 && Math.abs(wrapAngle(target - s.angle)) < 0.35 && s.boostBudget > 0.4 * BOOST_MAX) b.boostUntil = w.t + 0.5;
   return [target, dist];
 }
+
+export const POWER_UP_DASH = 400; // Expert Boosts to a Power-up lined up within this (issue 123)
 
 // Medium and Good: the richest patch in view (each piece counted with its neighbours). Good also
 // races to fresh Remains, counted double.
@@ -335,6 +411,7 @@ function eatPatch(w, s, b) {
   let target = null;
   let targetDist = Infinity;
   let targetFresh = false;
+  let targetPowerUp = false;
   for (let k = 0; k < seen.length; k += 4) {
     const f = seen[k] >= 0 ? w.food[seen[k]] : w.powerUps[-1 - seen[k]];
     const patch = seen[k] >= 0 ? cells.get(seen[k + 1]) : 0;
@@ -347,6 +424,7 @@ function eatPatch(w, s, b) {
       target = a;
       targetDist = d;
       targetFresh = p.good && f.kind === REMAINS && f.age < FRESH_REMAINS;
+      targetPowerUp = seen[k] < 0;
     }
   }
   if (target == null) return null;
@@ -354,9 +432,10 @@ function eatPatch(w, s, b) {
   // the Easy-level short bursts to grab Food just ahead.
   const aligned = Math.abs(wrapAngle(target - s.angle)) < 0.3;
   const budget = s.boostBudget / BOOST_MAX;
-  if (aligned && budget > 0.5 && ((targetFresh && targetDist < 320) || (b.simulatedPlayer && targetDist < 160))) b.boostUntil = w.t + 0.4;
+  if (p.chasePowerUps && targetPowerUp && aligned && budget > 0.3 && targetDist < POWER_UP_DASH) b.boostUntil = w.t + 0.4; // Expert races to a Power-up
+  else if (aligned && budget > 0.5 && ((targetFresh && targetDist < 320) || (b.simulatedPlayer && targetDist < 160))) b.boostUntil = w.t + 0.4;
   else if (!b.simulatedPlayer && aligned && targetDist < 120 && budget > 0.3 && w.rng() < 0.3) b.boostUntil = w.t + 0.35;
-  return [target, targetDist];
+  return [target, targetDist, best];
 }
 
 // How far a Bot can go in direction a before it would touch a body it minds (up to look).

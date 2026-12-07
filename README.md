@@ -60,7 +60,7 @@ npm test
 
 runs the logic tests.
 
-**Testing aids** (spec section 14): `?round=N` starts at Round N, and `?sim=easy|medium|good` lets a
+**Testing aids** (spec section 14): `?round=N` starts at Round N, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
 and Play again starts it the same way.
 

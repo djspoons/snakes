@@ -84,7 +84,8 @@ export const POWER_UP_AREA = 2_000_000; // one Power-up per this many square uni
 export const POWER_UP_MIN = 2; // … but at least this many
 export const POWER_UP_DELAY = 5; // seconds after one is eaten until the next appears
 export const POWER_UP_WALL_GAP = 200; // a Power-up appears at least this far inside the wall …
-export const POWER_UP_CLEAR_HEADS = 400; // … and at least this far from every live Snake's head
+export const POWER_UP_CLEAR_HEADS = 400; // … at least this far from every live Snake's head …
+export const POWER_UP_GAP = 600; // … and at least this far from every other Power-up, centre to centre
 export const SUPER_SPEED_MULT = 1.5; // speed with Super Speed = SPEED × this, and Boost multiplies on top
 export const SUPER_SPEED_TIME = 10; // seconds Super Speed lasts
 export const SUPER_MAGNET_REACH = 3; // with Super Magnet, the magnet reaches this many times as far …

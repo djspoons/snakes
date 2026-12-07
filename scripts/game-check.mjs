@@ -284,7 +284,7 @@ try {
     const saved = ordinary.afterClear;
     ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
-    for (const search of ['?round=1', '?round=2', '?sim=good', 'preview/']) {
+    for (const search of ['?round=1', '?round=2', '?sim=good', '?sim=expert', 'preview/']) {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);
       ok(aid.afterEnd === null, `${search}: none saved at the Game end either`);

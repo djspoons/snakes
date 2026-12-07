@@ -21,7 +21,7 @@ A Snake the computer steers. In this effort, every Snake other than the Player's
 _Avoid_: AI, NPC, enemy, opponent
 
 **Bot skill**:
-How well a Bot plays, one of four levels: **Passive**, **Easy**, **Medium** or **Good**. Each Bot has one, set by its Round's mix. Every level follows the Player's rules in everything the Player can see and feel (steering, Boost, collisions, Bites); higher levels only see, decide and aim better. The one hidden difference is the **Bot Length limit**.
+How well a Bot plays, one of five levels: **Passive**, **Easy**, **Medium**, **Good** or **Expert**. Each Bot has one, set by its Round's mix. Every level follows the Player's rules in everything the Player can see and feel (steering, Boost, collisions, Bites); higher levels only see, decide and aim better. The one hidden difference is the **Bot Length limit**.
 _Avoid_: Difficulty (that belongs to a Round), AI level, smartness
 
 **Bot Length limit**:
@@ -105,7 +105,7 @@ The time, set per regular Round, by which a clear no longer earns any speed bonu
 _Avoid_: Par Time (its old name, in older reports and tickets), time limit (a different thing: running out of it fails the Round)
 
 **Simulated Player**:
-The computer steering the Player's Snake in place of a kid: in the Round simulation, to measure how long a Round takes and how often it's cleared, and in the `?sim=` testing aid. It plays at a chosen Bot skill and, unlike a Bot, always heads for the Goal Length and never attacks.
+The computer steering the Player's Snake in place of a kid: in the Round simulation, to measure how long a Round takes and how often it's cleared, and in the `?sim=` testing aid. It plays at a chosen Bot skill and, unlike a Bot, always heads for the Goal Length and never attacks, except at Expert, which attacks as a strong kid does.
 _Avoid_: Par Bot (its old name, in older reports and tickets), test player, AI player
 
 **Best Score**:
