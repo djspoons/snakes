@@ -47,7 +47,8 @@
     .t-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
       gap: min(4vmin, 40px); width: calc(100vw - var(--sal) - var(--sar) - 32px); }
     .t-slot, .t-play, .t-share { grid-row: 1; }
-    .t-slot { grid-column: 1; justify-self: end; } .t-play { grid-column: 2; } .t-share { grid-column: 3; justify-self: start; }
+    .t-slot { grid-column: 1; } .t-play { grid-column: 2; } .t-share { grid-column: 3; }
+    .t-slot, .t-share { justify-self: center; }
     .t-slot:empty { display: block; }
     /* The Best sits beside Play, so it's smaller than on the end screen. */
     .t-slot .e-best .icon { width: min(7vmin, 48px); height: min(7vmin, 48px); }
