@@ -452,10 +452,22 @@ try {
     ok((await page.evaluate(() => window.__game.cur.n)) === 1, 'over Round 1');
     ok(!(await showing('#strip')) && !(await showing('#pausebtn')), 'with no top strip and no ⏸');
     ok(await showing('#version'), 'the version number shows on the title screen');
-    const words = await page.evaluate(() => [...document.querySelectorAll('#title .t-col > div:not(.t-row)')].map((e) => e.textContent));
+    const words = await page.evaluate(() => [...document.querySelectorAll('#title .t-head > div')].map((e) => e.textContent));
     ok(words.join(' / ') === 'The game where / Snakes / eat each other', `the title reads "${words.join(' / ')}"`);
-    await page.mouse.click(...RIGHT);
+    // Where Play falls, on an iPad Air: in the middle when wider than tall, between a third and half of the way down
+    // when taller (the owner on #126). Its centre, as a fraction of the height.
+    const playAt = () => page.evaluate(() => {
+      const r = document.querySelector('.t-play button').getBoundingClientRect();
+      return (r.top + r.height / 2) / innerHeight;
+    });
+    const wide = await playAt();
+    ok(Math.abs(wide - 0.5) * H < 1, `wider than tall, Play is in the middle (${wide.toFixed(3)} of the height)`);
     await page.setViewportSize({ width: H, height: W });
+    const tall = await until(page, () => { const r = document.querySelector('.t-play button').getBoundingClientRect(); const c = (r.top + r.height / 2) / innerHeight; return c >= 1 / 3 && c <= 1 / 2; });
+    ok(tall, `taller than wide, Play is between a third and half of the way down (${(await playAt()).toFixed(3)})`);
+    await page.setViewportSize({ width: W, height: H });
+    await page.mouse.click(...RIGHT);
+    await page.setViewportSize({ width: H, height: W }); // turning the iPad
     await sleep(300);
     await page.setViewportSize({ width: W, height: H });
     await sleep(300);
