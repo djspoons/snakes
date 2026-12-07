@@ -453,7 +453,7 @@ try {
     ok(!(await showing('#strip')) && !(await showing('#pausebtn')), 'with no top strip and no ⏸');
     ok(await showing('#version'), 'the version number shows on the title screen');
     const words = await page.evaluate(() => [...document.querySelectorAll('#title .t-head > div')].map((e) => e.textContent));
-    ok(words.join(' / ') === 'The game where / Snakes / eat each other', `the title reads "${words.join(' / ')}"`);
+    ok(words.join(' / ') === 'The Game Where / Snakes / Eat Each Other', `the title reads "${words.join(' / ')}"`);
     // Where Play falls, on an iPad Air: in the middle when wider than tall, between a third and half of the way down
     // when taller (the owner on #126). Its centre, as a fraction of the height.
     const playAt = () => page.evaluate(() => {
