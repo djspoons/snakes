@@ -21,6 +21,7 @@ import { createGame, nextRound, finishRound } from '../logic/game.js';
 import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
 import { createStartup } from './startup.js';
+import { createCounts } from './counts.js';
 import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
@@ -43,12 +44,23 @@ const hold = shown !== null; // nothing moves on by itself, and touches on the g
 const roundAid = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1; // ?round=1 counts too
 const startRound = shown ? shown.round : roundAid ? Math.min(roundParam, 999) : 1;
 const simSkill = !hold && ['easy', 'medium', 'good', 'expert'].includes(params.get('sim')) ? params.get('sim') : null;
-const testing = roundAid || simSkill !== null || hold || PREVIEW !== null;
+const aid = roundAid || simSkill !== null || hold;
+const testing = aid || PREVIEW !== null;
 // ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
 const skipTitle = roundAid || simSkill !== null || hold;
 
-// The published game's address: Share always sends it, even from a Preview Build or with a testing aid (spec 8.10).
-const GAME_URL = 'https://djspoons.github.io/snakes/game/';
+// The published game's address, marked as shared: Share always sends it, even from a Preview Build or with a testing
+// aid (spec 8.10). The marker is the same for everyone and says only that the link was shared (spec 16).
+const SHARED_URL = 'https://djspoons.github.io/snakes/game/?from=share';
+// Opened from a shared link: the marker is counted once and taken out of the address at once, so a reload doesn't
+// count it again and Add to Home Screen saves the plain address (spec 16).
+const fromShare = params.get('from') === 'share';
+if (fromShare) {
+  params.delete('from');
+  const plain = new URL(location.href);
+  plain.searchParams.delete('from');
+  history.replaceState(history.state, '', plain.href);
+}
 // Whether this is the Home Screen app, not a browser tab. iPadOS can report a Home Screen app as fullscreen and not
 // standalone (webkit.org/b/264218), so both count.
 const homeScreenApp =
@@ -62,6 +74,22 @@ const storage = (() => {
     return null;
   }
 })();
+
+// Counts (spec 16): only on GitHub Pages, never with a testing aid. A launch is counted once per browsing session, so a
+// reload, or a new version taking over (spec 10), isn't another launch.
+let diagnostics = null;
+const counts = createCounts({ storage, preview: PREVIEW, aid, onChange: () => diagnostics?.setCounting(counts.text()) });
+const launched = (() => {
+  try {
+    if (sessionStorage.getItem('snakes.launched')) return true;
+    sessionStorage.setItem('snakes.launched', '1');
+  } catch {
+    // no session storage: every page load counts as a launch
+  }
+  return false;
+})();
+if (!launched) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
+if (fromShare) counts.count('shared-link-opened');
 
 const R = await createRenderer(document.getElementById('game'));
 startup.mark('PixiJS ready');
@@ -79,12 +107,13 @@ const screens = createScreens({
 
 // Diagnostics mode (spec 14): a triple tap on the Round badge, or on "Snakes" on the title screen, shows the frame
 // rate, and the start-up times while the game is still.
-const diagnostics = createDiagnostics({
+diagnostics = createDiagnostics({
   storage,
   targets: [document.getElementById('badge'), document.querySelector('#title .t-name')],
   readout: document.getElementById('diag'),
   startup: document.getElementById('diag-startup'),
 });
+diagnostics.setCounting(counts.text());
 
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
@@ -128,6 +157,7 @@ function showTitle() {
 function play() {
   if (hold || state !== 'title' || leavingTitle) return;
   leavingTitle = true;
+  counts.count('game-started');
   screens.hideTitle();
   after(0.32, () => {
     leavingTitle = false;
@@ -139,19 +169,21 @@ function play() {
 }
 
 // Share: the iPad's Share sheet with the game's address, or where there's none, the address copied. Nothing else
-// goes with it (spec 8.10).
+// goes with it (spec 8.10). Counted once it's shared or copied, not when the sheet is closed without sharing.
 async function share() {
   if (navigator.share) {
     try {
-      await navigator.share({ text: 'Play Snakes!', url: GAME_URL });
+      await navigator.share({ text: 'Play Snakes!', url: SHARED_URL });
+      counts.count('link-shared');
     } catch {
       // closed without sharing
     }
     return;
   }
   try {
-    await navigator.clipboard.writeText(GAME_URL);
+    await navigator.clipboard.writeText(SHARED_URL);
     screens.linkCopied();
+    counts.count('link-shared');
   } catch {
     // no clipboard either: nothing to say
   }
@@ -217,6 +249,7 @@ function resume() {
 function restart() {
   if (hold) return;
   if (state !== 'paused') return;
+  counts.count(`game-left-round-${cur.n}`);
   state = 'frozen';
   timers.length = 0;
   screens.fade(true);
@@ -269,6 +302,7 @@ function failRound(outcome) {
 
 function endGame(outcome, L) {
   state = 'over';
+  counts.count(`game-ended-round-${cur.n}`);
   if (!testing) saveBest(storage, game.score, cur.n);
   const best = loadBest(storage);
   const newBest = !testing && game.score > 0 && game.score > bestAtStart.score;
