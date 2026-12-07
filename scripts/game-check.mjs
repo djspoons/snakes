@@ -521,7 +521,7 @@ try {
   }
 
   // 14. The About card (spec 8.10) opens from the title screen, links the licenses and the repository, and closes with
-  //     ✕ or a tap outside it.
+  //     ✕ or a tap outside it. About and Play answer the keyboard too (Copilot on #126).
   {
     const { ctx, page } = await fresh('', { title: true });
     const open = () => page.evaluate(() => !document.getElementById('about').hidden);
@@ -534,6 +534,14 @@ try {
     await page.click('#t-about button');
     await page.mouse.click(20, H / 2);
     ok(!(await open()) && (await state(page)) === 'title', 'so does a tap outside it, back to the title screen');
+    // VoiceOver and the keyboard press a button with a click, not a pointerdown.
+    await page.focus('#t-about button');
+    await page.keyboard.press('Enter');
+    ok(await open(), 'the keyboard presses About too');
+    await page.click('#about .x');
+    await page.focus('.t-play button');
+    await page.keyboard.press('Enter');
+    ok(await until(page, () => window.__game.state === 'waiting'), 'and Play');
     await ctx.close();
   }
 

@@ -77,12 +77,13 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   let titleOut = null; // the timer that hides the title screen once it has faded
   let noteOut = null;
   title.addEventListener('pointerdown', (e) => e.stopPropagation());
-  title.querySelector('.t-play button').addEventListener('pointerdown', () => {
+  // Clicks, not pointerdowns: the iPad opens the Share sheet only from a completed tap, and VoiceOver and the keyboard
+  // press a button with a click.
+  title.querySelector('.t-play button').addEventListener('click', () => {
     if (!title.classList.contains('out')) onPlay();
   });
-  // A click, not a pointerdown: the iPad opens the Share sheet only from a completed tap.
   title.querySelector('.t-share button').addEventListener('click', () => onShare());
-  title.querySelector('#t-about button').addEventListener('pointerdown', () => (about.hidden = false));
+  title.querySelector('#t-about button').addEventListener('click', () => (about.hidden = false));
   about.addEventListener('pointerdown', (e) => e.stopPropagation());
   about.addEventListener('click', (e) => {
     if (e.target === about || e.target.closest('.x')) about.hidden = true; // ✕, or a tap outside the card
