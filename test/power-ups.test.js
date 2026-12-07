@@ -13,7 +13,7 @@ import { makeBrain, botControl } from '../src/logic/bots.js';
 import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
   FOOD_R, REMAINS_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY,
-  POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
+  POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, POWER_UP_GAP, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
   SUPER_MAGNET_TIME,
 } from '../src/logic/rules.js';
 import {
@@ -65,6 +65,40 @@ describe('where and how many (spec 4.10)', () => {
         assert.ok(Math.hypot(p.x, p.y) <= w.R - POWER_UP_WALL_GAP, `seed ${seed}: ${Math.hypot(p.x, p.y).toFixed(0)} from the centre`);
         for (const s of w.snakes) assert.ok(Math.hypot(p.x - s.x, p.y - s.y) >= POWER_UP_CLEAR_HEADS, `seed ${seed}: near a head`);
       }
+    }
+  });
+
+  test('each appears at least POWER_UP_GAP from every other, whatever their kinds: at the set-up and later', () => {
+    const apart = (list, what) => {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const d = Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y);
+          assert.ok(d >= POWER_UP_GAP, `${what}: a ${list[i].kind} and a ${list[j].kind} ${d.toFixed(0)} apart`);
+        }
+      }
+    };
+    for (let seed = 1; seed <= 20; seed++) {
+      // At the set-up, in an Arena with room for many.
+      const w0 = createWorld(handRound({ bots: [{ skill: 'passive', count: 30, length: [5, 5] }], powerUps: KINDS }), seed);
+      assert.ok(w0.powerUps.length > POWER_UP_MIN, `seed ${seed}: ${w0.powerUps.length} at the set-up`);
+      apart(w0.powerUps, `seed ${seed} at the set-up`);
+      // Later: six lie on a ring POWER_UP_GAP from the Player, of both kinds, POWER_UP_GAP apart, and it eats one
+      // under its head. Any spot is then closer than POWER_UP_GAP to one of them, except in narrow pockets between
+      // them more than √3 × POWER_UP_GAP from the middle. The Arena reaches about 2 × POWER_UP_GAP inside its wall
+      // gap, so those pockets lie in it, and they are clear of the Player's head, held in the middle.
+      const g = POWER_UP_GAP;
+      const R = 2 * g + POWER_UP_WALL_GAP;
+      const w = solo({ round: { powerUps: KINDS, density: 1 / (Math.PI * R * R * 1e-6) }, seed });
+      assert.ok(w.R - POWER_UP_WALL_GAP > Math.sqrt(3) * g, `pockets fit in an Arena of R ${w.R}`);
+      assert.ok(Math.sqrt(3) * g >= POWER_UP_CLEAR_HEADS, 'the pockets are clear of the head');
+      const lying = KINDS.flatMap((kind, k) => [0, 1, 2].map((i) => {
+        const a = ((2 * i + k) * Math.PI) / 3;
+        return { x: Math.cos(a) * g, y: Math.sin(a) * g, kind };
+      }));
+      setPowerUps(w, [...lying, { x: w.player.x, y: w.player.y, kind: 'speed' }]);
+      run(w, steps(POWER_UP_DELAY) * 2, NONE, () => place(w.player, { x: 0, y: 0, angle: 0, L: 10 }));
+      assert.equal(w.powerUps.length, lying.length + 1, `seed ${seed}: a new one appeared`);
+      for (const p of lying) apart([p, w.powerUps[lying.length]], `seed ${seed} later`);
     }
   });
 
