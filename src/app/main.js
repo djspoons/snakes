@@ -143,7 +143,7 @@ function play() {
 async function share() {
   if (navigator.share) {
     try {
-      await navigator.share({ text: 'Play Snakes with me!', url: GAME_URL });
+      await navigator.share({ text: 'Play Snakes!', url: GAME_URL });
     } catch {
       // closed without sharing
     }
