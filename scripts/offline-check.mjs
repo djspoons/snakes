@@ -382,6 +382,9 @@ try {
     } else {
       const text = await corner();
       ok(text === 'PR 7 v1 (update to v2 available)', `the version corner names the pull request and offers its next push (${text})`);
+      // With no testing aid in the address, the Game opens on the title screen (spec 8.10).
+      await page.click('.t-play button');
+      await waitFor(page, () => window.__game.state === 'waiting');
       await page.mouse.click(300, 300);
       await waitFor(page, () => window.__game.state === 'playing');
       await page.click('#pausebtn');

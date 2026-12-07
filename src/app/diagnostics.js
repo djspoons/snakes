@@ -3,9 +3,10 @@
 
 // Diagnostics mode (spec 14): a grown-ups' readout of how the game is running. On the left, what changes as you
 // play: the frame rate. On the right, what was measured once: this launch's start-up times, shown only while the
-// game is still (waiting for the first touch, or paused). A triple tap on the Round badge turns it on or off, and the device keeps the choice until the next triple tap.
-// The taps aren't taken from the game: they reach the Arena like any other touch, so they also steer, and the
-// first one starts a waiting Round or resumes a paused one.
+// game is still (the title screen, waiting for the first touch, or paused). A triple tap on the Round badge, or on
+// "Snakes" on the title screen, turns it on or off, and the device keeps the choice until the next triple tap.
+// The taps on the badge aren't taken from the game: they reach the Arena like any other touch, so they also steer,
+// and the first one starts a waiting Round or resumes a paused one.
 
 const KEY = 'snakes.diagnostics';
 const TAPS = 3;
@@ -13,9 +14,9 @@ const GAP_MS = 500; // the most time between one tap and the next
 const WINDOW_MS = 1000; // the frame rate is counted over a second
 
 // storage: localStorage, or null when the device blocks it (then the mode lasts until the page closes).
-// badge: the Round badge, where the triple tap lands. readout: the element that shows the frame rate. startup: the
-// element that shows the start-up times (optional).
-export function createDiagnostics({ storage, badge, readout, startup = null }) {
+// targets: the elements where a triple tap lands (the Round badge, the title); only those showing count.
+// readout: the element that shows the frame rate. startup: the element that shows the start-up times (optional).
+export function createDiagnostics({ storage, targets, readout, startup = null }) {
   let on = false;
   try {
     on = storage?.getItem(KEY) === '1';
@@ -62,18 +63,20 @@ export function createDiagnostics({ storage, badge, readout, startup = null }) {
     show();
   }
 
-  // The triple tap: three touches on the badge, one after another, each within GAP_MS of the one before. A touch
-  // that lands while another is still on the badge starts the count again, so fingers pressed on it together
-  // aren't taps. It listens on the window before the game does, and lets every touch go on to the Arena.
+  // The triple tap: three touches on a target, one after another, each within GAP_MS of the one before. A touch
+  // that lands while another is still on a target starts the count again, so fingers pressed on it together
+  // aren't taps. It listens on the window before the game does, and lets every touch go on.
   let taps = 0;
   let lastTap = -Infinity;
-  const held = new Set(); // touches on the badge not yet lifted
+  const held = new Set(); // touches on a target not yet lifted
+  const over = (el, e) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
   window.addEventListener(
     'pointerdown',
     (e) => {
-      const r = badge.getBoundingClientRect();
-      const onBadge = r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-      if (!onBadge) {
+      if (!targets.some((el) => over(el, e))) {
         taps = 0;
         return;
       }

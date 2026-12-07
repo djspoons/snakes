@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The screens (DOM over the canvas, spec sections 8.4 to 8.9): the top strip, the middle of the screen
-// (Round start, pause, the card for a clear or a Special Round's end), the end screen and the version corner.
+// The screens (DOM over the canvas, spec sections 8.4 to 8.10): the title screen and its About card, the top strip,
+// the middle of the screen (Round start, pause, the card for a clear or a Special Round's end), the end screen and the
+// version corner.
 
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
@@ -22,7 +23,12 @@ function countUp(el, from, to, ms, prefix = '') {
   requestAnimationFrame(tick);
 }
 
-export function createScreens({ version, preview = null, onPlayAgain, onPause, onResume, onRestart }) {
+// The crown row (crown, the Best, "Best", flag and its Round), on the end screen and the title screen.
+const bestHtml = (b) =>
+  `${icon('crown', 'crown')}<div class="num">${b.score ? fmt(b.score) : '–'}</div><div class="word">Best</div>` +
+  (b.score ? `<div class="of">${icon('flag', 'flag')}<span>${b.round}</span></div>` : '');
+
+export function createScreens({ version, preview = null, onPlay, onShare, onPlayAgain, onPause, onResume, onRestart }) {
   const strip = $('#strip');
   const badge = $('#badge');
   const track = $('#track');
@@ -52,12 +58,35 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
   const versionEl = $('#version');
   const running = (preview === null ? '' : `PR ${preview} `) + `v${version}`;
   versionEl.textContent = running;
-  const versionWhy = { intro: false, pause: false, end: false };
+  const versionWhy = { title: false, intro: false, pause: false, end: false };
   const showVersion = (why, on) => {
     versionWhy[why] = on;
-    versionEl.hidden = !(versionWhy.intro || versionWhy.pause || versionWhy.end);
+    versionEl.hidden = !Object.values(versionWhy).some(Boolean);
   };
   showVersion('intro', false);
+
+  // The title screen (spec 8.10) and its About card. Its buttons act on a new tap; a touch anywhere else on it does
+  // nothing, and never reaches the Arena.
+  const title = $('#title');
+  const slot = title.querySelector('.t-slot');
+  const note = title.querySelector('.t-note');
+  const about = $('#about');
+  title.querySelector('.t-share button').innerHTML = SYM.share;
+  title.querySelector('#t-about button').innerHTML = SYM.about;
+  about.querySelector('.x').innerHTML = SYM.close;
+  let titleOut = null; // the timer that hides the title screen once it has faded
+  let noteOut = null;
+  title.addEventListener('pointerdown', (e) => e.stopPropagation());
+  title.querySelector('.t-play button').addEventListener('pointerdown', () => {
+    if (!title.classList.contains('out')) onPlay();
+  });
+  // A click, not a pointerdown: the iPad opens the Share sheet only from a completed tap.
+  title.querySelector('.t-share button').addEventListener('click', () => onShare());
+  title.querySelector('#t-about button').addEventListener('pointerdown', () => (about.hidden = false));
+  about.addEventListener('pointerdown', (e) => e.stopPropagation());
+  about.addEventListener('click', (e) => {
+    if (e.target === about || e.target.closest('.x')) about.hidden = true; // ✕, or a tap outside the card
+  });
 
   let againReady = false;
   again.querySelector('button').addEventListener('pointerdown', (e) => {
@@ -75,6 +104,34 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
   }
 
   return {
+    // ---- the title screen. best: the Best Score for the slot ({ score, round }), or null to leave it empty.
+    showTitle({ best = null } = {}) {
+      clearTimeout(titleOut);
+      slot.innerHTML = best ? `<div class="line e-best">${bestHtml(best)}</div>` : '';
+      note.hidden = true;
+      about.hidden = true;
+      strip.hidden = true;
+      title.classList.remove('out');
+      title.hidden = false;
+      showVersion('title', true);
+    },
+    // Play: the title screen fades out over 0.32 s.
+    hideTitle() {
+      about.hidden = true;
+      title.classList.add('out');
+      showVersion('title', false);
+      titleOut = setTimeout(() => (title.hidden = true), 320);
+    },
+    showAbout() {
+      about.hidden = false;
+    },
+    // Share copied the link (where there's no Share sheet): say so for a moment.
+    linkCopied() {
+      clearTimeout(noteOut);
+      note.hidden = false;
+      noteOut = setTimeout(() => (note.hidden = true), 1800);
+    },
+
     // ---- top strip
     setRound(c) {
       cur = c;
@@ -304,10 +361,7 @@ export function createScreens({ version, preview = null, onPlayAgain, onPause, o
       q('.e-bar').innerHTML = `${o.timeout ? icon('clock') : ''}<div class="track"><div class="fillx" style="width:${(f * 100).toFixed(1)}%"></div></div>${icon('flag', 'flag')}<div class="goal">${o.goal}</div>`;
       q('.e-score').innerHTML = `${icon('star')}<div class="num">${fmt(o.score)}</div><div class="word">Score</div>`;
       const shownBest = o.newBest ? o.oldBest : o.best;
-      const bestLine = q('.e-best');
-      const bestHtml = (b) =>
-        `${icon('crown', 'crown')}<div class="num">${b.score ? fmt(b.score) : '–'}</div><div class="word">Best</div>` +
-        (b.score ? `<div class="of">${icon('flag', 'flag')}<span>${b.round}</span></div>` : '');
+      const bestLine = end.querySelector('.e-best');
       bestLine.innerHTML = bestHtml(shownBest);
       bestLine.classList.remove('new');
       againReady = false;

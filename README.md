@@ -61,17 +61,18 @@ npm test
 runs the logic tests.
 
 **Testing aids** (spec section 14): `?round=N` starts at Round N, and `?sim=easy|medium|good` lets a
-Simulated Player play. A Game started either way never saves a Best Score, and Play again starts it the
-same way.
+Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
+and Play again starts it the same way.
 
-**Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip shows the frame rate
-at the left, e.g. `60 fps now · 57 lowest this Round`. While the game waits for the first touch or is paused, this
-launch's start-up times show at the right, step by step from the launcher to the first frame. The iPad keeps it on
-until another triple tap; the Home Screen app keeps its own setting. Use it for the 60 fps check on a real iPad, with
-Low Power Mode off (it holds Safari at 30 fps), and to see where a slow cold start goes.
+**Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip, or on "Snakes" on the
+title screen, shows the frame rate at the left, e.g. `60 fps now · 57 lowest this Round`. On the title screen,
+while the game waits for the first touch, and while it is paused, this launch's start-up times show at the right,
+step by step from the launcher to the first frame. The iPad keeps it on until another triple tap; the Home Screen
+app keeps its own setting. Use it for the 60 fps check on a real iPad, with Low Power Mode off (it holds Safari at
+30 fps), and to see where a slow cold start goes.
 
 **Checking every screen** without playing to it: `?screen=<name>` opens the game straight into one screen
-(Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
+(the title screen, Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
 the bottom right steps through them all (◀ ▶, or pick from the list), so on an iPad open
 `?screen=start-round-1` and tap ▶. The screens are listed in `src/app/screenshow.js`. To reach `npm run dev`
 from an iPad on the same Wi-Fi, use the computer's address, e.g. `http://192.168.1.20:8082/?screen=start-round-1`.
@@ -119,12 +120,12 @@ It runs the tests, the offline check and the game page check, then `scripts/publ
    is live.
 
 `DRY_RUN=1 scripts/publish.sh` does all of that except the pushes. A published `v<N>/` never changes.
-iPads pick up the new version in the background and switch at the next new Game (Play again or Start
-over) or cold start.
+iPads pick up the new version in the background and switch on the way to the title screen (Play again
+or Start over) or at a cold start.
 
 To roll back, edit `game/latest.json` on `gh-pages` to name the older version. The service worker
 downloads the named version the next time the iPad is online, then drops newer ones, and the launcher
-opens the named version. A game already open switches at its next new Game. The next publish still
+opens the named version. A game already open switches on its next way to the title screen. The next publish still
 takes a new number, one past the highest folder.
 
 ## Preview Builds
