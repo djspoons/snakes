@@ -505,7 +505,7 @@ try {
     ok(none.text === '', 'in the Home Screen app with no Best yet, the slot is empty');
   }
 
-  // 13. Share (spec 8.10) sends the published game's address and "Play Snakes with me!", nothing else, even from a
+  // 13. Share (spec 8.10) sends the published game's address and a short phrase, nothing else, even from a
   //     Preview Build with a testing aid in the address. With no Share sheet, it copies the address and says so.
   {
     const SENT = { text: 'Play Snakes!', url: 'https://djspoons.github.io/snakes/game/' };
