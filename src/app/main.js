@@ -76,19 +76,23 @@ const storage = (() => {
 })();
 
 // Counts (spec 16): only on GitHub Pages, never with a testing aid. A launch is counted once per browsing session, so a
-// reload, or a new version taking over (spec 10), isn't another launch.
+// reload, or a new version taking over (spec 10), isn't another launch. Only a page that counts marks the session, and
+// the game and Preview Builds each mark their own: a page that counted nothing, or counted to the other site, in the
+// same tab doesn't stand in for this one's launch (Macroscope on #131).
 let diagnostics = null;
 const counts = createCounts({ storage, preview: PREVIEW, aid, onChange: () => diagnostics?.setCounting(counts.text()) });
-const launched = (() => {
+// Whether this browsing session already counted a launch, marking it if not.
+function launchedBefore() {
+  const key = PREVIEW === null ? 'snakes.launched' : 'snakes.launched.preview';
   try {
-    if (sessionStorage.getItem('snakes.launched')) return true;
-    sessionStorage.setItem('snakes.launched', '1');
+    if (sessionStorage.getItem(key)) return true;
+    sessionStorage.setItem(key, '1');
   } catch {
     // no session storage: every page load counts as a launch
   }
   return false;
-})();
-if (!launched) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
+}
+if (counts.on && !launchedBefore()) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
 if (fromShare) counts.count('shared-link-opened');
 
 const R = await createRenderer(document.getElementById('game'));

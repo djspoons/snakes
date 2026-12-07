@@ -699,12 +699,19 @@ try {
     const p = await onPages('preview/', { play: true });
     ok(await arrives(p.sent, 'game-started'), 'a Preview Build counts too');
     ok(p.sent.length > 0 && p.sent.every((c) => c.site === 'snakes-preview'), `but to the Preview Builds' site (${[...new Set(p.sent.map((c) => c.site))]})`);
+    await p.page.goto('https://djspoons.github.io/snakes/game/');
+    for (const end = Date.now() + 10_000; !p.sent.some((c) => c.p === 'launch-browser' && c.site === 'snakes') && Date.now() < end; ) await sleep(50);
+    ok(p.sent.some((c) => c.p === 'launch-browser' && c.site === 'snakes'), "the game opened after a Preview Build in the same tab counts its own launch, to the game's site");
     await p.ctx.close();
 
     for (const aid of ['?round=2', '?sim=easy', '?screen=title']) {
       const t = await onPages('game/' + aid);
       await settle();
       ok(t.sent.length === 0, `a page opened with ${aid} counts nothing (${t.names()})`);
+      if (aid === '?round=2') {
+        await t.page.goto('https://djspoons.github.io/snakes/game/');
+        ok(await arrives(t.sent, 'launch-browser'), 'and the game opened after it in the same tab still counts its launch');
+      }
       await t.ctx.close();
     }
   }
