@@ -123,9 +123,9 @@
     const add = (html) => document.body.insertAdjacentHTML('beforeend', html);
     add(`<div id="t-dim"></div>`);
     add(`<div id="t-title"><div class="t-col">
-      <div class="t-pre">The game where</div>
+      <div class="t-pre">The Game Where</div>
       <div class="t-name">Snakes</div>
-      <div class="t-post">eat each other</div>
+      <div class="t-post">Eat Each Other</div>
       <div class="t-row">
         <div class="t-slot">${slot}</div>
         <div class="t-btn t-play"><button>Play</button></div>
