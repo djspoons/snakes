@@ -521,10 +521,11 @@ try {
   }
 
   // 14. The About card (spec 8.10) opens from the title screen, links the licenses and the repository, and closes with
-  //     ✕ or a tap outside it. About and Play answer the keyboard too (Copilot on #126).
+  //     ✕, a tap outside it or Escape. About and Play answer the keyboard too, Enter and Space, and while the card is
+  //     open nothing behind it can be reached (Copilot on #126).
   {
     const { ctx, page } = await fresh('', { title: true });
-    const open = () => page.evaluate(() => !document.getElementById('about').hidden);
+    const open = () => page.evaluate(() => document.getElementById('about').open);
     await page.click('#t-about button');
     ok(await open(), 'About opens the About card');
     const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
@@ -538,10 +539,23 @@ try {
     await page.focus('#t-about button');
     await page.keyboard.press('Enter');
     ok(await open(), 'the keyboard presses About too');
-    await page.click('#about .x');
-    await page.focus('.t-play button');
+    // While the card is open, nothing behind it can be reached: Play can't take focus, so Enter presses what has it in
+    // the card (✕, which closes it).
+    const onPlay = await page.evaluate(() => {
+      const play = document.querySelector('.t-play button');
+      play.focus();
+      return document.activeElement === play;
+    });
     await page.keyboard.press('Enter');
-    ok(await until(page, () => window.__game.state === 'waiting'), 'and Play');
+    await sleep(500);
+    ok(!onPlay && (await state(page)) === 'title', 'while the card is open, the keyboard cannot reach Play behind it');
+    if (!(await open())) await page.click('#t-about button');
+    await page.keyboard.press('Escape');
+    ok(!(await open()), 'Escape closes the card');
+    ok(await page.evaluate(() => document.activeElement === document.querySelector('#t-about button')), 'and the focus goes back to About');
+    await page.focus('.t-play button');
+    await page.keyboard.press('Space');
+    ok(await until(page, () => window.__game.state === 'waiting'), 'Space presses Play');
     await ctx.close();
   }
 

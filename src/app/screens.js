@@ -83,11 +83,15 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     if (!title.classList.contains('out')) onPlay();
   });
   title.querySelector('.t-share button').addEventListener('click', () => onShare());
-  title.querySelector('#t-about button').addEventListener('click', () => (about.hidden = false));
+  title.querySelector('#t-about button').addEventListener('click', () => about.showModal());
   about.addEventListener('pointerdown', (e) => e.stopPropagation());
   about.addEventListener('click', (e) => {
-    if (e.target === about || e.target.closest('.x')) about.hidden = true; // ✕, or a tap outside the card
+    if (e.target === about || e.target.closest('.x')) about.close(); // ✕, or a tap outside the card
   });
+  // Keys pressed on the title screen and the card are theirs: Space presses the focused button there, not Boost
+  // (src/app/input.js cancels Space and Shift on the window).
+  for (const el of [title, about]) el.addEventListener('keydown', (e) => e.stopPropagation());
+  const closeAbout = () => about.open && about.close();
 
   let againReady = false;
   again.querySelector('button').addEventListener('pointerdown', (e) => {
@@ -110,7 +114,7 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
       clearTimeout(titleOut);
       slot.innerHTML = best ? `<div class="line e-best">${bestHtml(best)}</div>` : '';
       note.hidden = true;
-      about.hidden = true;
+      closeAbout();
       strip.hidden = true;
       title.classList.remove('out');
       title.hidden = false;
@@ -118,13 +122,13 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     },
     // Play: the title screen fades out over 0.32 s.
     hideTitle() {
-      about.hidden = true;
+      closeAbout();
       title.classList.add('out');
       showVersion('title', false);
       titleOut = setTimeout(() => (title.hidden = true), 320);
     },
     showAbout() {
-      about.hidden = false;
+      if (!about.open) about.showModal();
     },
     // Share copied the link (where there's no Share sheet): say so for a moment.
     linkCopied() {
