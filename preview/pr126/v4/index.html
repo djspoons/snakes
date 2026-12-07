@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script id="to-launcher">
+  // The address shows the launcher, not this version (spec section 10, "The address and the Home Screen icon").
+  // The launcher one folder up opened this page as v<N>/. Its address goes back to the launcher's straight away,
+  // keeping the ?switches and the #fragment. Add to Home Screen saves the page's current address (there's no
+  // manifest, on purpose), so the icon opens the launcher, which opens the newest downloaded version, and a
+  // shared link's #fragment comes along. The <base> keeps this page's own relative URLs (main.js, the icon,
+  // ../latest.json, ../sw.js) resolving from v<N>/. Outside a version folder (the dev server) nothing changes.
+  if (/\/v\d+\/(index\.html)?$/.test(location.pathname)) {
+    const here = new URL('./', location.href).href;
+    const base = document.createElement('base');
+    base.href = here;
+    document.head.append(base);
+    history.replaceState(history.state, '', new URL('../', here).href + location.search + location.hash);
+  }
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snakes">
+<meta name="theme-color" content="#07090d">
+<title>Snakes</title>
+<link rel="apple-touch-icon" href="../icon-180.png">
+<style>
+  :root { --ink: #e8edf2; --muted: #9aa6b2; --me: #ffd23f; --panel: #161c26; --line: #2a3442;
+    --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); --sal: env(safe-area-inset-left); --sar: env(safe-area-inset-right); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07090d; color: var(--ink);
+    font: 700 16px/1.2 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  #game, #game canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+  .sym { display: block; width: 100%; height: 100%; }
+  [hidden] { display: none !important; }
+
+  /* Everything a child reads stays inside the safe area and clear of the edges. */
+  .safe { position: fixed; top: calc(var(--sat) + 12px); bottom: calc(var(--sab) + 12px);
+    left: calc(var(--sal) + 16px); right: calc(var(--sar) + 16px); pointer-events: none; }
+
+  #dim { position: fixed; inset: 0; background: rgba(4,6,9,0.5); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+  #dim.on { opacity: 1; }
+  #fade { position: fixed; inset: 0; background: #07090d; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 8; }
+  #fade.on { opacity: 1; }
+
+  /* ---- top strip: "Round" and its number (plus a Special Round's symbol), progress to the Goal (or in a Special
+     Round, the Length grown), the clock */
+  #strip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(500px, 100%);
+    display: flex; align-items: center; gap: 12px; padding: 6px 10px; box-sizing: border-box;
+    background: rgba(10,14,20,0.55); border-radius: 999px; }
+  #badge { flex: none; min-width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 6px; font-size: 26px; padding: 0 14px; box-sizing: border-box; }
+  #badge .w { font-size: 17px; color: #c9d2dc; }
+  #badge .sym { width: 30px; height: 30px; margin-left: 2px; }
+  #badge.arrive { animation: arrive 0.45s ease-out; }
+  @keyframes arrive { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+  #bar { position: relative; flex: 1; height: 44px; display: flex; align-items: center; }
+  #track { position: relative; flex: 1; height: 18px; border-radius: 9px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--me); border-radius: 9px; transition: width 0.12s linear; }
+  #goal { flex: none; display: flex; align-items: center; margin-left: 4px; color: #fff; }
+  #goal .sym { width: 30px; height: 34px; color: #ff6b8b; }
+  #goal span { font-size: 20px; margin-left: 2px; }
+  #goal.pop { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+  #track[hidden], #goal[hidden], #grown[hidden] { display: none; }
+  #grown { flex: 1; text-align: center; font-size: 26px; color: var(--me); font-variant-numeric: tabular-nums; }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.9) rotate(-8deg); } 100% { transform: scale(1); } }
+  #clock { flex: none; position: relative; width: 44px; height: 44px; border-radius: 50%;
+    --f: 1; --c: #dfe7ef; background: conic-gradient(var(--c) calc(var(--f) * 1turn), rgba(255,255,255,0.12) 0); }
+  #clock span { position: absolute; inset: 5px; border-radius: 50%; background: #0c1119; display: grid; place-items: center; font-size: 15px; }
+  #clock.hurry { animation: hurry 0.5s ease-in-out infinite alternate; }
+  @keyframes hurry { to { transform: scale(1.18); } }
+  /* ⏸ at the end of the strip pauses while playing (and before the first touch) */
+  #pausebtn { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 13px; background: rgba(255,255,255,0.12);
+    color: #fff; pointer-events: auto; touch-action: none; }
+  #pausebtn:active { background: rgba(255,255,255,0.3); }
+
+  /* ---- middle of the screen: Round start, pause, the card for a Round that scores */
+  #center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  /* No CSS filter here: iPad Safari drew a filter's drop shadow as a dark rectangle around the whole block. */
+  .big { display: flex; flex-direction: column; align-items: center; gap: 6px; text-shadow: 0 3px 10px rgba(0,0,0,0.7); }
+  .big .row { display: flex; align-items: center; gap: 14px; }
+  /* Round start and pause sit above the waiting head (the middle of the screen), so the Snake and its ring stay clear. */
+  .big.above { margin-bottom: min(48vmin, 380px); }
+  /* Round-cleared card: one line at a time */
+  .cel-wrap.above { margin-bottom: min(40vmin, 300px); }
+  .cel { display: flex; flex-direction: column; gap: 12px; width: min(84vmin, 480px); box-sizing: border-box; padding: 18px 24px;
+    background: rgba(10,14,20,0.85); border: 2px solid var(--line); border-radius: 24px; font-size: min(5.5vmin, 28px); }
+  .cel .row { display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateY(10px); transition: opacity 0.4s, transform 0.4s; }
+  .cel .row.in { opacity: 1; transform: none; }
+  .cel .row .icon { flex: none; width: 1.5em; height: 1.5em; }
+  .cel .lab { flex: 1; }
+  .cel .sub { font-size: 0.62em; color: #aeb8c4; margin-top: 2px; font-weight: 600; }
+  .cel .val { font-size: 1.25em; color: #ffd23f; }
+  .cel .val.none { color: #7d8794; }
+  .cel .mult { font-size: 1.6em; color: #ffd23f; opacity: 0; transform: scale(2.2); transition: opacity 0.3s, transform 0.45s cubic-bezier(.2,1.6,.4,1); }
+  .cel .mult.in { opacity: 1; transform: none; }
+  .cel .sum { border-top: 2px solid rgba(255,255,255,0.15); padding-top: 12px; }
+  .cel .total .val { font-size: 1.6em; color: #fff; }
+  .cel .total.bump .val { animation: bump 0.4s ease-out 0.9s; }
+  .big .icon { width: min(22vmin, 120px); height: min(22vmin, 120px); }
+  .big .icon.kind { width: min(36vmin, 190px); height: min(36vmin, 190px); }
+  .big .num { font-size: min(24vmin, 150px); line-height: 1; }
+  .big .word { font-size: min(6vmin, 30px); color: #dfe7ef; }
+  .enter { animation: enter 0.35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes enter { from { transform: scale(0.3); opacity: 0; } }
+  .leave { transition: transform 0.35s ease-in, opacity 0.35s ease-in; transform: translateY(-38vh) scale(0.15); opacity: 0; }
+  .shrink { transition: transform 0.3s ease-in, opacity 0.3s ease-in; transform: scale(0.2); opacity: 0; }
+  .flag { color: #ff6b8b; }
+  .pausebig { width: min(18vmin, 96px); height: min(18vmin, 96px); color: #fff; opacity: 0.9; }
+  /* Pause screen: ▶ Keep playing and ↻ Start over (tapped twice) */
+  .pbtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 18px; pointer-events: auto; }
+  .pbtn { display: flex; align-items: center; gap: 10px; font: inherit; font-size: min(5vmin, 26px); color: #fff; text-shadow: none;
+    border: 0; border-radius: 999px; padding: 14px 26px 14px 20px; background: #3fa34d; box-shadow: 0 5px 0 #2a7434; touch-action: none; }
+  .pbtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a7434; }
+  .pbtn .sym { width: 1.1em; height: 1.1em; }
+  .pbtn.restart { background: #3a4556; box-shadow: 0 5px 0 #252d39; }
+  .pbtn.restart.confirm { background: #c9463f; box-shadow: 0 5px 0 #8e2f2a; }
+  .big .hint { font-size: min(4vmin, 20px); color: #c9d2dc; margin-top: 4px; }
+  @keyframes bump { 50% { transform: scale(1.15); } }
+  .zero { color: #b8c2cc; opacity: 0.85; }
+  .zero .icon { color: #b8c2cc; }
+
+  /* The drawn hand for Round 1: touches near the waiting head and drags away from it. */
+  #hand { position: fixed; left: 50%; top: 50%; width: 84px; height: 84px; margin: -6px 0 0 -30px; pointer-events: none;
+    animation: drag 2.2s ease-in-out infinite; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.5)); }
+  #hand::before { content: ''; position: absolute; left: 22px; top: -2px; width: 30px; height: 30px; margin: -9px 0 0 -9px; border-radius: 50%;
+    border: 4px solid rgba(255,255,255,0.8); animation: tap 2.2s ease-in-out infinite; }
+  @keyframes drag {
+    0% { transform: translate(70px, 60px) scale(1.15); opacity: 0; }
+    12% { transform: translate(70px, 60px) scale(1.15); opacity: 1; }
+    24% { transform: translate(70px, 60px) scale(1); }
+    70% { transform: translate(min(30vw, 260px), 150px) scale(1); opacity: 1; }
+    85%, 100% { transform: translate(min(30vw, 260px), 150px) scale(1.1); opacity: 0; }
+  }
+  @keyframes tap { 0%, 20% { opacity: 0; transform: scale(0.4); } 26% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 80%, 100% { opacity: 0; } }
+
+  /* ---- end screen: one centred column, sized to fit the shorter side */
+  #end { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+    background: rgba(4,6,9,0.45); pointer-events: auto; touch-action: none; }
+  #end .col { display: flex; flex-direction: column; align-items: center; gap: min(3vmin, 22px);
+    width: min(560px, 86vmin); max-height: calc(100vh - var(--sat) - var(--sab) - 32px); box-sizing: border-box;
+    padding: min(4vmin, 30px) min(5vmin, 40px); background: rgba(22,28,38,0.92); border-radius: 32px; border: 2px solid var(--line); }
+  .line { display: flex; align-items: center; gap: min(2.5vmin, 16px); }
+  .line .icon { flex: none; }
+  .line .word { font-size: min(4vmin, 22px); color: #c9d2dc; align-self: flex-end; margin-bottom: 0.4em; }
+  .e-round .icon { width: min(15vmin, 96px); height: min(15vmin, 96px); }
+  .e-round .num { font-size: min(18vmin, 120px); line-height: 1; }
+  .e-bar { display: flex; align-items: center; width: 100%; gap: 8px; }
+  .e-bar .track { position: relative; flex: 1; height: min(4vmin, 24px); border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .e-bar .fillx { position: absolute; inset: 0 auto 0 0; background: var(--me); border-radius: 999px; }
+  .e-bar .icon { width: min(7vmin, 40px); height: min(7vmin, 40px); }
+  .e-bar .goal { font-size: min(5vmin, 26px); }
+  .e-score .icon, .e-best .icon { width: min(10vmin, 60px); height: min(10vmin, 60px); }
+  .e-score .num, .e-best .num { font-size: min(10vmin, 60px); line-height: 1; }
+  .e-best .of { display: flex; align-items: center; gap: 4px; font-size: min(5vmin, 28px); color: #c9d2dc; margin-left: 6px; }
+  .e-best .of .icon { width: min(5vmin, 28px); height: min(5vmin, 28px); }
+  .e-best .icon.crown.bounce { animation: crown 0.9s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes crown { 0% { transform: scale(1); } 30% { transform: scale(1.5) rotate(-10deg); } 60% { transform: scale(0.9) rotate(6deg); } 100% { transform: scale(1); } }
+  .e-best.new .num { color: #ffd23f; }
+  .flyer { position: fixed; z-index: 9; font-size: min(10vmin, 60px); color: #ffd23f; pointer-events: none;
+    transition: transform 0.7s cubic-bezier(.5,0,.6,1), opacity 0.7s; }
+  .spark { position: fixed; z-index: 9; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #ffe58a;
+    box-shadow: 0 0 10px #ffd23f; pointer-events: none; transition: transform 0.8s ease-out, opacity 0.8s ease-in; }
+  #again { display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.25s; }
+  #again.ready { opacity: 1; }
+  #again button { width: min(22vmin, 120px); height: min(22vmin, 120px); border-radius: 50%; border: 0; padding: min(4vmin, 24px);
+    background: #3fa34d; color: #fff; touch-action: none; box-shadow: 0 6px 0 #2a7434; }
+  #again button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
+  #again .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
+
+  /* ---- title screen: the title, then Play, the slot (the Best, in the Home Screen app) and Share, over Round 1's
+     Arena, dimmed. One column where the screen is taller than wide; where it's wider, the title, then one row of
+     three columns: the slot, Play, Share. About in the top-right corner. */
+  #title { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+    padding: calc(var(--sat) + 12px) calc(var(--sar) + 16px) calc(var(--sab) + 12px) calc(var(--sal) + 16px);
+    box-sizing: border-box; background: rgba(4,6,9,0.55); pointer-events: auto; touch-action: none; transition: opacity 0.32s; }
+  #title.out { opacity: 0; pointer-events: none; }
+  .t-col { display: flex; flex-direction: column; align-items: center; gap: min(2.2vmin, 16px); text-shadow: 0 3px 10px rgba(0,0,0,0.7); }
+  .t-pre, .t-post { font-size: min(5.2vmin, 32px); color: var(--ink); line-height: 1; }
+  .t-name { font-size: min(21vmin, 160px); color: var(--me); line-height: 0.95; letter-spacing: -0.01em; }
+  .t-post { margin-bottom: min(2vmin, 14px); }
+  .t-row { display: flex; flex-direction: column; align-items: center; gap: min(2.5vmin, 18px); }
+  .t-play { order: 1; } .t-slot { order: 2; } .t-share { order: 3; }
+  .t-slot:empty { display: none; }
+  @media (min-aspect-ratio: 1/1) {
+    .t-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+      gap: min(4vmin, 40px); width: calc(100vw - var(--sal) - var(--sar) - 32px); }
+    .t-slot, .t-play, .t-share { grid-row: 1; justify-self: center; }
+    .t-slot { grid-column: 1; } .t-play { grid-column: 2; } .t-share { grid-column: 3; }
+    .t-slot:empty { display: block; }
+    /* The Best sits beside Play, so it's drawn smaller than on the end screen. */
+    .t-slot .e-best .icon { width: min(7vmin, 48px); height: min(7vmin, 48px); }
+    .t-slot .e-best .num { font-size: min(6.5vmin, 46px); }
+    .t-slot .e-best .word { font-size: min(3vmin, 18px); }
+    .t-slot .e-best .of { font-size: min(3.6vmin, 24px); }
+    .t-slot .e-best .of .icon { width: min(3.6vmin, 24px); height: min(3.6vmin, 24px); }
+  }
+  .t-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .t-btn button { border: 0; border-radius: 50%; color: #fff; touch-action: none; }
+  .t-btn .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
+  .t-play button { border-radius: 999px; font: inherit; font-size: min(9vmin, 52px); padding: 0.3em 1.3em 0.34em;
+    background: #3fa34d; box-shadow: 0 6px 0 #2a7434; text-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+  .t-play button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
+  .t-share { position: relative; }
+  .t-share button { width: min(13vmin, 72px); height: min(13vmin, 72px); padding: min(3vmin, 17px);
+    background: #3a4556; box-shadow: 0 4px 0 #252d39; }
+  .t-share button:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
+  .t-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px); white-space: nowrap;
+    font-size: min(3.6vmin, 18px); background: #e8edf2; color: #10131a; padding: 6px 14px; border-radius: 999px; text-shadow: none; }
+  #t-about { position: absolute; top: calc(var(--sat) + 12px); right: calc(var(--sar) + 16px); gap: 3px;
+    color: var(--muted); opacity: 0.85; text-shadow: none; }
+  #t-about button { width: 44px; height: 44px; padding: 8px; background: rgba(255,255,255,0.08); color: inherit; }
+  #t-about .word { font-size: 12px; font-weight: 600; color: inherit; }
+  /* The About card, over the title screen: a modal dialog filling the screen, so the title screen behind it can't be
+     reached, and a tap outside the card lands on the dialog itself. ✕, that tap or Escape closes it. */
+  #about { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+    border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
+  #about[open] { display: flex; align-items: center; justify-content: center; }
+  #about::backdrop { background: transparent; }
+  .t-card { position: relative; width: min(84vmin, 480px); box-sizing: border-box; padding: 22px 26px 24px;
+    background: rgba(22,28,38,0.96); border: 2px solid var(--line); border-radius: 24px;
+    font-size: min(3.6vmin, 17px); font-weight: 600; line-height: 1.4; color: #dfe7ef; }
+  .t-card h2 { margin: 0 0 10px; font-size: 1.6em; color: var(--me); }
+  .t-card p { margin: 0 0 10px; }
+  .t-card p:last-child { margin-bottom: 0; }
+  .t-card a { color: #7fd6ff; text-decoration: underline; text-underline-offset: 3px; }
+  .t-card .muted { color: var(--muted); }
+  .t-card .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; padding: 11px; border: 0;
+    border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; }
+
+  /* ---- Diagnostics mode (grown-ups), small, under the top strip: what changes as you play (the frame rate) in the
+     left third; what was measured once (this launch's start-up times, while the game is still) in the right third */
+  #diag, #diag-startup { position: fixed; top: calc(var(--sat) + 74px); z-index: 6; max-width: calc(33vw - 16px);
+    box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--muted); background: rgba(10,14,20,0.55);
+    font-variant-numeric: tabular-nums; pointer-events: none; }
+  #diag { left: calc(var(--sal) + 16px); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  #diag-startup { right: calc(var(--sar) + 16px); border-radius: 10px; padding: 6px 10px; white-space: pre;
+    overflow: hidden; font: 600 11px/1.45 ui-monospace, Menlo, monospace; }
+
+  /* ---- version, small in a corner */
+  #version { position: fixed; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 10px); z-index: 6;
+    font-size: 12px; font-weight: 600; color: var(--muted); opacity: 0.6; padding: 8px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="dim"></div>
+
+<div class="safe" id="safe">
+  <div id="strip" hidden>
+    <div id="badge"></div>
+    <div id="bar"><div id="track"><div id="fill"></div></div><div id="goal"></div><div id="grown" hidden></div></div>
+    <div id="clock" hidden><span></span></div>
+    <button id="pausebtn" aria-label="Pause" hidden></button>
+  </div>
+  <div id="center"></div>
+</div>
+
+<div id="hand" hidden></div>
+
+<div id="end" hidden>
+  <div class="col">
+    <div class="line e-round"></div>
+    <div class="e-bar"></div>
+    <div class="line e-score"></div>
+    <div class="line e-best"></div>
+    <div id="again"><button aria-label="Play again"></button><div class="word">Play again</div></div>
+  </div>
+</div>
+
+<div id="title" hidden>
+  <div class="t-col">
+    <div class="t-pre">The game where</div>
+    <div class="t-name">Snakes</div>
+    <div class="t-post">eat each other</div>
+    <div class="t-row">
+      <div class="t-slot"></div>
+      <div class="t-btn t-play"><button>Play</button></div>
+      <div class="t-btn t-share"><div class="t-note" hidden>Link copied</div><button aria-label="Share"></button><div class="word">Share</div></div>
+    </div>
+  </div>
+  <div class="t-btn" id="t-about"><button aria-label="About"></button><div class="word">About</div></div>
+</div>
+
+<dialog id="about" aria-label="About Snakes">
+  <div class="t-card">
+    <button class="x" aria-label="Close"></button>
+    <h2>Snakes</h2>
+    <p>Made by The Snakes contributors. The Power-ups were drawn by the kids.</p>
+    <p>The code is free software under the
+      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/GPL-3.0-or-later.txt" target="_blank" rel="noopener">GNU GPL, version 3 or later</a>.
+      The art is shared under
+      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/CC-BY-SA-4.0.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
+    <p class="muted">Includes PixiJS, under the
+      <a href="https://github.com/pixijs/pixijs/blob/v8.23.0/LICENSE" target="_blank" rel="noopener">MIT License</a>.</p>
+    <p>All of it, with every license:
+      <a href="https://github.com/djspoons/snakes" target="_blank" rel="noopener">github.com/djspoons/snakes</a></p>
+  </div>
+</dialog>
+
+<div id="fade"></div>
+<div id="version"></div>
+<div id="diag" hidden></div>
+<div id="diag-startup" hidden></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
