@@ -170,6 +170,75 @@
   #again button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
   #again .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
 
+  /* ---- title screen: the title near the top, then Play, the slot (the Best, in the Home Screen app) and Share, over
+     Round 1's Arena, dimmed. One grid: the title's row takes spare height (never less than the title needs), so Play
+     lands where it's wanted when there's room, and lower when there isn't. About in the top-right corner. */
+  #title { position: fixed; inset: 0; z-index: 4; display: grid; justify-items: center;
+    padding: calc(var(--sat) + 12px) calc(var(--sar) + 16px) calc(var(--sab) + 12px) calc(var(--sal) + 16px);
+    box-sizing: border-box; background: rgba(4,6,9,0.55); pointer-events: auto; touch-action: none; transition: opacity 0.32s;
+    text-shadow: 0 3px 10px rgba(0,0,0,0.7);
+    /* Taller than wide, one column: the spare height goes equally above and below the column under the title
+       (Play, the slot, Share), so Play, at the column's top, sits between a third and half of the way down. */
+    grid-template-columns: minmax(0, 100%);
+    grid-template-rows: minmax(min-content, 1fr) auto auto auto minmax(0, 1fr); }
+  #title.out { opacity: 0; pointer-events: none; }
+  .t-head { grid-row: 1; align-self: start; display: flex; flex-direction: column; align-items: center;
+    gap: min(2.2vmin, 16px); margin: min(2vh, 20px) 0 min(3vmin, 24px); }
+  .t-pre, .t-post { font-size: min(5.2vmin, 32px); color: var(--ink); line-height: 1; }
+  .t-name { font-size: min(21vmin, 160px); color: var(--me); line-height: 0.95; letter-spacing: -0.01em; }
+  .t-play { grid-row: 2; }
+  .t-slot { grid-row: 3; margin-top: min(4.5vmin, 34px); }
+  .t-share { grid-row: 4; margin-top: min(4.5vmin, 34px); }
+  .t-slot:empty { display: none; }
+  /* Wider than tall: the title, then one row of three columns (the slot, Play, Share), each centred in its column.
+     The spare height goes equally above and below that row, so Play sits in the middle of the screen. */
+  @media (min-aspect-ratio: 1/1) {
+    #title { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(min-content, 1fr) auto 1fr;
+      column-gap: min(4vmin, 40px); }
+    .t-head { grid-column: 1 / -1; }
+    .t-slot, .t-play, .t-share { grid-row: 2; align-self: center; margin-top: 0; }
+    .t-slot { grid-column: 1; } .t-play { grid-column: 2; } .t-share { grid-column: 3; }
+    .t-slot:empty { display: block; }
+    /* The Best sits beside Play, so it's drawn smaller than on the end screen. */
+    .t-slot .e-best .icon { width: min(7vmin, 48px); height: min(7vmin, 48px); }
+    .t-slot .e-best .num { font-size: min(6.5vmin, 46px); }
+    .t-slot .e-best .word { font-size: min(3vmin, 18px); }
+    .t-slot .e-best .of { font-size: min(3.6vmin, 24px); }
+    .t-slot .e-best .of .icon { width: min(3.6vmin, 24px); height: min(3.6vmin, 24px); }
+  }
+  .t-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .t-btn button { border: 0; border-radius: 50%; color: #fff; touch-action: none; }
+  .t-btn .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
+  .t-play button { border-radius: 999px; font: inherit; font-size: min(9vmin, 52px); padding: 0.3em 1.3em 0.34em;
+    background: #3fa34d; box-shadow: 0 6px 0 #2a7434; text-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+  .t-play button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
+  .t-share { position: relative; }
+  .t-share button { width: min(13vmin, 72px); height: min(13vmin, 72px); padding: min(3vmin, 17px);
+    background: #3a4556; box-shadow: 0 4px 0 #252d39; }
+  .t-share button:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
+  .t-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px); white-space: nowrap;
+    font-size: min(3.6vmin, 18px); background: #e8edf2; color: #10131a; padding: 6px 14px; border-radius: 999px; text-shadow: none; }
+  #t-about { position: absolute; top: calc(var(--sat) + 12px); right: calc(var(--sar) + 16px); gap: 3px;
+    color: var(--muted); opacity: 0.85; text-shadow: none; }
+  #t-about button { width: 44px; height: 44px; padding: 8px; background: rgba(255,255,255,0.08); color: inherit; }
+  #t-about .word { font-size: 12px; font-weight: 600; color: inherit; }
+  /* The About card, over the title screen: a modal dialog filling the screen, so the title screen behind it can't be
+     reached, and a tap outside the card lands on the dialog itself. ✕, that tap or Escape closes it. */
+  #about { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+    border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
+  #about[open] { display: flex; align-items: center; justify-content: center; }
+  #about::backdrop { background: transparent; }
+  .t-card { position: relative; width: min(84vmin, 480px); box-sizing: border-box; padding: 22px 26px 24px;
+    background: rgba(22,28,38,0.96); border: 2px solid var(--line); border-radius: 24px;
+    font-size: min(3.6vmin, 17px); font-weight: 600; line-height: 1.4; color: #dfe7ef; }
+  .t-card h2 { margin: 0 0 10px; font-size: 1.6em; color: var(--me); }
+  .t-card p { margin: 0 0 10px; }
+  .t-card p:last-child { margin-bottom: 0; }
+  .t-card a { color: #7fd6ff; text-decoration: underline; text-underline-offset: 3px; }
+  .t-card .muted { color: var(--muted); }
+  .t-card .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; padding: 11px; border: 0;
+    border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; }
+
   /* ---- Diagnostics mode (grown-ups), small, under the top strip: what changes as you play (the frame rate) in the
      left third; what was measured once (this launch's start-up times, while the game is still) in the right third */
   #diag, #diag-startup { position: fixed; top: calc(var(--sat) + 74px); z-index: 6; max-width: calc(33vw - 16px);
@@ -209,6 +278,34 @@
     <div id="again"><button aria-label="Play again"></button><div class="word">Play again</div></div>
   </div>
 </div>
+
+<div id="title" hidden>
+  <div class="t-head">
+    <div class="t-pre">The Game Where</div>
+    <div class="t-name">Snakes</div>
+    <div class="t-post">Eat Each Other</div>
+  </div>
+  <div class="t-slot"></div>
+  <div class="t-btn t-play"><button>Play</button></div>
+  <div class="t-btn t-share"><div class="t-note" role="status" hidden>Link copied</div><button aria-label="Share"></button><div class="word">Share</div></div>
+  <div class="t-btn" id="t-about"><button aria-label="About"></button><div class="word">About</div></div>
+</div>
+
+<dialog id="about" aria-label="About Snakes">
+  <div class="t-card">
+    <button class="x" aria-label="Close"></button>
+    <h2>Snakes</h2>
+    <p>Made by The Snakes contributors.</p>
+    <p>The code is free software under the
+      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/GPL-3.0-or-later.txt" target="_blank" rel="noopener">GNU GPL, version 3 or later</a>.
+      The art is shared under
+      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/CC-BY-SA-4.0.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
+    <p class="muted">Includes PixiJS, under the
+      <a href="https://github.com/pixijs/pixijs/blob/v8.23.0/LICENSE" target="_blank" rel="noopener">MIT License</a>.</p>
+    <p>To learn more, file a bug, or contribute, go to:
+      <a href="https://github.com/djspoons/snakes" target="_blank" rel="noopener">github.com/djspoons/snakes</a></p>
+  </div>
+</dialog>
 
 <div id="fade"></div>
 <div id="version"></div>

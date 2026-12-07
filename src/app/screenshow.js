@@ -8,7 +8,7 @@
 // it. scripts/screens.mjs screenshots every screen here at several iPad sizes.
 //
 // Each screen names the Round it opens in and a `show(g)` that sets it up, where g is the game page's hook
-// from src/app/main.js (world, cur, game, screens, renderer, play, pause, freeze, holdClock, everyFrame).
+// from src/app/main.js (world, cur, game, screens, renderer, title, play, pause, freeze, holdClock, everyFrame).
 // `settle` is how long, in seconds, its animations take to come to rest (for screenshots).
 
 import { roundPoints } from '../logic/game.js';
@@ -127,6 +127,12 @@ function loopEnding(g) {
 }
 
 export const SCREENS = [
+  // ---- the title screen (spec 8.10), over Round 1's Arena. Play does nothing here.
+  { name: 'title', round: 1, about: 'The title screen in a browser tab: the slot is empty', show: (g) => g.title() },
+  { name: 'title-best', round: 1, about: 'The title screen in the Home Screen app, with a Best Score', show: (g) => g.title(best(1234, 9)) },
+  { name: 'title-best-big', round: 1, about: 'The title screen with a long Best Score (widths)', show: (g) => g.title(best(123456, 87)) },
+  { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
+
   // ---- Round start (spec 8.5): waiting for the first touch
   { name: 'start-round-1', round: 1, about: 'Round start, first Round of a Game: the big number and the drawn hand', show: () => {} },
   { name: 'start-round', round: 6, about: 'Round start, a regular Round', show: () => {} },

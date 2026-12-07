@@ -47,6 +47,20 @@ export const SYM = {
   pause: svg(`<rect x="22" y="14" width="20" height="72" rx="6" fill="currentColor"/><rect x="58" y="14" width="20" height="72" rx="6" fill="currentColor"/>`, 'pause'),
   // ▶ Keep playing
   play: svg(`<path d="M28 14 L84 50 L28 86 Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/>`, 'play'),
+  // Share (the title screen): an arrow leaving an open box
+  share: svg(
+    `<path d="M32 40 H22 V88 H78 V40 H68" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+     <path d="M50 64 V10 M31 28 L50 9 L69 28" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>`,
+    'share',
+  ),
+  // About (the title screen): an "i" in a circle
+  about: svg(
+    `<circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="7"/>
+     <circle cx="50" cy="29" r="7" fill="currentColor"/><rect x="44" y="42" width="12" height="36" rx="5" fill="currentColor"/>`,
+    'about',
+  ),
+  // ✕ closes a card
+  close: svg(`<path d="M24 24 L76 76 M76 24 L24 76" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>`, 'close'),
   // Special Round kinds
   swarm: svg(
     [

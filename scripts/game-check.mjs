@@ -3,9 +3,10 @@
 
 // Game page check (not a unit test): builds the game page (version 'dev', no service worker), and a Preview Build
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
-// the page itself decides: pausing and resuming with touches and buttons (spec 4.2 and 8.6), how a Special Round
-// ends (spec 6.5), when a Best Score is saved (spec 7 and 14), and Diagnostics mode: turning it on and off, and where
-// and when it shows the frame rate and the start-up times (spec 14).
+// the page itself decides: the title screen and where the Game leads back to it (spec 8.10), pausing and resuming with
+// touches and buttons (spec 4.2 and 8.6), how a Special Round ends (spec 6.5), when a Best Score is saved (spec 7 and
+// 14), and Diagnostics mode: turning it on and off, and where and when it shows the frame rate and the start-up times
+// (spec 14).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -69,9 +70,13 @@ const H = 820; // an iPad Air in landscape
 const browser = await chromium.launch();
 const errors = [];
 
-// A fresh page on the game, waiting for the first touch.
-async function fresh(search = '', opts = {}) {
+// A fresh page on the game, waiting for the first touch: Play pressed on the title screen, unless a testing aid skips
+// it. opts.title: stay on the title screen. opts.app: as the Home Screen app. opts.setup: a script run in the page
+// before the game's own. Any other opts go to the browser context.
+async function fresh(search = '', { title = false, app = false, setup = null, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...opts });
+  if (app) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  if (setup) await ctx.addInitScript(setup);
   await ctx.addInitScript(() => {
     let a = 12345;
     Math.random = () => {
@@ -84,8 +89,14 @@ async function fresh(search = '', opts = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(origin + '/' + search);
-  await waitFor(page, () => window.__game?.state === 'waiting');
+  await waitFor(page, () => ['title', 'waiting'].includes(window.__game?.state));
+  if (!title) await pressPlay(page);
   return { ctx, page };
+}
+// Presses Play if the title screen shows, and waits for the Round to wait for its first touch.
+async function pressPlay(page) {
+  if ((await state(page)) === 'title') await page.click('.t-play button');
+  await waitFor(page, () => window.__game.state === 'waiting');
 }
 // Polls fn in the page until it's truthy, for up to `secs` seconds, and says whether it became truthy.
 async function until(page, fn, arg, secs = 10) {
@@ -345,7 +356,8 @@ try {
     const BADGE = [b.x + b.width / 2, b.y + b.height / 2];
     const reload = async () => {
       await page.reload();
-      await waitFor(page, () => window.__game?.state === 'waiting');
+      await waitFor(page, () => window.__game?.state === 'title');
+      await pressPlay(page);
     };
     ok(!(await shown()), 'Diagnostics mode starts off');
     await tapThrice(LEFT);
@@ -375,7 +387,8 @@ try {
     const { ctx, page } = await fresh();
     await page.evaluate(() => localStorage.setItem('snakes.diagnostics', '1')); // as a triple tap leaves it
     await page.reload();
-    await waitFor(page, () => window.__game?.state === 'waiting');
+    await waitFor(page, () => window.__game?.state === 'title');
+    await pressPlay(page);
     const box = (id) => page.evaluate((id) => {
       const el = document.getElementById(id);
       if (el.hidden) return null;
@@ -426,6 +439,181 @@ try {
     await endRound(page, 'die');
     await waitFor(page, () => window.__game.state === 'over');
     ok((await anyLeft(page)) === 0, 'a failed Round ends every ability, behind the end screen');
+    await ctx.close();
+  }
+
+  // 11. The title screen (spec 8.10, issue 51). A cold start opens it, over Round 1's Arena. A touch anywhere but its
+  //     buttons does nothing, and neither does turning the iPad. Play fades into Round 1 waiting for its first touch,
+  //     with the drawn hand and the version number.
+  {
+    const { ctx, page } = await fresh('', { title: true });
+    const showing = (sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && !el.hidden && el.getClientRects().length > 0; }, sel);
+    ok((await state(page)) === 'title' && (await showing('#title')), 'a cold start opens the title screen');
+    ok((await page.evaluate(() => window.__game.cur.n)) === 1, 'over Round 1');
+    ok(!(await showing('#strip')) && !(await showing('#pausebtn')), 'with no top strip and no ⏸');
+    ok(await showing('#version'), 'the version number shows on the title screen');
+    const words = await page.evaluate(() => [...document.querySelectorAll('#title .t-head > div')].map((e) => e.textContent));
+    ok(words.join(' / ') === 'The Game Where / Snakes / Eat Each Other', `the title reads "${words.join(' / ')}"`);
+    // Where Play falls, on an iPad Air: in the middle when wider than tall, between a third and half of the way down
+    // when taller (the owner on #126). Its centre, as a fraction of the height.
+    const playAt = () => page.evaluate(() => {
+      const r = document.querySelector('.t-play button').getBoundingClientRect();
+      return (r.top + r.height / 2) / innerHeight;
+    });
+    const wide = await playAt();
+    ok(Math.abs(wide - 0.5) * H < 1, `wider than tall, Play is in the middle (${wide.toFixed(3)} of the height)`);
+    await page.setViewportSize({ width: H, height: W });
+    const tall = await until(page, () => { const r = document.querySelector('.t-play button').getBoundingClientRect(); const c = (r.top + r.height / 2) / innerHeight; return c >= 1 / 3 && c <= 1 / 2; });
+    ok(tall, `taller than wide, Play is between a third and half of the way down (${(await playAt()).toFixed(3)})`);
+    await page.setViewportSize({ width: W, height: H });
+    await page.mouse.click(...RIGHT);
+    await page.setViewportSize({ width: H, height: W }); // turning the iPad
+    await sleep(300);
+    await page.setViewportSize({ width: W, height: H });
+    await sleep(300);
+    ok((await state(page)) === 'title', 'a touch on it, and turning the iPad, leave the title screen as it is');
+    await page.click('.t-play button');
+    await waitFor(page, () => window.__game.state === 'waiting');
+    ok((await page.evaluate(() => window.__game.cur.n)) === 1, 'Play leads to Round 1, waiting for its first touch');
+    ok(await until(page, () => document.getElementById('title').hidden), 'and the title screen has gone');
+    ok((await showing('#hand')) && (await showing('#version')) && (await showing('#strip')), 'with the drawn hand, the version number and the strip');
+    await startRound(page);
+    ok((await state(page)) === 'playing', 'and a new touch starts it');
+    await ctx.close();
+  }
+
+  // 12. The slot (spec 8.10): the Best Score shows only in the Home Screen app. A browser tab keeps its Best stored but
+  //     doesn't show it.
+  {
+    const stored = () => localStorage.setItem('snakes.bestScore', JSON.stringify({ format: 1, score: 4321, round: 7 }));
+    const slot = async (opts) => {
+      const { ctx, page } = await fresh('', { title: true, ...opts });
+      // The crown row's number and Round, or '' for an empty slot.
+      const text = await page.evaluate(() => {
+        const q = (sel) => document.querySelector('#title .t-slot ' + sel)?.textContent ?? '';
+        return document.querySelector('#title .t-slot').children.length ? `${q('.num')} ${q('.word')} ${q('.of').trim()}` : '';
+      });
+      const kept = await page.evaluate(() => localStorage.getItem('snakes.bestScore'));
+      await ctx.close();
+      return { text, kept };
+    };
+    const app = await slot({ app: true, setup: stored });
+    ok(app.text === '4,321 Best 7', `in the Home Screen app, the slot shows the Best and its Round (${app.text})`);
+    const tab = await slot({ setup: stored });
+    ok(tab.text === '' && JSON.parse(tab.kept)?.score === 4321, 'in a browser tab, the slot is empty and the Best stays stored');
+    const none = await slot({ app: true });
+    ok(none.text === '', 'in the Home Screen app with no Best yet, the slot is empty');
+  }
+
+  // 13. Share (spec 8.10) sends the published game's address and a short phrase, nothing else, even from a
+  //     Preview Build with a testing aid in the address. With no Share sheet, it copies the address and says so.
+  {
+    const SENT = { text: 'Play Snakes!', url: 'https://djspoons.github.io/snakes/game/' };
+    const recordShare = () => {
+      window.__shared = [];
+      navigator.share = async (data) => void window.__shared.push(data);
+    };
+    const { ctx, page } = await fresh('preview/?x=1', { title: true, setup: recordShare });
+    await page.click('.t-share button');
+    const shared = await page.evaluate(() => window.__shared);
+    ok(JSON.stringify(shared) === JSON.stringify([SENT]), `Share opens the Share sheet with the game's address (${JSON.stringify(shared)})`);
+    ok((await state(page)) === 'title', 'and stays on the title screen');
+    await ctx.close();
+
+    const noSheet = () => {
+      delete Navigator.prototype.share;
+      window.__copied = [];
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => void window.__copied.push(t) } });
+    };
+    const c = await fresh('', { title: true, setup: noSheet });
+    await c.page.click('.t-share button');
+    ok(await until(c.page, () => !document.querySelector('.t-note').hidden), 'with no Share sheet, Share says "Link copied"');
+    ok(JSON.stringify(await c.page.evaluate(() => window.__copied)) === JSON.stringify([SENT.url]), 'and the address is what it copied');
+    await c.ctx.close();
+  }
+
+  // 14. The About card (spec 8.10) opens from the title screen, links the licenses and the repository, and closes with
+  //     ✕, a tap outside it or Escape. About and Play answer the keyboard too, Enter and Space, and while the card is
+  //     open nothing behind it can be reached (Copilot on #126).
+  {
+    const { ctx, page } = await fresh('', { title: true });
+    const open = () => page.evaluate(() => document.getElementById('about').open);
+    await page.click('#t-about button');
+    ok(await open(), 'About opens the About card');
+    const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
+    ok(links.length === 4 && links.every((h) => h.startsWith('https://github.com/')), `its links go to the licenses and the repository (${links.length})`);
+    await page.click('#about .x');
+    ok(!(await open()), '✕ closes it');
+    await page.click('#t-about button');
+    await page.mouse.click(20, H / 2);
+    ok(!(await open()) && (await state(page)) === 'title', 'so does a tap outside it, back to the title screen');
+    // VoiceOver and the keyboard press a button with a click, not a pointerdown.
+    await page.focus('#t-about button');
+    await page.keyboard.press('Enter');
+    ok(await open(), 'the keyboard presses About too');
+    // While the card is open, nothing behind it can be reached: Play can't take focus, so Enter presses what has it in
+    // the card (✕, which closes it).
+    const onPlay = await page.evaluate(() => {
+      const play = document.querySelector('.t-play button');
+      play.focus();
+      return document.activeElement === play;
+    });
+    await page.keyboard.press('Enter');
+    await sleep(500);
+    ok(!onPlay && (await state(page)) === 'title', 'while the card is open, the keyboard cannot reach Play behind it');
+    if (!(await open())) await page.click('#t-about button');
+    await page.keyboard.press('Escape');
+    ok(!(await open()), 'Escape closes the card');
+    ok(await page.evaluate(() => document.activeElement === document.querySelector('#t-about button')), 'and the focus goes back to About');
+    await page.focus('#t-about button'); // focus waits on About, …
+    await page.evaluate(() => document.querySelector('.t-play button').click()); // … Play is pressed, …
+    await page.keyboard.press('Enter'); // … and Enter comes during the fade
+    ok(await until(page, () => window.__game.state === 'waiting'), 'Play leads on to Round 1 waiting');
+    ok(!(await open()), 'and the keyboard cannot open About while the title screen fades');
+    await ctx.close();
+    // Space too: Input takes Space for Boost on the window, but not from the title screen's buttons.
+    const k = await fresh('', { title: true });
+    await k.page.focus('.t-play button');
+    await k.page.keyboard.press('Space');
+    ok(await until(k.page, () => window.__game.state === 'waiting'), 'Space presses Play');
+    await k.ctx.close();
+  }
+
+  // 15. Where a Game leads back to the title screen (spec 8.6, 8.9): Play again on the end screen, and Start over. With
+  //     ?round=, Play again starts the Game straight away, as the first Game did.
+  {
+    const endGame = async (page) => {
+      await startRound(page);
+      await endRound(page, 'die');
+      await waitFor(page, () => window.__game.state === 'over');
+      await waitFor(page, () => document.getElementById('again').classList.contains('ready'));
+      await page.click('#again button');
+    };
+    const { ctx, page } = await fresh();
+    await endGame(page);
+    ok(await until(page, () => window.__game.state === 'title' && window.__game.cur.n === 1), 'Play again leads to the title screen, over Round 1');
+    await pressPlay(page);
+    await pauseButton(page);
+    await page.click('.restart');
+    await page.click('.restart');
+    ok(await until(page, () => window.__game.state === 'title'), 'Start over leads to the title screen');
+    await ctx.close();
+
+    const r = await fresh('?round=2');
+    await endGame(r.page);
+    ok(await until(r.page, () => window.__game.state === 'waiting' && window.__game.cur.n === 2), '?round=2: Play again starts the Game at Round 2, with no title screen');
+    await r.ctx.close();
+  }
+
+  // 16. Diagnostics mode on the title screen (spec 14): a triple tap on "Snakes" turns it on, and the start-up times
+  //     show there, since the game is still.
+  {
+    const { ctx, page } = await fresh('', { title: true });
+    const b = await page.locator('#title .t-name').boundingBox();
+    for (let i = 0; i < 3; i++) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    ok(await page.evaluate(() => !document.getElementById('diag').hidden), 'a triple tap on "Snakes" turns Diagnostics mode on');
+    ok(await until(page, () => !document.getElementById('diag-startup').hidden), 'and the start-up times show on the title screen');
+    ok((await state(page)) === 'title', 'the taps leave the title screen as it is');
     await ctx.close();
   }
 
