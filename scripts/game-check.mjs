@@ -553,10 +553,18 @@ try {
     await page.keyboard.press('Escape');
     ok(!(await open()), 'Escape closes the card');
     ok(await page.evaluate(() => document.activeElement === document.querySelector('#t-about button')), 'and the focus goes back to About');
-    await page.focus('.t-play button');
-    await page.keyboard.press('Space');
-    ok(await until(page, () => window.__game.state === 'waiting'), 'Space presses Play');
+    await page.focus('#t-about button'); // focus waits on About, …
+    await page.evaluate(() => document.querySelector('.t-play button').click()); // … Play is pressed, …
+    await page.keyboard.press('Enter'); // … and Enter comes during the fade
+    ok(await until(page, () => window.__game.state === 'waiting'), 'Play leads on to Round 1 waiting');
+    ok(!(await open()), 'and the keyboard cannot open About while the title screen fades');
     await ctx.close();
+    // Space too: Input takes Space for Boost on the window, but not from the title screen's buttons.
+    const k = await fresh('', { title: true });
+    await k.page.focus('.t-play button');
+    await k.page.keyboard.press('Space');
+    ok(await until(k.page, () => window.__game.state === 'waiting'), 'Space presses Play');
+    await k.ctx.close();
   }
 
   // 15. Where a Game leads back to the title screen (spec 8.6, 8.9): Play again on the end screen, and Start over. With

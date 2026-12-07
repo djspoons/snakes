@@ -83,7 +83,9 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     if (!title.classList.contains('out')) onPlay();
   });
   title.querySelector('.t-share button').addEventListener('click', () => onShare());
-  title.querySelector('#t-about button').addEventListener('click', () => about.showModal());
+  title.querySelector('#t-about button').addEventListener('click', () => {
+    if (!title.classList.contains('out')) about.showModal();
+  });
   about.addEventListener('pointerdown', (e) => e.stopPropagation());
   about.addEventListener('click', (e) => {
     if (e.target === about || e.target.closest('.x')) about.close(); // ✕, or a tap outside the card
@@ -117,6 +119,7 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
       closeAbout();
       strip.hidden = true;
       title.classList.remove('out');
+      title.inert = false;
       title.hidden = false;
       showVersion('title', true);
     },
@@ -124,6 +127,10 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     hideTitle() {
       closeAbout();
       title.classList.add('out');
+      // Nothing on it can be pressed while it fades, not even from the keyboard. The browser takes focus off an inert
+      // element only at its next frame, so let it go now.
+      title.inert = true;
+      if (title.contains(document.activeElement)) document.activeElement.blur();
       showVersion('title', false);
       titleOut = setTimeout(() => (title.hidden = true), 320);
     },
