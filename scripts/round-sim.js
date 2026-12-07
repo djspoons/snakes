@@ -9,7 +9,7 @@
 //   npm run round-sim                       # 100 runs per Round and skill, Rounds 1-30
 //   npm run round-sim -- --runs 20          # quick check
 //   options: --runs N  --rounds 1-30  --workers N (default: one per core)  --no-write (leave rounds.json and the report alone)
-//            --keep-table (judge every Round against the Target Times play reads now, and write only the report)
+//            --keep-table (judge every Round against the Target Times play reads now, and write only the report; not with --compare)
 //            --compare (also play every Round with its powerUps list emptied, on the same seeds, and compare: spec 13)
 //   The number of workers doesn't change the results.
 
@@ -69,6 +69,12 @@ function parseArgs() {
     else if (a[i] === '--compare') opt.compare = true;
   }
   if (opt.rounds.length === 1) opt.rounds.push(opt.rounds[0]);
+  // --compare measures each side's own Target Times; --keep-table measures none. Together they'd judge the two sides
+  // on different footings, so they don't combine.
+  if (opt.keep && opt.compare) {
+    console.error('--keep-table and --compare don\'t combine: --compare judges each side on its own measured Target Times.');
+    process.exit(2);
+  }
   return opt;
 }
 
@@ -282,14 +288,17 @@ function scoreRuns(c, rs, ending) {
   };
 }
 
-// For each Round, its judge's average (judgeOf) × what it's compared with, on the same skill: a regular Round with the
-// regular Round before it (the ramp skips the Specials), a Special Round with the Round just before it.
+// For each Round, the average of the skill it's judged on (skillOf, by default judgeOf) × what it's compared with, on
+// that same skill: a regular Round with the regular Round before it (the ramp skips the Specials), a Special Round
+// with the Round just before it. --compare keeps #87's checks on Medium.
 const judged = (row) => row.bySkill[judgeOf(row.round.round)].score;
-function scoreRatios(rows) {
+const MEDIUM = () => 'medium';
+function scoreRatios(rows, skillOf = judgeOf) {
   return rows.map((row, k) => {
+    const skill = skillOf(row.round.round);
     const before = row.round.kind === 'regular' ? rows.slice(0, k).reverse().find((r) => r.round.kind === 'regular') : rows[k - 1];
-    const a = before?.bySkill[judgeOf(row.round.round)].score.mean;
-    const b = judged(row).mean;
+    const a = before?.bySkill[skill].score.mean;
+    const b = row.bySkill[skill].score.mean;
     return a && b != null ? b / a : null;
   });
 }
@@ -542,13 +551,13 @@ const share = (n, d) => n / (d || 1);
 const pts = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}`;
 
 // Which of #27's rules each Round breaks, by Round number.
-function pointsRules(rows) {
-  const ratios = scoreRatios(rows);
-  const mean = (row) => (row ? judged(row).mean : undefined);
+function pointsRules(rows, skillOf = judgeOf) {
+  const ratios = scoreRatios(rows, skillOf);
   const out = new Map();
   rows.forEach((row, k) => {
     const broken = [];
     const x = ratios[k];
+    const mean = (r) => r.bySkill[skillOf(row.round.round)].score.mean; // the Special and the Round after it, on one skill
     if (row.round.kind === 'regular') {
       if (x != null && Math.round(x * 100) < LEVEL * 100) broken.push({ rule: 'fewer', text: `fewer points than the regular Round before it (×${x.toFixed(2)}, under ×${LEVEL})` });
       if (x != null && x > JUMP) broken.push({ rule: 'jump', text: `a big jump from the regular Round before it (×${x.toFixed(2)})` });
@@ -565,8 +574,8 @@ function pointsRules(rows) {
 function comparisonChecks(rows, rowsNone) {
   const lines = [];
   let tripped = false;
-  const rulesWith = pointsRules(rows);
-  const rulesNone = pointsRules(rowsNone);
+  const rulesWith = pointsRules(rows, MEDIUM);
+  const rulesNone = pointsRules(rowsNone, MEDIUM);
   rows.forEach((row, k) => {
     const n = rowsNone[k];
     const r = row.round;
@@ -615,8 +624,8 @@ function comparisonSection(rows, none) {
   L.push('');
   L.push('| Round | Kind | Power-ups | Target Time | Clear rate: Medium | Clear rate: Easy / Good | Clear time, Good median | Points, Medium average (×) | At clear: a Bot over the Goal | At clear: a Bot longer than the Player | Bots at end: longest | Power-ups eaten per run: Player / Bots | Player deaths, and by a Snake with an ability |');
   L.push('|' + '---|'.repeat(13));
-  const ratiosW = scoreRatios(rows);
-  const ratiosN = scoreRatios(rowsNone);
+  const ratiosW = scoreRatios(rows, MEDIUM);
+  const ratiosN = scoreRatios(rowsNone, MEDIUM);
   rows.forEach((row, k) => {
     const n = rowsNone[k];
     const r = row.round;
