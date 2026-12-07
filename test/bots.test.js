@@ -17,8 +17,8 @@ import { wrapAngle } from '../src/logic/util.js';
 import { scene, place, bots, fixedBrain, events, run, handRound, setPowerUps, table, DT, NONE } from './helpers.js';
 
 describe('Bot levels (spec 5)', () => {
-  test('four skills: Passive, Easy, Medium, Good', () => {
-    assert.deepEqual(SKILLS, ['passive', 'easy', 'medium', 'good']);
+  test('five skills: Passive, Easy, Medium, Good, Expert (issue 123)', () => {
+    assert.deepEqual(SKILLS, ['passive', 'easy', 'medium', 'good', 'expert']);
   });
 
   for (const skill of SKILLS) {
@@ -45,7 +45,7 @@ describe('Bot levels (spec 5)', () => {
     });
   }
 
-  test('each level reacts faster, aims better, blunders less, looks further and wants Remains and Power-ups more than the one before; only Medium and Good have a view', () => {
+  test('each level reacts faster, aims better, blunders less, looks further and wants Remains and Power-ups more than the one before; only Medium and up have a view', () => {
     const w = createWorld(handRound(), 1);
     const P = SKILLS.map((skill) => makeBrain(w, skill).p);
     for (let i = 1; i < P.length; i++) {
@@ -57,7 +57,7 @@ describe('Bot levels (spec 5)', () => {
       assert.ok(P[i].remains > P[i - 1].remains, `${name}: wants Remains more`);
       assert.ok(P[i].powerUp > P[i - 1].powerUp, `${name}: wants Power-ups more`);
     }
-    assert.deepEqual(P.map((p) => p.view != null), [false, false, true, true]);
+    assert.deepEqual(P.map((p) => p.view != null), [false, false, true, true, true]);
   });
 
   test('a Bot re-decides only every reaction time, give or take REDECIDE_JITTER of it', () => {

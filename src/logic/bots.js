@@ -31,6 +31,12 @@ const PROFILES = {
     react: 0.25, aim: 0.04, blunder: 0.01, look: 260, attack: true, boostFood: true, remains: 3.5, loose: 0,
     patch: true, keepClear: true, good: true, view: 450, powerUp: 2,
   },
+  // Expert (issue 123): Good's play, sharper. Only Expert attacks as a Simulated Player too (simAttack), as a
+  // strong kid does; it still keeps a small blunder rate, so as a Bot it can be beaten.
+  expert: {
+    react: 0.2, aim: 0.03, blunder: 0.005, look: 300, attack: true, boostFood: true, remains: 4, loose: 0,
+    patch: true, keepClear: true, good: true, view: 550, powerUp: 2.5, simAttack: true,
+  },
 };
 
 export const SKILLS = Object.keys(PROFILES);
@@ -50,7 +56,7 @@ const WALL_ZONE = 260; // within this of the wall, steer inward
 const NECK_TARGET = 40; // Good watches the body this far behind its own head
 
 // opts.simulatedPlayer: a Simulated Player steering the Player's Snake (Round simulation, ?sim=). Same
-// skill, but it never attacks and always heads for the Goal Length, Boosting when lined up on Food.
+// skill, but it never attacks (except at Expert) and always heads for the Goal Length, Boosting when lined up on Food.
 export function makeBrain(w, skill, opts = {}) {
   const p = PROFILES[skill] ?? PROFILES.easy;
   const vary = () => w.rng.range(1 - VARIATION, 1 + VARIATION);
@@ -88,7 +94,7 @@ function think(w, s, grace) {
 
   // Medium and Good: keep clear of longer Snakes, Boosting away.
   if (p.keepClear) {
-    const esc = escapeFrom(w, s, !!p.good);
+    const esc = escapeFrom(w, s, p);
     if (esc != null) {
       target = esc;
       targetDist = 0;
@@ -96,8 +102,8 @@ function think(w, s, grace) {
     }
   }
 
-  // Attack: Medium and Good, never during the start grace, never a Simulated Player.
-  if (target == null && p.attack && !grace && !b.simulatedPlayer) {
+  // Attack: Medium, Good and Expert, never during the start grace, never a Simulated Player below Expert.
+  if (target == null && p.attack && !grace && (!b.simulatedPlayer || p.simAttack)) {
     const a = p.good ? deliberateAttack(w, s, b) : opportunisticAttack(w, s);
     if (a) [target, targetDist] = a;
   }
@@ -195,8 +201,8 @@ function think(w, s, grace) {
 // such a head's predicted spot near its own predicted head, or a Snake that could Bite it heading for
 // the body just behind its head. Returns the angle to flee, else null.
 const LOOKAHEAD = [0.25, 0.5, 0.8]; // seconds ahead Good reads where other Snakes are heading
-function escapeFrom(w, s, predict) {
-  if (!predict) {
+function escapeFrom(w, s, p) {
+  if (!p.good) {
     let worst = null;
     let worstD = Infinity;
     for (const o of w.snakes) {
@@ -219,11 +225,11 @@ function escapeFrom(w, s, predict) {
   for (const o of w.snakes) {
     if (o === s || !o.alive || o.L < s.L * 0.97) continue;
     const d0 = Math.hypot(o.x - s.x, o.y - s.y);
-    if (d0 > 400) continue;
+    if (d0 > 400 * (p.wary ?? 1)) continue;
     // Assume it may Boost if it has the budget.
     const os = SPEED * (o.boosting || o.boostBudget > 0.3 * BOOST_MAX ? BOOST_MULT : 1) * speedMult(o);
     const biter = canBite(o, s);
-    const danger = 50 + 2 * (s.r + o.r);
+    const danger = (50 + 2 * (s.r + o.r)) * (p.wary ?? 1);
     let dmin = d0;
     for (const T of LOOKAHEAD) {
       const qx = o.x + Math.cos(o.angle) * os * T;
@@ -378,7 +384,7 @@ function clearance(w, s, a, look, loose, p) {
       const t = B.trail;
       const i = item & 0xffff;
       // Medium and Good keep a wider berth from Snakes that could Bite them.
-      const extra = p.keepClear && canBite(B, s) ? 20 : 8;
+      const extra = p.keepClear && canBite(B, s) ? 20 * (p.wary ?? 1) : 8;
       if (Math.hypot(px - t.x(i), py - t.y(i)) < s.r + B.r + extra) {
         hit = true;
         return false;
