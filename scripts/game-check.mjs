@@ -574,6 +574,41 @@ try {
     ok(await until(c.page, () => !document.querySelector('.t-note').hidden), 'with no Share sheet, Share says "Link copied"');
     ok(JSON.stringify(await c.page.evaluate(() => window.__copied)) === JSON.stringify([SENT.url]), 'and the address is what it copied');
     await c.ctx.close();
+
+    // Firefox on Android opens the Share sheet once, but its answer never comes, and until a restart it refuses every
+    // share after that as one already in progress. Share copies the address then, rather than doing nothing.
+    const stuckSheet = () => {
+      window.__shared = [];
+      window.__copied = [];
+      navigator.share = (data) => {
+        window.__shared.push(data);
+        return window.__shared.length === 1
+          ? new Promise(() => {})
+          : Promise.reject(new DOMException('A share is already in progress', 'InvalidStateError'));
+      };
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => void window.__copied.push(t) } });
+    };
+    const s = await fresh('', { title: true, setup: stuckSheet });
+    await s.page.click('.t-share button');
+    await s.page.click('.t-share button');
+    ok(await until(s.page, () => !document.querySelector('.t-note').hidden), 'when the Share sheet stops opening, Share says "Link copied"');
+    ok(JSON.stringify(await s.page.evaluate(() => window.__copied)) === JSON.stringify([SENT.url]), 'and the address is what it copied');
+    await s.ctx.close();
+
+    // Closing the Share sheet without sharing copies nothing.
+    const closedSheet = () => {
+      window.__copied = [];
+      navigator.share = () => Promise.reject(new DOMException('Share canceled', 'AbortError'));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => void window.__copied.push(t) } });
+    };
+    const x = await fresh('', { title: true, setup: closedSheet });
+    await x.page.click('.t-share button');
+    await sleep(300); // a chance for a copy that mustn't happen
+    ok(
+      (await x.page.evaluate(() => window.__copied.length === 0 && document.querySelector('.t-note').hidden)),
+      'closing the Share sheet without sharing copies nothing'
+    );
+    await x.ctx.close();
   }
 
   // 14. The About card (spec 8.10) opens from the title screen, links the licenses and the repository, and closes with

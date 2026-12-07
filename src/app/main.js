@@ -172,17 +172,26 @@ function play() {
   });
 }
 
-// Share: the iPad's Share sheet with the game's address, or where there's none, the address copied. Nothing else
-// goes with it (spec 8.10). Counted once it's shared or copied, not when the sheet is closed without sharing.
+// Share: the iPad's Share sheet with the game's address, or where there's none, or it won't open, the address copied.
+// Nothing else goes with it (spec 8.10). Counted once it's shared or copied, not when the sheet is closed without
+// sharing (spec 16).
+// Firefox on Android opens the sheet once but never answers, and until a restart refuses every share after that as one
+// already in progress. A sheet covers the button while it's open, so a tap while our share is unanswered means it
+// never will be: copy then, without asking again.
+let sharing = false;
 async function share() {
-  if (navigator.share) {
+  if (navigator.share && !sharing) {
+    sharing = true;
     try {
       await navigator.share({ text: 'Play Snakes!', url: SHARED_URL });
       counts.count('link-shared');
-    } catch {
-      // closed without sharing
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // closed without sharing
+      // refused (a share in progress, or not allowed): copy instead
+    } finally {
+      sharing = false;
     }
-    return;
   }
   try {
     await navigator.clipboard.writeText(SHARED_URL);
