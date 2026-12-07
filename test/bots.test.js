@@ -7,7 +7,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace, botLimit, FOOD } from '../src/logic/world.js';
-import { makeBrain, botControl, SKILLS, VARIATION, REDECIDE_JITTER, FLEE_RANGE, FLEE_CLOSE, POWER_UP_DASH } from '../src/logic/bots.js';
+import {
+  makeBrain, botControl, SKILLS, VARIATION, REDECIDE_JITTER, FLEE_RANGE, FLEE_CLOSE, POWER_UP_DASH, THREAT_SHARE,
+} from '../src/logic/bots.js';
 import { roundSettings } from '../src/logic/rounds.js';
 import {
   bodyLength, SP, GRACE, BOT_REPLACE_DELAY, BOT_LIMIT_FRAC, BOT_FULL_FRAC, SPAWN_WALL_GAP, SPAWN_CLEAR_PLAYER,
@@ -200,9 +202,12 @@ describe('what an Expert does beyond Good (spec 5, issue 123)', () => {
     }
   });
 
-  test('it attacks the longest Snake it can Bite, where Good attacks the nearest', () => {
-    // The Player, shorter than the Bot (Length 40) but the longest Snake it can Bite, off to its right; a second,
-    // tiny Bot nearer, off to its left.
+  // The Bot is Length 40: a threat is shorter, but at least THREAT_SHARE of that; prey is well under it.
+  const threatL = 40 * (1 + THREAT_SHARE) / 2;
+  const preyL = 40 * THREAT_SHARE / 4;
+
+  test('it attacks a threat, a Snake it can Bite of at least THREAT_SHARE its Length, ahead of a nearer shorter one; Good attacks the nearest', () => {
+    // The Player, a threat, off to its right; a second, tiny Bot nearer, off to its left.
     const w = scene({ food: 0, bots: [{ skill: 'passive', count: 2, length: [10, 10] }] });
     const [b, tiny] = bots(w);
     run(w, Math.round((GRACE + 1) / DT));
@@ -210,14 +215,27 @@ describe('what an Expert does beyond Good (spec 5, issue 123)', () => {
     for (const skill of ['expert', 'good']) {
       place(b, { x: 0, y: 0, angle: 0, L: 40 });
       place(tiny, { x: 0, y: 120, angle: 0, L: 8 });
-      place(w.player, { x: 0, y: -300, angle: 0, L: 35 });
+      place(w.player, { x: 0, y: -300, angle: 0, L: threatL });
       b.brain = makeBrain(w, skill);
       b.brain.aim = 0;
       b.brain.blunder = 0;
       wants[skill] = botControl(w, b, DT, false).angle;
     }
-    assert.ok(wrapAngle(wants.expert) < 0, `Expert turns right, on the longer Player (${wants.expert.toFixed(2)})`);
+    assert.ok(wrapAngle(wants.expert) < 0, `Expert turns right, on the threat (${wants.expert.toFixed(2)})`);
     assert.ok(wrapAngle(wants.good) > 0, `Good turns left, on the nearer tiny Bot (${wants.good.toFixed(2)})`);
+  });
+
+  test('it attacks a threat ahead of a Power-up in view', () => {
+    const x = decide('expert', { x: 0, y: -300, angle: 0, L: threatL }, { powerUps: [{ x: 200, y: 0, kind: 'speed' }] });
+    assert.ok(wrapAngle(x.angle) < -0.3, `turns right, on the threat (${x.angle.toFixed(2)})`);
+  });
+
+  test('it weighs a tiny Snake as prey: a Power-up beats it, and it goes after it when there is nothing else to eat', () => {
+    const prey = { x: 0, y: -200, angle: 0, L: preyL }; // the Player, off to its right
+    const withPowerUp = decide('expert', prey, { powerUps: [{ x: 0, y: 200, kind: 'speed' }] });
+    assert.ok(wrapAngle(withPowerUp.angle) > 0.3, `turns left, to the Power-up (${withPowerUp.angle.toFixed(2)})`);
+    const alone = decide('expert', prey);
+    assert.ok(wrapAngle(alone.angle) < -0.3, `with nothing else, turns right, on the prey (${alone.angle.toFixed(2)})`);
   });
 
   test('it Boosts to a Power-up lined up within POWER_UP_DASH, where Good only heads for it', () => {
