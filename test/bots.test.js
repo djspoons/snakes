@@ -7,7 +7,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace, botLimit, FOOD } from '../src/logic/world.js';
-import { makeBrain, botControl, SKILLS, VARIATION, REDECIDE_JITTER } from '../src/logic/bots.js';
+import {
+  makeBrain, botControl, SKILLS, VARIATION, REDECIDE_JITTER, FLEE_RANGE, FLEE_CLOSE, POWER_UP_DASH, THREAT_SHARE,
+} from '../src/logic/bots.js';
 import { roundSettings } from '../src/logic/rounds.js';
 import {
   bodyLength, SP, GRACE, BOT_REPLACE_DELAY, BOT_LIMIT_FRAC, BOT_FULL_FRAC, SPAWN_WALL_GAP, SPAWN_CLEAR_PLAYER,
@@ -15,10 +17,11 @@ import {
 } from '../src/logic/rules.js';
 import { wrapAngle } from '../src/logic/util.js';
 import { scene, place, bots, fixedBrain, events, run, handRound, setPowerUps, table, DT, NONE } from './helpers.js';
+import { KINDS } from '../src/logic/power-ups.js';
 
 describe('Bot levels (spec 5)', () => {
-  test('four skills: Passive, Easy, Medium, Good', () => {
-    assert.deepEqual(SKILLS, ['passive', 'easy', 'medium', 'good']);
+  test('five skills: Passive, Easy, Medium, Good, Expert (issue 123)', () => {
+    assert.deepEqual(SKILLS, ['passive', 'easy', 'medium', 'good', 'expert']);
   });
 
   for (const skill of SKILLS) {
@@ -45,7 +48,7 @@ describe('Bot levels (spec 5)', () => {
     });
   }
 
-  test('each level reacts faster, aims better, blunders less, looks further and wants Remains and Power-ups more than the one before; only Medium and Good have a view', () => {
+  test('each level reacts faster, aims better, blunders less, looks further and wants Remains and Power-ups more than the one before; only Medium and up have a view', () => {
     const w = createWorld(handRound(), 1);
     const P = SKILLS.map((skill) => makeBrain(w, skill).p);
     for (let i = 1; i < P.length; i++) {
@@ -57,7 +60,7 @@ describe('Bot levels (spec 5)', () => {
       assert.ok(P[i].remains > P[i - 1].remains, `${name}: wants Remains more`);
       assert.ok(P[i].powerUp > P[i - 1].powerUp, `${name}: wants Power-ups more`);
     }
-    assert.deepEqual(P.map((p) => p.view != null), [false, false, true, true]);
+    assert.deepEqual(P.map((p) => p.view != null), [false, false, true, true, true]);
   });
 
   test('a Bot re-decides only every reaction time, give or take REDECIDE_JITTER of it', () => {
@@ -129,13 +132,13 @@ describe('the start grace (spec 4.8)', () => {
   // A Good Bot (Length 40) with the Player (Length 10) lying 200 to its left, nothing else around. It
   // attacks by aiming at the Player's body, about +100° to +115°; holding back, it wanders on, well short
   // of turning that far.
-  function decideAt(seconds, { simulatedPlayer = false } = {}) {
+  function decideAt(seconds, { simulatedPlayer = false, skill = 'good' } = {}) {
     const w = scene({ food: 0 });
     const b = bots(w)[0];
     run(w, Math.round(seconds / DT));
     place(w.player, { x: 0, y: 200, angle: 0, L: 10 });
     place(b, { x: 0, y: 0, angle: 0, L: 40 });
-    b.brain = makeBrain(w, 'good', { simulatedPlayer });
+    b.brain = makeBrain(w, skill, { simulatedPlayer });
     b.brain.aim = 0;
     const grace = inGrace(w);
     botControl(w, b, DT, grace);
@@ -156,9 +159,92 @@ describe('the start grace (spec 4.8)', () => {
     }
   });
 
-  test('a Simulated Player never attacks (spec 5)', () => {
+  test('a Simulated Player never attacks, except at Expert (spec 5, issue 123)', () => {
     const d = decideAt(GRACE + 2, { simulatedPlayer: true });
-    assert.ok(Math.abs(wrapAngle(d.want)) < 1, `wants ${d.want.toFixed(2)}`);
+    assert.ok(Math.abs(wrapAngle(d.want)) < 1, `Good wants ${d.want.toFixed(2)}`);
+    const x = decideAt(GRACE + 2, { simulatedPlayer: true, skill: 'expert' });
+    assert.ok(attacking(x.want), `Expert turns on the Player's body (${x.want.toFixed(2)})`);
+  });
+});
+
+describe('what an Expert does beyond Good (spec 5, issue 123)', () => {
+  // An Expert or Good Bot at the centre heading +x, with no Food, past the start grace and with no blunders, and
+  // the Player placed as each case needs. It returns the Bot's control after one decision.
+  function decide(skill, player, { powerUps = [] } = {}) {
+    const w = scene({ food: 0, powerUps: KINDS });
+    const b = bots(w)[0];
+    run(w, Math.round((GRACE + 1) / DT));
+    setPowerUps(w, powerUps);
+    place(b, { x: 0, y: 0, angle: 0, L: 40 });
+    place(w.player, player);
+    b.brain = makeBrain(w, skill);
+    b.brain.aim = 0;
+    b.brain.blunder = 0;
+    return botControl(w, b, DT, false);
+  }
+
+  test('it gets away from a longer Snake heading its way while it is still far off (FLEE_RANGE)', () => {
+    // A long Snake coming straight at it from ahead, just inside FLEE_RANGE: Expert turns back, Good carries on.
+    const coming = { x: FLEE_RANGE - 50, y: 0, angle: Math.PI, L: 150 };
+    const x = decide('expert', coming);
+    assert.ok(Math.abs(wrapAngle(x.angle)) > Math.PI / 2, `Expert turns away (${x.angle.toFixed(2)})`);
+    const g = decide('good', coming);
+    assert.ok(Math.abs(wrapAngle(g.angle)) < 1, `Good carries on (${g.angle.toFixed(2)})`);
+  });
+
+  test('it lets a longer Snake be when it is beyond FLEE_RANGE, or past FLEE_CLOSE and heading elsewhere', () => {
+    for (const [name, player] of [
+      ['beyond FLEE_RANGE, coming its way', { x: FLEE_RANGE + 100, y: 0, angle: Math.PI, L: 150 }],
+      ['within range but heading away', { x: (FLEE_RANGE + FLEE_CLOSE) / 2, y: 0, angle: 0, L: 150 }],
+    ]) {
+      const x = decide('expert', player);
+      assert.ok(Math.abs(wrapAngle(x.angle)) < 1, `${name}: carries on (${x.angle.toFixed(2)})`);
+    }
+  });
+
+  // The Bot is Length 40: a threat is shorter, but at least THREAT_SHARE of that; prey is well under it.
+  const threatL = 40 * (1 + THREAT_SHARE) / 2;
+  const preyL = 40 * THREAT_SHARE / 4;
+
+  test('it attacks a threat, a Snake it can Bite of at least THREAT_SHARE its Length, ahead of a nearer shorter one; Good attacks the nearest', () => {
+    // The Player, a threat, off to its right; a second, tiny Bot nearer, off to its left.
+    const w = scene({ food: 0, bots: [{ skill: 'passive', count: 2, length: [10, 10] }] });
+    const [b, tiny] = bots(w);
+    run(w, Math.round((GRACE + 1) / DT));
+    const wants = {};
+    for (const skill of ['expert', 'good']) {
+      place(b, { x: 0, y: 0, angle: 0, L: 40 });
+      place(tiny, { x: 0, y: 120, angle: 0, L: 8 });
+      place(w.player, { x: 0, y: -300, angle: 0, L: threatL });
+      b.brain = makeBrain(w, skill);
+      b.brain.aim = 0;
+      b.brain.blunder = 0;
+      wants[skill] = botControl(w, b, DT, false).angle;
+    }
+    assert.ok(wrapAngle(wants.expert) < 0, `Expert turns right, on the threat (${wants.expert.toFixed(2)})`);
+    assert.ok(wrapAngle(wants.good) > 0, `Good turns left, on the nearer tiny Bot (${wants.good.toFixed(2)})`);
+  });
+
+  test('it attacks a threat ahead of a Power-up in view', () => {
+    const x = decide('expert', { x: 0, y: -300, angle: 0, L: threatL }, { powerUps: [{ x: 200, y: 0, kind: 'speed' }] });
+    assert.ok(wrapAngle(x.angle) < -0.3, `turns right, on the threat (${x.angle.toFixed(2)})`);
+  });
+
+  test('it weighs a tiny Snake as prey: a Power-up beats it, and it goes after it when there is nothing else to eat', () => {
+    const prey = { x: 0, y: -200, angle: 0, L: preyL }; // the Player, off to its right
+    const withPowerUp = decide('expert', prey, { powerUps: [{ x: 0, y: 200, kind: 'speed' }] });
+    assert.ok(wrapAngle(withPowerUp.angle) > 0.3, `turns left, to the Power-up (${withPowerUp.angle.toFixed(2)})`);
+    const alone = decide('expert', prey);
+    assert.ok(wrapAngle(alone.angle) < -0.3, `with nothing else, turns right, on the prey (${alone.angle.toFixed(2)})`);
+  });
+
+  test('it Boosts to a Power-up lined up within POWER_UP_DASH, where Good only heads for it', () => {
+    const far = { x: -800, y: 800, angle: 0, L: 10 }; // the Player, out of the way
+    const powerUps = [{ x: POWER_UP_DASH * 0.75, y: 0, kind: 'speed' }];
+    const x = decide('expert', far, { powerUps });
+    assert.ok(Math.abs(wrapAngle(x.angle)) < 0.3 && x.boost, `Expert Boosts straight at it (${x.angle.toFixed(2)}, boost ${x.boost})`);
+    const g = decide('good', far, { powerUps });
+    assert.ok(Math.abs(wrapAngle(g.angle)) < 0.3 && !g.boost, `Good heads for it without Boost (${g.angle.toFixed(2)}, boost ${g.boost})`);
   });
 });
 
