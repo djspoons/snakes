@@ -12,14 +12,16 @@ import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { SYM } from '../../../src/app/symbols.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2);
 const scale = Number(args.includes('--scale') ? args[args.indexOf('--scale') + 1] : '2');
-const here = new URL('.', import.meta.url).pathname;
-const root = new URL('../../../', import.meta.url).pathname;
+// fileURLToPath, not .pathname: a checkout path with a space or other escaped character must stay readable.
+const here = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 const out = join(root, 'screens/title-mock');
 const overlay = readFileSync(join(here, 'overlay.js'), 'utf8');
 const sym = { crown: SYM.crown, flag: SYM.flag };
