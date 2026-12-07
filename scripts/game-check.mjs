@@ -412,8 +412,8 @@ try {
     ok((await state(page)) === 'playing', 'and the taps reach the Arena: the first starts the waiting Round');
     const fps = /^\d+ fps now · \d+ lowest this Round$/;
     ok(
-      await until(page, (re) => new RegExp(re).test(document.getElementById('diag').textContent), fps.source),
-      `it shows the frame rate and the lowest second (${await page.evaluate(() => document.getElementById('diag').textContent)})`,
+      await until(page, (re) => new RegExp(re).test(document.getElementById('diag').textContent.split('\n')[0]), fps.source),
+      `it shows the frame rate and the lowest second (${await page.evaluate(() => document.getElementById('diag').textContent.split('\n')[0])})`,
     );
     await reload();
     ok(await shown(), 'it stays on when the game opens again');
