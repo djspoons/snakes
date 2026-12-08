@@ -40,7 +40,6 @@ describe('the Round table (spec 6.1)', () => {
         assert.ok(g.length[0] <= g.length[1]);
       }
     }
-    assert.equal(typeof table.formulaTargetTimes, 'object');
   });
 
   test('roundSettings for Rounds 1–10 is the table row as written, plus the replacement range', () => {
@@ -165,7 +164,7 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
       { skill: 'medium', count: 1, length: [30, 40] }, // the shortest Medium: the first to get smarter
       { skill: 'good', count: third, length: [50, 60] },
     ];
-    const hand = { ...table, formulaTargetTimes: {}, rounds: table.rounds.map((r) => (r === last ? { ...r, bots: handBots } : r)) };
+    const hand = { ...table, rounds: table.rounds.map((r) => (r === last ? { ...r, bots: handBots } : r)) };
     // The skills after `steps` single steps, as the spec orders them, from third of each.
     const after = (steps) => {
       const c = { passive: third, easy: third, medium: third, good: third, expert: 0 };
@@ -215,14 +214,9 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
 });
 
 describe('Target Time and the time limit (spec 6.4)', () => {
-  test('a measured Target Time is the simulation\'s × TARGET_TIME_CALIBRATION: the regular table rows and the formula Rounds it ran', () => {
+  test('a regular table row\'s Target Time is its measured targetTime × TARGET_TIME_CALIBRATION', () => {
     for (const row of table.rounds) {
       if (row.kind === 'regular') close(targetTimeFor(table, roundSettings(table, row.round)), row.targetTime * TARGET_TIME_CALIBRATION);
-    }
-    for (const [n, p] of Object.entries(table.formulaTargetTimes)) {
-      const r = roundSettings(table, +n);
-      assert.equal(r.targetTime, p, `Round ${n}`);
-      close(targetTimeFor(table, r), p * TARGET_TIME_CALIBRATION);
     }
   });
 
@@ -245,16 +239,12 @@ describe('Target Time and the time limit (spec 6.4)', () => {
     assert.equal(measuredTargetTime([]), null, 'no clears, no Target Time');
   });
 
-  test('an estimated Target Time is aimSeconds × the median of targetTime ÷ aimSeconds over the regular rows, × TARGET_TIME_CALIBRATION', () => {
-    // A copy of the table with no formula Rounds simulated, so every formula Round is estimated, whichever
-    // Rounds the Round simulation last ran.
-    const unsimulated = { ...table, formulaTargetTimes: {} };
+  test('every regular formula Round\'s Target Time is estimated: aimSeconds × the median of targetTime ÷ aimSeconds over the regular rows, × TARGET_TIME_CALIBRATION (issue 123)', () => {
     for (const n of FORMULA) {
-      const r = roundSettings(unsimulated, n);
+      const r = roundSettings(table, n);
       if (r.kind !== 'regular') continue;
-      assert.equal(r.targetTime, null, `Round ${n} was not simulated`);
       const want = r.aimSeconds * median(ratios) * TARGET_TIME_CALIBRATION;
-      close(targetTimeFor(unsimulated, r), want, 1e-9, `Round ${n}: ${targetTimeFor(unsimulated, r)} vs ${want}`);
+      close(targetTimeFor(table, r), want, 1e-9, `Round ${n}: ${targetTimeFor(table, r)} vs ${want}`);
     }
   });
 

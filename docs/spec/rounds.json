@@ -1,5 +1,5 @@
 {
-  "about": "The v1 Round table, Rounds 1-10 (see docs/spec/v1.md, section 6). Rounds beyond 10 come from the formula in section 6.3. density: Bots per million square units; the Arena is sized for it (radius clamped to ARENA_MIN_R-ARENA_MAX_R in src/logic/rules.js). bots: Bot mix, Length range per group. A regular Round: timeLimitFactor: time limit as a multiple of Target Time (null = untimed). aimSeconds: the clear time the row aims for (also estimates Target Time where none was measured, and sets the simulation's safety cap). targetTime: seconds, the Good Simulated Player's median clear time, written by the Round simulation; do not edit by hand. A Special Round has no Goal Length and no Target Time: bellSeconds: how long it runs. botLimitBase: stands in for a Goal Length in the Bot Length limit only, and is never shown. formulaTargetTimes: targetTime for the regular formula Rounds the simulation ran. powerUps: the kinds of Power-up the Round has (speed: Super Speed, magnet: Super Magnet); empty = no Power-ups.",
+  "about": "The v1 Round table, Rounds 1-10 (see docs/spec/v1.md, section 6). Rounds beyond 10 come from the formula in section 6.3. density: Bots per million square units; the Arena is sized for it (radius clamped to ARENA_MIN_R-ARENA_MAX_R in src/logic/rules.js). bots: Bot mix, Length range per group. A regular Round: timeLimitFactor: time limit as a multiple of Target Time (null = untimed). aimSeconds: the clear time the row aims for (also estimates Target Time where none was measured, as in every formula Round, and sets the simulation's safety cap). targetTime: seconds, the Good Simulated Player's median clear time, written by the Round simulation; do not edit by hand. A Special Round has no Goal Length and no Target Time: bellSeconds: how long it runs. botLimitBase: stands in for a Goal Length in the Bot Length limit only, and is never shown. powerUps: the kinds of Power-up the Round has (speed: Super Speed, magnet: Super Magnet); empty = no Power-ups.",
   "rounds": [
     {
       "round": 1, "kind": "regular", "startLength": 10, "goalLength": 80, "food": 1.25, "powerUps": [], "density": 1.4, "timeLimitFactor": null, "aimSeconds": 35,
@@ -94,6 +94,5 @@
       ],
       "targetTime": 66.4
     }
-  ],
-  "formulaTargetTimes": {"11":74,"13":75,"14":77.7,"15":75,"17":82.8,"18":94.1,"19":98.3,"21":96.8,"22":108.4,"23":112.9,"25":108.2,"26":118.9,"27":126.2,"29":113,"30":144.4}
+  ]
 }

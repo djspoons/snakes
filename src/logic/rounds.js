@@ -57,19 +57,20 @@ export const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min,
 export const specialKind = (n) =>
   n % SPECIAL_EVERY === 0 ? SPECIAL_ROTATION[(n / SPECIAL_EVERY - 1) % SPECIAL_ROTATION.length] : null;
 
-// The settings for Round n: the table row, or past the table the formula. A regular formula Round takes its
-// Target Time from the table's formulaTargetTimes when the simulation ran it, else targetTime is null.
+// The settings for Round n: the table row, or past the table the formula. A regular formula Round has no
+// measured targetTime: its Target Time is always estimated (spec 6.4, issue 123).
 export function roundSettings(table, n) {
   const row = table.rounds.find((r) => r.round === n);
   if (row) return normalise({ ...row, fromFormula: false });
   const r = formulaRound(table, n);
-  if (r.kind === 'regular') r.targetTime = table.formulaTargetTimes?.[n] ?? null;
+  if (r.kind === 'regular') r.targetTime = null;
   return normalise({ ...r, fromFormula: true });
 }
 
-// Target Time for play, in a regular Round: the measured one × calibration, or for a Round the simulation
-// never ran, its aimSeconds scaled by the median targetTime ÷ aimSeconds of the simulated regular table rows,
-// × calibration (spec 6.4). A Special Round has none: it runs to its bell.
+// Target Time for play, in a regular Round: the measured one × calibration, or for a Round with none (every
+// formula Round, and a table row the simulation never ran) its aimSeconds scaled by the median
+// targetTime ÷ aimSeconds of the simulated regular table rows, × calibration (spec 6.4). A Special Round has
+// none: it runs to its bell.
 export function targetTimeFor(table, r, calibration = TARGET_TIME_CALIBRATION) {
   if (r.kind !== 'regular') return null;
   if (r.targetTime != null) return r.targetTime * calibration;
