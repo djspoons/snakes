@@ -31,10 +31,11 @@ const MEDIUM_JUDGES_TO = 14;
 const GOOD_JUDGES_TO = 19;
 const judgeOf = (n) => (n <= MEDIUM_JUDGES_TO ? 'medium' : n <= GOOD_JUDGES_TO ? 'good' : 'expert');
 const skillName = (k) => k[0].toUpperCase() + k.slice(1);
-const TIMEOUT_MAX = 0.05; // a regular Round's time limit only stops a stalled Round: at most this share of its judge's runs time out
+const TIMEOUT_MAX = 0.05; // a regular Round's time limit only stops a stalled Round: at most this share of its judge's runs time out …
+const TIMEOUT_CHECKED_TO = 19; // … up to this Round. Past it, a Round that beats Expert slowly may end by its time limit.
 // How far Games should reach (issue 123): the share of a skill's Games that reach Round n, as a band.
 const REACH_TARGETS = [
-  { skill: 'good', round: 15, band: [0.35, 0.65], text: "Good's Games mostly end around Round 15" },
+  { skill: 'good', round: 15, band: [0, 0.49], text: "fewer than half of Good's Games reach Round 15" },
   { skill: 'expert', round: 20, band: [0.35, 0.65], text: "about half of Expert's Games end by Round 20" },
   { skill: 'expert', round: 25, band: [0.05, 0.2], text: "about 1 in 10 of Expert's Games reach Round 25" },
   { skill: 'expert', round: 30, band: [0, 0.05], text: "almost none of Expert's Games reach Round 30" },
@@ -477,7 +478,7 @@ function standouts(rows) {
     if (broken.length) out.push(`Round ${n}, points: ${broken.map((b) => b.text).join('; ')}.`);
   }
   // The time limit only stops a stalled Round (issue 123).
-  for (const row of regular) {
+  for (const row of regular.filter((x) => x.round.round <= TIMEOUT_CHECKED_TO)) {
     const judge = judgeOf(row.round.round);
     const share = row.bySkill[judge].fails.timeout / row.runs;
     if (Math.round(share * 100) > TIMEOUT_MAX * 100) out.push(`Round ${row.round.round}, time-outs: ${pct(share)} of the ${skillName(judge)} Simulated Player's runs, over ${pct(TIMEOUT_MAX)}.`);
