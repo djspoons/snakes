@@ -3,9 +3,10 @@
 
 // The game page: a whole Game, Round after Round (spec sections 7 and 8). Wires the headless logic
 // (src/logic), touch input, the renderer, the screens and versions.
-// States: waiting (Arena live, Snake waits for a new touch) → playing ⇄ paused → frozen (celebration) →
-// next Round; or dying / time out → the end screen (regular Round). A Special Round ends at its bell or at a
-// death (after dying) with its own card, then the next Round.
+// States: title (the title screen, over Round 1's Arena; Play) → waiting (Arena live, Snake waits for a new touch)
+// → playing ⇄ paused → frozen (celebration) → next Round; or dying / time out → the end screen (regular Round),
+// whose Play again leads back to the title screen. A Special Round ends at its bell or at a death (after dying)
+// with its own card, then the next Round.
 
 import { createRenderer } from './render.js';
 import { Input } from './input.js';
@@ -20,6 +21,7 @@ import { createGame, nextRound, finishRound } from '../logic/game.js';
 import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
 import { createStartup } from './startup.js';
+import { createCounts } from './counts.js';
 import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
@@ -42,7 +44,27 @@ const hold = shown !== null; // nothing moves on by itself, and touches on the g
 const roundAid = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1; // ?round=1 counts too
 const startRound = shown ? shown.round : roundAid ? Math.min(roundParam, 999) : 1;
 const simSkill = !hold && ['easy', 'medium', 'good', 'expert'].includes(params.get('sim')) ? params.get('sim') : null;
-const testing = roundAid || simSkill !== null || hold || PREVIEW !== null;
+const aid = roundAid || simSkill !== null || hold;
+const testing = aid || PREVIEW !== null;
+// ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
+const skipTitle = roundAid || simSkill !== null || hold;
+
+// The published game's address, marked as shared: Share always sends it, even from a Preview Build or with a testing
+// aid (spec 8.10). The marker is the same for everyone and says only that the link was shared (spec 16).
+const SHARED_URL = 'https://djspoons.github.io/snakes/game/?from=share';
+// Opened from a shared link: the marker is counted once and taken out of the address at once, so a reload doesn't
+// count it again and Add to Home Screen saves the plain address (spec 16).
+const fromShare = params.get('from') === 'share';
+if (fromShare) {
+  params.delete('from');
+  const plain = new URL(location.href);
+  plain.searchParams.delete('from');
+  history.replaceState(history.state, '', plain.href);
+}
+// Whether this is the Home Screen app, not a browser tab. iPadOS can report a Home Screen app as fullscreen and not
+// standalone (webkit.org/b/264218), so both count.
+const homeScreenApp =
+  navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
 
 // localStorage itself can throw (blocked site data); the Best Score functions cope with a missing store.
 const storage = (() => {
@@ -53,26 +75,48 @@ const storage = (() => {
   }
 })();
 
+// Counts (spec 16): only on GitHub Pages, never with a testing aid. A launch is counted once per browsing session, so a
+// reload, or a new version taking over (spec 10), isn't another launch. Only a page that counts marks the session, and
+// the game and Preview Builds each mark their own: a page that counted nothing, or counted to the other site, in the
+// same tab doesn't stand in for this one's launch (Macroscope on #131).
+const counts = createCounts({ preview: PREVIEW, aid });
+// Whether this browsing session already counted a launch, marking it if not.
+function launchedBefore() {
+  const key = PREVIEW === null ? 'snakes.launched' : 'snakes.launched.preview';
+  try {
+    if (sessionStorage.getItem(key)) return true;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    // no session storage: every page load counts as a launch
+  }
+  return false;
+}
+if (counts.on && !launchedBefore()) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
+if (fromShare) counts.count('shared-link-opened');
+
 const R = await createRenderer(document.getElementById('game'));
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({
   version: VERSION,
   preview: PREVIEW,
+  onPlay: () => play(),
+  onShare: () => share(),
   onPlayAgain: () => playAgain(),
   onPause: () => pause('button'),
   onResume: () => resume(),
   onRestart: () => restart(),
 });
 
-// Diagnostics mode (spec 14): a triple tap on the Round badge shows the frame rate, and the start-up times while the
-// game is still.
+// Diagnostics mode (spec 14): a triple tap on the Round badge, or on "Snakes" on the title screen, shows the frame
+// rate, and the start-up times while the game is still.
 const diagnostics = createDiagnostics({
   storage,
-  badge: document.getElementById('badge'),
+  targets: [document.getElementById('badge'), document.querySelector('#title .t-name')],
   readout: document.getElementById('diag'),
   startup: document.getElementById('diag-startup'),
 });
+diagnostics.setCounting(counts.text());
 
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
@@ -80,7 +124,8 @@ onNextVersion((n) => screens.setNextVersion(n));
 let game = null;
 let cur = null;
 let world = null;
-let state = 'none'; // waiting | playing | paused | dying | frozen | over
+let state = 'none'; // title | waiting | playing | paused | dying | frozen | over
+let leavingTitle = false; // Play was pressed: the title screen is fading out
 let pausedFrom = null; // waiting | playing
 let bestAtStart = null;
 let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
@@ -90,12 +135,70 @@ const frameFns = []; // ?screen= only: run every frame, before drawing (see ever
 const timers = [];
 const after = (s, fn) => timers.push({ t: s, fn });
 
-function newGame() {
+// A new Game: on the title screen, unless a testing aid starts it straight away.
+function newGame(title = !skipTitle) {
   screens.hideEnd();
   timers.length = 0;
   game = createGame(table, { startRound });
   bestAtStart = loadBest(storage);
   beginRound();
+  if (title) showTitle();
+}
+
+// The title screen, over the Game's first Round: its Arena, dimmed, without the Player's Snake. The slot shows the
+// Best Score only in the Home Screen app, whose storage lasts; a browser tab's may be erased (spec 8.10).
+function showTitle() {
+  state = 'title';
+  leavingTitle = false;
+  timers.length = 0;
+  screens.clearCenter();
+  const best = loadBest(storage);
+  screens.showTitle({ best: homeScreenApp && best.score > 0 ? best : null });
+}
+
+// Play: the title screen fades out over 0.32 s, into the first Round waiting for its first touch.
+function play() {
+  if (hold || state !== 'title' || leavingTitle) return;
+  leavingTitle = true;
+  counts.count('game-started');
+  screens.hideTitle();
+  after(0.32, () => {
+    leavingTitle = false;
+    input.reset();
+    screens.setRound(cur);
+    screens.showIntro(cur);
+    state = 'waiting';
+  });
+}
+
+// Share: the iPad's Share sheet with the game's address, or where there's none, or it won't open, the address copied.
+// Nothing else goes with it (spec 8.10). Counted once it's shared or copied, not when the sheet is closed without
+// sharing (spec 16).
+// Firefox on Android opens the sheet once but never answers, and until a restart refuses every share after that as one
+// already in progress. A sheet covers the button while it's open, so a tap while our share is unanswered means it
+// never will be: copy then, without asking again.
+let sharing = false;
+async function share() {
+  if (navigator.share && !sharing) {
+    sharing = true;
+    try {
+      await navigator.share({ text: 'Play Snakes!', url: SHARED_URL });
+      counts.count('link-shared');
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // closed without sharing
+      // refused (a share in progress, or not allowed): copy instead
+    } finally {
+      sharing = false;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(SHARED_URL);
+    screens.linkCopied();
+    counts.count('link-shared');
+  } catch {
+    // no clipboard either: nothing to say
+  }
 }
 
 function beginRound() {
@@ -153,11 +256,12 @@ function resume() {
   if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur));
 }
 
-// Start over (tapped twice on the pause screen): this Game earns nothing more; a new Game at Round 1, in
-// another version if the launcher would now open one (an update, or a rollback; spec 10).
+// Start over (tapped twice on the pause screen): this Game earns nothing more; the title screen, with a new Game at
+// Round 1 behind it, in another version if the launcher would now open one (an update, or a rollback; spec 10).
 function restart() {
   if (hold) return;
   if (state !== 'paused') return;
+  counts.count(`game-left-round-${cur.n}`);
   state = 'frozen';
   timers.length = 0;
   screens.fade(true);
@@ -210,6 +314,7 @@ function failRound(outcome) {
 
 function endGame(outcome, L) {
   state = 'over';
+  counts.count(`game-ended-round-${cur.n}`);
   if (!testing) saveBest(storage, game.score, cur.n);
   const best = loadBest(storage);
   const newBest = !testing && game.score > 0 && game.score > bestAtStart.score;
@@ -227,7 +332,8 @@ function endGame(outcome, L) {
   checkNow();
 }
 
-// Play again: a new Game at Round 1, in another version if the launcher would now open one (spec 10).
+// Play again: the title screen, with a new Game at Round 1 behind it, in another version if the launcher would now
+// open one (spec 10). The reload that switches version lands on the title screen too.
 function playAgain() {
   if (hold) return;
   if (!playNextVersion()) newGame();
@@ -284,10 +390,10 @@ R.app.ticker.add((ticker) => {
     }
   } else acc = 0;
   for (const fn of frameFns) fn(dt);
-  R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing' });
+  R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing', player: state !== 'title' });
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
   screens.setPauseButton(state === 'waiting' || state === 'playing');
-  diagnostics.setStill(state === 'waiting' || state === 'paused');
+  diagnostics.setStill(state === 'title' || state === 'waiting' || state === 'paused');
 });
 
 newGame();
@@ -324,6 +430,12 @@ if (shown) {
         step(world, SIM_DT, botControl(world, world.player, SIM_DT, inGrace(world)));
       }
       R.reset(world, cur.kind); // the camera jumps to the Snake
+    },
+    // The title screen, with best (or null) in its slot.
+    title(best = null) {
+      state = 'title';
+      screens.clearCenter();
+      screens.showTitle({ best });
     },
     pause(opts) {
       pausedFrom = state;

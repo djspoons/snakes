@@ -30,3 +30,10 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 #
 # then drop the matching license text into LICENSES/ (`reuse download CC0-1.0`)
 # and credit it in assets/CREDITS.md.
+
+# GoatCounter's counting script, copied unchanged from github.com/arp242/goatcounter (public/count.js). The rest of
+# GoatCounter is under the EUPL; count.js alone is under ISC (its LICENSE file says so).
+[[annotations]]
+path = "src/vendor/goatcounter/count.js"
+SPDX-FileCopyrightText = "Martin Tournoij <martin@arp242.net>"
+SPDX-License-Identifier = "ISC"

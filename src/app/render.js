@@ -767,6 +767,7 @@ export async function createRenderer(host) {
     },
     // opts.ring: the pulsing ring around the waiting head (before the first touch, and while paused).
     // opts.hands: show the finger rings (only while playing).
+    // opts.player: false leaves out the Player's Snake (the title screen).
     draw(w, input, dt, opts = {}) {
       time += dt;
       frameDt = dt;
@@ -793,7 +794,7 @@ export async function createRenderer(host) {
 
       seen.clear();
       for (const s of w.snakes) {
-        if (!s.alive) continue;
+        if (!s.alive || (s.isPlayer && opts.player === false)) continue;
         seen.add(s.id);
         let v = views.get(s.id);
         if (!v) {
@@ -817,7 +818,7 @@ export async function createRenderer(host) {
       updateFlames(dt);
 
       // Waiting for a touch (Round start, paused): a pulsing ring around the Player's head, same size on screen.
-      hint.visible = !!opts.ring && p.alive;
+      hint.visible = !!opts.ring && p.alive && opts.player !== false;
       if (hint.visible) {
         const pr = Math.max(headRadius(p) + 14, 34 / cam.zoom) + (10 / cam.zoom) * Math.sin(time * 4);
         hint.clear().circle(p.x, p.y, pr).stroke({ width: 5 / cam.zoom, color: 0xffffff, alpha: 0.7 });

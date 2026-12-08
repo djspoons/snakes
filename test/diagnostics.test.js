@@ -21,7 +21,7 @@ function diagnostics({ off = false } = {}) {
   const startup = { hidden: true, textContent: '' };
   const storage = { getItem: () => (off ? null : '1'), setItem() {}, removeItem() {} };
   const badge = { getBoundingClientRect: () => ({ left: 100, right: 200, top: 10, bottom: 54, width: 100 }) };
-  const d = createDiagnostics({ storage, badge, readout, startup });
+  const d = createDiagnostics({ storage, targets: [badge], readout, startup });
   let now = 0;
   const touch = (type, pointerId) => win[type]?.({ pointerId, clientX: 150, clientY: 30, timeStamp: now });
   return {
