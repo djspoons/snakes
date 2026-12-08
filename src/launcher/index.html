@@ -67,7 +67,11 @@
       try {
         const nav = performance.getEntriesByType('navigation')[0] || {};
         const origin = performance.timeOrigin || performance.timing.navigationStart;
-        sessionStorage.setItem('snakes.startup', JSON.stringify({ origin, marks, nav: { workerStart: nav.workerStart, responseEnd: nav.responseEnd } }));
+        // The request for this page, step by step, and how it was answered (src/app/startup.js reads them).
+        const fields = ['fetchStart', 'workerStart', 'domainLookupStart', 'domainLookupEnd', 'connectStart', 'connectEnd', 'requestStart',
+          'responseStart', 'responseEnd', 'transferSize', 'nextHopProtocol', 'deliveryType'];
+        const request = Object.fromEntries(fields.map((f) => [f, nav[f]]));
+        sessionStorage.setItem('snakes.startup', JSON.stringify({ origin, marks, nav: request }));
       } catch {}
       location.replace(`v${version}/${location.search}${location.hash}`);
     } else document.getElementById('msg').textContent = 'Could not reach the game. Check the internet connection, then try again.';
