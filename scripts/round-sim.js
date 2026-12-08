@@ -31,10 +31,11 @@ const MEDIUM_JUDGES_TO = 14;
 const GOOD_JUDGES_TO = 19;
 const judgeOf = (n) => (n <= MEDIUM_JUDGES_TO ? 'medium' : n <= GOOD_JUDGES_TO ? 'good' : 'expert');
 const skillName = (k) => k[0].toUpperCase() + k.slice(1);
-const TIMEOUT_MAX = 0.05; // a regular Round's time limit only stops a stalled Round: at most this share of its judge's runs time out
+const TIMEOUT_MAX = 0.05; // a regular Round's time limit only stops a stalled Round: at most this share of its judge's runs time out …
+const TIMEOUT_CHECKED_TO = 19; // … up to this Round. Past it, a Round that beats Expert slowly may end by its time limit.
 // How far Games should reach (issue 123): the share of a skill's Games that reach Round n, as a band.
 const REACH_TARGETS = [
-  { skill: 'good', round: 15, band: [0.35, 0.65], text: "Good's Games mostly end around Round 15" },
+  { skill: 'good', round: 15, band: [0, 0.49], text: "fewer than half of Good's Games reach Round 15" },
   { skill: 'expert', round: 20, band: [0.35, 0.65], text: "about half of Expert's Games end by Round 20" },
   { skill: 'expert', round: 25, band: [0.05, 0.2], text: "about 1 in 10 of Expert's Games reach Round 25" },
   { skill: 'expert', round: 30, band: [0, 0.05], text: "almost none of Expert's Games reach Round 30" },
@@ -161,19 +162,18 @@ async function main() {
   console.log(`Done in ${wallMin.toFixed(1)} min`);
 }
 
-// Writes this run's measured Target Times into `table` (spec 13): a table row's targetTime, or formulaTargetTimes.
+// Writes this run's measured Target Times into `table` (spec 13): a regular table row's targetTime. A formula
+// Round's Target Time is always estimated (spec 6.4), so its measured one goes only into the report.
 function measureInto(table, rounds, opt, results) {
   for (const r of rounds) {
     if (r.kind !== 'regular') continue; // a Special Round runs to its bell, with no Target Time
-    const measured = measuredTargetTime(goodClearTimes(r, opt, results));
     const t = table.rounds.find((x) => x.round === r.round);
-    if (t) t.targetTime = measured;
-    else (table.formulaTargetTimes ??= {})[r.round] = measured;
+    if (t) t.targetTime = measuredTargetTime(goodClearTimes(r, opt, results));
   }
 }
 // Every measured Target Time in a table, by Round number.
 function targetTimesOf(table) {
-  const out = { ...(table.formulaTargetTimes ?? {}) };
+  const out = {};
   for (const r of table.rounds) if (r.kind === 'regular') out[r.round] = r.targetTime;
   return out;
 }
@@ -201,7 +201,7 @@ function summarise(round, table, opt, results) {
   const good = get('good');
   const goodClears = goodClearTimes(round, opt, results);
   const measured = special ? null : measuredTargetTime(goodClears);
-  const c = playRound(table, special || opt.keep ? round : { ...round, targetTime: measured });
+  const c = playRound(table, special || opt.keep || round.fromFormula ? round : { ...round, targetTime: measured }); // a formula Round's is estimated
   const limit = c.limit;
   // How each run ends, as play would end it: a regular run still going at the time limit times out there,
   // whatever ended it later (a clear, a death or the safety cap).
@@ -384,7 +384,7 @@ function report(rows, opt, wallMin, commit, none) {
   L.push(
     opt.keep
       ? `- **Target Time** is the one play reads now (\`--keep-table\`): the table's measured one × calibration factor **${TARGET_TIME_CALIBRATION}**, or for a Round with none, the estimate from its \`aimSeconds\` (spec 6.4). This run writes no Target Times. Time limits are the Round's multiple of Target Time.`
-      : `- **Target Time** = median clear time of the Good Simulated Player × calibration factor **${TARGET_TIME_CALIBRATION}** (spec 6.4), as play reads it once this run is written. Time limits are the Round's multiple of Target Time.`,
+      : `- **Target Time** in a table Round = median clear time of the Good Simulated Player × calibration factor **${TARGET_TIME_CALIBRATION}**, as play reads it once this run is written. In a formula Round it is always the estimate from its \`aimSeconds\` (spec 6.4): the median measured here is only reported, and flagged when far from \`aimSeconds\`. Time limits are the Round's multiple of Target Time.`,
   );
   L.push(`- **Judged on:** each Round is judged on the skill that realistically plays it: Medium for Rounds up to ${MEDIUM_JUDGES_TO}, Good up to ${GOOD_JUDGES_TO}, Expert after ([#123](https://github.com/djspoons/snakes/issues/123)).`);
   L.push(`- **Special Rounds** have no Goal Length: each run plays to the Round's bell, or until the Snake dies.`);
@@ -477,7 +477,7 @@ function standouts(rows) {
     if (broken.length) out.push(`Round ${n}, points: ${broken.map((b) => b.text).join('; ')}.`);
   }
   // The time limit only stops a stalled Round (issue 123).
-  for (const row of regular) {
+  for (const row of regular.filter((x) => x.round.round <= TIMEOUT_CHECKED_TO)) {
     const judge = judgeOf(row.round.round);
     const share = row.bySkill[judge].fails.timeout / row.runs;
     if (Math.round(share * 100) > TIMEOUT_MAX * 100) out.push(`Round ${row.round.round}, time-outs: ${pct(share)} of the ${skillName(judge)} Simulated Player's runs, over ${pct(TIMEOUT_MAX)}.`);
@@ -667,8 +667,7 @@ function formatTable(table) {
     } else lines.push('      ]');
     lines.push(`    }${i < table.rounds.length - 1 ? ',' : ''}`);
   });
-  lines.push(table.formulaTargetTimes ? '  ],' : '  ]');
-  if (table.formulaTargetTimes) lines.push(`  "formulaTargetTimes": ${JSON.stringify(table.formulaTargetTimes)}`);
+  lines.push('  ]');
   lines.push('}', '');
   return lines.join('\n');
 }

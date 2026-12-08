@@ -9,7 +9,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   roundSettings, targetTimeFor, measuredTargetTime, specialKind, TARGET_TIME_CALIBRATION, START_STEP, AIM_STEP, GOAL_STEP, BOT_RANGE_GROWTH,
-  EXTRA_BOT_LENGTH, BOT_CAP, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, runRound,
+  EXTRA_BOT_LENGTH, BOT_CAP, SMARTER_AFTER, SMARTER_FASTER_AFTER, LATE_BOTS_AFTER, LATE_BOT_CAP, LATE_BOT_LENGTH, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, runRound,
 } from '../src/logic/rounds.js';
 import { KINDS } from '../src/logic/power-ups.js';
 import { SIM_DT } from '../src/logic/rules.js';
@@ -40,7 +40,6 @@ describe('the Round table (spec 6.1)', () => {
         assert.ok(g.length[0] <= g.length[1]);
       }
     }
-    assert.equal(typeof table.formulaTargetTimes, 'object');
   });
 
   test('roundSettings for Rounds 1–10 is the table row as written, plus the replacement range', () => {
@@ -124,27 +123,76 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
     }
   });
 
-  test('a regular formula Round: the last regular row\'s groups with ranges × (1 + BOT_RANGE_GROWTH × k), and extra Bots up to BOT_CAP', () => {
+  test('a regular formula Round: the last regular row\'s Bots with ranges × (1 + BOT_RANGE_GROWTH × k), extra Bots up to BOT_CAP, then late Bots up to LATE_BOT_CAP (spec 6.3)', () => {
+    // Bots counted by Length range: getting smarter changes a Bot's skill but never its range.
+    const byRange = (groups) => {
+      const m = new Map();
+      for (const g of groups) m.set(g.length.join('–'), (m.get(g.length.join('–')) ?? 0) + g.count);
+      return m;
+    };
     for (const n of FORMULA) {
       if (specialKind(n)) continue;
       const k = n - last.round;
       const r = roundSettings(table, n);
       const start = last.startLength + START_STEP * k;
-      last.bots.forEach((g, i) => {
-        assert.equal(r.bots[i].skill, g.skill);
-        assert.equal(r.bots[i].count, g.count);
-        assert.deepEqual(r.bots[i].length, g.length.map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k))), `Round ${n} group ${i}`);
-      });
-      const extra = r.bots.slice(last.bots.length);
-      const want = Math.max(0, Math.min(Math.floor((k + 1) / 2), BOT_CAP - botCount(last)));
-      assert.equal(extra.length, want, `Round ${n}: ${want} extra Bots`);
-      extra.forEach((g, i) => {
-        assert.equal(g.count, 1);
-        assert.equal(g.skill, i % 2 === 0 ? 'medium' : 'good', 'alternating Medium then Good');
-        assert.deepEqual(g.length, EXTRA_BOT_LENGTH.map((f) => Math.round(f * start)));
-      });
-      assert.ok(botCount(r) <= Math.max(BOT_CAP, botCount(last)));
+      const extra = Math.max(0, Math.min(Math.floor((k + 1) / 2), BOT_CAP - botCount(last)));
+      const before = botCount(last) + extra;
+      const late = Math.max(0, Math.min(k - LATE_BOTS_AFTER, LATE_BOT_CAP - before));
+      const want = [
+        ...last.bots.map((g) => ({ count: g.count, length: g.length.map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k))) })),
+        { count: extra, length: EXTRA_BOT_LENGTH.map((f) => Math.round(f * start)) },
+        { count: late, length: LATE_BOT_LENGTH.map((f) => Math.round(f * start)) },
+      ];
+      assert.deepEqual(byRange(r.bots), byRange(want.filter((g) => g.count > 0)), `Round ${n}: ${extra} extra and ${late} late Bots`);
+      // Before any Bot gets smarter, the extra Bots alternate Medium then Good.
+      if (k <= Math.min(SMARTER_AFTER, SMARTER_FASTER_AFTER)) {
+        const skills = r.bots.filter((g) => g.length.join('–') === want[last.bots.length].length.join('–')).flatMap((g) => Array(g.count).fill(g.skill));
+        const medium = Math.ceil(extra / 2);
+        assert.deepEqual(skills.sort(), [...Array(medium).fill('medium'), ...Array(extra - medium).fill('good')].sort(), `Round ${n} extra skills`);
+      }
     }
+  });
+
+  test('a regular formula Round: Bots get smarter, the shortest first, Medium to Good, then Good to Expert, then Easy to Medium, then Passive to Easy; late Bots are Expert (spec 6.3)', () => {
+    // A last row of BOT_CAP Bots, so no extra Bots join, with skills and ranges that show the order.
+    const third = BOT_CAP / 4;
+    assert.ok(Number.isInteger(third), 'the hand row splits BOT_CAP into four skills');
+    const handBots = [
+      { skill: 'passive', count: third, length: [10, 20] },
+      { skill: 'easy', count: third, length: [20, 30] },
+      { skill: 'medium', count: third - 1, length: [40, 50] },
+      { skill: 'medium', count: 1, length: [30, 40] }, // the shortest Medium: the first to get smarter
+      { skill: 'good', count: third, length: [50, 60] },
+    ];
+    const hand = { ...table, rounds: table.rounds.map((r) => (r === last ? { ...r, bots: handBots } : r)) };
+    // The skills after `steps` single steps, as the spec orders them, from third of each.
+    const after = (steps) => {
+      const c = { passive: third, easy: third, medium: third, good: third, expert: 0 };
+      for (const [from, to] of [['medium', 'good'], ['good', 'expert'], ['easy', 'medium'], ['passive', 'easy']]) {
+        const move = Math.min(steps, c[from]);
+        c[from] -= move; c[to] += move; steps -= move;
+      }
+      return c;
+    };
+    let seen = 0; // how many step counts the formula Rounds cover, so the test can't pass vacuously
+    for (const n of FORMULA) {
+      if (specialKind(n)) continue;
+      const k = n - last.round;
+      const r = roundSettings(hand, n);
+      const steps = Math.max(0, k - SMARTER_AFTER) + Math.max(0, k - SMARTER_FASTER_AFTER);
+      const late = Math.max(0, Math.min(k - LATE_BOTS_AFTER, LATE_BOT_CAP - BOT_CAP));
+      const want = after(steps);
+      want.expert += late;
+      const got = { passive: 0, easy: 0, medium: 0, good: 0, expert: 0 };
+      for (const g of r.bots) got[g.skill] += g.count;
+      assert.deepEqual(got, want, `Round ${n}: ${steps} steps smarter, ${late} late Bots`);
+      if (steps >= 1 && steps < third) {
+        const grown = [30, 40].map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k)));
+        assert.ok(r.bots.some((g) => g.skill === 'good' && g.length.join() === grown.join()), `Round ${n}: the shortest Medium went first`);
+      }
+      if (steps > 0) seen++;
+    }
+    assert.ok(seen > 0, 'some formula Round has Bots getting smarter');
   });
 
   test('a Special formula Round takes its kind\'s row in SPECIAL_ROWS, botLimitBase from the Start Length; a Giant starts at max(GIANT_START.min, GIANT_START.times × Start)', () => {
@@ -166,14 +214,9 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
 });
 
 describe('Target Time and the time limit (spec 6.4)', () => {
-  test('a measured Target Time is the simulation\'s × TARGET_TIME_CALIBRATION: the regular table rows and the formula Rounds it ran', () => {
+  test('a regular table row\'s Target Time is its measured targetTime × TARGET_TIME_CALIBRATION', () => {
     for (const row of table.rounds) {
       if (row.kind === 'regular') close(targetTimeFor(table, roundSettings(table, row.round)), row.targetTime * TARGET_TIME_CALIBRATION);
-    }
-    for (const [n, p] of Object.entries(table.formulaTargetTimes)) {
-      const r = roundSettings(table, +n);
-      assert.equal(r.targetTime, p, `Round ${n}`);
-      close(targetTimeFor(table, r), p * TARGET_TIME_CALIBRATION);
     }
   });
 
@@ -196,16 +239,12 @@ describe('Target Time and the time limit (spec 6.4)', () => {
     assert.equal(measuredTargetTime([]), null, 'no clears, no Target Time');
   });
 
-  test('an estimated Target Time is aimSeconds × the median of targetTime ÷ aimSeconds over the regular rows, × TARGET_TIME_CALIBRATION', () => {
-    // A copy of the table with no formula Rounds simulated, so every formula Round is estimated, whichever
-    // Rounds the Round simulation last ran.
-    const unsimulated = { ...table, formulaTargetTimes: {} };
+  test('every regular formula Round\'s Target Time is estimated: aimSeconds × the median of targetTime ÷ aimSeconds over the regular rows, × TARGET_TIME_CALIBRATION (issue 123)', () => {
     for (const n of FORMULA) {
-      const r = roundSettings(unsimulated, n);
+      const r = roundSettings(table, n);
       if (r.kind !== 'regular') continue;
-      assert.equal(r.targetTime, null, `Round ${n} was not simulated`);
       const want = r.aimSeconds * median(ratios) * TARGET_TIME_CALIBRATION;
-      close(targetTimeFor(unsimulated, r), want, 1e-9, `Round ${n}: ${targetTimeFor(unsimulated, r)} vs ${want}`);
+      close(targetTimeFor(table, r), want, 1e-9, `Round ${n}: ${targetTimeFor(table, r)} vs ${want}`);
     }
   });
 
