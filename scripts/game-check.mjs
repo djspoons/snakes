@@ -839,10 +839,15 @@ try {
     ok((await demos(m.page)) === 'hand key', `after a mouse, Round 2 shows the drawn hand and the Space key (${await demos(m.page)})`);
     await m.ctx.close();
 
-    // ?round=2: before any press, the second hand; ⏸ hides it, and back to waiting, after the mouse that pressed
-    // Keep playing, the Space key.
-    const r = await fresh('?round=2');
-    ok((await demos(r.page)) === 'hand hand2', `?round=2, before any press, shows the second hand (${await demos(r.page)})`);
+    // ?round=2, before any press: the device's main pointer decides. A laptop's is a mouse or trackpad.
+    const d = await fresh('?round=2');
+    ok((await demos(d.page)) === 'hand key', `?round=2 on a laptop, before any press, shows the Space key (${await demos(d.page)})`);
+    await d.ctx.close();
+
+    // On a touch screen, the second hand. ⏸ hides it, and back to waiting, after the mouse that pressed Keep playing,
+    // the Space key.
+    const r = await fresh('?round=2', { hasTouch: true });
+    ok((await demos(r.page)) === 'hand hand2', `?round=2 on a touch screen, before any press, shows the second hand (${await demos(r.page)})`);
     await pauseButton(r.page);
     ok((await demos(r.page)) === '', 'paused, none show');
     await keepPlaying(r.page);
