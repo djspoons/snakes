@@ -11,8 +11,8 @@ Every change takes the same six steps:
 
 1. [Settle the questions](#1-settle-the-questions)
 2. [Build, prove, and open a pull request](#2-build-prove-and-open-a-pull-request)
-3. [Answer CI and Copilot](#3-answer-ci-and-copilot)
-4. [Re-review with Copilot](#4-re-review-with-copilot)
+3. [Answer CI and the review](#3-answer-ci-and-the-review)
+4. [Answer the review of the fixes](#4-answer-the-review-of-the-fixes)
 5. [Hand it to the owner](#5-hand-it-to-the-owner)
 6. [Follow it through publishing](#6-follow-it-through-publishing)
 
@@ -78,25 +78,20 @@ Every change, however small, goes through a pull request to `main`.
 If the pull request changes what the build reads, the Preview workflow publishes a Preview Build of it and
 comments the link (README, *Preview Builds*). Each push updates it. If no comment comes, check the Preview run.
 
-Then request a review from Copilot:
+Then wait for the automated review. An automated reviewer reviews the pull request by itself when it is
+opened and again after each push; don't request one. Which reviewer it is can change, so don't count on a
+particular bot, command or check run: a review or review comments on the pull request from a reviewer
+that isn't the owner is what counts.
 
-```sh
-gh api -X POST repos/djspoons/snakes/pulls/<N>/requested_reviewers -f 'reviewers[]=copilot-pull-request-reviewer[bot]'
-```
+If no review posts within about 10 minutes of opening the pull request or pushing to it, first check the
+pull request's reviews and comments directly (see *Look, don't wait* in step 3). If there's still none,
+comment on the pull request at-mentioning the owner (`@djspoons`): the reviewer may be down or out of
+budget, and only the owner can fix that. Answer CI in the meantime.
 
-The response's reviewer list comes back empty even when this works; a `review_requested` event for
-Copilot on the pull request (`gh api repos/djspoons/snakes/issues/<N>/events`) confirms it. Copilot's
-review arrives as a check run and a review a few minutes later.
-
-If no Copilot run starts within about 10 minutes, tell the owner: the account's Copilot budget may be
-spent. From here that looks just like a GitHub outage: the request returns no error, but no
-`review_requested` event appears and no run starts. On [#74](https://github.com/djspoons/snakes/pull/74),
-nothing happened until the owner raised the budget and requested the review themselves.
-
-## 3. Answer CI and Copilot
+## 3. Answer CI and the review
 
 CI runs the tests, a build, the game page check, both offline checks and `reuse lint` on every push.
-Done when CI is green on the latest commit and every Copilot comment has a reply.
+Done when CI is green on the latest commit and every review comment has a reply.
 
 **Look, don't wait.** A review, a CI result or a Publish run can reach you late, or not at all. If one hasn't
 reported within about 10 minutes of when you expect it, here and in steps 4 to 6, check the pull request's
@@ -109,11 +104,12 @@ reviews, comments and checks, or the run, directly.
 - **A comment that's wrong, or out of scope:** reply on its thread with the reason. Out of scope means an
   issue for it; link the issue.
 
-## 4. Re-review with Copilot
+## 4. Answer the review of the fixes
 
-Once the fixes are pushed, request Copilot's review again (the same command as step 2). Answer what the
-new review raises as in step 3. Done when CI is green and every comment from both reviews has a reply.
-If step 3 pushed nothing, Copilot has already reviewed the latest commit: go on to step 5.
+Each push brings a new automated review. Once the fixes are pushed, wait for the review of the latest
+commit as in step 2, and answer what it raises as in step 3. Done when CI is green on the latest commit,
+that commit has been reviewed, and every comment from every review has a reply. If step 3 pushed nothing,
+the latest commit has already been reviewed: go on to step 5.
 
 ## 5. Hand it to the owner
 
