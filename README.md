@@ -17,6 +17,7 @@ src/        game code                                GPL-3.0-or-later
   app/        the page: PixiJS drawing, screens, input, updates
   index.html  the game page, one per version
   launcher/   what sits at game/: launcher page, service worker, manifest (for older versions)
+  vendor/     bundled third-party code: count.js     ISC
 test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0
@@ -31,7 +32,8 @@ Bots and the Simulated Player; `rounds.js` the Round table, the formula and Targ
 and its Score; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
-talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times.
+talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
+sends the Counts to GoatCounter (spec section 16).
 
 ## Working on it
 

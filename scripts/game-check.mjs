@@ -5,8 +5,8 @@
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
 // the page itself decides: the title screen and where the Game leads back to it (spec 8.10), pausing and resuming with
 // touches and buttons (spec 4.2 and 8.6), how a Special Round ends (spec 6.5), when a Best Score is saved (spec 7 and
-// 14), and Diagnostics mode: turning it on and off, and where and when it shows the frame rate and the start-up times
-// (spec 14).
+// 14), Diagnostics mode: turning it on and off, and where and when it shows the frame rate and the start-up times
+// (spec 14), and Counts: which are sent to GoatCounter, where, when, and with what (spec 16).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -69,12 +69,18 @@ const W = 1180;
 const H = 820; // an iPad Air in landscape
 const browser = await chromium.launch();
 const errors = [];
+// Requests to GoatCounter from pages served here, on localhost: there must be none (spec 16).
+const stray = [];
 
 // A fresh page on the game, waiting for the first touch: Play pressed on the title screen, unless a testing aid skips
 // it. opts.title: stay on the title screen. opts.app: as the Home Screen app. opts.setup: a script run in the page
 // before the game's own. Any other opts go to the browser context.
 async function fresh(search = '', { title = false, app = false, setup = null, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...opts });
+  await ctx.route(/goatcounter\.com/, (route) => {
+    stray.push(route.request().url());
+    return route.fulfill({ status: 204 });
+  });
   if (app) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   if (setup) await ctx.addInitScript(setup);
   await ctx.addInitScript(() => {
@@ -196,6 +202,44 @@ async function endRound(page, how, grow = 0) {
 // frame advances by at most MAX_FRAME: on a slow runner, drawing a few frames a second, they take several times
 // as long.
 const nextRoundWaits = (page) => waitFor(page, () => window.__game.state === 'waiting', undefined, 60);
+
+// A page at the published game's address, https://djspoons.github.io/snakes/game/ (or a Preview Build's,
+// .../snakes/preview/), served from the files built above: only there are Counts sent (spec 16). Every request to
+// GoatCounter is answered, and recorded in `sent` as its site ('snakes' or 'snakes-preview') and its query
+// parameters: p is the Count's name. opts as for fresh(), but it stays on the title screen unless opts.play.
+async function onPages(path = 'game/', { app = false, setup = null, play = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+  if (app) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  if (setup) await ctx.addInitScript(setup);
+  await ctx.route(/^https:\/\/djspoons\.github\.io\/snakes\//, (route) => {
+    const rel = new URL(route.request().url()).pathname.replace(/^\/snakes\/game\//, '/').replace(/^\/snakes\/preview\//, '/preview/');
+    const file = join(site, rel.replace(/\/$/, '/index.html'));
+    try {
+      return route.fulfill({ status: 200, contentType: types[extname(file)] || 'application/octet-stream', body: readFileSync(file) });
+    } catch {
+      return route.fulfill({ status: 404 });
+    }
+  });
+  const sent = [];
+  await ctx.route(/goatcounter\.com/, (route) => {
+    const u = new URL(route.request().url());
+    sent.push({ site: u.hostname.replace('.goatcounter.com', ''), ...Object.fromEntries(u.searchParams) });
+    return route.fulfill({ status: 200, contentType: 'image/gif', body: '' });
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('https://djspoons.github.io/snakes/' + path);
+  await waitFor(page, () => ['title', 'waiting'].includes(window.__game?.state));
+  if (play) await pressPlay(page);
+  return { ctx, page, sent, names: () => sent.map((c) => c.p) };
+}
+// Waits up to 10 seconds of wall time for a Count named `name` to have been sent, and says whether it was.
+async function arrives(sent, name) {
+  for (const end = Date.now() + 10_000; Date.now() < end; await sleep(50)) if (sent.some((c) => c.p === name)) return true;
+  return false;
+}
+// Gives a Count that must not be sent a second to go anyway.
+const settle = () => sleep(1000);
 
 try {
   // 1. The first touch starts the Round and steers. Paused while playing, a new touch on the Arena resumes, and
@@ -368,8 +412,8 @@ try {
     ok((await state(page)) === 'playing', 'and the taps reach the Arena: the first starts the waiting Round');
     const fps = /^\d+ fps now · \d+ lowest this Round$/;
     ok(
-      await until(page, (re) => new RegExp(re).test(document.getElementById('diag').textContent), fps.source),
-      `it shows the frame rate and the lowest second (${await page.evaluate(() => document.getElementById('diag').textContent)})`,
+      await until(page, (re) => new RegExp(re).test(document.getElementById('diag').textContent.split('\n')[0]), fps.source),
+      `it shows the frame rate and the lowest second (${await page.evaluate(() => document.getElementById('diag').textContent.split('\n')[0])})`,
     );
     await reload();
     ok(await shown(), 'it stays on when the game opens again');
@@ -508,7 +552,7 @@ try {
   // 13. Share (spec 8.10) sends the published game's address and a short phrase, nothing else, even from a
   //     Preview Build with a testing aid in the address. With no Share sheet, it copies the address and says so.
   {
-    const SENT = { text: 'Play Snakes!', url: 'https://djspoons.github.io/snakes/game/' };
+    const SENT = { text: 'Play Snakes!', url: 'https://djspoons.github.io/snakes/game/?from=share' };
     const recordShare = () => {
       window.__shared = [];
       navigator.share = async (data) => void window.__shared.push(data);
@@ -516,7 +560,7 @@ try {
     const { ctx, page } = await fresh('preview/?x=1', { title: true, setup: recordShare });
     await page.click('.t-share button');
     const shared = await page.evaluate(() => window.__shared);
-    ok(JSON.stringify(shared) === JSON.stringify([SENT]), `Share opens the Share sheet with the game's address (${JSON.stringify(shared)})`);
+    ok(JSON.stringify(shared) === JSON.stringify([SENT]), `Share opens the Share sheet with the game's address, marked as shared (${JSON.stringify(shared)})`);
     ok((await state(page)) === 'title', 'and stays on the title screen');
     await ctx.close();
 
@@ -576,7 +620,7 @@ try {
     await page.click('#t-about button');
     ok(await open(), 'About opens the About card');
     const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
-    ok(links.length === 4 && links.every((h) => h.startsWith('https://github.com/')), `its links go to the licenses and the repository (${links.length})`);
+    ok(links.length === 5 && links.every((h) => h.startsWith('https://github.com/')), `its links go to the licenses and the repository (${links.length})`);
     await page.click('#about .x');
     ok(!(await open()), '✕ closes it');
     await page.click('#t-about button');
@@ -651,6 +695,112 @@ try {
     ok((await state(page)) === 'title', 'the taps leave the title screen as it is');
     await ctx.close();
   }
+
+  // 17. Counts (spec 16): what's sent to GoatCounter, to which site, and with what. Only pages at the published
+  //     addresses send them, never with a testing aid; a launch counts once per browsing session; a shared link's
+  //     marker counts once and leaves the address.
+  {
+    const { ctx, page, sent, names } = await onPages('game/?x=1');
+    ok(await arrives(sent, 'launch-browser'), 'a launch in a browser tab is counted as launch-browser');
+    const launch = sent.find((c) => c.p === 'launch-browser');
+    ok(launch.site === 'snakes' && launch.e === 'true', `to the game's site, as an event (${JSON.stringify(launch)})`);
+    ok(Number(launch.s) > 0 && !('q' in launch) && !('r' in launch), "with the screen's width, and never the query string or the referrer");
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    await settle();
+    ok(names().filter((n) => n === 'launch-browser').length === 1, 'a reload is not another launch');
+    await pressPlay(page);
+    ok(await arrives(sent, 'game-started'), 'Play counts game-started');
+    ok(!('s' in sent.find((c) => c.p === 'game-started')), 'with no screen width: only launches send it');
+    await startRound(page);
+    await pauseButton(page);
+    await page.click('.restart');
+    await page.click('.restart');
+    ok(await arrives(sent, 'game-left-round-1'), 'Start over in Round 1 counts game-left-round-1');
+    await waitFor(page, () => window.__game.state === 'title');
+    await pressPlay(page);
+    await startRound(page);
+    await endRound(page, 'die');
+    await waitFor(page, () => window.__game.state === 'over');
+    ok(await arrives(sent, 'game-ended-round-1'), 'failing Round 1 counts game-ended-round-1');
+    ok(names().filter((n) => n === 'game-started').length === 2, 'each Game started counts once');
+    await ctx.close();
+  }
+  {
+    const a = await onPages('game/', { app: true });
+    ok(await arrives(a.sent, 'launch-app'), 'a launch in the Home Screen app is counted as launch-app');
+    await a.ctx.close();
+
+    const p = await onPages('preview/', { play: true });
+    ok(await arrives(p.sent, 'game-started'), 'a Preview Build counts too');
+    ok(p.sent.length > 0 && p.sent.every((c) => c.site === 'snakes-preview'), `but to the Preview Builds' site (${[...new Set(p.sent.map((c) => c.site))]})`);
+    await p.page.goto('https://djspoons.github.io/snakes/game/');
+    for (const end = Date.now() + 10_000; !p.sent.some((c) => c.p === 'launch-browser' && c.site === 'snakes') && Date.now() < end; ) await sleep(50);
+    ok(p.sent.some((c) => c.p === 'launch-browser' && c.site === 'snakes'), "the game opened after a Preview Build in the same tab counts its own launch, to the game's site");
+    await p.ctx.close();
+
+    for (const aid of ['?round=2', '?sim=easy', '?screen=title']) {
+      const t = await onPages('game/' + aid);
+      await settle();
+      ok(t.sent.length === 0, `a page opened with ${aid} counts nothing (${t.names()})`);
+      if (aid === '?round=2') {
+        await t.page.goto('https://djspoons.github.io/snakes/game/');
+        ok(await arrives(t.sent, 'launch-browser'), 'and the game opened after it in the same tab still counts its launch');
+      }
+      await t.ctx.close();
+    }
+  }
+  {
+    // Share counts once it's shared, not when the Share sheet is closed without sharing.
+    const sheet = () => {
+      window.__share = 'ok';
+      navigator.share = async () => {
+        if (window.__share !== 'ok') throw new DOMException('closed', 'AbortError');
+      };
+    };
+    const { ctx, page, sent, names } = await onPages('game/', { setup: sheet });
+    await page.evaluate(() => (window.__share = 'closed'));
+    await page.click('.t-share button');
+    await settle();
+    ok(!names().includes('link-shared'), 'closing the Share sheet without sharing counts nothing');
+    await page.evaluate(() => (window.__share = 'ok'));
+    await page.click('.t-share button');
+    ok(await arrives(sent, 'link-shared'), 'sharing counts link-shared');
+    await ctx.close();
+
+    const s = await onPages('game/?from=share');
+    ok(await arrives(s.sent, 'shared-link-opened'), 'opening a shared link counts shared-link-opened');
+    ok((await s.page.evaluate(() => location.href)) === 'https://djspoons.github.io/snakes/game/', 'and takes the marker out of the address');
+    await s.page.reload();
+    await waitFor(s.page, () => window.__game?.state === 'title');
+    await settle();
+    ok(s.names().filter((n) => n === 'shared-link-opened').length === 1, 'so a reload does not count it again');
+    await s.ctx.close();
+  }
+  {
+    // Offline, a Count is not sent, and not kept: nothing tries the network then (spec 10), and nothing goes once the
+    // connection comes back. Diagnostics mode says whether Counts are sent.
+    const diag = () => localStorage.setItem('snakes.diagnostics', '1');
+    const { ctx, page, sent, names } = await onPages('game/', { setup: diag });
+    await arrives(sent, 'launch-browser');
+    const line = () => page.evaluate(() => document.getElementById('diag').textContent.split('\n')[1]);
+    ok((await line()) === 'counting on', `Diagnostics mode shows that Counts are sent (${await line()})`);
+    await ctx.setOffline(true);
+    await pressPlay(page);
+    await settle();
+    ok(!names().includes('game-started'), 'offline, a Count is not sent');
+    await ctx.setOffline(false);
+    await settle();
+    ok(!names().includes('game-started'), 'nor once the connection comes back');
+    await ctx.close();
+
+    const local = await fresh('', { title: true, setup: diag });
+    const localLine = await local.page.evaluate(() => document.getElementById('diag').textContent.split('\n')[1]);
+    ok(localLine === 'counting off', `away from GitHub Pages, Diagnostics mode says counting is off (${localLine})`);
+    await local.ctx.close();
+  }
+
+  ok(stray.length === 0, `no page served from localhost sends a Count${stray.length ? ': ' + stray.join(' ') : ''}`);
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (err) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Diagnostics mode (spec 14): a grown-ups' readout of how the game is running. On the left, what changes as you
-// play: the frame rate. On the right, what was measured once: this launch's start-up times, shown only while the
+// play: the frame rate, and under it whether Counts are sent (spec 16). On the right, what was measured once: this launch's start-up times, shown only while the
 // game is still (the title screen, waiting for the first touch, or paused). A triple tap on the Round badge, or on
 // "Snakes" on the title screen, turns it on or off, and the device keeps the choice until the next triple tap.
 // The taps on the badge aren't taken from the game: they reach the Arena like any other touch, so they also steer,
@@ -32,13 +32,14 @@ export function createDiagnostics({ storage, targets, readout, startup = null })
   let fps = null; // the last whole second
   let lowest = null; // the lowest second so far in this Round
   let still = false; // waiting for the first touch, or paused
+  let counting = ''; // the Counts line, from src/app/counts.js
 
   function show() {
     readout.hidden = !on;
     if (startup) startup.hidden = !(on && still && startup.textContent);
     if (!on) return;
-    if (fps === null) readout.textContent = '… fps';
-    else readout.textContent = lowest === null ? `${fps} fps now` : `${fps} fps now · ${lowest} lowest this Round`;
+    const rate = fps === null ? '… fps' : lowest === null ? `${fps} fps now` : `${fps} fps now · ${lowest} lowest this Round`;
+    readout.textContent = counting ? `${rate}\n${counting}` : rate;
   }
   function restartWindow() {
     start = last = null;
@@ -144,6 +145,11 @@ export function createDiagnostics({ storage, targets, readout, startup = null })
     setStill(s) {
       if (s === still) return;
       still = s;
+      show();
+    },
+    // The Counts line (src/app/counts.js), under the frame rate.
+    setCounting(text) {
+      counting = text;
       show();
     },
     // The start-up times' text (src/app/startup.js).

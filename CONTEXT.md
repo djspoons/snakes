@@ -116,6 +116,10 @@ _Avoid_: High score, record
 A grown-ups' readout of how the game is running, turned on and off by a triple tap on the Round badge, and kept on by the device until it is turned off. It shows the frame rate while playing, and this launch's start-up times while the game is still.
 _Avoid_: Debug mode, dev mode, stats overlay, FPS meter (the frame rate is one diagnostic, not the mode)
 
+**Count**:
+One event in play (a launch, a Game started, the Round a Game ended in, a link shared) sent to GoatCounter as a name and nothing else, so it's known how the game is played but never who played it.
+_Avoid_: Analytics, tracking, telemetry, stats, metrics, hit
+
 **Preview Build**:
 A build of one open pull request, published at `preview/pr<N>/` so grown-ups can play the change on the iPad before it merges. It never saves a Best Score and is removed when the pull request closes. Each push to the pull request publishes its next version.
 _Avoid_: Review Build (its old name, in issue 101), staging, beta, prototype (a prototype is a throwaway experiment, not a pull request)
