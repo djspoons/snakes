@@ -28,8 +28,8 @@ REUSE.toml  which license applies to which path
 ```
 
 In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's simulation; `bots.js` the
-Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game
-and its Score; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
+Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game,
+its Score and its Lives; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
@@ -62,7 +62,7 @@ npm test
 
 runs the logic tests.
 
-**Testing aids** (spec section 14): `?round=N` starts at Round N, and `?sim=easy|medium|good|expert` lets a
+**Testing aids** (spec section 14): `?round=N` starts at Round N, with the Lives a Game would have earned by then, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
 and Play again starts it the same way.
 
@@ -74,7 +74,7 @@ app keeps its own setting. Use it for the 60 fps check on a real iPad, with Low 
 30 fps), and to see where a slow cold start goes.
 
 **Checking every screen** without playing to it: `?screen=<name>` opens the game straight into one screen
-(the title screen, Round starts, playing, pause, the cleared and not-cleared cards, end screens) and holds it there. A picker in
+(the title screen, Round starts, playing, pause, the cleared and Special Round cards, the "life lost" card, end screens) and holds it there. A picker in
 the bottom right steps through them all (◀ ▶, or pick from the list), so on an iPad open
 `?screen=start-round-1` and tap ▶. The screens are listed in `src/app/screenshow.js`. To reach `npm run dev`
 from an iPad on the same Wi-Fi, use the computer's address, e.g. `http://192.168.1.20:8082/?screen=start-round-1`.

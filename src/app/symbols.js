@@ -4,7 +4,10 @@
 // The symbols (spec 8.1): one simple, original drawing per idea, as inline SVG in a 100×100 view box,
 // drawn in currentColor unless a colour is part of the idea.
 
+import { PLAYER_COLOR } from '../logic/rules.js';
+
 const svg = (body, cls = '') => `<svg class="sym ${cls}" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
+const ME = '#' + PLAYER_COLOR.toString(16).padStart(6, '0'); // the Player's colour (spec 5)
 
 export const SYM = {
   // flag: Round
@@ -93,6 +96,15 @@ export const SYM = {
      <circle cx="44" cy="42" r="11" fill="#fff"/><circle cx="72" cy="46" r="11" fill="#fff"/>
      <circle cx="47" cy="40" r="5" fill="#10131a"/><circle cx="75" cy="44" r="5" fill="#10131a"/>`,
     'giant',
+  ),
+  // Lives: a tiny Snake in the Player's colour, its body in a wave and its head looking right (not a heart, which reads
+  // as health; #124)
+  life: svg(
+    `<path d="M9 74 C16 48 32 46 38 62 S58 80 68 54" fill="none" stroke="#b8860b" stroke-width="21" stroke-linecap="round"/>
+     <path d="M9 74 C16 48 32 46 38 62 S58 80 68 54" fill="none" stroke="${ME}" stroke-width="14" stroke-linecap="round"/>
+     <circle cx="74" cy="42" r="19" fill="${ME}" stroke="#b8860b" stroke-width="3.5"/>
+     <circle cx="80" cy="37" r="7" fill="#fff"/><circle cx="83" cy="37" r="3.6" fill="#10131a"/>`,
+    'life',
   ),
   // The drawn hand for the Round 1 demo: a fingertip pointing down at the glass.
   hand: svg(

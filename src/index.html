@@ -45,8 +45,8 @@
   #fade { position: fixed; inset: 0; background: #07090d; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 8; }
   #fade.on { opacity: 1; }
 
-  /* ---- top strip: "Round" and its number (plus a Special Round's symbol), progress to the Goal (or in a Special
-     Round, the Length grown), the clock */
+  /* ---- top strip: "Round" and its number (plus a Special Round's symbol), the Lives, progress to the Goal (or in a
+     Special Round, the Length grown), the clock */
   #strip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(500px, 100%);
     display: flex; align-items: center; gap: 12px; padding: 6px 10px; box-sizing: border-box;
     background: rgba(10,14,20,0.55); border-radius: 999px; }
@@ -56,6 +56,13 @@
   #badge .sym { width: 30px; height: 30px; margin-left: 2px; }
   #badge.arrive { animation: arrive 0.45s ease-out; }
   @keyframes arrive { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+  /* The Lives in reserve: the tiny Snake and the number, with no word. 0 shows too. */
+  #lives { flex: none; display: flex; align-items: center; gap: 2px; height: 44px; font-size: 22px; color: #fff;
+    font-variant-numeric: tabular-nums; }
+  #lives .sym { width: 36px; height: 36px; }
+  #lives.gain { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+  #lives.lose { animation: lose 0.5s ease-out; }
+  @keyframes lose { 0% { transform: scale(1); } 30% { transform: scale(0.75); opacity: 0.5; } 100% { transform: scale(1); } }
   #bar { position: relative; flex: 1; height: 44px; display: flex; align-items: center; }
   #track { position: relative; flex: 1; height: 18px; border-radius: 9px; background: rgba(255,255,255,0.12); overflow: hidden; }
   #fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--me); border-radius: 9px; transition: width 0.12s linear; }
@@ -99,6 +106,21 @@
   .cel .sum { border-top: 2px solid rgba(255,255,255,0.15); padding-top: 12px; }
   .cel .total .val { font-size: 1.6em; color: #fff; }
   .cel .total.bump .val { animation: bump 0.4s ease-out 0.9s; }
+  /* Rounds that earn a Life: one more row, whose +1 flies into the strip's Lives. The card grows down over the frozen
+     Arena, not up into the strip: its anchor moves down by the row's height (its icon, the gap and the padding). */
+  .cel .earn { border-top: 2px solid rgba(255,255,255,0.15); padding-top: 12px; }
+  .cel-wrap.above.earns { margin-bottom: calc(min(40vmin, 300px) - min(8.25vmin, 42px) - 26px); }
+  /* The "life lost" card: the failed Round's progress bar ("so close"), the Lives dropping by one, "Try again!" */
+  .cel.lost { align-items: stretch; gap: 16px; }
+  .cel.lost .e-bar { gap: 8px; }
+  .cel.lost .e-bar .icon { width: 1.2em; height: 1.2em; }
+  .cel.lost .e-bar .goal { font-size: 0.9em; }
+  .cel.lost .lives { justify-content: center; gap: 6px; }
+  .cel.lost .lives .icon { width: 2.4em; height: 2.4em; }
+  .cel.lost .lives .num { font-size: 2.2em; line-height: 1; min-width: 1.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+  .cel.lost .lives .num.drop { animation: drop 0.5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes drop { 0% { transform: translateY(-0.5em) scale(1.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .cel.lost .again { justify-content: center; font-size: 1.25em; color: #fff; }
   .big .icon { width: min(22vmin, 120px); height: min(22vmin, 120px); }
   .big .icon.kind { width: min(36vmin, 190px); height: min(36vmin, 190px); }
   .big .num { font-size: min(24vmin, 150px); line-height: 1; }
@@ -260,6 +282,7 @@
 <div class="safe" id="safe">
   <div id="strip" hidden>
     <div id="badge"></div>
+    <div id="lives" aria-label="Lives"><span class="n"></span></div>
     <div id="bar"><div id="track"><div id="fill"></div></div><div id="goal"></div><div id="grown" hidden></div></div>
     <div id="clock" hidden><span></span></div>
     <button id="pausebtn" aria-label="Pause" hidden></button>

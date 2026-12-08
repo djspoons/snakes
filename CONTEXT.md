@@ -77,11 +77,15 @@ Two Snakes' heads touching each other, as opposed to a head touching another Sna
 _Avoid_: Head-to-head, collision (too broad)
 
 **Game**:
-One play from the first Round until the Player's Snake fails a regular Round; a series of Rounds.
-_Avoid_: Session, match, life, run
+One play from the first Round until the Player's Snake fails a regular Round with no Lives left; a series of Rounds.
+_Avoid_: Session, match, run
+
+**Life**:
+A spare go at a regular Round the Player failed: the Round starts again, fresh, instead of the Game ending. A Game starts with 2 in reserve and earns more as it goes, and failing spends one at once. Its symbol is a tiny Snake in the Player's colour. Plural **Lives**.
+_Avoid_: Heart, health, continue
 
 **Round**:
-One stage of a Game: a fresh Arena with its own Start Length and settings. In a regular Round, the Player clears it by reaching the Goal Length and fails it by dying (or, in some later Rounds, by running out of time), which ends the Game. A Special Round has no Goal Length and never ends the Game.
+One stage of a Game: a fresh Arena with its own Start Length and settings. In a regular Round, the Player clears it by reaching the Goal Length and fails it by dying (or, in some later Rounds, by running out of time), which spends a Life or, with none left, ends the Game. A Special Round has no Goal Length and never ends the Game.
 _Avoid_: Level, stage, wave
 
 **Special Round**:
@@ -97,7 +101,7 @@ The Length that clears a regular Round. A Special Round has none.
 _Avoid_: Target, Target Length (Target Time is a time, not a Length), goal size, finish
 
 **Score**:
-The points a Game earns. Each cleared Round adds the Length gained (final Length − Start Length) plus a speed bonus for each whole second under the Round's Target Time. Each Special Round adds its Length gained × its multiplier. A failed regular Round adds nothing.
+The points a Game earns. Each cleared Round adds the Length gained (final Length − Start Length) plus a speed bonus for each whole second under the Round's Target Time. Each Special Round adds its Length gained × its multiplier. A failed attempt at a regular Round adds nothing.
 _Avoid_: Points total, Length (when you mean the score)
 
 **Target Time**:
