@@ -135,6 +135,11 @@ export const SCREENS = [
 
   // ---- Round start (spec 8.5): waiting for the first touch
   { name: 'start-round-1', round: 1, about: 'Round start, first Round of a Game: the big number and the drawn hand', show: () => {} },
+  { name: 'start-round-2', round: 2, about: 'Round start, Round 2: the Boost demo, a second hand holding while the first drags', show: () => {} },
+  {
+    name: 'start-round-2-keys', round: 2, about: 'Round 2\'s Boost demo after a mouse or trackpad: the Space key held down',
+    show: (g) => g.screens.showIntro(g.cur, { keys: true }),
+  },
   { name: 'start-round', round: 6, about: 'Round start, a regular Round', show: () => {} },
   { name: 'start-swarm', round: 4, about: 'Round start, a Swarm', show: () => {} },
   { name: 'start-feast', round: 8, about: 'Round start, a Feast', show: () => {} },

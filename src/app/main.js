@@ -166,7 +166,7 @@ function play() {
     leavingTitle = false;
     input.reset();
     screens.setRound(cur);
-    screens.showIntro(cur);
+    screens.showIntro(cur, introOpts());
     state = 'waiting';
   });
 }
@@ -201,6 +201,9 @@ async function share() {
   }
 }
 
+// Round 2's Boost demo shows the Space key after a mouse or trackpad, and a second hand otherwise (spec 8.5).
+const introOpts = () => ({ keys: input.lastPointer === 'mouse' });
+
 function beginRound() {
   cur = nextRound(game);
   world = createWorld(cur.r, hold ? 1000 + cur.n : (Math.random() * 2 ** 31) >>> 0);
@@ -211,7 +214,7 @@ function beginRound() {
   screens.clearCenter();
   screens.setRound(cur);
   screens.updateStrip(world.player.L, cur.limit);
-  screens.showIntro(cur);
+  screens.showIntro(cur, introOpts());
   state = 'waiting';
   if (simSkill) after(0.8, startPlay);
 }
@@ -253,7 +256,7 @@ function resume() {
   state = pausedFrom;
   if (state === 'waiting') input.reset();
   screens.hidePause();
-  if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur));
+  if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur, introOpts()));
 }
 
 // Start over (tapped twice on the pause screen): this Game earns nothing more; the title screen, with a new Game at

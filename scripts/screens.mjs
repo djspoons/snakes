@@ -87,6 +87,16 @@ await Promise.all(
       await page.goto(`${origin}/?screen=${s.name}&bar=0`);
       await page.waitForFunction(() => window.__game?.state);
       await page.waitForTimeout(((s.settle ?? 0) + 0.8) * 1000);
+      // The Round start's drawn hands loop (spec 8.5): hold them where the steering hand is dragging and a second
+      // hand, or the Space key, is held down, so each screenshot shows them whenever it was taken.
+      await page.evaluate((at) => {
+        for (const el of document.querySelectorAll('#hand, #hand2, #key')) {
+          for (const a of el.getAnimations({ subtree: true })) {
+            a.pause();
+            a.currentTime = at;
+          }
+        }
+      }, 1300); // of their 2.2 s loop
       await page.screenshot({ path: join(out, `${s.name}--${v.d}-${v.o}.png`) });
     }
     await context.close();
