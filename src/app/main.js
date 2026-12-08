@@ -79,8 +79,7 @@ const storage = (() => {
 // reload, or a new version taking over (spec 10), isn't another launch. Only a page that counts marks the session, and
 // the game and Preview Builds each mark their own: a page that counted nothing, or counted to the other site, in the
 // same tab doesn't stand in for this one's launch (Macroscope on #131).
-let diagnostics = null;
-const counts = createCounts({ storage, preview: PREVIEW, aid, onChange: () => diagnostics?.setCounting(counts.text()) });
+const counts = createCounts({ preview: PREVIEW, aid });
 // Whether this browsing session already counted a launch, marking it if not.
 function launchedBefore() {
   const key = PREVIEW === null ? 'snakes.launched' : 'snakes.launched.preview';
@@ -111,7 +110,7 @@ const screens = createScreens({
 
 // Diagnostics mode (spec 14): a triple tap on the Round badge, or on "Snakes" on the title screen, shows the frame
 // rate, and the start-up times while the game is still.
-diagnostics = createDiagnostics({
+const diagnostics = createDiagnostics({
   storage,
   targets: [document.getElementById('badge'), document.querySelector('#title .t-name')],
   readout: document.getElementById('diag'),

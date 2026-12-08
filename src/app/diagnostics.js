@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Diagnostics mode (spec 14): a grown-ups' readout of how the game is running. On the left, what changes as you
-// play: the frame rate, and under it whether Counts are sent and how many wait offline (spec 16). On the right, what was measured once: this launch's start-up times, shown only while the
+// play: the frame rate, and under it whether Counts are sent (spec 16). On the right, what was measured once: this launch's start-up times, shown only while the
 // game is still (the title screen, waiting for the first touch, or paused). A triple tap on the Round badge, or on
 // "Snakes" on the title screen, turns it on or off, and the device keeps the choice until the next triple tap.
 // The taps on the badge aren't taken from the game: they reach the Arena like any other touch, so they also steer,

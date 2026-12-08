@@ -778,8 +778,8 @@ try {
     await s.ctx.close();
   }
   {
-    // Offline, Counts wait in storage, up to the most it keeps, and go when the connection comes back. Diagnostics
-    // mode says how many wait.
+    // Offline, a Count is not sent, and not kept: nothing tries the network then (spec 10), and nothing goes once the
+    // connection comes back. Diagnostics mode says whether Counts are sent.
     const diag = () => localStorage.setItem('snakes.diagnostics', '1');
     const { ctx, page, sent, names } = await onPages('game/', { setup: diag });
     await arrives(sent, 'launch-browser');
@@ -788,25 +788,10 @@ try {
     await ctx.setOffline(true);
     await pressPlay(page);
     await settle();
-    const queued = await page.evaluate(() => JSON.parse(localStorage.getItem('snakes.counts')));
-    ok(!names().includes('game-started') && JSON.stringify(queued) === '[["game-started",false]]', `offline, a Count waits in storage (${JSON.stringify(queued)})`);
-    ok((await line()) === 'counting on · 1 queued', `and Diagnostics mode says so (${await line()})`);
+    ok(!names().includes('game-started'), 'offline, a Count is not sent');
     await ctx.setOffline(false);
-    ok(await arrives(sent, 'game-started'), 'back online, it is sent');
-    ok((await page.evaluate(() => localStorage.getItem('snakes.counts'))) === null && (await line()) === 'counting on', 'and no longer waits');
-
-    await ctx.setOffline(true);
-    await page.evaluate(() => localStorage.setItem('snakes.counts', JSON.stringify(Array.from({ length: 100 }, () => ['earlier', false]))));
-    await startRound(page);
-    await pauseButton(page);
-    await page.click('.restart');
-    await page.click('.restart');
-    await waitFor(page, () => window.__game.state === 'title');
-    const full = await page.evaluate(() => JSON.parse(localStorage.getItem('snakes.counts')));
-    ok(full.length === 100 && full.every(([n]) => n === 'earlier'), `with 100 waiting, a new Count is dropped (${full.length} wait)`);
-    await ctx.setOffline(false);
-    for (const end = Date.now() + 10_000; names().filter((n) => n === 'earlier').length < 100 && Date.now() < end; ) await sleep(50);
-    ok(names().filter((n) => n === 'earlier').length === 100, 'and all 100 are sent once back online');
+    await settle();
+    ok(!names().includes('game-started'), 'nor once the connection comes back');
     await ctx.close();
 
     const local = await fresh('', { title: true, setup: diag });
