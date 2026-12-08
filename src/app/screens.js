@@ -41,13 +41,18 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   const hand = $('#hand');
   const hand2 = $('#hand2');
   const key = $('#key');
-  // The drawn demos at the Round start (spec 8.5): Round 1's hand, and Round 2's Boost, where a second hand (or the
-  // Space key) holds while the first drags. hands(null) hides them all.
-  const hands = (c, keys) => {
+  // The drawn demos at the Round start (spec 8.5): Round 1's hand, and Round 2's Boost, where a second hand holds while
+  // the first drags. For a mouse or trackpad, an arrow pointer drags, and the Space key is held down. hands(null) hides
+  // them all.
+  const hands = (c, mouse) => {
     const boost = c?.n === 2;
     hand.hidden = !((c?.firstOfGame && c.n === 1) || boost);
-    hand2.hidden = !boost || keys;
-    key.hidden = !boost || !keys;
+    if (!hand.hidden && hand.classList.contains('mouse') !== mouse) {
+      hand.classList.toggle('mouse', mouse);
+      hand.innerHTML = mouse ? SYM.arrow : SYM.hand;
+    }
+    hand2.hidden = !boost || mouse;
+    key.hidden = !boost || !mouse;
   };
   const dim = $('#dim');
   const fade = $('#fade');
@@ -220,14 +225,14 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     },
 
     // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round,
-    // and Round 2's Boost demo. opts.keys: show the Space key held down in it, in place of the second hand.
+    // and Round 2's Boost demo. opts.mouse: show them for a mouse or trackpad, with an arrow pointer and the Space key.
     showIntro(c, opts = {}) {
       if (c.special) {
         setCenter(`${icon(c.kind, 'kind')}<div class="word">${KIND_WORD[c.kind]}</div>`);
       } else {
         setCenter(`<div class="row">${icon('flag', 'flag')}<div class="num">${c.n}</div></div><div class="word">Round</div>`);
       }
-      hands(c, !!opts.keys);
+      hands(c, !!opts.mouse);
       showVersion('intro', c.firstOfGame);
     },
     // At the first touch the number shrinks into the strip.

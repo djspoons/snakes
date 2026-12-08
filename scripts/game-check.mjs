@@ -801,26 +801,33 @@ try {
   }
 
   // 18. The Round start's drawn demos (spec 8.5, issue 50): Round 1's hand alone; in Round 2, Boost: a second hand
-  //     held beside the dragging one, or the Space key after a mouse or trackpad; nothing from Round 3. They hide
-  //     while paused, come back while the Round still waits, and go at the first touch.
+  //     held beside the dragging one; nothing from Round 3. For a mouse or trackpad, an arrow pointer in place of the
+  //     dragging hand and the Space key in place of the second. They hide while paused, come back while the Round
+  //     still waits, and go at the first touch.
   {
-    // Which of the drawn hand, the second hand and the Space key show, as e.g. 'hand hand2'.
-    const demos = (page) => page.evaluate(() => ['hand', 'hand2', 'key'].filter((id) => { const el = document.getElementById(id); return !el.hidden && el.getClientRects().length > 0; }).join(' '));
+    // Which demos show, as e.g. 'hand hand2': the dragging hand ('hand', or 'arrow' where the arrow pointer is
+    // drawn), the second hand ('hand2') and the Space key ('key').
+    const demos = (page) => page.evaluate(() => ['hand', 'hand2', 'key']
+      .filter((id) => { const el = document.getElementById(id); return !el.hidden && el.getClientRects().length > 0; })
+      .map((id) => (id === 'hand' && document.querySelector('#hand svg.arrow') ? 'arrow' : id))
+      .join(' '));
     const clearInto = async (page, n) => {
       await endRound(page, 'clear');
       await nextRoundWaits(page);
       ok((await page.evaluate(() => window.__game.cur.n)) === n, `a clear leads to Round ${n}, waiting`);
     };
 
-    // With a finger.
-    const { ctx, page } = await fresh('', { hasTouch: true });
+    // With a finger, from Play on.
+    const { ctx, page } = await fresh('', { hasTouch: true, title: true });
+    await page.tap('.t-play button');
+    await waitFor(page, () => window.__game.state === 'waiting');
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
     const tap = async () => {
       await touch('touchStart', [RIGHT]);
       await touch('touchEnd', []);
     };
-    ok((await demos(page)) === 'hand', `Round 1 shows the drawn hand alone (${await demos(page)})`);
+    ok((await demos(page)) === 'hand', `after a finger, Round 1 shows the drawn hand alone (${await demos(page)})`);
     await tap();
     await waitFor(page, playing);
     await clearInto(page, 2);
@@ -832,28 +839,29 @@ try {
     ok((await demos(page)) === '', `Round 3 shows none (${await demos(page)})`);
     await ctx.close();
 
-    // With a mouse.
+    // With a mouse, from Play on.
     const m = await fresh();
+    ok((await demos(m.page)) === 'arrow', `after a mouse, Round 1 shows the arrow pointer alone (${await demos(m.page)})`);
     await startRound(m.page);
     await clearInto(m.page, 2);
-    ok((await demos(m.page)) === 'hand key', `after a mouse, Round 2 shows the drawn hand and the Space key (${await demos(m.page)})`);
+    ok((await demos(m.page)) === 'arrow key', `after a mouse, Round 2 shows the arrow pointer and the Space key (${await demos(m.page)})`);
     await m.ctx.close();
 
     // ?round=2, before any press: the device's main pointer decides. A laptop's is a mouse or trackpad.
     const d = await fresh('?round=2');
-    ok((await demos(d.page)) === 'hand key', `?round=2 on a laptop, before any press, shows the Space key (${await demos(d.page)})`);
+    ok((await demos(d.page)) === 'arrow key', `?round=2 on a laptop, before any press, shows the arrow pointer and the Space key (${await demos(d.page)})`);
     await d.ctx.close();
 
-    // On a touch screen, the second hand. ⏸ hides it, and back to waiting, after the mouse that pressed Keep playing,
-    // the Space key.
+    // On a touch screen, the hands. ⏸ hides them, and back to waiting, after the mouse that pressed Keep playing, the
+    // arrow pointer and the Space key.
     const r = await fresh('?round=2', { hasTouch: true });
-    ok((await demos(r.page)) === 'hand hand2', `?round=2 on a touch screen, before any press, shows the second hand (${await demos(r.page)})`);
+    ok((await demos(r.page)) === 'hand hand2', `?round=2 on a touch screen, before any press, shows the hands (${await demos(r.page)})`);
     await pauseButton(r.page);
     ok((await demos(r.page)) === '', 'paused, none show');
     await keepPlaying(r.page);
     await waitFor(r.page, () => window.__game.state === 'waiting');
     ok(await until(r.page, () => !document.getElementById('key').hidden), 'back to waiting, they come back, with the Space key after the mouse');
-    ok((await demos(r.page)) === 'hand key', `the drawn hand and the Space key (${await demos(r.page)})`);
+    ok((await demos(r.page)) === 'arrow key', `the arrow pointer and the Space key (${await demos(r.page)})`);
     await r.ctx.close();
   }
 

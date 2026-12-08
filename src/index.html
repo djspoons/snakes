@@ -134,6 +134,8 @@
     70% { transform: translate(min(30vw, 260px), 150px) scale(1); opacity: 1; }
     85%, 100% { transform: translate(min(30vw, 260px), 150px) scale(1.1); opacity: 0; }
   }
+  /* For a mouse or trackpad, a big arrow pointer in its place, its tip where the fingertip was. */
+  #hand.mouse svg { transform: scale(1.3); transform-origin: 33% 2%; }
   @keyframes tap { 0%, 20% { opacity: 0; transform: scale(0.4); } 26% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 80%, 100% { opacity: 0; } }
   /* Round 2's Boost demo: while the first hand drags, a second one presses on the other side and holds, with the orange
      ring a Boosting finger gets. After a mouse or trackpad, the Space key is held down there instead. */
