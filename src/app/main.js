@@ -22,6 +22,7 @@ import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
 import { createStartup } from './startup.js';
 import { createCounts } from './counts.js';
+import { installGuide } from './install.js';
 import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
@@ -66,6 +67,22 @@ if (fromShare) {
 const homeScreenApp =
   navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
 
+// Installing from a browser tab (spec 8.10, issue 142): which install steps fit this browser, if any. On Android the game
+// installs only where the page's first script linked the manifest (spec 10). There, the browser's own install prompt
+// opens from the title screen's button once the browser offers it; the first script cancels its banner and keeps the
+// event, which can come before this module runs.
+const installAs = installGuide({
+  userAgent: navigator.userAgent,
+  maxTouchPoints: navigator.maxTouchPoints,
+  canInstall: document.querySelector('link[rel="manifest"]') !== null,
+  homeScreenApp,
+});
+let installPrompt = window.snakesInstallPrompt ?? null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+
 // localStorage itself can throw (blocked site data); the Best Score functions cope with a missing store.
 const storage = (() => {
   try {
@@ -80,18 +97,18 @@ const storage = (() => {
 // the game and Preview Builds each mark their own: a page that counted nothing, or counted to the other site, in the
 // same tab doesn't stand in for this one's launch (Macroscope on #131).
 const counts = createCounts({ preview: PREVIEW, aid });
-// Whether this browsing session already counted a launch, marking it if not.
-function launchedBefore() {
-  const key = PREVIEW === null ? 'snakes.launched' : 'snakes.launched.preview';
+// Whether this browsing session already counted `what` (a launch, or opening the install steps), marking it if not.
+function countedBefore(what) {
+  const key = `snakes.${what}` + (PREVIEW === null ? '' : '.preview');
   try {
     if (sessionStorage.getItem(key)) return true;
     sessionStorage.setItem(key, '1');
   } catch {
-    // no session storage: every page load counts as a launch
+    // no session storage: every page load counts again
   }
   return false;
 }
-if (counts.on && !launchedBefore()) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
+if (counts.on && !countedBefore('launched')) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
 if (fromShare) counts.count('shared-link-opened');
 
 const R = await createRenderer(document.getElementById('game'));
@@ -102,6 +119,7 @@ const screens = createScreens({
   preview: PREVIEW,
   onPlay: () => play(),
   onShare: () => share(),
+  onInstall: () => install(),
   onPlayAgain: () => playAgain(),
   onPause: () => pause('button'),
   onResume: () => resume(),
@@ -117,6 +135,9 @@ const diagnostics = createDiagnostics({
   startup: document.getElementById('diag-startup'),
 });
 diagnostics.setCounting(counts.text());
+
+// However the game was installed (the browser's prompt, or its menu), the slot then says what's left.
+addEventListener('appinstalled', () => screens.installed());
 
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
@@ -153,7 +174,23 @@ function showTitle() {
   timers.length = 0;
   screens.clearCenter();
   const best = loadBest(storage);
-  screens.showTitle({ best: homeScreenApp && best.score > 0 ? best : null });
+  screens.showTitle({ best: homeScreenApp && best.score > 0 ? best : null, guide: installAs });
+}
+
+// The slot's install button (spec 8.10): the browser's own install prompt where it has offered one (Chrome on Android),
+// or else the steps card. Counted once per browsing session (spec 16).
+async function install() {
+  if (state !== 'title' || leavingTitle) return;
+  if (counts.on && !countedBefore('install-opened')) counts.count('install-opened');
+  const offered = installAs === 'android' ? installPrompt : null;
+  if (!offered) return screens.showInstall(installAs);
+  installPrompt = null; // the browser's prompt opens only once
+  try {
+    await offered.prompt();
+    if ((await offered.userChoice).outcome === 'accepted') screens.installed();
+  } catch {
+    screens.showInstall(installAs); // the prompt wouldn't open: the steps instead
+  }
 }
 
 // Play: the title screen fades out over 0.32 s, into the first Round waiting for its first touch.
@@ -438,11 +475,11 @@ if (shown) {
       }
       R.reset(world, cur.kind); // the camera jumps to the Snake
     },
-    // The title screen, with best (or null) in its slot.
-    title(best = null) {
+    // The title screen, with best (or null) in its slot, or for a browser tab, the install button for guide.
+    title(best = null, guide = null) {
       state = 'title';
       screens.clearCenter();
-      screens.showTitle({ best });
+      screens.showTitle({ best, guide });
     },
     pause(opts) {
       pausedFrom = state;

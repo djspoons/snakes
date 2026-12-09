@@ -128,7 +128,13 @@ function loopEnding(g) {
 
 export const SCREENS = [
   // ---- the title screen (spec 8.10), over Round 1's Arena. Play does nothing here.
-  { name: 'title', round: 1, about: 'The title screen in a browser tab: the slot is empty', show: (g) => g.title() },
+  { name: 'title', round: 1, about: 'The title screen in a browser tab that can\'t install the game (a laptop): the slot is empty', show: (g) => g.title() },
+  { name: 'title-install', round: 1, about: 'The title screen in Safari on an iPad: the slot offers to add it to the Home Screen', show: (g) => g.title(null, 'ios-safari') },
+  { name: 'title-install-android', round: 1, about: 'The title screen in Chrome on Android: the slot offers to install it', show: (g) => g.title(null, 'android') },
+  { name: 'title-install-steps', round: 1, about: 'The install steps for Safari on an iPad or iPhone', show: (g) => (g.title(null, 'ios-safari'), g.screens.showInstall('ios-safari')) },
+  { name: 'title-install-steps-other', round: 1, about: 'The install steps for another browser on an iPad or iPhone', show: (g) => (g.title(null, 'ios-other'), g.screens.showInstall('ios-other')) },
+  { name: 'title-install-steps-android', round: 1, about: 'The install steps for Android, before the browser offers its own prompt', show: (g) => (g.title(null, 'android'), g.screens.showInstall('android')) },
+  { name: 'title-installed', round: 1, about: 'Installed by the browser\'s own prompt: the slot says to open it from the Home Screen', show: (g) => (g.title(null, 'android'), g.screens.installed()) },
   { name: 'title-best', round: 1, about: 'The title screen in the Home Screen app, with a Best Score', show: (g) => g.title(best(1234, 9)) },
   { name: 'title-best-big', round: 1, about: 'The title screen with a long Best Score (widths)', show: (g) => g.title(best(123456, 87)) },
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },

@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The screens (DOM over the canvas, spec sections 8.4 to 8.10): the title screen and its About card, the top strip,
+// The screens (DOM over the canvas, spec sections 8.4 to 8.10): the title screen, its About card and its install steps
+// card, the top strip,
 // the middle of the screen (Round start, pause, the card for a clear or a Special Round's end), the end screen and the
 // version corner.
 
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
+import { INSTALL, INSTALL_WHY, INSTALL_DONE } from './install.js';
 
 const $ = (sel) => document.querySelector(sel);
 const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
@@ -28,7 +30,12 @@ const bestHtml = (b) =>
   `${icon('crown', 'crown')}<div class="num">${b.score ? fmt(b.score) : '–'}</div><div class="word">Best</div>` +
   (b.score ? `<div class="of">${icon('flag', 'flag')}<span>${b.round}</span></div>` : '');
 
-export function createScreens({ version, preview = null, onPlay, onShare, onPlayAgain, onPause, onResume, onRestart }) {
+// The slot in a browser tab that can install the game (issue 142): what installing gives, and the button.
+const installHtml = (guide) =>
+  `<div class="t-install"><div class="why">${icon('crown')}<span>${INSTALL_WHY}</span></div>` +
+  `<button class="t-add">${SYM.addHome}<span>${INSTALL[guide].button}</span></button></div>`;
+
+export function createScreens({ version, preview = null, onPlay, onShare, onInstall, onPlayAgain, onPause, onResume, onRestart }) {
   const strip = $('#strip');
   const badge = $('#badge');
   const track = $('#track');
@@ -87,9 +94,11 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   const slot = title.querySelector('.t-slot');
   const note = title.querySelector('.t-note');
   const about = $('#about');
+  const install = $('#install');
   title.querySelector('.t-share button').innerHTML = SYM.share;
   title.querySelector('#t-about button').innerHTML = SYM.about;
   about.querySelector('.x').innerHTML = SYM.close;
+  install.querySelector('.x').innerHTML = SYM.close;
   let titleOut = null; // the timer that hides the title screen once it has faded
   let noteOut = null;
   title.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -102,14 +111,23 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   title.querySelector('#t-about button').addEventListener('click', () => {
     if (!title.classList.contains('out')) about.showModal();
   });
-  about.addEventListener('pointerdown', (e) => e.stopPropagation());
-  about.addEventListener('click', (e) => {
-    if (e.target === about || e.target.closest('.x')) about.close(); // ✕, or a tap outside the card
+  // The slot's install button (it's drawn again with each title screen, so listen on the slot).
+  slot.addEventListener('click', (e) => {
+    if (e.target.closest('.t-add') && !title.classList.contains('out')) onInstall();
   });
-  // Keys pressed on the title screen and the card are theirs: Space presses the focused button there, not Boost
+  for (const card of [about, install]) {
+    card.addEventListener('pointerdown', (e) => e.stopPropagation());
+    card.addEventListener('click', (e) => {
+      if (e.target === card || e.target.closest('.x')) card.close(); // ✕, or a tap outside the card
+    });
+  }
+  // Keys pressed on the title screen and the cards are theirs: Space presses the focused button there, not Boost
   // (src/app/input.js cancels Space and Shift on the window).
-  for (const el of [title, about]) el.addEventListener('keydown', (e) => e.stopPropagation());
-  const closeAbout = () => about.open && about.close();
+  for (const el of [title, about, install]) el.addEventListener('keydown', (e) => e.stopPropagation());
+  const closeAbout = () => {
+    if (about.open) about.close();
+    if (install.open) install.close();
+  };
 
   let againReady = false;
   again.querySelector('button').addEventListener('pointerdown', (e) => {
@@ -127,10 +145,11 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   }
 
   return {
-    // ---- the title screen. best: the Best Score for the slot ({ score, round }), or null to leave it empty.
-    showTitle({ best = null } = {}) {
+    // ---- the title screen. The slot shows at most one thing: best, the Best Score ({ score, round }), or else for a
+    // browser tab that can install the game, guide (see install.js): what installing gives and the install button.
+    showTitle({ best = null, guide = null } = {}) {
       clearTimeout(titleOut);
-      slot.innerHTML = best ? `<div class="line e-best">${bestHtml(best)}</div>` : '';
+      slot.innerHTML = best ? `<div class="line e-best">${bestHtml(best)}</div>` : guide ? installHtml(guide) : '';
       note.hidden = true;
       closeAbout();
       strip.hidden = true;
@@ -152,6 +171,25 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     },
     showAbout() {
       if (!about.open) about.showModal();
+    },
+    // The install steps card for a guide (see install.js), over the title screen.
+    showInstall(guide) {
+      const g = INSTALL[guide];
+      install.setAttribute('aria-label', g.title);
+      install.querySelector('h2').textContent = g.title;
+      install.querySelector('.why').textContent = INSTALL_WHY;
+      install.querySelector('.steps').innerHTML = g.steps
+        .map((s) =>
+          s.sym
+            ? `<li><div class="k${s.sym === 'snakesIcon' ? ' app' : ''}">${SYM[s.sym]}</div><div>${s.html}</div></li>`
+            : `<li class="bare"><div>${s.html}</div></li>`,
+        )
+        .join('');
+      if (!install.open) install.showModal();
+    },
+    // The browser's own prompt installed the game: the slot says what's left, opening it from the Home Screen.
+    installed() {
+      if (slot.querySelector('.t-install')) slot.innerHTML = `<div class="t-install"><div class="done">${INSTALL_DONE}</div></div>`;
     },
     // Share copied the link (where there's no Share sheet): say so for a moment.
     linkCopied() {
