@@ -33,7 +33,8 @@ and its Score; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `
 PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
-sends the Counts to GoatCounter (spec section 16).
+sends the Counts to GoatCounter (spec section 16); `install.js` picks the title screen's install steps for the browser
+(spec section 8.10).
 
 ## Working on it
 

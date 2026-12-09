@@ -59,6 +59,22 @@ export const SYM = {
      <circle cx="50" cy="29" r="7" fill="currentColor"/><rect x="44" y="42" width="12" height="36" rx="5" fill="currentColor"/>`,
     'about',
   ),
+  // Add to Home Screen (the install steps, spec 8.10): a plus in a rounded square, as iPadOS and Android show it
+  addHome: svg(
+    `<rect x="14" y="14" width="72" height="72" rx="16" fill="none" stroke="currentColor" stroke-width="8"/>
+     <path d="M50 32 V68 M32 50 H68" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>`,
+    'addHome',
+  ),
+  // ⋮ a browser's menu (the install steps on Android)
+  menu: svg(`<circle cx="50" cy="20" r="9" fill="currentColor"/><circle cx="50" cy="50" r="9" fill="currentColor"/><circle cx="50" cy="80" r="9" fill="currentColor"/>`, 'menu'),
+  // The game's Home Screen icon (assets/icons/icon.svg), small, for "open Snakes from your Home Screen"
+  snakesIcon: svg(
+    `<rect width="100" height="100" rx="22" fill="#07090d" stroke="#3a4556" stroke-width="3"/>
+     <g transform="scale(0.1953)"><path fill="#ffd23f" d="M186 512V400C186 352 106 330 106 228C106 142 172 88 256 88S406 142 406 228C406 330 326 352 326 400V512Z"/>
+     <circle cx="198" cy="196" r="38" fill="#fff"/><circle cx="314" cy="196" r="38" fill="#fff"/>
+     <circle cx="198" cy="186" r="19" fill="#07090d"/><circle cx="314" cy="186" r="19" fill="#07090d"/></g>`,
+    'snakesIcon',
+  ),
   // ✕ closes a card
   close: svg(`<path d="M24 24 L76 76 M76 24 L24 76" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>`, 'close'),
   // Special Round kinds

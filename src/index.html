@@ -24,8 +24,12 @@
       manifest.rel = 'manifest';
       manifest.href = new URL('../manifest.webmanifest', here).href;
       document.head.append(manifest);
-      // The browser's own install banner could pop up during a Game, so it never shows: installing is from the browser's menu.
-      addEventListener('beforeinstallprompt', (e) => e.preventDefault());
+      // The browser's own install banner could pop up during a Game, so it never shows. The title screen's install
+      // button opens the browser's prompt instead (spec 8.10), so keep it: it can come before main.js runs.
+      addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        window.snakesInstallPrompt = e;
+      });
     }
     history.replaceState(history.state, '', new URL('../', here).href + location.search + location.hash);
   }
@@ -231,16 +235,33 @@
   .t-share button:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
   .t-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px); white-space: nowrap;
     font-size: min(3.6vmin, 18px); background: #e8edf2; color: #10131a; padding: 6px 14px; border-radius: 999px; text-shadow: none; }
+  /* The slot in a browser tab where the game can be installed (issue 142): what installing gives, then a button that
+     opens the steps (or, on Android, the browser's own install prompt). */
+  .t-install { display: flex; flex-direction: column; align-items: center; gap: min(2vmin, 12px); max-width: 100%; text-align: center; }
+  .t-install .why { display: flex; align-items: center; gap: 8px; font-size: min(4.4vmin, 24px); color: var(--ink); }
+  .t-install .why .icon { flex: none; width: min(6.5vmin, 38px); height: min(6.5vmin, 38px); }
+  .t-install button { display: flex; align-items: center; gap: 0.45em; border: 0; border-radius: 999px; padding: 0.5em 1em 0.5em 0.8em;
+    font: inherit; font-size: min(4vmin, 21px); color: #fff; background: #3a4556; box-shadow: 0 4px 0 #252d39; touch-action: none; }
+  .t-install button .sym { flex: none; width: 1.3em; height: 1.3em; }
+  .t-install button:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
+  .t-install .done { font-size: min(4.4vmin, 24px); color: var(--ink); max-width: 16em; }
+  @media (min-aspect-ratio: 1/1) {
+    .t-install .why { font-size: min(3.6vmin, 21px); }
+    .t-install .why .icon { width: min(5vmin, 32px); height: min(5vmin, 32px); }
+    .t-install button { font-size: min(3.3vmin, 19px); }
+    .t-install .done { font-size: min(3.6vmin, 21px); }
+  }
   #t-about { position: absolute; top: calc(var(--sat) + 12px); right: calc(var(--sar) + 16px); gap: 3px;
     color: var(--muted); opacity: 0.85; text-shadow: none; }
   #t-about button { width: 44px; height: 44px; padding: 8px; background: rgba(255,255,255,0.08); color: inherit; }
   #t-about .word { font-size: 12px; font-weight: 600; color: inherit; }
-  /* The About card, over the title screen: a modal dialog filling the screen, so the title screen behind it can't be
-     reached, and a tap outside the card lands on the dialog itself. ✕, that tap or Escape closes it. */
-  #about { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+  /* The About card and the install steps card, over the title screen: a modal dialog filling the screen, so the title
+     screen behind it can't be reached, and a tap outside the card lands on the dialog itself. ✕, that tap or Escape
+     closes it. */
+  #about, #install { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
     border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
-  #about[open] { display: flex; align-items: center; justify-content: center; }
-  #about::backdrop { background: transparent; }
+  #about[open], #install[open] { display: flex; align-items: center; justify-content: center; }
+  #about::backdrop, #install::backdrop { background: transparent; }
   .t-card { position: relative; width: min(84vmin, 480px); box-sizing: border-box; padding: 22px 26px 24px;
     background: rgba(22,28,38,0.96); border: 2px solid var(--line); border-radius: 24px;
     font-size: min(3.6vmin, 17px); font-weight: 600; line-height: 1.4; color: #dfe7ef; }
@@ -249,6 +270,16 @@
   .t-card p:last-child { margin-bottom: 0; }
   .t-card a { color: #7fd6ff; text-decoration: underline; text-underline-offset: 3px; }
   .t-card .muted { color: var(--muted); }
+  /* The install steps: numbered, each with a drawing of the button to look for. */
+  .t-card .steps { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: step; font-size: 1.15em; }
+  .t-card .steps li { counter-increment: step; display: grid; grid-template-columns: 1.6em 2.4em 1fr; align-items: center;
+    column-gap: 10px; margin: 12px 0 0; }
+  .t-card .steps li::before { content: counter(step); justify-self: center; font-size: 1.2em; color: var(--me); }
+  .t-card .steps .k { width: 2.4em; height: 2.4em; box-sizing: border-box; padding: 0.4em; border-radius: 12px;
+    background: rgba(255,255,255,0.1); color: #fff; }
+  .t-card .steps .k.app { padding: 0; background: none; }
+  .t-card .steps .k:empty { background: none; }
+  .t-card b { color: #fff; }
   .t-card .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; padding: 11px; border: 0;
     border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; }
 
@@ -320,6 +351,15 @@
       <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/ISC.txt" target="_blank" rel="noopener">ISC License</a>.</p>
     <p>To learn more, file a bug, or contribute, go to:
       <a href="https://github.com/djspoons/snakes" target="_blank" rel="noopener">github.com/djspoons/snakes</a></p>
+  </div>
+</dialog>
+
+<dialog id="install" aria-label="Add Snakes to your Home Screen">
+  <div class="t-card">
+    <button class="x" aria-label="Close"></button>
+    <h2></h2>
+    <p class="why"></p>
+    <ol class="steps"></ol>
   </div>
 </dialog>
 
