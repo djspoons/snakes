@@ -110,6 +110,13 @@ export const SYM = {
      <circle cx="47" cy="40" r="5" fill="#10131a"/><circle cx="75" cy="44" r="5" fill="#10131a"/>`,
     'giant',
   ),
+  // The arrow pointer that stands in for the drawn hand where the Player uses a mouse or trackpad: its tip where the
+  // hand's fingertip is.
+  arrow: svg(
+    `<path d="M33 2 L33 76 L49 61 L60 87 L73 81 L62 56 L83 56 Z"
+       fill="#ffffff" stroke="#1b2230" stroke-width="4" stroke-linejoin="round"/>`,
+    'arrow',
+  ),
   // The drawn hand for the Round 1 demo: a fingertip pointing down at the glass.
   hand: svg(
     `<path d="M38 8 C38 2 50 2 50 8 L50 44 L52 30 C53 24 63 24 63 31 L63 46 L65 36 C66 30 76 31 76 37 L76 50 L78 44 C79 39 88 40 88 46 L88 70 C88 84 78 96 62 96 L52 96 C42 96 36 90 30 82 L14 60 C10 54 17 47 23 51 L38 64 Z"
