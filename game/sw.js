@@ -3,7 +3,7 @@
 //
 // Caches (the origin is shared with other projects, so it only ever touches names starting "snakes-game-"):
 //   snakes-game-shell  the launcher and icons: served from the cache, refreshed in the background. Also the
-//                      manifest, which only older versions still link (a rollback can bring one back).
+//                      manifest, linked where the browser installs from one, and by older versions (a rollback can bring one back).
 //   snakes-game-v<N>   one version folder. It counts as fully downloaded only once its completion marker,
 //                      v<N>/.complete, is in it. The marker is written last, after every file of the folder.
 // latest.json is never cached: requests for it go straight to the network.
