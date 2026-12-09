@@ -12,6 +12,9 @@ export class Input {
     this.pointers = new Map(); // pointer id → { x, y }
     this.steerId = null;
     this.keyBoost = false;
+    // What the last press anywhere on the page was made with: 'touch', 'mouse' (a mouse or trackpad) or 'pen';
+    // null before the first. Round 2's Boost demo goes by it (spec 8.5). Forgetting fingers doesn't forget it.
+    this.lastPointer = null;
     this.onFirstTouch = null; // called when a new finger becomes the steering finger
     this._control = { angle: null, boost: false };
     this._extra = [];
@@ -22,6 +25,7 @@ export class Input {
     el.addEventListener('pointerup', (e) => this._up(e), opts);
     el.addEventListener('pointercancel', (e) => this._up(e), opts);
     el.addEventListener('lostpointercapture', (e) => this._up(e), opts);
+    window.addEventListener('pointerdown', (e) => (this.lastPointer = e.pointerType), { capture: true, passive: true });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' || e.key === 'Shift') {
         this.keyBoost = true;

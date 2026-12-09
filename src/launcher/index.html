@@ -1,7 +1,8 @@
 <!doctype html>
-<!-- The launcher (published as game/index.html). The Home Screen icon points at it: there's no web app manifest,
-     so the icon keeps the address the page had when it was added, and every version page sets its address back
-     to this one (spec section 10).
+<!-- The launcher (published as game/index.html). The Home Screen icon points at it. On the iPad there's no web app
+     manifest, so the icon keeps the address the page had when it was added, and every version page sets its address
+     back to this one; where the browser installs from a manifest, the version page links manifest.webmanifest, whose
+     start_url is this page (spec section 10).
      It opens one version folder, v<N>/, keeping the page address's switches (?round=…, ?sim=…) and #fragment:
        1. the newest version the service worker has fully downloaded (works offline, and is how a cold start
           picks up an update that was downloaded in the background);

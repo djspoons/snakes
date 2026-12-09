@@ -93,6 +93,21 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   const clockNum = clock.querySelector('span');
   const center = $('#center');
   const hand = $('#hand');
+  const hand2 = $('#hand2');
+  const key = $('#key');
+  // The drawn demos at the Round start (spec 8.5): Round 1's hand, and Round 2's Boost, where a second hand holds while
+  // the first drags. For a mouse or trackpad, an arrow pointer drags, and the Space key is held down. hands(null) hides
+  // them all.
+  const hands = (c, mouse) => {
+    const boost = c?.n === 2;
+    hand.hidden = !((c?.firstOfGame && c.n === 1) || boost);
+    if (!hand.hidden && hand.classList.contains('mouse') !== mouse) {
+      hand.classList.toggle('mouse', mouse);
+      hand.innerHTML = mouse ? SYM.arrow : SYM.hand;
+    }
+    hand2.hidden = !boost || mouse;
+    key.hidden = !boost || !mouse;
+  };
   const dim = $('#dim');
   const fade = $('#fade');
   const end = $('#end');
@@ -105,6 +120,7 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
   });
   let pauseShown = false;
   hand.innerHTML = SYM.hand;
+  hand2.innerHTML = SYM.hand;
   again.querySelector('button').innerHTML = SYM.replay;
   // The version corner (spec 10): `v7`, or `v7 (update to v8 available)`. It shows only at the start of a
   // Game (its first Round, until the first touch), while paused and on the end screen. A Preview Build (spec 14)
@@ -266,14 +282,15 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
       if (on !== pauseShown) pauseBtn.hidden = !(pauseShown = on);
     },
 
-    // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round
-    showIntro(c) {
+    // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round,
+    // and Round 2's Boost demo. opts.mouse: show them for a mouse or trackpad, with an arrow pointer and the Space key.
+    showIntro(c, opts = {}) {
       if (c.special) {
         setCenter(`${icon(c.kind, 'kind')}<div class="word">${KIND_WORD[c.kind]}</div>`);
       } else {
         setCenter(`<div class="row">${icon('flag', 'flag')}<div class="num">${c.n}</div></div><div class="word">Round</div>`);
       }
-      hand.hidden = !(c.firstOfGame && c.n === 1);
+      hands(c, !!opts.mouse);
       showVersion('intro', c.firstOfGame);
     },
     // At the first touch the number shrinks into the strip.
@@ -285,7 +302,7 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
         el.classList.add('leave');
         setTimeout(() => el.remove(), 380);
       }
-      hand.hidden = true;
+      hands(null);
       setTimeout(() => {
         badge.classList.remove('arrive');
         void badge.offsetWidth;
@@ -299,7 +316,7 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
     showPause(opts = {}) {
       showVersion('pause', true);
       dim.classList.add('on');
-      hand.hidden = true; // Round 1's drawn hand comes back with the Round start, if the Round is still waiting
+      hands(null); // the drawn hands come back with the Round start, if the Round is still waiting
       const el = setCenter(
         `<div class="pausebig">${SYM.pause}</div><div class="word">Paused</div>` +
           `<div class="pbtns"><button class="pbtn resume">${SYM.play}<span>Keep playing</span></button>` +
@@ -445,7 +462,7 @@ export function createScreens({ version, preview = null, onPlay, onShare, onPlay
 
     clearCenter() {
       center.innerHTML = '';
-      hand.hidden = true;
+      hands(null);
       dim.classList.remove('on');
       showVersion('intro', false);
       showVersion('pause', false);

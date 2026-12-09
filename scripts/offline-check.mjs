@@ -5,7 +5,8 @@
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
 // a rollback whose first download fails and that the end screen's Play again takes up, the launcher's start-up times
-// reaching the page, a Preview Build beside the game, and, without a service worker, what the launcher opens and overlapping update checks.
+// reaching the page, a Preview Build beside the game, without a service worker, what the launcher opens and overlapping update checks,
+// and where the page links the manifest.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -440,6 +441,36 @@ try {
     ok((await p.evaluate(() => document.documentElement.dataset.nextVersion)) === undefined, 'a late answer to an earlier check offers nothing');
     await p.evaluate(() => dispatchEvent(new Event('online'))); // a third check, answered v2 at once
     await reached('and the next check, answered v2, offers v2', waitFor(p, () => document.documentElement.dataset.nextVersion === '2'));
+    await browser.close();
+  }
+
+  // 12. Where the browser installs from a manifest (Chromium), a version's page links the launcher's, whose start_url is
+  //     the launcher, so the installed app gets every update; a browser with no BeforeInstallPromptEvent, like every
+  //     browser on the iPad, gets none, nor does a Preview Build (spec 10). What counts is the manifest Chromium itself
+  //     finds for the page.
+  {
+    const browser = await chromium.launch();
+    const manifestOf = async (url, setup) => {
+      const c = await browser.newContext({ serviceWorkers: 'block' });
+      if (setup) await c.addInitScript(setup);
+      const p = await c.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(url);
+      await waitFor(p, () => document.documentElement.dataset.version === '1');
+      const cdp = await c.newCDPSession(p);
+      const found = await cdp.send('Page.getAppManifest');
+      await c.close();
+      return found;
+    };
+    const app = await manifestOf(launcher);
+    const startUrl = app.url && new URL(JSON.parse(app.data).start_url, app.url).href;
+    ok(app.url === `${origin}/snakes/game/manifest.webmanifest` && app.errors.length === 0,
+      `in Chromium, the page links the launcher's manifest (${app.url || 'none'})`);
+    ok(startUrl === `${origin}/snakes/game/`, `and its start_url is the launcher (${startUrl})`);
+    const ipad = await manifestOf(launcher, () => delete window.BeforeInstallPromptEvent);
+    ok(!ipad.url, `with no BeforeInstallPromptEvent, as on the iPad, the page links no manifest (${ipad.url || 'none'})`);
+    const pr = await manifestOf(`${origin}/snakes/preview/pr7/v1/`);
+    ok(!pr.url, `a Preview Build links no manifest (${pr.url || 'none'})`);
     await browser.close();
   }
 

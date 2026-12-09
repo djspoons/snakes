@@ -5,9 +5,9 @@
 // of it under preview/, serves them and drives Chromium (Playwright, a dev dependency; `npx playwright install chromium` once) through what only
 // the page itself decides: the title screen and where the Game leads back to it (spec 8.10), pausing and resuming with
 // touches and buttons (spec 4.2 and 8.6), how a Special Round ends (spec 6.5), when a Best Score is saved (spec 7 and
-// 14), Diagnostics mode: turning it on and off, and where and when it shows the frame rate and the start-up times
-// (spec 14), Counts: which are sent to GoatCounter, where, when, and with what (spec 16), and Lives: a failure with a
-// Life left plays the Round again, saving nothing (spec 6.5, 7, 8.9).
+// 14), which drawn hands a Round start shows (spec 8.5), Diagnostics mode: turning it on and off, and where and when
+// it shows the frame rate and the start-up times (spec 14), Counts: which are sent to GoatCounter, where, when, and
+// with what (spec 16), and Lives: a failure with a Life left plays the Round again, saving nothing (spec 6.5, 7, 8.9).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -815,7 +815,72 @@ try {
     await local.ctx.close();
   }
 
-  // 18. Lives (spec 6.5, 7, 8.4, 8.5, 8.7, 8.9; issue 124). A failure with a Life left spends it and shows the "life
+  // 18. The Round start's drawn demos (spec 8.5, issue 50): Round 1's hand alone; in Round 2, Boost: a second hand
+  //     held beside the dragging one; nothing from Round 3. For a mouse or trackpad, an arrow pointer in place of the
+  //     dragging hand and the Space key in place of the second. They hide while paused, come back while the Round
+  //     still waits, and go at the first touch.
+  {
+    // Which demos show, as e.g. 'hand hand2': the dragging hand ('hand', or 'arrow' where the arrow pointer is
+    // drawn), the second hand ('hand2') and the Space key ('key').
+    const demos = (page) => page.evaluate(() => ['hand', 'hand2', 'key']
+      .filter((id) => { const el = document.getElementById(id); return !el.hidden && el.getClientRects().length > 0; })
+      .map((id) => (id === 'hand' && document.querySelector('#hand svg.arrow') ? 'arrow' : id))
+      .join(' '));
+    const clearInto = async (page, n) => {
+      await endRound(page, 'clear');
+      await nextRoundWaits(page);
+      ok((await page.evaluate(() => window.__game.cur.n)) === n, `a clear leads to Round ${n}, waiting`);
+    };
+
+    // With a finger, from Play on.
+    const { ctx, page } = await fresh('', { hasTouch: true, title: true });
+    await page.tap('.t-play button');
+    await waitFor(page, () => window.__game.state === 'waiting');
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const tap = async () => {
+      await touch('touchStart', [RIGHT]);
+      await touch('touchEnd', []);
+    };
+    ok((await demos(page)) === 'hand', `after a finger, Round 1 shows the drawn hand alone (${await demos(page)})`);
+    await tap();
+    await waitFor(page, playing);
+    await clearInto(page, 2);
+    ok((await demos(page)) === 'hand hand2', `after a finger, Round 2 shows the drawn hand and a second hand (${await demos(page)})`);
+    await tap();
+    await waitFor(page, playing);
+    ok((await demos(page)) === '', 'the first touch takes them away');
+    await clearInto(page, 3);
+    ok((await demos(page)) === '', `Round 3 shows none (${await demos(page)})`);
+    await ctx.close();
+
+    // With a mouse, from Play on.
+    const m = await fresh();
+    ok((await demos(m.page)) === 'arrow', `after a mouse, Round 1 shows the arrow pointer alone (${await demos(m.page)})`);
+    await startRound(m.page);
+    await clearInto(m.page, 2);
+    ok((await demos(m.page)) === 'arrow key', `after a mouse, Round 2 shows the arrow pointer and the Space key (${await demos(m.page)})`);
+    await m.ctx.close();
+
+    // ?round=2, before any press: the device's main pointer decides. A laptop's is a mouse or trackpad.
+    const d = await fresh('?round=2');
+    ok((await demos(d.page)) === 'arrow key', `?round=2 on a laptop, before any press, shows the arrow pointer and the Space key (${await demos(d.page)})`);
+    await d.ctx.close();
+
+    // On a touch screen, the hands. ⏸ hides them, and back to waiting, after the mouse that pressed Keep playing, the
+    // arrow pointer and the Space key.
+    const r = await fresh('?round=2', { hasTouch: true });
+    ok((await demos(r.page)) === 'hand hand2', `?round=2 on a touch screen, before any press, shows the hands (${await demos(r.page)})`);
+    await pauseButton(r.page);
+    ok((await demos(r.page)) === '', 'paused, none show');
+    await keepPlaying(r.page);
+    await waitFor(r.page, () => window.__game.state === 'waiting');
+    ok(await until(r.page, () => !document.getElementById('key').hidden), 'back to waiting, they come back, with the Space key after the mouse');
+    ok((await demos(r.page)) === 'arrow key', `the arrow pointer and the Space key (${await demos(r.page)})`);
+    await r.ctx.close();
+  }
+
+  // 19. Lives (spec 6.5, 7, 8.4, 8.5, 8.7, 8.9; issue 124). A failure with a Life left spends it and shows the "life
   //     lost" card, not the end screen, then the same Round comes again, waiting; a retry of the first Round shows the
   //     hand and the version number again. Spending a Life saves no Best Score; the failure after the last one ends the
   //     Game, which saves it. A Round that's a multiple of LIFE_EVERY earns one on its card, and ?round=N starts with
