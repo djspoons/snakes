@@ -63,10 +63,14 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, 'localhost', r));
 const origin = `http://localhost:${server.address().port}`;
 
-// ---- one browser page per device and orientation, all at once
+// ---- a browser per device and orientation, all at once
+// Each view gets a browser of its own, not just a page: with no GPU, WebGL is drawn in software in the browser's one
+// GPU process, and pages sharing a browser queue behind it (the CPU sat 40% busy, and a run took twice as long).
+// Every page is held to FRAME_RATE frames a second: a page waiting for its screen to settle otherwise draws as fast as
+// it can, 1.2 cores each. The pictures come out the same, as the game's animations go by the time passed.
+const FRAME_RATE = 10;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
 const views = deviceKeys.flatMap((d) => [
   { d, o: 'portrait', w: DEVICES[d].w, h: DEVICES[d].h },
   { d, o: 'landscape', w: DEVICES[d].h, h: DEVICES[d].w },
@@ -74,7 +78,42 @@ const views = deviceKeys.flatMap((d) => [
 const problems = [];
 await Promise.all(
   views.map(async (v) => {
+    const browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: v.w, height: v.h }, deviceScaleFactor: scale, hasTouch: true, isMobile: false });
+    // One frame for every caller of requestAnimationFrame at once (PixiJS's ticker and Playwright's waits alike), at
+    // most every `gap` ms. A callback that throws is reported as on its own frame, without stopping the others.
+    await context.addInitScript((gap) => {
+      const raf = window.requestAnimationFrame.bind(window);
+      const due = new Map(); // id → callback, for the next frame
+      let id = 0;
+      let last = -Infinity;
+      let asked = false;
+      const frame = (t) => {
+        if (t - last < gap) return void raf(frame);
+        last = t;
+        asked = false;
+        const callbacks = [...due.values()];
+        due.clear();
+        for (const cb of callbacks) {
+          try {
+            cb(t);
+          } catch (e) {
+            setTimeout(() => {
+              throw e;
+            });
+          }
+        }
+      };
+      window.requestAnimationFrame = (cb) => {
+        due.set(++id, cb);
+        if (!asked) {
+          asked = true;
+          raf(frame);
+        }
+        return id;
+      };
+      window.cancelAnimationFrame = (n) => void due.delete(n);
+    }, 1000 / FRAME_RATE - 5); // a little early, so a 60 Hz display's frames don't skip one
     if (insets) await context.addInitScript(() => {
       document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.setProperty('--sat', '24px');
@@ -99,11 +138,10 @@ await Promise.all(
       }, 1300); // of their 2.2 s loop
       await page.screenshot({ path: join(out, `${s.name}--${v.d}-${v.o}.png`) });
     }
-    await context.close();
+    await browser.close();
     console.log(`${DEVICES[v.d].label} ${v.o}: ${screens.length} screens`);
   }),
 );
-await browser.close();
 server.close();
 rmSync(site, { recursive: true, force: true });
 
