@@ -15,6 +15,7 @@ const steps = (lines, group) => {
   const from = lines.indexOf(group) + 1;
   const rows = [];
   for (const l of lines.slice(from)) {
+    if (l.startsWith('  answered: ')) continue;
     const m = /^\s*(\d+) {2}(.+)$/.exec(l);
     if (!m) break;
     rows.push([Number(m[1]), m[2]]);
@@ -45,4 +46,25 @@ test('without a launcher, or with a record from a later launch, times count from
 test('before the first frame, the readout says none is drawn yet (spec 14)', () => {
   const lines = startupLines({ launcher, page: { ...page, marks: [['main.js runs', 500]] }, app: 'browser', online: true });
   assert.equal(lines[2], 'no frame drawn yet');
+});
+
+test("the launcher's request is broken into its steps, with how it was answered (spec 14, issue 108)", () => {
+  // A request that went to the network: a name lookup and a new connection, each taking time.
+  const network = { fetchStart: 10, domainLookupStart: 12, domainLookupEnd: 40, connectStart: 40, connectEnd: 9000, requestStart: 9001,
+    responseStart: 9100, responseEnd: 9110, transferSize: 4200, nextHopProtocol: 'h2', deliveryType: '' };
+  let lines = startupLines({ launcher: { ...launcher, nav: network, marks: [] }, page: { ...page, origin: 10000 }, app: 'browser', online: true });
+  assert.ok(lines.includes('  answered: h2 · 4200 bytes over the network'));
+  assert.deepEqual(steps(lines, 'Launcher'), [
+    [10, 'request starts'], [12, 'name lookup starts'], [40, 'name looked up'], [40, 'connecting'], [9000, 'connected'],
+    [9001, 'request sent'], [9100, 'answer begins'], [9110, 'arrived'],
+  ]);
+  // Answered by the service worker: no name lookup or connecting, which took no time, and nothing over the network.
+  const worker = { fetchStart: 3, workerStart: 2, domainLookupStart: 3, domainLookupEnd: 3, connectStart: 3, connectEnd: 3, requestStart: 4,
+    responseStart: 8, responseEnd: 9, transferSize: 0, nextHopProtocol: '' };
+  lines = startupLines({ launcher: { ...launcher, nav: worker, marks: [] }, page, app: 'browser', online: true });
+  assert.ok(lines.includes('  answered: service worker · 0 bytes over the network'));
+  assert.deepEqual(steps(lines, 'Launcher').map(([, what]) => what), ['service worker started', 'request starts', 'request sent', 'answer begins', 'arrived']);
+  // A browser that fills in none of it says so.
+  lines = startupLines({ launcher: { ...launcher, nav: {} }, page, app: 'browser', online: true });
+  assert.ok(lines.includes('  answered: not reported'));
 });
