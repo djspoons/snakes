@@ -292,7 +292,11 @@
   .t-card { position: relative; width: min(84vmin, 480px); box-sizing: border-box; padding: 22px 26px 24px;
     background: rgba(22,28,38,0.96); border: 2px solid var(--line); border-radius: 24px;
     font-size: min(3.6vmin, 17px); font-weight: 600; line-height: 1.4; color: #dfe7ef; }
-  .t-card h2 { margin: 0 0 10px; font-size: 1.6em; color: var(--me); }
+  /* A card opens with the focus on itself, not on ✕, so ✕ doesn't look pressed (its focus ring shows only from the
+     keyboard). Its title keeps clear of ✕. */
+  .t-card:focus { outline: none; }
+  .t-card .x:focus:not(:focus-visible) { outline: none; }
+  .t-card h2 { margin: 0 0 10px; padding-right: 36px; font-size: 1.6em; color: var(--me); }
   .t-card p { margin: 0 0 10px; }
   .t-card p:last-child { margin-bottom: 0; }
   .t-card a { color: #7fd6ff; text-decoration: underline; text-underline-offset: 3px; }
@@ -305,7 +309,7 @@
   .t-card .steps .k { width: 2.4em; height: 2.4em; box-sizing: border-box; padding: 0.4em; border-radius: 12px;
     background: rgba(255,255,255,0.1); color: #fff; }
   .t-card .steps .k.app { padding: 0; background: none; }
-  .t-card .steps .k:empty { background: none; }
+  .t-card .steps li.bare > div { grid-column: 2 / -1; } /* a step with no button to draw starts where the drawings do */
   .t-card b { color: #fff; }
   .t-card .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; padding: 11px; border: 0;
     border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; }
@@ -365,7 +369,7 @@
 </div>
 
 <dialog id="about" aria-label="About Snakes">
-  <div class="t-card">
+  <div class="t-card" tabindex="-1" autofocus>
     <button class="x" aria-label="Close"></button>
     <h2>Snakes</h2>
     <p>Made by The Snakes contributors.</p>
@@ -384,7 +388,7 @@
 </dialog>
 
 <dialog id="install" aria-label="Add Snakes to your Home Screen">
-  <div class="t-card">
+  <div class="t-card" tabindex="-1" autofocus>
     <button class="x" aria-label="Close"></button>
     <h2></h2>
     <p class="why"></p>

@@ -179,7 +179,11 @@ export function createScreens({ version, preview = null, onPlay, onShare, onInst
       install.querySelector('h2').textContent = g.title;
       install.querySelector('.why').textContent = INSTALL_WHY;
       install.querySelector('.steps').innerHTML = g.steps
-        .map((s) => `<li><div class="k${s.sym === 'snakesIcon' ? ' app' : ''}">${s.sym ? SYM[s.sym] : ''}</div><div>${s.html}</div></li>`)
+        .map((s) =>
+          s.sym
+            ? `<li><div class="k${s.sym === 'snakesIcon' ? ' app' : ''}">${SYM[s.sym]}</div><div>${s.html}</div></li>`
+            : `<li class="bare"><div>${s.html}</div></li>`,
+        )
         .join('');
       if (!install.open) install.showModal();
     },

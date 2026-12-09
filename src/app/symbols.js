@@ -65,6 +65,8 @@ export const SYM = {
      <path d="M50 32 V68 M32 50 H68" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>`,
     'addHome',
   ),
+  // View More (the install steps in Safari): a caret pointing down, as the Share sheet shows it
+  viewMore: svg(`<path d="M22 36 L50 64 L78 36" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`, 'viewMore'),
   // ⋮ a browser's menu (the install steps on Android)
   menu: svg(`<circle cx="50" cy="20" r="9" fill="currentColor"/><circle cx="50" cy="50" r="9" fill="currentColor"/><circle cx="50" cy="80" r="9" fill="currentColor"/>`, 'menu'),
   // The game's Home Screen icon (assets/icons/icon.svg), small, for "open Snakes from your Home Screen"

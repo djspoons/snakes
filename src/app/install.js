@@ -34,6 +34,7 @@ export const INSTALL = {
     title: 'Add Snakes to your Home Screen',
     steps: [
       { sym: 'share', html: 'Tap <b>Share</b> in Safari. It may be under <b>•••</b>.' },
+      { sym: 'viewMore', html: 'Tap <b>View More</b>.' },
       { sym: 'addHome', html: 'Tap <b>Add to Home Screen</b>.' },
       { sym: null, html: 'Tap <b>Add</b>.' },
       OPEN_NOW,
@@ -44,7 +45,7 @@ export const INSTALL = {
     title: 'Add Snakes to your Home Screen',
     steps: [
       { sym: 'share', html: 'Find <b>Share</b> in your browser’s menu, and tap it.' },
-      { sym: 'addHome', html: 'Tap <b>Add to Home Screen</b>.' },
+      { sym: 'addHome', html: 'Tap <b>Add to Home Screen</b>. It may be under <b>View More</b>.' },
       { sym: null, html: 'Tap <b>Add</b>.' },
       OPEN_NOW,
     ],
