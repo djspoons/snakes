@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: how does a Player pick the egg's colour? (issue 151, map issue 148)
+     Four structurally different pickers in the unlock card, switchable with ?variant=A|B|C|D and the bar at the bottom.
+     The colour is picked once and then fixed (issue 150), so each ends with the same confirm step. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Prototype: picking the egg's colour</title>
+<meta name="claude:search" content="A throwaway prototype of colour pickers for a kids' game: a card where a player picks the colour of a snake egg. Switch between eight big swatches, a rainbow slider, a grid of paint pots and tapping the egg to roll a random colour, then confirm the pick.">
+<style>
+  :root { color-scheme: dark; --me: #ffd23f; --line: #2a3442; }
+  html, body { margin: 0; height: 100%; background: #07090d; color: #fff; overflow: hidden;
+    font: 700 16px/1.2 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; }
+  body { background: radial-gradient(ellipse at 50% 30%, #131b27, #07090d 70%); }
+  .ghost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 6vh; opacity: .35; pointer-events: none; }
+  .ghost .b { font-size: min(21vmin, 160px); color: var(--me); line-height: .95; }
+  .ghost .s { font-size: min(5.2vmin, 32px); color: #c9d2dc; }
+  .dim { position: fixed; inset: 0; background: rgba(4,6,9,.55); display: flex; align-items: center; justify-content: center; }
+  .card { position: relative; width: min(88vmin, 520px); box-sizing: border-box; padding: 22px 26px 26px; background: rgba(22,28,38,.96);
+    border: 2px solid var(--line); border-radius: 24px; color: #dfe7ef; text-align: center; }
+  .card h2 { margin: 0 0 6px; font-size: min(6vmin, 28px); color: var(--me); }
+  .hero { height: min(30vmin, 180px); display: flex; align-items: center; justify-content: center; margin: 6px 0 14px; }
+  .hero svg { height: 100%; width: auto; overflow: visible; }
+  .hero svg.pop { animation: pop .35s ease-out; }
+  @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .hero svg.wob { transform-origin: 50% 90%; animation: wob 1s ease-in-out; }
+  @keyframes wob { 0%,100% { transform: rotate(0) } 20% { transform: rotate(-10deg) } 40% { transform: rotate(9deg) } 60% { transform: rotate(-5deg) } 80% { transform: rotate(2deg) } }
+  .sw { display: flex; flex-wrap: wrap; justify-content: center; gap: min(3vmin, 16px); }
+  .sw button { width: min(13vmin, 64px); height: min(13vmin, 64px); border-radius: 50%; border: 4px solid transparent; cursor: pointer;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.25), 0 3px 0 rgba(0,0,0,.4); }
+  .sw button.on { border-color: #fff; transform: scale(1.08); }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: min(2vmin, 10px); }
+  .grid button { aspect-ratio: 1; border-radius: 14px; border: 3px solid transparent; cursor: pointer; box-shadow: inset 0 -5px 0 rgba(0,0,0,.25); }
+  .grid button.on { border-color: #fff; }
+  .strip { position: relative; height: min(12vmin, 60px); border-radius: 999px; touch-action: none; cursor: pointer;
+    background: linear-gradient(90deg, #ff4d4d, #ff8c42, #ffd23f, #7bd389, #2ec4b6, #4cc9f0, #5b6cff, #b05bff, #ff5dc8, #ff4d4d); box-shadow: inset 0 -6px 0 rgba(0,0,0,.2); }
+  .strip.light { margin-top: 14px; height: min(9vmin, 44px); }
+  .knob { position: absolute; top: 50%; width: min(14vmin, 70px); height: min(14vmin, 70px); border-radius: 50%; border: 5px solid #fff; transform: translate(-50%, -50%);
+    box-shadow: 0 4px 10px rgba(0,0,0,.5); pointer-events: none; }
+  .strip.light .knob { width: min(10vmin, 50px); height: min(10vmin, 50px); }
+  .hint { font-size: min(4vmin, 18px); color: #aeb8c4; margin-top: 4px; }
+  .roll { font-size: min(10vmin, 48px); }
+  .acts { display: flex; justify-content: center; gap: 14px; margin-top: 20px; }
+  .acts button { border: 0; border-radius: 999px; font: inherit; font-size: min(5.5vmin, 26px); padding: .45em 1.2em; cursor: pointer; color: #fff; }
+  .keep { background: #3fae4a; box-shadow: 0 5px 0 #2a7434; }
+  .back { background: #3a4454; box-shadow: 0 5px 0 #252d39; }
+  .done { font-size: min(6vmin, 28px); color: #fff; margin-top: 14px; }
+  #bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: #fff; color: #111;
+    border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.6); font: 600 14px system-ui, sans-serif; z-index: 9; }
+  #bar button { border: 0; background: #111; color: #fff; min-width: 40px; height: 40px; border-radius: 20px; font: inherit; cursor: pointer; }
+  #bar span { min-width: 210px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="ghost"><div class="s">The Game Where</div><div class="b">Snakes</div><div class="s">Eat Each Other</div></div>
+<div class="dim"><div class="card" id="card"></div></div>
+<div id="bar"><button id="prev">◀</button><span id="lab"></span><button id="next">▶</button><button id="again">↺</button></div>
+<script>
+{
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (h, to, t) => '#' + hex(h).map((v, i) => Math.round(v + (hex(to)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  const hsl = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); };
+  let uid = 0;
+  const egg = (c) => { const id = 'e' + ++uid, d = mix(c, '#000000', 0.5);
+    const sp = [[38,40,3],[60,34,2.5],[48,58,3.5],[66,66,2.6],[32,74,2.4],[56,84,3],[44,96,2],[72,48,1.8]];
+    return `<svg viewBox="0 0 100 124"><defs><radialGradient id="${id}" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="${mix(c,'#ffffff',.55)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${mix(c,'#000000',.45)}"/></radialGradient>
+      <clipPath id="${id}c"><path d="M50 6 C76 6 92 52 92 76 C92 102 74 116 50 116 C26 116 8 102 8 76 C8 52 24 6 50 6Z"/></clipPath></defs>
+      <ellipse cx="50" cy="119" rx="34" ry="5" fill="#000" opacity=".45"/>
+      <path d="M50 6 C76 6 92 52 92 76 C92 102 74 116 50 116 C26 116 8 102 8 76 C8 52 24 6 50 6Z" fill="url(#${id})"/>
+      <g clip-path="url(#${id}c)" fill="${d}" opacity=".55">${sp.map(([x,y,r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.8}"/>`).join('')}</g>
+      <ellipse cx="36" cy="30" rx="6" ry="11" fill="#fff" opacity=".35" transform="rotate(-25 36 30)"/></svg>`; };
+
+  const EIGHT = ['#ff5d8f', '#ff8c42', '#ffd23f', '#7bd389', '#2ec4b6', '#4cc9f0', '#8b7bff', '#f2f2f2'];
+  const GRID = []; for (const l of [72, 58, 42]) for (const h of [350, 25, 50, 120, 175, 205, 235, 275]) GRID.push(hsl(h, l === 42 ? 70 : 85, l));
+  GRID.splice(0, 0); const GRID18 = [...GRID.slice(0, 6), ...GRID.slice(8, 14), ...GRID.slice(16, 22)];
+  GRID18[5] = '#f2f2f2'; GRID18[11] = '#9aa3ad'; GRID18[17] = '#5a3b20';
+
+  const V = {
+    A: { name: 'Eight big swatches', body: () => `<div class="sw">${EIGHT.map((c) => `<button data-c="${c}" style="background:${c}"></button>`).join('')}</div>` },
+    B: { name: 'Rainbow slider', body: () => `<div class="strip" id="hue"><div class="knob" id="hk"></div></div>
+          <div class="strip light" id="lit" style="background:linear-gradient(90deg,#3a3a3a,var(--mid,#ff4d4d),#ffffff)"><div class="knob" id="lk"></div></div>
+          <div class="hint">Slide to pick · lighter or darker below</div>` },
+    C: { name: 'Paint pots (18)', body: () => `<div class="grid">${GRID18.map((c) => `<button data-c="${c}" style="background:${c}"></button>`).join('')}</div>` },
+    D: { name: 'Tap the egg to roll', body: () => `<div class="hint roll">👆</div><div class="hint">Tap the egg for a new colour</div>` },
+  };
+  const keys = Object.keys(V);
+  const q = new URLSearchParams(location.search);
+  let v = keys.includes(q.get('variant')) ? q.get('variant') : 'A';
+  let colour = null, stage = 'pick', hue = 0, light = 0.5;
+
+  const card = document.getElementById('card');
+  function hero(anim) { const h = card.querySelector('.hero'); h.innerHTML = egg(colour || '#d8cbb0');
+    if (anim) { const s = h.querySelector('svg'); s.classList.add(anim); } }
+  function render() {
+    document.getElementById('lab').textContent = `${v}. ${V[v].name}`;
+    if (stage === 'done') {
+      card.innerHTML = `<h2>Your egg!</h2><div class="hero"></div><div class="done">It's on your shelf.</div>
+        <div class="acts"><button class="keep" id="ok">OK</button></div>`;
+      hero('wob'); card.querySelector('#ok').onclick = () => { stage = 'pick'; colour = null; render(); };
+      return;
+    }
+    if (stage === 'sure') {
+      card.innerHTML = `<h2>Keep this colour?</h2><div class="hero"></div><div class="hint">You can't change it later.</div>
+        <div class="acts"><button class="back" id="no">↺</button><button class="keep" id="yes">✓ Keep</button></div>`;
+      hero(); card.querySelector('#no').onclick = () => { stage = 'pick'; render(); };
+      card.querySelector('#yes').onclick = () => { stage = 'done'; render(); };
+      return;
+    }
+    card.innerHTML = `<h2>You've unlocked a Charm!</h2><div class="hero"></div>${V[v].body()}
+      <div class="acts"><button class="keep" id="pick" ${colour ? '' : 'disabled style="opacity:.4"'}>Pick</button></div>`;
+    hero();
+    card.querySelectorAll('[data-c]').forEach((b) => { b.classList.toggle('on', b.dataset.c === colour);
+      b.onclick = () => { colour = b.dataset.c; card.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x === b)); hero('pop'); enable(); }; });
+    card.querySelector('#pick').onclick = () => { if (colour) { stage = 'sure'; render(); } };
+    if (v === 'B') slider();
+    if (v === 'D') card.querySelector('.hero').onclick = () => { colour = hsl(Math.floor(Math.random() * 360), 80 + Math.random() * 15, 45 + Math.random() * 25); hero('wob'); enable(); };
+  }
+  function enable() { const b = card.querySelector('#pick'); b.disabled = false; b.style.opacity = ''; }
+  function slider() {
+    const hs = card.querySelector('#hue'), ls = card.querySelector('#lit');
+    const upd = () => { const mid = hsl(hue, 85, 55); ls.style.setProperty('--mid', mid);
+      colour = light < 0.5 ? mix(mid, '#202020', (0.5 - light) * 1.4) : mix(mid, '#ffffff', (light - 0.5) * 1.6);
+      card.querySelector('#hk').style.cssText = `left:${hue / 360 * 100}%;background:${mid}`;
+      card.querySelector('#lk').style.cssText = `left:${light * 100}%;background:${colour}`; hero(); enable(); };
+    const drag = (el, set) => { const go = (e) => { const r = el.getBoundingClientRect(); set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); upd(); };
+      el.onpointerdown = (e) => { el.setPointerCapture(e.pointerId); go(e); el.onpointermove = go; };
+      el.onpointerup = () => (el.onpointermove = null); };
+    drag(hs, (t) => (hue = t * 359)); drag(ls, (t) => (light = t));
+    if (colour) upd(); else { card.querySelector('#hk').style.cssText = 'left:0;background:#ff4d4d'; card.querySelector('#lk').style.cssText = 'left:50%;background:#ff4d4d'; }
+  }
+  const go = (s) => { v = keys[(keys.indexOf(v) + s + keys.length) % keys.length]; colour = null; stage = 'pick';
+    const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); };
+  document.getElementById('prev').onclick = () => go(-1);
+  document.getElementById('next').onclick = () => go(1);
+  document.getElementById('again').onclick = () => go(0);
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+  render();
+}
+</script>
+</body>
+</html>
