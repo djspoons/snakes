@@ -7,7 +7,8 @@
 // touches and buttons (spec 4.2 and 8.6), how a Special Round ends (spec 6.5), when a Best Score is saved (spec 7 and
 // 14), which drawn hands a Round start shows (spec 8.5), Diagnostics mode: turning it on and off, and where and when
 // it shows the frame rate and the start-up times (spec 14), Counts: which are sent to GoatCounter, where, when, and
-// with what (spec 16), and Lives: a failure with a Life left plays the Round again, saving nothing (spec 6.5, 7, 8.9).
+// with what (spec 16), the slot's install steps in a browser tab (spec 8.10), and Lives: a failure with a Life left
+// plays the Round again, saving nothing (spec 6.5, 7, 8.9).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -36,6 +37,10 @@ await build({
   logLevel: 'warning',
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
+// The same page in a version folder, as published (spec 10): its first script sets the address back to the launcher's
+// and, in a browser that installs from one (Chromium), links the manifest.
+mkdirSync(join(site, 'v1'));
+for (const f of ['index.html', 'main.js']) copyFileSync(join(site, f), join(site, 'v1', f));
 // A Preview Build of pull request 7 (spec 14), as scripts/build.mjs --preview makes it.
 mkdirSync(join(site, 'preview'));
 await build({
@@ -213,8 +218,8 @@ const nextRoundWaits = (page) => waitFor(page, () => window.__game.state === 'wa
 // .../snakes/preview/), served from the files built above: only there are Counts sent (spec 16). Every request to
 // GoatCounter is answered, and recorded in `sent` as its site ('snakes' or 'snakes-preview') and its query
 // parameters: p is the Count's name. opts as for fresh(), but it stays on the title screen unless opts.play.
-async function onPages(path = 'game/', { app = false, setup = null, play = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+async function onPages(path = 'game/', { app = false, setup = null, play = false, ...opts } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...opts });
   if (app) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   if (setup) await ctx.addInitScript(setup);
   await ctx.route(/^https:\/\/djspoons\.github\.io\/snakes\//, (route) => {
@@ -551,7 +556,7 @@ try {
     const app = await slot({ app: true, setup: stored });
     ok(app.text === '4,321 Best 7', `in the Home Screen app, the slot shows the Best and its Round (${app.text})`);
     const tab = await slot({ setup: stored });
-    ok(tab.text === '' && JSON.parse(tab.kept)?.score === 4321, 'in a browser tab, the slot is empty and the Best stays stored');
+    ok(tab.text === '' && JSON.parse(tab.kept)?.score === 4321, 'in a browser tab on a laptop, the slot is empty and the Best stays stored');
     const none = await slot({ app: true });
     ok(none.text === '', 'in the Home Screen app with no Best yet, the slot is empty');
   }
@@ -880,7 +885,68 @@ try {
     await r.ctx.close();
   }
 
-  // 19. Lives (spec 6.5, 7, 8.4, 8.5, 8.7, 8.9; issue 124). A failure with a Life left spends it and shows the "life
+  // 19. The slot's install steps (spec 8.10, issue 142). In a browser tab where the game can be installed, the slot says
+  //     what installing gives and has a button: on an iPad it opens the steps card, which names the buttons to tap and
+  //     closes like About. In the Home Screen app it never shows, even with no Best. On Android, once the browser offers
+  //     its own install prompt, the button opens that instead, once; if it installs, the slot says to open it from the
+  //     Home Screen, and if not, the button opens the steps. Opening them is counted once per browsing session (spec 16).
+  {
+    const iPad = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+      setup: () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }) };
+    const android = { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' };
+    const slotText = (page) => page.evaluate(() => document.querySelector('#title .t-slot').textContent.replace(/\s+/g, ' ').trim());
+    const cardOpen = (page) => page.evaluate(() => document.getElementById('install').open);
+
+    const ipad = await fresh('', { title: true, ...iPad });
+    ok(/Best Score/.test(await slotText(ipad.page)) && (await ipad.page.evaluate(() => document.querySelector('.t-slot .t-add')?.getClientRects().length > 0)),
+      `in Safari on an iPad, the slot says installing keeps the Best Score, with a button (${await slotText(ipad.page)})`);
+    await ipad.page.click('.t-slot .t-add');
+    const steps = await ipad.page.evaluate(() => [...document.querySelectorAll('#install .steps li')].map((li) => li.textContent));
+    ok((await cardOpen(ipad.page)) && /Share/.test(steps[0]) && steps.some((s) => /Add to Home Screen/.test(s)) && /Home Screen/.test(steps.at(-1)),
+      `it opens the steps: Share, Add to Home Screen, then open it from the Home Screen (${steps.length} steps)`);
+    await ipad.page.click('#install .x');
+    ok(!(await cardOpen(ipad.page)) && (await state(ipad.page)) === 'title', '✕ closes the steps, back to the title screen');
+    await ipad.ctx.close();
+
+    const app = await fresh('', { title: true, app: true, ...iPad });
+    ok((await slotText(app.page)) === '', 'in the Home Screen app, the slot never offers to install');
+    await app.ctx.close();
+
+    // Chrome on Android, at a version folder's address, where the page links the manifest. The browser's install prompt
+    // is played by an event standing in for it, answered `outcome`.
+    const offer = (outcome) => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => (window.__prompted = (window.__prompted || 0) + 1);
+      e.userChoice = Promise.resolve({ outcome, platform: 'web' });
+      dispatchEvent(e);
+    };
+    const yes = await fresh('v1/', { title: true, ...android });
+    ok(/Install/.test(await slotText(yes.page)), `in Chrome on Android, the slot offers to install (${await slotText(yes.page)})`);
+    await yes.page.evaluate(offer, 'accepted');
+    await yes.page.click('.t-slot .t-add');
+    ok(await until(yes.page, () => window.__prompted === 1 && /Home Screen/.test(document.querySelector('#title .t-slot').textContent)),
+      'once the browser offers its prompt, the button opens it, and after installing the slot says to open it from the Home Screen');
+    ok(!(await cardOpen(yes.page)), 'and no steps card opens');
+    await yes.ctx.close();
+    const no = await fresh('v1/', { title: true, ...android });
+    await no.page.evaluate(offer, 'dismissed');
+    await no.page.click('.t-slot .t-add');
+    await until(no.page, () => window.__prompted === 1);
+    await no.page.click('.t-slot .t-add');
+    ok((await no.page.evaluate(() => window.__prompted)) === 1 && (await cardOpen(no.page)), 'turned down, the prompt opens only once: the button then opens the steps');
+    await no.ctx.close();
+
+    const counted = await onPages('game/', iPad);
+    await counted.page.click('.t-slot .t-add');
+    ok(await arrives(counted.sent, 'install-opened'), 'opening the steps sends install-opened');
+    await counted.page.click('#install .x');
+    await counted.page.click('.t-slot .t-add');
+    await settle();
+    ok(counted.names().filter((n) => n === 'install-opened').length === 1, 'once per browsing session');
+    await counted.ctx.close();
+  }
+
+  // 20. Lives (spec 6.5, 7, 8.4, 8.5, 8.7, 8.9; issue 124). A failure with a Life left spends it and shows the "life
   //     lost" card, not the end screen, then the same Round comes again, waiting; a retry of the first Round shows the
   //     hand and the version number again. Spending a Life saves no Best Score; the failure after the last one ends the
   //     Game, which saves it. A Round that's a multiple of LIFE_EVERY earns one on its card, and ?round=N starts with
