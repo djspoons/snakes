@@ -76,7 +76,7 @@ writeFileSync(join(out, 'standalone.html'), `<!DOCTYPE html>
 ${titleHtml}
 <div id="bar">
   <button id="prev">◀</button><span class="lab" id="lab"></span><button id="next">▶</button>
-  <span>Friends' eggs:</span>${[0, 1, 5, 12, 30].map((n) => `<button data-n="${n}">${n}</button>`).join('')}
+  <span>Friends' eggs:</span>${[0, 1, 5, 12, 30, 40].map((n) => `<button data-n="${n}">${n}</button>`).join('')}
   <button id="own">Own egg</button><button id="hide">◂▸</button>
 </div>
 <script>${overlay}

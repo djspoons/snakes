@@ -56,13 +56,16 @@
 
     if (variant === 'A') {
       // A. A shelf along the bottom: received eggs stand in a row on a plank; your own egg sits in its nest at the left end.
-      const size = Math.min(vmin * 0.075, 46) * (received > 14 ? 0.75 : 1);
+      // One row: when the plank is full, eggs overlap, each a little to the right of the one before, newest in front.
+      const size = Math.min(vmin * 0.075, 46);
       const bottom = sab + 14, left = W * 0.08, width = W * 0.84;
       L.insertAdjacentHTML('beforeend', `<div class="plank" style="left:${left}px;width:${width}px;bottom:${bottom}px"></div>`);
       const ownW = own ? size * 1.9 : 0;
       if (own) L.insertAdjacentHTML('beforeend', `<div class="own" style="left:${left + 6}px;bottom:${bottom + 4}px">${egg(OWN, size * 1.25)}${nest(ownW)}</div>`);
-      const row = Array.from({ length: received }, (_, i) => egg(cols(i), size, rnd(i) * 4)).join('');
-      L.insertAdjacentHTML('beforeend', `<div class="shelf" style="left:${left + ownW + 18}px;width:${width - ownW - 24}px;bottom:${bottom + 7}px;gap:${size * 0.25}px ${size * 0.35}px;justify-content:flex-start">${row}</div>`);
+      const x0 = left + ownW + 18, room = width - ownW - 24 - size;
+      const step = received > 1 ? Math.min(size * 1.35, room / (received - 1)) : 0;
+      L.insertAdjacentHTML('beforeend', `<div class="pile" style="left:${x0}px;bottom:${bottom + 7}px;width:${room + size}px;height:${size * 1.2}px">${
+        Array.from({ length: received }, (_, i) => egg(cols(i), size, rnd(i) * 4).replace('<svg ', `<svg style="left:${i * step}px;bottom:0;animation-delay:${rnd(i) * 4}s" `)).join('')}</div>`);
     } else if (variant === 'B') {
       // B. A corner pile, top left (About is top right): your own egg big in its nest, received eggs heaped beside and
       // around it, getting smaller as there are more.
