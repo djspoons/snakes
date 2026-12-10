@@ -21,6 +21,7 @@
       <li><a href="d/"><b>D</b>: dynamic <code>data:</code> URL manifest</a> (a long shot)</li>
       <li><a href="e/"><b>E</b>: launcher + version page, no manifest</a> (added 2026-12-02 for <a href="https://github.com/djspoons/snakes/issues/24">issue 24</a>)</li>
       <li><a href="f/"><b>F</b>: launcher + version page, manifest only where the browser can install</a> (added 2026-12-08 for <a href="https://github.com/djspoons/snakes/issues/143">issue 143</a>)</li>
+      <li><a href="g/"><b>G</b>: the app a <code>webapp://</code> link should open</a>, with <a href="webapp/">its try page</a> (added 2026-12-10, Test 7)</li>
     </ul>
   </section>
 
@@ -84,6 +85,27 @@
       <li>Run Test 4 on it, as for variant E: tap <b>Query + fragment</b>, Share (□↑) → <b>Add to Home Screen</b> → <b>Add</b>, and open the <b>Test F</b> icon. It passes if <b>Launcher opened as</b> ends in <code>/f/</code> plus the query and fragment, on every launch.</li>
       <li>If Chrome is on the iPad, open variant F there too: <b>Can install</b> should say no.</li>
     </ol>
+  </section>
+
+  <section>
+    <h2>Test 6: a Charm link's own preview</h2>
+    <p>For <a href="https://github.com/djspoons/snakes/issues/159">issue 159</a>. <code>f/charm/</code> is a page of its own inside variant F's scope, with its own title and preview image ("A friend sent you a Snake egg!"). It forwards straight to the launcher, <code>f/</code>, keeping the query and fragment. The link to test is <code>f/charm/?s=charm-test#f=charm-test</code>.</p>
+    <ol>
+      <li>Send yourself that link in Messages, on the iPad and on Android (and WhatsApp, if handy). Does the preview show the egg picture and "A friend sent you a Snake egg!", not "Launch test F"?</li>
+      <li>Tap it. The page should show the fragment <code>f=charm-test</code>, and the address should end in <code>/f/</code>.</li>
+      <li><b>Android, with Test F installed:</b> does the tap open the installed app, with the fragment?</li>
+      <li><b>iPad, Test F not on the Home Screen:</b> from the page the link opened, Share → Add to Home Screen → Add, then open the icon. Does <b>Launcher opened as</b> end in <code>/f/</code> plus the query and fragment?</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Test 7: from a browser tab into the Home Screen app with <code>webapp://</code></h2>
+    <p>On iPadOS 26, <code>webapp://</code> in place of <code>https://</code> is reported to open the installed Home Screen web app for that address. Apple doesn't document it. If it works and keeps the fragment, the Charm page's <b>Already have Snakes?</b> could open the app with the egg instead of asking for Paste link. Variant G is the app to install; <a href="webapp/">the try page</a> has the links and the steps.</p>
+    <ol>
+      <li>Put <a href="g/">Test G</a> on the Home Screen from Safari and open it once.</li>
+      <li>Follow <a href="webapp/">the try page</a> in Safari, then in Chrome.</li>
+    </ol>
+    <p>Passes when a link in the tab opens Test G showing the query and fragment it carried, both from a fresh start and when Test G was already open.</p>
   </section>
 
   <section>
