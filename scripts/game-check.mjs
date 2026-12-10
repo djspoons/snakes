@@ -658,6 +658,17 @@ try {
     ok(await until(page, () => window.__game.state === 'waiting'), 'Play leads on to Round 1 waiting');
     ok(!(await open()), 'and the keyboard cannot open About while the title screen fades');
     await ctx.close();
+    // On a phone on its side the card is taller than the screen, and a finger scrolls it (Macroscope on #170).
+    const p = await fresh('', { title: true, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await p.page.click('#t-about button');
+    const cdp = await p.ctx.newCDPSession(p.page);
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 422, y }] });
+    await touch('touchStart', 300);
+    for (let y = 290; y >= 100; y -= 10) await touch('touchMove', y);
+    await touch('touchEnd');
+    const top = await p.page.evaluate(() => document.querySelector('#about .t-card').scrollTop);
+    ok(top > 0, `on a short screen, a finger scrolls the About card (${top} px)`);
+    await p.ctx.close();
     // Space too: Input takes Space for Boost on the window, but not from the title screen's buttons.
     const k = await fresh('', { title: true });
     await k.page.focus('.t-play button');
