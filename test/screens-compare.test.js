@@ -20,14 +20,17 @@ const VIEWS = [
 ];
 
 // A run of `npm run screens`, as screens.mjs writes it: { name: { view id: grey level } }, one flat image per view.
+// A level can also be { level, w, h }, for an image of another size than its view.
 function run(dir, shots) {
   mkdirSync(dir, { recursive: true });
   const screens = Object.keys(shots).map((name) => ({ name, about: `about ${name}` }));
   writeFileSync(join(dir, 'screens.json'), JSON.stringify({ screens, views: VIEWS }));
   for (const [name, levels] of Object.entries(shots)) {
     for (const v of VIEWS) {
-      const png = new PNG({ width: v.w, height: v.h });
-      png.data.fill(levels[v.id] ?? 0);
+      const shot = levels[v.id] ?? 0;
+      const { level, w = v.w, h = v.h } = typeof shot === 'object' ? shot : { level: shot };
+      const png = new PNG({ width: w, height: h });
+      png.data.fill(level);
       for (let i = 3; i < png.data.length; i += 4) png.data[i] = 255;
       writeFileSync(join(dir, `${name}--${v.id}.png`), PNG.sync.write(png));
     }
@@ -47,7 +50,8 @@ function compare(before, after, body = '') {
   const summary = JSON.parse(readFileSync(join(out, 'summary.json'), 'utf8'));
   const status = Object.fromEntries(summary.screens.map((s) => [s.name, s.status]));
   const changedViews = Object.fromEntries(summary.screens.map((s) => [s.name, s.views.map((v) => v.id)]));
-  return { summary, status, changedViews, files: readdirSync(out), comment };
+  const page = readFileSync(join(out, 'index.html'), 'utf8');
+  return { summary, status, changedViews, files: readdirSync(out), page, comment };
 }
 
 const flat = (level) => ({ 'air-portrait': level, 'air-landscape': level });
@@ -65,12 +69,21 @@ test('a screen is changed in just the views whose pixels differ; new and gone sc
   assert.ok(r.files.includes('end--air-landscape.before.png') && r.files.includes('end--air-landscape.after.png'));
 });
 
+test('a view that changed size counts as changed, and the page shows only images it published (issue 146)', () => {
+  const r = compare({ end: flat(10), paused: flat(10) }, { end: { 'air-portrait': { level: 10, w: 5, h: 6 } }, paused: flat(200) });
+  assert.deepEqual(r.changedViews.end, ['air-portrait']);
+  const shown = [...r.page.matchAll(/src="([^"]+)"/g)].map(([, src]) => src);
+  assert.ok(shown.includes('paused--air-portrait.diff.png'), 'a same-size change shows its difference');
+  for (const src of shown) assert.ok(r.files.includes(src), `the page shows ${src}, which was published`);
+});
+
 test('a changed screen not in the Screens list is flagged; listed ones are not (issue 146)', () => {
   const before = { title: flat(10), end: flat(10), paused: flat(10) };
   const after = { title: flat(200), end: flat(200), paused: flat(10) };
   for (const [what, body] of [
     ['a Screens heading', 'Fixes #1\n\n## Screens\n\n- `end`: the Score moves up\n\n## Testing\n\n- `title` looked at'],
     ['a bold Screens line', 'Fixes #1\n\n**Screens**\n- `end`\n\n**Testing**\n- `title`'],
+    ['bold lines with colons', 'Fixes #1\n\n**Screens:**\n- `end`\n\n**Testing**:\n- `title`'],
   ]) {
     const r = compare(before, after, body);
     const flagged = r.summary.screens.filter((s) => s.status !== 'same' && !s.listed).map((s) => s.name);

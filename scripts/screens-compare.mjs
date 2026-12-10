@@ -42,7 +42,7 @@ function listedScreens(body) {
   if (start < 0) return null;
   const names = new Set();
   for (const line of lines.slice(start + 1)) {
-    if (/^\s*(#{1,6}\s|\*\*[^*]+\*\*\s*$)/.test(line)) break;
+    if (/^\s*(#{1,6}\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) break;
     for (const [, name] of line.matchAll(/`([a-z0-9-]+)`/g)) names.add(name);
   }
   return names;
@@ -92,7 +92,8 @@ function compare() {
         copyFileSync(bp, join(out, file(name, v.id, 'before')));
         copyFileSync(ap, join(out, file(name, v.id, 'after')));
         if (diff) writeFileSync(join(out, file(name, v.id, 'diff')), PNG.sync.write(diff));
-        s.views.push({ ...v, pixels });
+        // A view whose size changed has no difference image: every pixel counts as changed.
+        s.views.push({ ...v, pixels, diff: Boolean(diff) });
       }
     }
     if (status === 'same' && s.views.length) s.status = 'changed';
@@ -133,7 +134,7 @@ function page(summary) {
       const shots =
         s.status === 'added' ? figure(f('after'), 'after', v)
         : s.status === 'removed' ? figure(f('before'), 'before', v)
-        : figure(f('before'), 'before', v) + figure(f('after'), 'after', v) + (v.pixels !== null ? difference(f('after'), f('diff'), v) : '');
+        : figure(f('before'), 'before', v) + figure(f('after'), 'after', v) + (v.diff ? difference(f('after'), f('diff'), v) : '');
       return `<h3>${esc(v.label)}</h3><div class="shots">${shots}</div>`;
     });
     const same = s.status === 'changed' && s.views.length < summary.views ? `<p>The other ${summary.views - s.views.length} views are unchanged.</p>` : '';
