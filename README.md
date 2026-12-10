@@ -67,8 +67,8 @@ runs the logic tests.
 
 **Testing aids** (spec section 14): `?round=N` starts at Round N, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
-and Play again starts it the same way. `?screen=<name>` holds one screen, and `?as=app` makes a tab act as the Home
-Screen app. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
+and Play again starts it the same way. `?screen=<name>` holds one screen, `?as=app` makes a tab act as the Home
+Screen app, and `?best=N` takes N as the Best on the title screen. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
 published game.
 
 **Charm links by hand** (spec section 8.11): `node scripts/charm-link.mjs ff5d8f` prints a Charm link for an egg of that

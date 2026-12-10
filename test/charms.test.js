@@ -22,6 +22,8 @@ import {
   receiveCharm,
   loadCharms,
   saveCharms,
+  pickedColour,
+  keepOwn,
 } from '../src/logic/charms.js';
 
 const PINK = { colour: 'ff5d8f', tag: 'k3x9q2' };
@@ -97,6 +99,40 @@ describe('unlocking (spec 8.11)', () => {
     assert.equal(charmUnlocked(CHARM_UNLOCK_BEST - 1), false);
     assert.equal(charmUnlocked(CHARM_UNLOCK_BEST), true);
     assert.equal(charmUnlocked(CHARM_UNLOCK_BEST * 10), true);
+  });
+});
+
+describe('making your own egg (spec 8.11)', () => {
+  test('the picker: the hue itself in the middle of the lower strip, darker to its left and lighter to its right', () => {
+    assert.equal(pickedColour(0, 0.5), 'ee2b2b'); // red, at saturation 85% and lightness 55%
+    assert.equal(pickedColour(120, 0.5), '2bee2b'); // green
+    assert.match(pickedColour(217, 0.31), /^[0-9a-f]{6}$/);
+    assert.equal(pickedColour(0, 1), 'ffffff');
+    const darkest = pickedColour(0, 0);
+    assert.notEqual(darkest, '000000', 'the darkest end stops short of black, so the patches still show');
+    assert.equal(pickedColour(360, 0.5), pickedColour(0, 0.5), 'the hue strip runs round to where it started');
+  });
+
+  test('keeping a colour gives the egg a fresh tag, and its link round-trips', () => {
+    const charms = keepOwn({ own: null, received: [PINK] }, '4cc9f0');
+    assert.equal(charms.own.colour, '4cc9f0');
+    assert.match(charms.own.tag, /^[a-z0-9]{6}$/);
+    assert.deepEqual(charms.received, [PINK], 'friends\' eggs stay');
+    assert.deepEqual(charmInText(charmLink(charms.own)), { egg: charms.own });
+  });
+
+  test('the fresh tag is never one a friend\'s egg on the shelf already has', () => {
+    // Random numbers that roll PINK's tag first, then aaaaaa.
+    const rolls = [...'k3x9q2aaaaaa'].map((ch) => ('abcdefghijklmnopqrstuvwxyz0123456789'.indexOf(ch) + 0.5) / 36);
+    let i = 0;
+    const charms = keepOwn({ own: null, received: [PINK] }, '4cc9f0', () => rolls[i++]);
+    assert.equal(charms.own.tag, 'aaaaaa');
+  });
+
+  test('one egg: once kept, its colour is fixed', () => {
+    const mine = { colour: '4cc9f0', tag: 'm1n3e0' };
+    const charms = { own: mine, received: [] };
+    assert.equal(keepOwn(charms, 'ff0000'), charms);
   });
 });
 

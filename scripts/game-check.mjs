@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
-import { charmLink, CHARM_SHELF_MAX } from '../src/logic/charms.js';
+import { charmLink, CHARM_SHELF_MAX, CHARM_UNLOCK_BEST } from '../src/logic/charms.js';
 import { CHANGES } from '../src/app/changes.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -766,7 +766,7 @@ try {
     ok(p.sent.some((c) => c.p === 'launch-browser' && c.site === 'snakes'), "the game opened after a Preview Build in the same tab counts its own launch, to the game's site");
     await p.ctx.close();
 
-    for (const aid of ['?round=2', '?sim=easy', '?screen=title', '?as=app']) {
+    for (const aid of ['?round=2', '?sim=easy', '?screen=title', '?as=app', '?best=600']) {
       const t = await onPages('game/' + aid);
       await settle();
       ok(t.sent.length === 0, `a page opened with ${aid} counts nothing (${t.names()})`);
@@ -1073,9 +1073,11 @@ try {
     await pv.ctx.close();
 
     // Paste: the clipboard where the browser lets the page read it; otherwise the box.
-    const p = await fresh('', { title: true, app: true, permissions: ['clipboard-read', 'clipboard-write'] });
-    ok((await visible(p.page, '#t-paste button')) && (await visible(p.page, '#t-paste .t-hint')) && !(await visible(p.page, '#title .t-shelf')),
-      'with nothing on the shelf, there is no shelf: only the paste button, with its hint');
+    // Paste shows once the Charm is unlocked (a Best of CHARM_UNLOCK_BEST, check 21) or there's an egg on the shelf.
+    const unlocked = `localStorage.setItem('snakes.bestScore', ${JSON.stringify(JSON.stringify({ format: 1, score: CHARM_UNLOCK_BEST, round: 8 }))})`;
+    const p = await fresh('', { title: true, app: true, setup: unlocked, permissions: ['clipboard-read', 'clipboard-write'] });
+    ok((await visible(p.page, '#t-paste button')) && (await visible(p.page, '#t-paste .t-hint')) && (await shelfEggs(p.page)) === 0,
+      'unlocked with no egg on the shelf yet: the paste button, with its hint');
     await p.page.evaluate((t) => navigator.clipboard.writeText(t), charmLink(BLUE));
     await p.page.click('#t-paste button');
     ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, and its egg arrives');
@@ -1128,6 +1130,87 @@ try {
     await settle();
     ok(c.names().filter((n) => n === 'charm-link-opened').length === 1, 'so a reload does not count it again');
     await c.ctx.close();
+  }
+
+  // 21. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
+  //     unlock button where the egg will sit, with Paste; below it, and in a browser tab, there's neither. The unlock
+  //     card's Pick waits for a colour; closing before Keep keeps nothing; ↺ goes back to the picker; Keep keeps the
+  //     egg with a fresh tag, shows "Your egg!", and puts it in its nest. Tapping it, or Share on the card, shares its
+  //     Charm link (the published address) and counts charm-shared, or copies the link where there's no Share sheet.
+  //     ?best=N unlocks it for trying, and like every testing aid keeps nothing.
+  {
+    const bestOf = (score) => `localStorage.setItem('snakes.bestScore', ${JSON.stringify(JSON.stringify({ format: 1, score, round: 8 }))})`;
+    const visible = (page, sel) => page.evaluate((q) => document.querySelector(q)?.getClientRects().length > 0, sel);
+    const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.charms')));
+    const opened = (page) => page.evaluate(() => document.getElementById('unlock').open);
+    const tapStrip = async (page, sel, t) => {
+      const box = await page.locator(sel).boundingBox();
+      await page.mouse.click(box.x + box.width * t, box.y + box.height / 2);
+    };
+
+    const below = await fresh('', { title: true, app: true, setup: bestOf(CHARM_UNLOCK_BEST - 1) });
+    ok(!(await visible(below.page, '#title .t-shelf')) && !(await visible(below.page, '#t-paste button')),
+      `below a Best of ${CHARM_UNLOCK_BEST}, with no eggs, there's no shelf, no unlock button and no Paste`);
+    await below.ctx.close();
+    const tab = await fresh('', { title: true, setup: bestOf(CHARM_UNLOCK_BEST) });
+    ok(!(await visible(tab.page, '#title .t-shelf')) && !(await visible(tab.page, '#t-paste button')), 'a browser tab never offers the unlock');
+    await tab.ctx.close();
+
+    const shared = () => {
+      window.__shared = [];
+      navigator.share = async (data) => void window.__shared.push(data);
+    };
+    const app = await onPages('game/', { app: true, setup: `${bestOf(CHARM_UNLOCK_BEST)}; (${shared})()` });
+    await waitFor(app.page, () => window.__game?.state === 'title');
+    ok((await visible(app.page, '#title .t-shelf .own.unlock.sparkle')) && (await visible(app.page, '#t-paste button')),
+      `a Best of ${CHARM_UNLOCK_BEST} shows the sparkling unlock button where the egg will sit, and Paste`);
+    await app.page.click('#title .t-shelf .own');
+    ok((await opened(app.page)) && (await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'it opens the unlock card, with Pick waiting for a colour');
+    ok(!(await visible(app.page, '#title .t-shelf .own.sparkle')), 'and stops sparkling');
+    await app.page.click('#unlock .x');
+    ok(!(await opened(app.page)) && (await kept(app.page)) === null && (await visible(app.page, '#title .t-shelf .own.unlock')), 'closing it before Keep keeps nothing, and the unlock button stays');
+    await app.page.click('#title .t-shelf .own');
+    await tapStrip(app.page, '#unlock .u-hue', 0.55);
+    await tapStrip(app.page, '#unlock .u-light', 0.4);
+    ok(!(await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'a tap on the rainbow slider chooses a colour');
+    await app.page.click('#unlock .u-pickbtn');
+    ok(await visible(app.page, '#unlock .u-keep'), 'Pick asks "Keep this colour?"');
+    await app.page.click('#unlock .u-back');
+    ok(await visible(app.page, '#unlock .u-hue'), '↺ goes back to the picker');
+    await app.page.click('#unlock .u-pickbtn');
+    await app.page.click('#unlock .u-keep');
+    const own = (await kept(app.page))?.own;
+    ok(/^[0-9a-f]{6}$/.test(own?.colour ?? '') && /^[a-z0-9]{6}$/.test(own?.tag ?? ''), `Keep keeps the egg, its colour and a fresh tag (${JSON.stringify(own)})`);
+    ok((await visible(app.page, '#unlock .u-share')) && /Your egg/.test(await app.page.evaluate(() => document.querySelector('#unlock h2').textContent)), 'and shows "Your egg!" with Share');
+    await app.page.click('#unlock .u-share');
+    ok(await until(app.page, (link) => window.__shared.some((d) => d.url === link), charmLink(own)), 'Share there shares its Charm link');
+    ok(await arrives(app.sent, 'charm-shared'), 'and counts charm-shared');
+    await app.page.click('#unlock .u-ok');
+    ok(!(await opened(app.page)) && !(await visible(app.page, '#title .t-shelf .own.unlock')) && (await visible(app.page, '#title .t-shelf .own .egg')),
+      'after OK, the egg sits in its nest, and the unlock button is gone');
+    await app.page.evaluate(() => (window.__shared = []));
+    await app.page.click('#title .t-shelf .own');
+    ok(await until(app.page, (link) => window.__shared.some((d) => d.url === link && /egg/.test(d.text)), charmLink(own)), 'tapping your own egg shares its Charm link');
+    await app.page.reload();
+    await waitFor(app.page, () => window.__game?.state === 'title');
+    ok((await visible(app.page, '#title .t-shelf .own .egg')) && !(await visible(app.page, '#title .t-shelf .own.unlock')), 'the egg is still there after a reload');
+    await app.ctx.close();
+
+    const copy = await fresh('', { title: true, app: true, setup: `${bestOf(CHARM_UNLOCK_BEST)}; localStorage.setItem('snakes.charms', '{"format":1,"own":{"colour":"4cc9f0","tag":"myegg1"},"received":[]}'); navigator.share = undefined`, permissions: ['clipboard-read', 'clipboard-write'] });
+    await copy.page.click('#title .t-shelf .own');
+    ok(await until(copy.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink({ colour: '4cc9f0', tag: 'myegg1' })) && /Link copied/.test(await copy.page.evaluate(() => document.querySelector('#title .t-toast').textContent)),
+      'where there\'s no Share sheet, tapping your egg copies its link and says so');
+    await copy.ctx.close();
+
+    const aid = await fresh('preview/?as=app&best=600', { title: true });
+    ok(await visible(aid.page, '#title .t-shelf .own.unlock'), '?best=600 with ?as=app shows the unlock button, for trying it');
+    await aid.page.click('#title .t-shelf .own');
+    await tapStrip(aid.page, '#unlock .u-hue', 0.2);
+    await aid.page.click('#unlock .u-pickbtn');
+    await aid.page.click('#unlock .u-keep');
+    ok((await visible(aid.page, '#unlock .u-share')) && (await kept(aid.page)) === null && (await aid.page.evaluate(() => localStorage.getItem('snakes.bestScore'))) === null,
+      'and the egg made there is kept only while the page is open: nothing is saved');
+    await aid.ctx.close();
   }
 
   ok(stray.length === 0, `no page served from localhost sends a Count${stray.length ? ': ' + stray.join(' ') : ''}`);
