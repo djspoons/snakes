@@ -1,7 +1,9 @@
 name: Preview
 
 # Publishes a Preview Build of a pull request to preview/pr<N>/ on GitHub Pages (spec section 14), so the owner can
-# play it on the iPad before it merges, and comments the link on the pull request. Runs for the pull requests that
+# play it on the iPad before it merges, and comments the link on the pull request. With it go the screens before and
+# after (issue 146): every screen of the pull request's merge base and of the pull request, taken the same way, what
+# changed published to preview/pr<N>/screens/v<K>/, and the changed screens in the comment. Runs for the pull requests that
 # would publish a version once merged: the same paths as the Publish workflow. Preview Cleanup
 # (preview-cleanup.yml) removes the Preview Build when the pull request closes. Steps: scripts/preview.sh.
 on:
@@ -30,25 +32,48 @@ jobs:
     # A pull request from a fork gets a read-only token, so it can't push to gh-pages.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }} # the branch as it is, not the merge with main
+          fetch-depth: 0 # and its history, for the merge base
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The screens are taken with this pull request's scripts/screens.mjs on both sides (--root), so a change to how
+      # they're taken changes neither. If anything here fails, the Preview Build still goes out, and the comment says so.
+      - name: Take the screens before and after
+        id: screens
+        continue-on-error: true
+        shell: bash
+        run: |
+          npx playwright install --with-deps chromium
+          base=$(git merge-base "$BASE_SHA" HEAD)
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          (cd "$RUNNER_TEMP/base" && npm ci --ignore-scripts)
+          node scripts/screens.mjs --root "$RUNNER_TEMP/base" --out "$RUNNER_TEMP/screens/before"
+          node scripts/screens.mjs --out "$RUNNER_TEMP/screens/after"
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          node scripts/screens-compare.mjs compare --before "$RUNNER_TEMP/screens/before" --after "$RUNNER_TEMP/screens/after" \
+            --out "$RUNNER_TEMP/screens/out" --body "$RUNNER_TEMP/body.md" \
+            --before-label "the merge base, $(git rev-parse --short "$base")" --after-label "this pull request, $(git rev-parse --short HEAD)"
+          echo "dir=$RUNNER_TEMP/screens/out" >> "$GITHUB_OUTPUT"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BODY: ${{ github.event.pull_request.body }} # the Screens section; read at each push, not when edited
       - name: Publish the Preview Build
         id: publish
         shell: bash # with pipefail, so a failed publish fails here and comments nothing, not tee's success
         run: |
-          bash scripts/preview.sh publish "$PR" | tee "$RUNNER_TEMP/preview.log"
+          bash scripts/preview.sh publish "$PR" "$SCREENS" | tee "$RUNNER_TEMP/preview.log"
           echo "url=$(tail -n 1 "$RUNNER_TEMP/preview.log")" >> "$GITHUB_OUTPUT"
           echo "version=$(sed -n 's/^Publishing .* as \(v[0-9]*\) .*/\1/p' "$RUNNER_TEMP/preview.log")" >> "$GITHUB_OUTPUT"
         env:
           PR: ${{ github.event.pull_request.number }}
+          SCREENS: ${{ steps.screens.outputs.dir }}
           GH_TOKEN: ${{ github.token }}
           GIT_AUTHOR_NAME: github-actions[bot]
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
@@ -56,13 +81,22 @@ jobs:
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       - name: Comment the link
         if: startsWith(steps.publish.outputs.url, 'https://') # nothing published for a pull request that closed
+        shell: bash
         run: |
-          bash scripts/preview-comment.sh "$PR" "Preview Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
+          text="Preview Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
 
           It never saves a Best Score. A Preview Build already open offers each new push at its next new Game (Play again or Start over). It is removed when this pull request closes."
+          if [ -n "$SCREENS" ]; then
+            text+=$'\n\n'$(node scripts/screens-compare.mjs comment --summary "$SCREENS/summary.json" --page "${URL}screens/${VERSION}/" --play "$URL")
+          else
+            text+=$'\n\n'"**Screens:** the comparison failed, so there are none for this push: see [the run](${RUN})."
+          fi
+          bash scripts/preview-comment.sh "$PR" "$text"
         env:
           PR: ${{ github.event.pull_request.number }}
           VERSION: ${{ steps.publish.outputs.version }}
           URL: ${{ steps.publish.outputs.url }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          SCREENS: ${{ steps.screens.outputs.dir }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}

@@ -57,7 +57,7 @@ Every test you add or change meets the criteria in [`testing.md`](testing.md).
 | tuned numbers, Bots, the Round table or the Score (`rules.js`, `bots.js`, `rounds.js`, `rounds.json`, `game.js`) | `npm run round-sim`; commit the new `targetTime` values and the report |
 | what the game page decides (pausing, input, Best Score, testing aids) | extend `scripts/game-check.mjs` |
 | the service worker, launcher, or `versions.js` | `node scripts/offline-check.mjs` and `--stub` |
-| what's on screen | `npm run screens` and look at the contact sheet; ask the owner to check close calls on an iPad |
+| what's on screen | `npm run screens` and look at the contact sheet; list the screens it means to change under **Screens** in the pull request; ask the owner to check close calls on an iPad |
 | a new source file | start it with the SPDX header (README, *For contributors*) |
 
 A bug fix comes with a **regression test**: one that fails on `main` and passes with the fix. Say in the
@@ -70,13 +70,19 @@ Every change, however small, goes through a pull request to `main`.
 - **Branch:** one per issue.
 - **Title:** what changes, in the imperative, from the Player's side where there is one ("Keep the touch
   that resumes, and keep waiting Rounds waiting"). Squash merging makes it the commit subject on `main`.
-- **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **Regression
-  test** or **Testing** (what proves it, and what you ran).
+- **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **Screens** if it
+  gets a Preview Build, then **Regression test** or **Testing** (what proves it, and what you ran).
+- **Screens:** a `## Screens` section listing, as bullets, each screen the change means to alter, by its
+  `?screen=` name in backticks (`src/app/screenshow.js`), and what changes on it; or "None". Write it when
+  opening the pull request: the Preview workflow reads it at each push, not when the description is edited.
 - **Stacked:** when a change needs another open pull request, base it on that branch and say so at the
   top: "Stacked on #43; merge that first, then retarget this to `main`."
 
 If the pull request changes what the build reads, the Preview workflow publishes a Preview Build of it and
 comments the link (README, *Preview Builds*). Each push updates it. If no comment comes, check the Preview run.
+The comment also shows the screens before and after: which changed, up to four of them inline, and, flagged,
+any screen that changed but isn't in the **Screens** list. That is how the owner reviews what's on screen, so
+look at it after each push too.
 
 Then wait for the automated review. An automated reviewer reviews the pull request by itself when it is
 opened and again after each push; don't request one. Which reviewer it is can change, so don't count on a
@@ -103,6 +109,9 @@ reviews, comments and checks, or the run, directly.
   changed, including any test you added for it.
 - **A comment that's wrong, or out of scope:** reply on its thread with the reason. Out of scope means an
   issue for it; link the issue.
+- **A screen flagged as changed but not listed:** find out why. If it shouldn't change, fix it and push. If it
+  should, add it to **Screens** and say why in a comment on the pull request. Either way, before step 5.
+- **The screens comparison failed** (the Preview comment says so): fix the cause, as for CI red.
 
 ## 4. Answer the review of the fixes
 
@@ -119,8 +128,8 @@ Assign the pull request to the owner and wait for them to merge it:
 gh api -X POST repos/djspoons/snakes/issues/<N>/assignees -f 'assignees[]=djspoons'
 ```
 
-When it has a Preview Build, say so in a comment that links it, and list what to try on the iPad. The owner
-can play it before merging.
+When it has a Preview Build, say so in a comment that links it, and list what to try on the iPad, starting
+with the changed screens (the Preview comment links each one on the iPad). The owner can play it before merging.
 
 Answer the owner's review comments as in step 3. If they ask for changes, make them on the same pull
 request.
