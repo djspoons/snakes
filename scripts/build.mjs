@@ -5,13 +5,14 @@
 //   dist/index.html            the launcher (the Home Screen icon points at it)
 //   dist/sw.js                 the service worker
 //   dist/manifest.webmanifest  linked where the browser installs from one, and by older versions (spec section 10); and the icons
+//   dist/charm/egg/            the Charm page every egg's Charm link points to, and its preview picture (spec section 8.11)
 //   dist/latest.json           { "version": N }; publish it last, after the version folder
 //   dist/v<N>/                 this version: index.html, main.js and files.json (the list of the folder's
 //                              files, which the service worker downloads). Once published it never changes.
 // Options (used by scripts/offline-check.mjs): --out <dir>, --page <html file>, --entry <js file>.
 // --preview <pull request number> builds a Preview Build (spec section 14) for scripts/preview.sh: the page never saves
-// a Best Score and says which pull request it is, and dist/ holds only the launcher page, latest.json and v<N>/,
-// ready to copy into preview/pr<number>/. No service worker, manifest or icons: the origin's caches are shared, and
+// a Best Score or Charms and says which pull request it is, and dist/ holds only the launcher page, latest.json and v<N>/,
+// ready to copy into preview/pr<number>/, and the Charm page, which forwards to that Preview Build. No service worker, manifest or icons: the origin's caches are shared, and
 // a second service worker would delete the real game's offline copy.
 // Spec: docs/spec/v1.md section 10.
 import { build } from 'esbuild';
@@ -53,6 +54,9 @@ copyFileSync(page, join(folder, 'index.html'));
 writeFileSync(join(folder, 'files.json'), JSON.stringify([...readdirSync(folder), 'files.json'].sort()) + '\n');
 
 copyFileSync('src/launcher/index.html', join(out, 'index.html'));
+mkdirSync(join(out, 'charm/egg'), { recursive: true });
+copyFileSync('src/launcher/charm/egg/index.html', join(out, 'charm/egg/index.html'));
+copyFileSync('assets/charm-egg-preview.png', join(out, 'charm/egg/preview.png'));
 if (preview === null) {
   for (const file of ['manifest.webmanifest', 'sw.js']) copyFileSync(join('src/launcher', file), join(out, file));
   for (const file of ['icon-180.png', 'icon-192.png', 'icon-512.png']) copyFileSync(join('assets/icons', file), join(out, file));

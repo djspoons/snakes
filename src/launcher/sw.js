@@ -3,7 +3,8 @@
 //
 // Caches (the origin is shared with other projects, so it only ever touches names starting "snakes-game-"):
 //   snakes-game-shell  the launcher and icons: served from the cache, refreshed in the background. Also the
-//                      manifest, linked where the browser installs from one, and by older versions (a rollback can bring one back).
+//                      manifest, linked where the browser installs from one, and by older versions (a rollback can bring one back),
+//                      and the Charm page, so a Charm link tapped offline still opens the game (spec 8.11).
 //   snakes-game-v<N>   one version folder. It counts as fully downloaded only once its completion marker,
 //                      v<N>/.complete, is in it. The marker is written last, after every file of the folder.
 // latest.json is never cached: requests for it go straight to the network.
@@ -12,7 +13,7 @@
 
 const PREFIX = 'snakes-game-';
 const SHELL = PREFIX + 'shell';
-const SHELL_FILES = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const SHELL_FILES = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'charm/egg/index.html'];
 const BASE = self.registration.scope; // e.g. https://djspoons.github.io/snakes/game/
 const url = (path) => new URL(path, BASE).href;
 const cacheName = (v) => PREFIX + 'v' + v;
@@ -43,8 +44,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return;
   const path = new URL(req.url).pathname.slice(new URL(BASE).pathname.length);
   const v = /^v(\d+)\/(.*)$/.exec(path);
+  const file = path === '' || path.endsWith('/') ? path + 'index.html' : path; // a folder's address is its index.html
   if (v) e.respondWith(fromVersion(Number(v[1]), v[2] || 'index.html', req));
-  else if (path === '' || SHELL_FILES.includes(path)) e.respondWith(fromShell(e, path || 'index.html'));
+  else if (SHELL_FILES.includes(file)) e.respondWith(fromShell(e, file));
   // Anything else, latest.json included, goes to the network as usual.
 });
 

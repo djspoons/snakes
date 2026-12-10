@@ -1,8 +1,136 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The tuned numbers of Charms (spec 8.11): the spec names these constants and says what they do; their values
-// live only here. Nothing reads them yet: the Charm build adds the code.
+// Charms (spec 8.11): a snake egg a Player colours and sends to friends by link. This module is the part with no
+// screen: the tuned numbers, the Charm link's code, receiving an egg onto the shelf, and keeping Charms in storage.
+// Storage is passed in, so this runs in Node too.
+//
+// An egg is { colour, tag }: six lowercase hex digits, and six random characters from a–z and 0–9. The same tag
+// means the same egg.
+//
+// The Charm link's code is the text `1.egg.<colour>.<tag>` written as base64url with no padding: `1` is the format,
+// `egg` the kind. It's obfuscated so a kid can't read or edit it, not secure.
+//
+// What's kept, as JSON under one localStorage key: { format: 1, own: egg or null, received: [egg, …] }, received
+// oldest first. A value this version can't read is left untouched: shown as no Charms and never overwritten, as for
+// the Best Score (src/logic/best.js).
 
 export const CHARM_UNLOCK_BEST = 500; // a Best Score at least this unlocks the Player's snake egg (about clearing Round 7)
 export const CHARM_SHELF_MAX = 40; // the most friends' eggs on the shelf; past it, the oldest goes
+
+export const CHARMS_KEY = 'snakes.charms';
+export const CHARMS_FORMAT = 1;
+const CODE_FORMAT = '1';
+const KIND = 'egg';
+const COLOUR = /^[0-9a-f]{6}$/;
+const TAG = /^[a-z0-9]{6}$/;
+const TAG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+// The published Charm page for an egg (spec 8.11): every Charm link points here, even from a Preview Build.
+export const CHARM_PAGE = 'https://djspoons.github.io/snakes/game/charm/egg/';
+
+export const isEgg = (e) => !!e && typeof e === 'object' && COLOUR.test(e.colour) && TAG.test(e.tag);
+
+// Unlocking follows the Best Score alone: a Best never drops, so once unlocked, it stays unlocked.
+export const charmUnlocked = (bestScore) => bestScore >= CHARM_UNLOCK_BEST;
+
+// A fresh tag for a new egg. random: a function like Math.random.
+export function newTag(random = Math.random) {
+  let tag = '';
+  for (let k = 0; k < 6; k++) tag += TAG_CHARS[Math.floor(random() * TAG_CHARS.length)];
+  return tag;
+}
+
+const toBase64url = (text) => btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+export function encodeCharm(egg) {
+  if (!isEgg(egg)) throw new Error('not an egg: ' + JSON.stringify(egg));
+  return toBase64url(`${CODE_FORMAT}.${KIND}.${egg.colour}.${egg.tag}`);
+}
+
+// The egg in a code, or null for anything else: not base64url, another format or kind, a bad colour or tag.
+export function decodeCharm(code) {
+  if (typeof code !== 'string' || !/^[A-Za-z0-9_-]+$/.test(code)) return null;
+  let text;
+  try {
+    text = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+  } catch {
+    return null;
+  }
+  const parts = text.split('.');
+  if (parts.length !== 4 || parts[0] !== CODE_FORMAT || parts[1] !== KIND) return null;
+  const egg = { colour: parts[2], tag: parts[3] };
+  return isEgg(egg) ? egg : null;
+}
+
+// An egg's Charm link: the Charm page, marked as from a Charm, with the code in the fragment (which never reaches a
+// server). page: another Charm page, such as a Preview Build's.
+export const charmLink = (egg, page = CHARM_PAGE) => `${page}?from=charm#c=${encodeCharm(egg)}`;
+
+// What a page's #fragment holds: { egg } for a Charm link the game can read, { bad: true } for one it can't, or null
+// when there's no Charm in it at all.
+export function charmInFragment(hash) {
+  const code = new URLSearchParams(String(hash ?? '').replace(/^#/, '')).get('c');
+  if (code === null) return null;
+  const egg = decodeCharm(code);
+  return egg ? { egg } : { bad: true };
+}
+
+// What was pasted (spec 8.11, Paste): a Charm link, as { egg } or { bad: true }. Anything that isn't a link with a
+// Charm in its fragment is { bad: true } too.
+export function charmInText(text) {
+  let url;
+  try {
+    url = new URL(String(text ?? '').trim());
+  } catch {
+    return { bad: true };
+  }
+  return charmInFragment(url.hash) ?? { bad: true };
+}
+
+export const noCharms = () => ({ own: null, received: [] });
+
+// An egg arriving (spec 8.11, Receiving). Returns { charms, result }, charms being a new value (the one passed in is
+// left alone):
+//   'new'    its tag isn't on the shelf and isn't your own: it goes at the end, and past CHARM_SHELF_MAX the oldest goes
+//   'again'  already on the shelf: nothing changes
+//   'own'    your own egg coming back: nothing changes
+export function receiveCharm(charms, egg) {
+  if (charms.own && charms.own.tag === egg.tag) return { charms, result: 'own' };
+  if (charms.received.some((e) => e.tag === egg.tag)) return { charms, result: 'again' };
+  const received = [...charms.received, { colour: egg.colour, tag: egg.tag }].slice(-CHARM_SHELF_MAX);
+  return { charms: { ...charms, received }, result: 'new' };
+}
+
+// { own, received, known }. known is false when there is a value this version mustn't overwrite, or storage can't be
+// read at all: then there are no Charms to show.
+export function loadCharms(storage) {
+  let raw;
+  try {
+    raw = storage.getItem(CHARMS_KEY);
+  } catch {
+    return { ...noCharms(), known: false };
+  }
+  if (raw == null) return { ...noCharms(), known: true };
+  try {
+    const v = JSON.parse(raw);
+    if (v && v.format === CHARMS_FORMAT && (v.own === null || isEgg(v.own)) && Array.isArray(v.received) && v.received.every(isEgg)) {
+      const egg = (e) => ({ colour: e.colour, tag: e.tag });
+      return { own: v.own && egg(v.own), received: v.received.map(egg), known: true };
+    }
+  } catch {
+    // not JSON: fall through
+  }
+  return { ...noCharms(), known: false };
+}
+
+// Saves charms, unless storage holds a value this version can't read. Returns true when it saved.
+export function saveCharms(storage, charms) {
+  if (!loadCharms(storage).known) return false;
+  try {
+    storage.setItem(CHARMS_KEY, JSON.stringify({ format: CHARMS_FORMAT, own: charms.own, received: charms.received }));
+    return true;
+  } catch {
+    return false;
+  }
+}

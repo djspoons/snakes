@@ -16,6 +16,11 @@ import { spawnFood, REMAINS } from '../logic/world.js';
 import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
 
 const best = (score, round) => ({ score, round });
+// Friends' eggs for the shelf (spec 8.11): n of them, in a spread of colours, oldest first.
+const EGG_COLOURS = ['ff5d8f', '4cc9f0', '7bd389', 'ff8c42', '8b7bff', '2ec4b6', 'ffd23f', 'f2f2f2', 'ff4d4d', '9ad1ff'];
+const friends = (n) => Array.from({ length: n }, (_, i) => ({ colour: EGG_COLOURS[i % EGG_COLOURS.length], tag: `fr${String(i).padStart(4, '0')}` }));
+const shelf = (n) => ({ own: null, received: friends(n), paste: true });
+const appTitle = (g, n) => g.title(best(1234, 9), null, shelf(n));
 const noBest = { score: 0, round: 0 };
 
 // The card scoreRound() in main.js shows: for a clear in `time` seconds, or a Special Round's end ('bell', or
@@ -138,6 +143,25 @@ export const SCREENS = [
   { name: 'title-best', round: 1, about: 'The title screen in the Home Screen app, with a Best Score', show: (g) => g.title(best(1234, 9)) },
   { name: 'title-best-big', round: 1, about: 'The title screen with a long Best Score (widths)', show: (g) => g.title(best(123456, 87)) },
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
+
+  // ---- Charms (spec 8.11): the shelf along the bottom of the title screen in the Home Screen app, and its cards
+  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with nothing on the shelf yet: the plank and the paste button', show: (g) => appTitle(g, 0) },
+  { name: 'charm-shelf', round: 1, about: 'A shelf with a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
+  { name: 'charm-shelf-many', round: 1, about: 'A full shelf: the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
+  {
+    name: 'charm-arrives', round: 1, about: 'A friend\'s egg arriving in the Home Screen app: its card, with one OK',
+    show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),
+  },
+  {
+    name: 'charm-tab', round: 1, about: 'Safari opened from a Charm link: the card offers adding Snakes to the Home Screen, or the app already there',
+    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' })),
+  },
+  {
+    name: 'charm-tab-have', round: 1, about: 'The same card after "Already have Snakes?": copy the link, open Snakes, tap Paste',
+    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }), g.screens.showArrivalHave()),
+  },
+  { name: 'charm-paste-box', round: 1, about: 'Paste couldn\'t read the clipboard: the box to paste a Charm link into', show: (g) => (appTitle(g, 5), g.screens.showPasteBox()) },
+  { name: 'charm-bad-link', round: 1, about: 'A Charm link the game can\'t read: a short line that fades', show: (g) => (appTitle(g, 5), g.screens.charmNote('bad')) },
 
   // ---- Round start (spec 8.5): waiting for the first touch
   {

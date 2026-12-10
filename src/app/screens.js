@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The screens (DOM over the canvas, spec sections 8.4 to 8.10): the title screen, its About card and its install steps
-// card, the top strip,
+// The screens (DOM over the canvas, spec sections 8.4 to 8.11): the title screen, its About card and its install steps
+// card, its shelf of Charms and their cards, the top strip,
 // the middle of the screen (Round start, pause, the card for a clear or a Special Round's end), the end screen and the
 // version corner.
 
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
 import { INSTALL, INSTALL_WHY, INSTALL_DONE } from './install.js';
+import { eggSvg, nestSvg } from './egg.js';
 
 const $ = (sel) => document.querySelector(sel);
 const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
@@ -35,7 +36,34 @@ const installHtml = (guide) =>
   `<div class="t-install"><div class="why">${icon('crown')}<span>${INSTALL_WHY}</span></div>` +
   `<button class="t-add">${SYM.addHome}<span>${INSTALL[guide].button}</span></button></div>`;
 
-export function createScreens({ version, preview = null, onPlay, onShare, onInstall, onPlayAgain, onPause, onResume, onRestart }) {
+// The short lines that fade over the title screen (spec 8.11).
+const CHARM_NOTES = { bad: 'That Charm link didn’t work', own: 'That’s your own egg!' };
+const NOTE_SHOWN = 2600; // ms before it starts to fade
+const NOTE_FADE = 600; // ms it takes to fade
+
+// Each egg wobbles at its own moment and pace, the same each time for the same egg: from its tag.
+function wobbleStyle(tag) {
+  let h = 0;
+  for (const ch of tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `--wob:${(4 + (h % 30) / 10).toFixed(1)}s;--wob-at:${(-((h >>> 5) % 50) / 10).toFixed(1)}s`;
+}
+const wobblingEgg = (egg, style = '') => eggSvg(egg.colour, 'egg wob').replace('<svg ', `<svg style="${wobbleStyle(egg.tag)}${style}" `);
+
+export function createScreens({
+  version,
+  preview = null,
+  onPlay,
+  onShare,
+  onInstall,
+  onPlayAgain,
+  onPause,
+  onResume,
+  onRestart,
+  onPaste = () => {},
+  onPasteText = () => {},
+  onCopyCharm = () => {},
+  onArrived = () => {},
+}) {
   const strip = $('#strip');
   const badge = $('#badge');
   const track = $('#track');
@@ -95,6 +123,20 @@ export function createScreens({ version, preview = null, onPlay, onShare, onInst
   const note = title.querySelector('.t-note');
   const about = $('#about');
   const install = $('#install');
+  const shelfEl = title.querySelector('.t-shelf');
+  const toast = title.querySelector('.t-toast');
+  const charmCard = $('#charm');
+  const pasteBox = $('#pastebox');
+  const pasteText = pasteBox.querySelector('textarea');
+  let toastTimers = [];
+  title.querySelector('.t-paste').innerHTML = SYM.paste;
+  charmCard.querySelector('.x').innerHTML = SYM.close;
+  pasteBox.querySelector('.x').innerHTML = SYM.close;
+  const charmSteps = charmCard.querySelectorAll('.c-steps .k');
+  charmSteps[0].innerHTML = SYM.copy;
+  charmSteps[1].innerHTML = SYM.snakesIcon;
+  charmSteps[2].innerHTML = SYM.paste;
+  charmCard.querySelector('.c-copy').textContent = 'Copy this link';
   title.querySelector('.t-share button').innerHTML = SYM.share;
   title.querySelector('#t-about button').innerHTML = SYM.about;
   about.querySelector('.x').innerHTML = SYM.close;
@@ -115,18 +157,59 @@ export function createScreens({ version, preview = null, onPlay, onShare, onInst
   slot.addEventListener('click', (e) => {
     if (e.target.closest('.t-add') && !title.classList.contains('out')) onInstall();
   });
-  for (const card of [about, install]) {
+  for (const card of [about, install, charmCard, pasteBox]) {
     card.addEventListener('pointerdown', (e) => e.stopPropagation());
     card.addEventListener('click', (e) => {
-      if (e.target === card || e.target.closest('.x')) card.close(); // ✕, or a tap outside the card
+      // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK.
+      if (card === charmCard && !card.classList.contains('tab')) return;
+      if (e.target === card || e.target.closest('.x')) card.close();
     });
   }
   // Keys pressed on the title screen and the cards are theirs: Space presses the focused button there, not Boost
   // (src/app/input.js cancels Space and Shift on the window).
-  for (const el of [title, about, install]) el.addEventListener('keydown', (e) => e.stopPropagation());
+  for (const el of [title, about, install, charmCard, pasteBox]) el.addEventListener('keydown', (e) => e.stopPropagation());
   const closeAbout = () => {
-    if (about.open) about.close();
-    if (install.open) install.close();
+    for (const card of [about, install, charmCard, pasteBox]) if (card.open) card.close();
+  };
+
+  // Charms (spec 8.11). The shelf's paste button reads the clipboard (main.js); the paste box is its fallback.
+  title.querySelector('.t-paste').addEventListener('click', () => {
+    if (!title.classList.contains('out')) onPaste();
+  });
+  pasteBox.querySelector('.go').addEventListener('click', () => {
+    const text = pasteText.value;
+    pasteBox.close();
+    onPasteText(text);
+  });
+  // A friend's egg arriving: OK (or Escape) puts it on the shelf; in a tab, the two ways in.
+  charmCard.querySelector('.c-ok .go').addEventListener('click', () => charmCard.close());
+  charmCard.addEventListener('close', () => {
+    if (!charmCard.classList.contains('tab')) onArrived();
+  });
+  charmCard.querySelector('.c-add').addEventListener('click', () => {
+    charmCard.close();
+    onInstall();
+  });
+  charmCard.querySelector('.c-have').addEventListener('click', () => charmCard.classList.add('have'));
+  charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
+  // shelf: null for none (a browser tab, spec 8.10), or { own, received, paste }.
+  const drawShelf = (shelf) => {
+    const own = shelf?.own ?? null;
+    const received = shelf?.received ?? [];
+    const on = !!shelf && (own !== null || received.length > 0 || shelf.paste);
+    shelfEl.hidden = !on;
+    title.classList.toggle('shelved', on);
+    if (!on) return;
+    shelfEl.classList.toggle('has-own', own !== null);
+    shelfEl.classList.toggle('has-paste', !!shelf.paste);
+    const ownEl = shelfEl.querySelector('.own');
+    ownEl.hidden = own === null;
+    ownEl.innerHTML = own ? wobblingEgg(own) + nestSvg() : '';
+    const eggs = shelfEl.querySelector('.eggs');
+    eggs.style.setProperty('--gaps', Math.max(1, received.length - 1));
+    // Oldest first, so each newer egg is drawn in front of the one before.
+    eggs.innerHTML = received.map((e, i) => wobblingEgg(e, `;--i:${i}`)).join('');
+    shelfEl.querySelector('.t-paste').hidden = !shelf.paste;
   };
 
   let againReady = false;
@@ -147,9 +230,11 @@ export function createScreens({ version, preview = null, onPlay, onShare, onInst
   return {
     // ---- the title screen. The slot shows at most one thing: best, the Best Score ({ score, round }), or else for a
     // browser tab that can install the game, guide (see install.js): what installing gives and the install button.
-    showTitle({ best = null, guide = null } = {}) {
+    // shelf: the shelf of Charms (spec 8.11), or null for none.
+    showTitle({ best = null, guide = null, shelf = null } = {}) {
       clearTimeout(titleOut);
       slot.innerHTML = best ? `<div class="line e-best">${bestHtml(best)}</div>` : guide ? installHtml(guide) : '';
+      drawShelf(shelf);
       note.hidden = true;
       closeAbout();
       strip.hidden = true;
@@ -190,6 +275,43 @@ export function createScreens({ version, preview = null, onPlay, onShare, onInst
     // The browser's own prompt installed the game: the slot says what's left, opening it from the Home Screen.
     installed() {
       if (slot.querySelector('.t-install')) slot.innerHTML = `<div class="t-install"><div class="done">${INSTALL_DONE}</div></div>`;
+    },
+    // ---- Charms (spec 8.11)
+    setShelf(shelf) {
+      drawShelf(shelf);
+    },
+    // A friend's egg arriving. tab: false in the Home Screen app (one OK); in a browser tab, the two ways in, with
+    // guide (see install.js) for adding it to the Home Screen, or null where this browser can't.
+    showArrival(egg, { tab = false, guide = null } = {}) {
+      charmCard.classList.toggle('tab', tab);
+      charmCard.classList.toggle('have', tab && !guide); // no way to install here: straight to "Already have Snakes?"
+      charmCard.querySelector('.c-egg').innerHTML = wobblingEgg(egg);
+      charmCard.querySelector('.c-copied').hidden = true;
+      if (guide) charmCard.querySelector('.c-add').innerHTML = `${SYM.addHome}<span>${INSTALL[guide].button}</span>`;
+      if (!charmCard.open) charmCard.showModal();
+    },
+    // In a tab, "Already have Snakes?" opened at once (the ?screen= testing aid).
+    showArrivalHave() {
+      charmCard.classList.add('have');
+    },
+    charmLinkCopied() {
+      charmCard.querySelector('.c-copied').hidden = false;
+    },
+    // Paste couldn't read the clipboard: a box to paste into by hand.
+    showPasteBox() {
+      pasteText.value = '';
+      if (!pasteBox.open) pasteBox.showModal();
+    },
+    // A short line over the title screen for a few seconds, then it fades: 'bad' or 'own'.
+    charmNote(what) {
+      toastTimers.forEach(clearTimeout);
+      toast.textContent = CHARM_NOTES[what];
+      toast.classList.remove('fade');
+      toast.hidden = false;
+      toastTimers = [
+        setTimeout(() => toast.classList.add('fade'), NOTE_SHOWN),
+        setTimeout(() => (toast.hidden = true), NOTE_SHOWN + NOTE_FADE),
+      ];
     },
     // Share copied the link (where there's no Share sheet): say so for a moment.
     linkCopied() {

@@ -23,6 +23,7 @@ import { loadBest, saveBest } from '../logic/best.js';
 import { createStartup } from './startup.js';
 import { createCounts } from './counts.js';
 import { installGuide } from './install.js';
+import { loadCharms, saveCharms, receiveCharm, charmInFragment, charmInText, charmLink } from '../logic/charms.js';
 import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
@@ -53,10 +54,12 @@ const skipTitle = roundAid || simSkill !== null || hold;
 // The published game's address, marked as shared: Share always sends it, even from a Preview Build or with a testing
 // aid (spec 8.10). The marker is the same for everyone and says only that the link was shared (spec 16).
 const SHARED_URL = 'https://djspoons.github.io/snakes/game/?from=share';
-// Opened from a shared link: the marker is counted once and taken out of the address at once, so a reload doesn't
-// count it again and Add to Home Screen saves the plain address (spec 16).
+// Opened from a shared link, or a Charm link: the marker is counted once and taken out of the address at once, so a
+// reload doesn't count it again and Add to Home Screen saves the plain address (spec 16). A Charm link's #fragment,
+// which holds the egg, stays (spec 8.11).
 const fromShare = params.get('from') === 'share';
-if (fromShare) {
+const fromCharm = params.get('from') === 'charm';
+if (fromShare || fromCharm) {
   params.delete('from');
   const plain = new URL(location.href);
   plain.searchParams.delete('from');
@@ -110,6 +113,13 @@ function countedBefore(what) {
 }
 if (counts.on && !countedBefore('launched')) counts.count(homeScreenApp ? 'launch-app' : 'launch-browser', { screen: true });
 if (fromShare) counts.count('shared-link-opened');
+if (fromCharm) counts.count('charm-link-opened');
+
+// Charms (spec 8.11): what's kept under snakes.charms. A testing aid or a Preview Build never writes it (spec 14);
+// there, an egg that arrives stays only while the page is open. Where storage holds a value this version can't read,
+// or can't be read at all, there are no Charms to show.
+const keepCharms = !testing;
+let charms = loadCharms(storage);
 
 const R = await createRenderer(document.getElementById('game'));
 startup.mark('PixiJS ready');
@@ -124,6 +134,10 @@ const screens = createScreens({
   onPause: () => pause('button'),
   onResume: () => resume(),
   onRestart: () => restart(),
+  onPaste: () => paste(),
+  onPasteText: (text) => arrive(charmInText(text)),
+  onCopyCharm: () => copyCharm(),
+  onArrived: () => screens.setShelf(shelf()),
 });
 
 // Diagnostics mode (spec 14): a triple tap on the Round badge, or on "Snakes" on the title screen, shows the frame
@@ -174,7 +188,53 @@ function showTitle() {
   timers.length = 0;
   screens.clearCenter();
   const best = loadBest(storage);
-  screens.showTitle({ best: homeScreenApp && best.score > 0 ? best : null, guide: installAs });
+  screens.showTitle({ best: homeScreenApp && best.score > 0 ? best : null, guide: installAs, shelf: shelf() });
+}
+
+// ---- Charms (spec 8.11)
+// The shelf: only in the Home Screen app, since a tab never shows what it saves (spec 8.10). For now the paste button
+// shows there even with nothing on the shelf, so a first egg can be pasted (issue 164).
+const shelf = () => (homeScreenApp && charms.known ? { own: charms.own, received: charms.received, paste: true } : null);
+
+// An egg arriving from the address or by Paste: found is { egg } or { bad: true } (src/logic/charms.js). In the Home
+// Screen app a new egg gets its card, and one already on the shelf arrives silently. A tab saves it, and its card
+// offers the ways into the app, whether or not this tab saw the egg before.
+let arriving = null; // the egg on the card
+function arrive(found) {
+  if (found.bad) return screens.charmNote('bad');
+  const r = receiveCharm(charms, found.egg);
+  if (r.result === 'own') return screens.charmNote('own');
+  if (r.result === 'new') {
+    charms = { ...r.charms, known: charms.known };
+    if (keepCharms) saveCharms(storage, charms);
+  }
+  arriving = found.egg;
+  if (!homeScreenApp) screens.showArrival(found.egg, { tab: true, guide: installAs });
+  else if (r.result === 'new') screens.showArrival(found.egg);
+}
+
+// The shelf's paste button: the clipboard, if the browser lets the page read it; if not (Chrome on Android refuses
+// with no prompt, issue 156), a box to paste into by hand.
+async function paste() {
+  if (state !== 'title' || leavingTitle) return;
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    return screens.showPasteBox();
+  }
+  arrive(charmInText(text));
+}
+
+// "Already have Snakes?" in a tab: copy the egg's Charm link, to paste in the app.
+async function copyCharm() {
+  if (!arriving) return;
+  try {
+    await navigator.clipboard.writeText(charmLink(arriving));
+    screens.charmLinkCopied();
+  } catch {
+    // no clipboard: nothing to say
+  }
 }
 
 // The slot's install button (spec 8.10): the browser's own install prompt where it has offered one (Chrome on Android),
@@ -384,8 +444,9 @@ function playAgain() {
 }
 
 // Stop iPad Safari from scrolling, zooming or showing callouts.
+// The paste box keeps them, so a long-press there can paste (spec 8.11).
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) {
-  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener(ev, (e) => e.target.closest?.('textarea') || e.preventDefault(), { passive: false });
 }
 
 const idle = { angle: null, boost: false };
@@ -441,6 +502,12 @@ R.app.ticker.add((ticker) => {
 });
 
 newGame();
+// Opened from a Charm link (spec 8.11): its egg arrives over the title screen. A testing aid that skips the title
+// screen, or sets up its own, leaves it alone.
+if (!skipTitle) {
+  const found = charmInFragment(location.hash);
+  if (found) arrive(found);
+}
 // After the renderer's own listener, so the frame has been drawn.
 R.app.ticker.addOnce(
   () => {
@@ -475,11 +542,12 @@ if (shown) {
       }
       R.reset(world, cur.kind); // the camera jumps to the Snake
     },
-    // The title screen, with best (or null) in its slot, or for a browser tab, the install button for guide.
-    title(best = null, guide = null) {
+    // The title screen, with best (or null) in its slot, or for a browser tab, the install button for guide; and
+    // shelf, the shelf of Charms ({ own, received, paste }), or null for none.
+    title(best = null, guide = null, shelf = null) {
       state = 'title';
       screens.clearCenter();
-      screens.showTitle({ best, guide });
+      screens.showTitle({ best, guide, shelf });
     },
     pause(opts) {
       pausedFrom = state;

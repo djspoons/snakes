@@ -8,7 +8,7 @@
 #   1. The version number: one more than the highest game/v<N>/ folder on gh-pages. Folders never change,
 #      so a rolled-back latest.json or a failed earlier run never makes a number come round again.
 #   2. `npm run build -- <N>`.
-#   3. Push game/v<N>/ and the launcher files to gh-pages, then wait for that GitHub Pages deploy.
+#   3. Push game/v<N>/ and the launcher files (the Charm page included) to gh-pages, then wait for that GitHub Pages deploy.
 #   4. Push game/latest.json last, so nothing points at the version before all of it is live, and wait again.
 # DRY_RUN=1 does everything but the pushes and waits, and leaves the commits in a gh-pages worktree to look at.
 # The pushes and waits are in scripts/gh-pages.sh, shared with scripts/preview.sh.
@@ -40,6 +40,7 @@ publish() { # commit message
 mkdir -p "$site/game"
 cp -R "dist/v$n" "$site/game/"
 cp dist/index.html dist/sw.js dist/manifest.webmanifest dist/icon-*.png "$site/game/"
+cp -R dist/charm "$site/game/"
 publish "Publish Snakes v$n from $from on main (game/v$n and the launcher only)"
 
 cp dist/latest.json "$site/game/latest.json"

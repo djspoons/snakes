@@ -5,7 +5,7 @@
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
 // a rollback whose first download fails and that the end screen's Play again takes up, the launcher's start-up times
-// reaching the page, a Preview Build beside the game, without a service worker, what the launcher opens and overlapping update checks,
+// reaching the page, a Charm link tapped offline, a Preview Build beside the game, without a service worker, what the launcher opens and overlapping update checks,
 // and where the page links the manifest.
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
@@ -157,6 +157,15 @@ try {
     await opened(page, 1);
     if (stub) await waitFor(page, () => Number(document.getElementById('t').textContent) > 3);
   })());
+  // A Charm link tapped offline: the service worker keeps the Charm page with the launcher, and it forwards there,
+  // keeping the #fragment that holds the egg (spec 8.11).
+  await page.goto(`${origin}/snakes/game/charm/egg/?from=charm#c=egg`);
+  await reached('offline, a Charm link opens v1 through the Charm page, keeping the #fragment', (async () => {
+    await opened(page, 1);
+    await waitFor(page, () => location.hash === '#c=egg');
+  })());
+  await page.goto(launcher); // back to the address the steps below start from
+  await opened(page, 1);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // returning to the app
   await new Promise((r) => setTimeout(r, 2000));
   ctx.off('requestfailed', onFailed);

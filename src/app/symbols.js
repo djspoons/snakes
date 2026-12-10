@@ -77,6 +77,19 @@ export const SYM = {
      <circle cx="198" cy="186" r="19" fill="#07090d"/><circle cx="314" cy="186" r="19" fill="#07090d"/></g>`,
     'snakesIcon',
   ),
+  // Paste (the shelf's paste button, spec 8.11): a clipboard
+  paste: svg(
+    `<rect x="18" y="16" width="64" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="8"/>
+     <rect x="34" y="6" width="32" height="20" rx="6" fill="currentColor"/>
+     <path d="M34 50 H66 M34 68 H58" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>`,
+    'paste',
+  ),
+  // Copy (copying a Charm link, spec 8.11): two sheets, one over the other
+  copy: svg(
+    `<rect x="10" y="26" width="52" height="64" rx="9" fill="none" stroke="currentColor" stroke-width="8"/>
+     <path d="M34 26 V18 Q34 10 42 10 H80 Q88 10 88 18 V64 Q88 72 80 72 H62" fill="none" stroke="currentColor" stroke-width="8"/>`,
+    'copy',
+  ),
   // ✕ closes a card
   close: svg(`<path d="M24 24 L76 76 M76 24 L24 76" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>`, 'close'),
   // Special Round kinds
