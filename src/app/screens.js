@@ -199,6 +199,7 @@ export function createScreens({
     onInstall();
   });
   charmCard.querySelector('.c-have').addEventListener('click', () => charmCard.classList.add('have'));
+  charmCard.querySelector('.c-back').addEventListener('click', () => charmCard.classList.remove('have'));
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
   // shelf: null for none (a browser tab, spec 8.10), or { own, received, paste }. The shelf shows only with something
   // on it; paste shows the paste button, with its hint while the shelf is empty.
@@ -295,6 +296,7 @@ export function createScreens({
     showArrival(egg, { tab = false, guide = null } = {}) {
       charmCard.classList.toggle('tab', tab);
       charmCard.classList.toggle('have', tab && !guide); // no way to install here: straight to "Already have Snakes?"
+      charmCard.classList.toggle('noguide', !guide); // and it says where Snakes can be added instead
       charmCard.querySelector('.c-egg').innerHTML = wobblingEgg(egg);
       charmCard.querySelector('.c-copied').hidden = true;
       if (guide) charmCard.querySelector('.c-add').innerHTML = `${SYM.addHome}<span>${INSTALL[guide].button}</span>`;

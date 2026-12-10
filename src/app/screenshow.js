@@ -160,6 +160,10 @@ export const SCREENS = [
     name: 'charm-tab-have', round: 1, about: 'The same card after "Already have Snakes?": copy the link, open Snakes, tap Paste',
     show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }), g.screens.showArrivalHave()),
   },
+  {
+    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: the Paste steps, and where Snakes can be added',
+    show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null })),
+  },
   { name: 'charm-paste-box', round: 1, about: 'Paste couldn\'t read the clipboard: the box to paste a Charm link into', show: (g) => (appTitle(g, 5), g.screens.showPasteBox()) },
   { name: 'charm-bad-link', round: 1, about: 'A Charm link the game can\'t read: a short line that fades', show: (g) => (appTitle(g, 5), g.screens.charmNote('bad')) },
 

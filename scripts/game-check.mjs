@@ -1004,6 +1004,8 @@ try {
     await tab.page.click('#charm .c-copy');
     ok(await until(tab.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink(PINK)) && (await visible(tab.page, '#charm .c-copied')),
       'Already have Snakes? copies the egg\'s Charm link, and says so');
+    await tab.page.click('#charm .c-back');
+    ok((await visible(tab.page, '#charm .c-add')) && !(await visible(tab.page, '#charm .c-copy')), 'and Get Snakes goes back to adding it to the Home Screen');
     await tab.page.click('#charm .x');
     await tab.page.reload();
     await waitFor(tab.page, () => window.__game?.state === 'title');
@@ -1011,6 +1013,12 @@ try {
     await tab.page.click('#charm .c-add');
     ok(await until(tab.page, () => document.getElementById('install').open && !document.getElementById('charm').open), 'Add to Home Screen opens the install steps');
     await tab.ctx.close();
+
+    const laptop = await fresh(hash(PINK), { title: true });
+    await waitFor(laptop.page, () => document.getElementById('charm').open);
+    ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add')),
+      'in a tab that can\'t add Snakes (a laptop), the card shows the Paste steps and says where Snakes can be added');
+    await laptop.ctx.close();
 
     for (const aid of ['?round=1', '?screen=title']) {
       const t = await fresh(aid + hash(PINK), { title: true, app: true });
