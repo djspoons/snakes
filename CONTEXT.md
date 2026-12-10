@@ -116,6 +116,14 @@ _Avoid_: Par Bot (its old name, in older reports and tickets), test player, AI p
 The highest Score any Game has reached on this device, kept together with the Round that Game reached.
 _Avoid_: High score, record
 
+**Charm**:
+A small thing one Player makes and sends to a friend by link, which shows on the title screen and does nothing else. The first and only kind is a snake egg in a colour the Player picks, unlocked by a high enough Best Score. A Player's own Charm sits in a nest on the shelf; friends' Charms line up beside it.
+_Avoid_: Gift, reward, sticker, badge, unlockable, customization (a broader thing: changing how the game looks)
+
+**Charm link**:
+The link that carries one Charm to a friend: the Charm page's address with the Charm in its fragment. Opening it, installing from it, or pasting it into the game puts the Charm on the friend's shelf.
+_Avoid_: Share link (that's the plain game address), invite, code
+
 **Diagnostics mode**:
 A grown-ups' readout of how the game is running, turned on and off by a triple tap on the Round badge, and kept on by the device until it is turned off. It shows the frame rate while playing, and this launch's start-up times while the game is still.
 _Avoid_: Debug mode, dev mode, stats overlay, FPS meter (the frame rate is one diagnostic, not the mode)

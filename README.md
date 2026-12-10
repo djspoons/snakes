@@ -85,8 +85,9 @@ npm run screens
 ```
 
 screenshots every screen on three iPad sizes in both orientations, in Chromium, and writes a contact sheet to
-`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). Chromium
-isn't Safari, so it's for layout; check anything close on a real iPad.
+`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). It runs each screen
+on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's for layout; check anything
+close on a real iPad.
 
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
 and the report shows the points per Round:
@@ -144,6 +145,13 @@ service worker, so it never touches the game's offline copy. When the pull reque
 closed pull request. It also runs daily, for a pull request closed while it had a merge conflict (GitHub runs no
 pull request workflow then), and by hand (Actions → Preview Cleanup → Run workflow). Pull requests from forks get
 no Preview Build.
+
+The Preview workflow also takes every screen twice, with `npm run screens`: at the pull request's merge base with
+`main` (`--root`, a second checkout) and at the pull request. `scripts/screens-compare.mjs` compares them with
+pixelmatch: what changed goes to `preview/pr<N>/screens/v<K>/` with the build, a page with each changed view before,
+after and their difference, and the comment lists the changed screens, up to four inline, flagging any not in the pull
+request's **Screens** section ([`docs/process.md`](docs/process.md)). If taking or comparing them fails, the Preview
+Build still goes out, and the comment says so.
 
 Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
 race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later

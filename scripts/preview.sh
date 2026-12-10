@@ -5,9 +5,12 @@
 # Publishes and removes Preview Builds (spec section 14) at preview/pr<N>/ on gh-pages. The Preview and Preview
 # Cleanup workflows (.github/workflows/) run it; it also works by hand from a checkout with `npm ci` done and
 # push access to origin.
-#   scripts/preview.sh publish <N>   build the checked-out code as the next Preview Build of pull request N:
+#   scripts/preview.sh publish <N> [<screens>]
+#                                    build the checked-out code as the next Preview Build of pull request N:
 #                                    preview/pr<N>/v<K>/, K one more than the highest there, then point
-#                                    preview/pr<N>/latest.json at it and wait for the Pages deploy
+#                                    preview/pr<N>/latest.json at it and wait for the Pages deploy. <screens>, a folder
+#                                    scripts/screens-compare.mjs wrote, goes in the same commit at
+#                                    preview/pr<N>/screens/v<K>/
 #   scripts/preview.sh sweep         delete preview/pr<N>/ for every pull request N that has closed, in one commit,
 #                                    after saying so in each one's comment (scripts/preview-comment.sh)
 # A preview folder holds the launcher page, latest.json and the version folders, and no service worker
@@ -22,10 +25,12 @@ source "$(dirname "$0")/gh-pages.sh"
 
 action=${1:-}
 pr=${2:-}
-if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$) && $action != sweep ]]; then
-  echo "Usage: scripts/preview.sh publish <pull request number> | sweep" >&2
+screens=${3:-}
+if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$) && $action != sweep ]] || [[ -n $screens && ! -d $screens ]]; then
+  echo "Usage: scripts/preview.sh publish <pull request number> [<screens folder>] | sweep" >&2
   exit 1
 fi
+if [ -n "$screens" ]; then screens=$(cd "$screens" && pwd); fi
 
 work=$(mktemp -d)
 site="$work/site"
@@ -78,6 +83,10 @@ if [ "$state" != open ]; then
 fi
 mkdir -p "$site/$folder"
 cp -R "$work/dist/." "$site/$folder/"
+if [ -n "$screens" ]; then
+  mkdir -p "$site/$folder/screens/v$k"
+  cp -R "$screens/." "$site/$folder/screens/v$k/"
+fi
 git -C "$site" add "$folder"
 git -C "$site" commit --quiet -m "Publish the Preview Build of pull request $pr as v$k from $from" \
   -m "From $(git rev-parse HEAD): $(git log -1 --format=%s HEAD)"
