@@ -374,7 +374,8 @@
   .c-egg { width: min(26vmin, 130px); height: min(31.2vmin, 156px); margin: 6px auto 16px; }
   .c-egg .egg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5)); }
   .c-ok, .c-ways { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-  #charm.tab .c-ok, #charm:not(.tab) .c-ways, #charm:not(.tab) .c-steps, #charm.have .c-ways, #charm:not(.have) .c-steps { display: none; }
+  #charm .c-what { margin: 0 auto 16px; max-width: 22em; font-size: 0.95em; color: var(--muted); }
+  #charm.tab .c-what, #charm.tab .c-ok, #charm:not(.tab) .c-ways, #charm:not(.tab) .c-steps, #charm.have .c-ways, #charm:not(.have) .c-steps { display: none; }
   .c-btn { display: inline-flex; align-items: center; gap: 0.45em; border: 0; border-radius: 999px; padding: 0.5em 1.1em;
     font: inherit; font-size: 1.15em; color: #fff; background: #3a4556; box-shadow: 0 4px 0 #252d39; touch-action: none; }
   .c-btn .sym { flex: none; width: 1.3em; height: 1.3em; }
@@ -461,6 +462,7 @@
     <button class="x" aria-label="Close"></button>
     <h2>A friend sent you an egg!</h2>
     <div class="c-egg"></div>
+    <p class="c-what">Collect eggs from your friends and line them up on your shelf!</p>
     <div class="c-ok"><button class="c-btn go">OK</button></div>
     <div class="c-ways">
       <button class="c-btn go c-add"></button>

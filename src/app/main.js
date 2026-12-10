@@ -125,6 +125,28 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
+// Whether this browser has ever tried to add Snakes to the Home Screen (spec 8.11): the install button was tapped, the
+// game was installed, or the Home Screen app ran here. A tab opened from a Charm link then opens its card straight at
+// "Already have Snakes?", so a Player who has Snakes pastes the egg into it rather than adding a second copy. Like
+// Charms, a testing aid or a Preview Build never writes it.
+const TRIED_KEY = 'snakes.triedHomeScreen';
+const triedHomeScreen = () => {
+  try {
+    return storage?.getItem(TRIED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const markTriedHomeScreen = () => {
+  if (testing) return;
+  try {
+    storage?.setItem(TRIED_KEY, '1');
+  } catch {
+    // not kept: the card opens at the install step, as for a first visit
+  }
+};
+if (homeScreenApp) markTriedHomeScreen();
+
 const R = await createRenderer(document.getElementById('game'));
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
@@ -155,7 +177,7 @@ const diagnostics = createDiagnostics({
 diagnostics.setCounting(counts.text());
 
 // However the game was installed (the browser's prompt, or its menu), the slot then says what's left.
-addEventListener('appinstalled', () => screens.installed());
+addEventListener('appinstalled', () => (markTriedHomeScreen(), screens.installed()));
 
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
@@ -220,7 +242,7 @@ function arrive(found) {
     if (keepCharms) saveCharms(storage, charms);
   }
   arriving = found.egg;
-  if (!homeScreenApp) screens.showArrival(found.egg, { tab: true, guide: installAs });
+  if (!homeScreenApp) screens.showArrival(found.egg, { tab: true, guide: installAs, have: triedHomeScreen() });
   else if (r.result === 'new') screens.showArrival(found.egg);
 }
 
@@ -255,6 +277,7 @@ async function copyCharm() {
 async function install() {
   if (state !== 'title' || leavingTitle) return;
   if (counts.on && !countedBefore('install-opened')) counts.count('install-opened');
+  markTriedHomeScreen();
   const offered = installAs === 'android' ? installPrompt : null;
   if (!offered) return screens.showInstall(installAs);
   installPrompt = null; // the browser's prompt opens only once

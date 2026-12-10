@@ -972,6 +972,7 @@ try {
 
     const app = await fresh('' + hash(PINK), { title: true, app: true });
     await waitFor(app.page, () => document.getElementById('charm').open);
+    ok((await visible(app.page, '#charm .c-what')), 'the card says, under the egg, what eggs are for');
     ok(/friend sent you an egg/.test(await app.page.evaluate(() => document.querySelector('#charm h2').textContent)) && (await visible(app.page, '#charm .c-ok .go'))
       && !(await visible(app.page, '#charm .c-ways')) && !(await visible(app.page, '#charm .x')),
       'in the Home Screen app, a new egg arrives with its card and a single OK');
@@ -1017,6 +1018,7 @@ try {
     await waitFor(tab.page, () => document.getElementById('charm').open);
     ok((await visible(tab.page, '#charm .c-add')) && (await visible(tab.page, '#charm .c-have')) && !(await visible(tab.page, '#charm .c-ok')),
       'in a browser tab, the card offers adding Snakes to the Home Screen, or Already have Snakes?');
+    ok(!(await visible(tab.page, '#charm .c-what')), 'without the line about eggs, which is for the Home Screen app\'s card');
     ok(JSON.stringify((await kept(tab.page)).received) === JSON.stringify([PINK]) && !(await visible(tab.page, '#title .t-shelf')), 'the tab saves the egg, and shows no shelf');
     await tab.page.click('#charm .c-have');
     await tab.page.click('#charm .c-copy');
@@ -1030,6 +1032,12 @@ try {
     ok(await until(tab.page, () => document.getElementById('charm').open), 'the tab shows the card again for the same link, though it kept the egg already');
     await tab.page.click('#charm .c-add');
     ok(await until(tab.page, () => document.getElementById('install').open && !document.getElementById('charm').open), 'Add to Home Screen opens the install steps');
+    ok((await tab.page.evaluate(() => localStorage.getItem('snakes.triedHomeScreen'))) === '1', 'and the tab remembers that it tried adding Snakes');
+    const again = await tab.ctx.newPage();
+    await again.goto(origin + '/' + hash(BLUE));
+    await waitFor(again, () => document.getElementById('charm').open);
+    ok((await visible(again, '#charm .c-copy')) && !(await visible(again, '#charm .c-add')) && (await visible(again, '#charm .c-back')),
+      'so the next Charm link opens its card straight at Already have Snakes?, with Get Snakes still there');
     await tab.ctx.close();
 
     const laptop = await fresh(hash(PINK), { title: true });
@@ -1045,6 +1053,7 @@ try {
 
     const asApp = await fresh('preview/?as=app' + hash(PINK), { title: true });
     await waitFor(asApp.page, () => document.getElementById('charm').open);
+    ok((await asApp.page.evaluate(() => localStorage.getItem('snakes.triedHomeScreen'))) === null, 'a testing aid acting as the Home Screen app doesn\'t mark Snakes as added');
     ok((await visible(asApp.page, '#charm .c-ok .go')) && !(await visible(asApp.page, '#charm .c-ways')), 'with ?as=app, a browser tab gets the Home Screen app\'s card, with one OK');
     await asApp.page.click('#charm .c-ok .go');
     ok((await shelfEggs(asApp.page)) === 1 && (await visible(asApp.page, '#t-paste button')) && (await kept(asApp.page)) === null,

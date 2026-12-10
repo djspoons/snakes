@@ -296,9 +296,10 @@ export function createScreens({
     },
     // A friend's egg arriving. tab: false in the Home Screen app (one OK); in a browser tab, the two ways in, with
     // guide (see install.js) for adding it to the Home Screen, or null where this browser can't.
-    showArrival(egg, { tab = false, guide = null } = {}) {
+    // have: open at "Already have Snakes?" (this browser has tried adding Snakes to the Home Screen before).
+    showArrival(egg, { tab = false, guide = null, have = false } = {}) {
       charmCard.classList.toggle('tab', tab);
-      charmCard.classList.toggle('have', tab && !guide); // no way to install here: straight to "Already have Snakes?"
+      charmCard.classList.toggle('have', tab && (have || !guide)); // or no way to install here: straight to "Already have Snakes?"
       charmCard.classList.toggle('noguide', !guide); // and it says where Snakes can be added instead
       charmCard.querySelector('.c-egg').innerHTML = wobblingEgg(egg);
       charmCard.querySelector('.c-copied').hidden = true;
