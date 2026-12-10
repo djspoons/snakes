@@ -202,6 +202,9 @@ const shelf = () => (homeScreenApp && charms.known ? { own: charms.own, received
 let arriving = null; // the egg on the card
 function arrive(found) {
   if (found.bad) return screens.charmNote('bad');
+  // Another page may have kept eggs since this one loaded (on Android a tab and the installed app share storage), so
+  // start from what's kept now. A page that keeps nothing goes on from what it holds.
+  if (keepCharms) charms = loadCharms(storage);
   const r = receiveCharm(charms, found.egg);
   if (r.result === 'own') return screens.charmNote('own');
   if (r.result === 'new') {

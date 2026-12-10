@@ -29,7 +29,8 @@ const TAG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 // The published Charm page for an egg (spec 8.11): every Charm link points here, even from a Preview Build.
 export const CHARM_PAGE = 'https://djspoons.github.io/snakes/game/charm/egg/';
 
-export const isEgg = (e) => !!e && typeof e === 'object' && COLOUR.test(e.colour) && TAG.test(e.tag);
+export const isEgg = (e) =>
+  !!e && typeof e === 'object' && typeof e.colour === 'string' && typeof e.tag === 'string' && COLOUR.test(e.colour) && TAG.test(e.tag);
 
 // Unlocking follows the Best Score alone: a Best never drops, so once unlocked, it stays unlocked.
 export const charmUnlocked = (bestScore) => bestScore >= CHARM_UNLOCK_BEST;

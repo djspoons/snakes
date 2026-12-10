@@ -1032,11 +1032,20 @@ try {
     await p.page.evaluate(() => (navigator.clipboard.readText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))));
     await p.page.click('#title .t-paste');
     ok(await until(p.page, () => document.getElementById('pastebox').open), 'where the browser refuses, Paste opens a box to paste into');
+    // Meanwhile another page (on Android, the tab beside the app) keeps an egg of its own.
+    const other = { colour: '7bd389', tag: 'o7h3r0' };
+    await p.page.evaluate((e) => {
+      const v = JSON.parse(localStorage.getItem('snakes.charms'));
+      v.received.push(e);
+      localStorage.setItem('snakes.charms', JSON.stringify(v));
+    }, other);
     await p.page.fill('#pastebox textarea', charmLink(PINK));
     await p.page.click('#pastebox .go');
     ok(await until(p.page, () => document.getElementById('charm').open), 'a Charm link pasted there arrives');
     await p.page.click('#charm .c-ok .go');
-    ok((await shelfEggs(p.page)) === 2, 'both eggs are on the shelf');
+    ok(JSON.stringify((await kept(p.page)).received.map((e) => e.tag)) === JSON.stringify([BLUE.tag, other.tag, PINK.tag]),
+      'and is kept after an egg another page kept meanwhile, which stays');
+    ok((await shelfEggs(p.page)) === 3, 'all three eggs are on the shelf');
     await p.page.click('#title .t-paste');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', 'hello');

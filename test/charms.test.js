@@ -180,6 +180,7 @@ describe('what\'s kept (spec 8.11)', () => {
     'received not a list': JSON.stringify({ format: 1, own: null, received: {} }),
     'a received egg with a bad colour': JSON.stringify({ format: 1, own: null, received: [{ colour: 'red', tag: 'k3x9q2' }] }),
     'a bad own egg': JSON.stringify({ format: 1, own: { colour: 'ff5d8f' }, received: [] }),
+    'a colour and tag that are numbers': JSON.stringify({ format: 1, own: null, received: [{ colour: 123456, tag: 123456 }] }),
     'not JSON': '{format: 1,',
     'JSON null': 'null',
   };
