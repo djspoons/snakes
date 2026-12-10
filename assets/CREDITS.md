@@ -10,6 +10,8 @@ link to this repository, and note the license (CC BY-SA 4.0).
 
 - `icons/`: the Home Screen and manifest icons. `icon.svg` is the drawing; the PNGs
   are rendered from it by `scripts/icons.mjs`.
+- `charm-egg-preview.png`: the preview picture an egg Charm link shows in Messages (spec 8.11),
+  rendered by `research/prototypes/charm-preview/render.js`.
 
 ## Third-party assets
 
