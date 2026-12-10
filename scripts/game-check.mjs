@@ -961,7 +961,8 @@ try {
     await app.page.mouse.click(5, 5); // a tap outside the card
     ok(await cardOpen(app.page), 'a tap outside the card does not close it: only OK does');
     await app.page.click('#charm .c-ok .go');
-    ok(!(await cardOpen(app.page)) && (await shelfEggs(app.page)) === 1 && (await visible(app.page, '#title .t-paste')), 'after OK, it stands on the shelf, with the paste button');
+    ok(!(await cardOpen(app.page)) && (await shelfEggs(app.page)) === 1 && (await visible(app.page, '#title .t-shelf .plank')) && (await visible(app.page, '#title .t-paste')),
+      'after OK, it stands on the shelf, with the paste button');
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     await settle();
@@ -1025,6 +1026,8 @@ try {
 
     // Paste: the clipboard where the browser lets the page read it; otherwise the box.
     const p = await fresh('', { title: true, app: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    ok((await visible(p.page, '#title .t-paste')) && !(await visible(p.page, '#title .t-shelf .plank')),
+      'with nothing on the shelf, there is no plank: only the paste button');
     await p.page.evaluate((t) => navigator.clipboard.writeText(t), charmLink(BLUE));
     await p.page.click('#title .t-paste');
     ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, and its egg arrives');

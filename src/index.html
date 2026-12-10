@@ -330,6 +330,7 @@
   .t-shelf .eggs { position: absolute; bottom: 7px; height: calc(var(--egg) * 1.2); left: 10px; right: 10px; --gaps: 1; }
   .t-shelf.has-own .eggs { left: calc(var(--egg) * 1.9 + 18px); }
   .t-shelf.has-paste .eggs { right: 64px; }
+  .t-shelf.bare .plank, .t-shelf.bare .eggs { display: none; }
   /* Each egg a little to the right of the one before: a gap and a bit apart while they fit, closer once they don't. */
   .t-shelf .eggs .egg { position: absolute; bottom: 0; width: var(--egg); height: calc(var(--egg) * 1.2);
     left: calc(var(--i) * min(var(--egg) * 1.35, (100% - var(--egg)) / var(--gaps))); }

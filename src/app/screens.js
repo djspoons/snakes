@@ -42,10 +42,17 @@ const NOTE_SHOWN = 2600; // ms before it starts to fade
 const NOTE_FADE = 600; // ms it takes to fade
 
 // Each egg wobbles at its own moment and pace, the same each time for the same egg: from its tag.
+// A well-mixed hash (FNV-1a, then a final avalanche), so tags a character apart get unrelated moments: a plain
+// running hash made neighbouring eggs wobble one after another, like a wave down the row.
 function wobbleStyle(tag) {
-  let h = 0;
-  for (const ch of tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `--wob:${(4 + (h % 30) / 10).toFixed(1)}s;--wob-at:${(-((h >>> 5) % 50) / 10).toFixed(1)}s`;
+  let h = 0x811c9dc5;
+  for (const ch of tag) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h = (h ^ (h >>> 16)) >>> 0;
+  const pace = 4 + (h % 41) / 10; // 4 to 8 s between wobbles
+  const at = ((h >>> 8) % 1000) / 1000; // where in its pace it starts
+  return `--wob:${pace.toFixed(1)}s;--wob-at:${(-at * pace).toFixed(2)}s`;
 }
 const wobblingEgg = (egg, style = '') => eggSvg(egg.colour, 'egg wob').replace('<svg ', `<svg style="${wobbleStyle(egg.tag)}${style}" `);
 
@@ -197,8 +204,11 @@ export function createScreens({
     const own = shelf?.own ?? null;
     const received = shelf?.received ?? [];
     const on = !!shelf && (own !== null || received.length > 0 || shelf.paste);
+    // With no eggs there's no plank: only the paste button, alone in its place.
+    const bare = own === null && received.length === 0;
     shelfEl.hidden = !on;
-    title.classList.toggle('shelved', on);
+    shelfEl.classList.toggle('bare', bare);
+    title.classList.toggle('shelved', on && !bare);
     if (!on) return;
     shelfEl.classList.toggle('has-own', own !== null);
     shelfEl.classList.toggle('has-paste', !!shelf.paste);
