@@ -128,7 +128,8 @@ Assign the pull request to the owner and wait for them to merge it:
 gh api -X POST repos/djspoons/snakes/issues/<N>/assignees -f 'assignees[]=djspoons'
 ```
 
-When it has a Preview Build, say so in a comment that links it, and list what to try on the iPad, starting
+When it has a Preview Build, say so in a comment that links it, and list what to try on the iPad
+([`manual-testing.md`](manual-testing.md) says how to write that list), starting
 with the changed screens (the Preview comment links each one on the iPad). The owner can play it before merging.
 
 Answer the owner's review comments as in step 3. If they ask for changes, make them on the same pull
