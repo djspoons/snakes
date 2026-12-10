@@ -388,11 +388,13 @@
   .u-strip { position: relative; height: min(12vmin, 60px); margin: 0 min(5vmin, 26px); border-radius: 999px; touch-action: none;
     cursor: pointer; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.2);
     background: linear-gradient(90deg, #ee2b2b, #eebc2b, #8dee2b, #2bee5c, #2beeee, #2b5cee, #8d2bee, #ee2bbc, #ee2b2b); }
-  .u-strip.u-light { margin-top: 16px; height: min(9vmin, 44px); background: linear-gradient(90deg, #682424, var(--mid, #ee2b2b), #fff); }
+  .u-strip.u-light { margin-top: 16px; height: min(9vmin, 44px); background: linear-gradient(90deg, var(--dark, #682424), var(--mid, #ee2b2b), #fff); }
   .u-knob { position: absolute; top: 50%; left: 0; width: min(14vmin, 70px); height: min(14vmin, 70px); box-sizing: border-box;
     border-radius: 50%; border: 5px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none; }
   .u-light .u-knob { width: min(10vmin, 50px); height: min(10vmin, 50px); left: 50%; }
   #unlock:not(.chosen) .u-knob { background: #3a4556; }
+  .u-strip:focus { outline: none; }
+  .u-strip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .u-acts { display: flex; justify-content: center; gap: 14px; margin-top: 20px; }
   .u-acts .c-btn:disabled { opacity: 0.4; }
   .u-sure p, .u-done p { margin: 0 0 4px; color: var(--muted); }
@@ -514,8 +516,8 @@
     <h2></h2>
     <div class="c-egg"></div>
     <div class="u-pick">
-      <div class="u-strip u-hue" aria-label="Colour"><div class="u-knob"></div></div>
-      <div class="u-strip u-light" aria-label="Darker or lighter"><div class="u-knob"></div></div>
+      <div class="u-strip u-hue" role="slider" tabindex="0" aria-label="Colour" aria-valuemin="0" aria-valuemax="359"><div class="u-knob"></div></div>
+      <div class="u-strip u-light" role="slider" tabindex="0" aria-label="Darker or lighter" aria-valuemin="0" aria-valuemax="100"><div class="u-knob"></div></div>
       <div class="u-acts"><button class="c-btn go u-pickbtn" disabled>Pick</button></div>
     </div>
     <div class="u-sure">

@@ -228,7 +228,11 @@ export function createScreens({
     unlockEgg.innerHTML = eggSvg(colour);
     unlockCard.classList.toggle('chosen', pick.chosen);
     const [hk, lk] = unlockCard.querySelectorAll('.u-knob');
-    unlockCard.querySelector('.u-light').style.setProperty('--mid', '#' + pickedColour(pick.hue, 0.5));
+    const lightStrip = unlockCard.querySelector('.u-light');
+    lightStrip.style.setProperty('--mid', '#' + pickedColour(pick.hue, 0.5));
+    lightStrip.style.setProperty('--dark', '#' + pickedColour(pick.hue, 0));
+    unlockCard.querySelector('.u-hue').setAttribute('aria-valuenow', Math.round(pick.hue));
+    lightStrip.setAttribute('aria-valuenow', Math.round(pick.light * 100));
     hk.style.left = `${(pick.hue / 360) * 100}%`;
     lk.style.left = `${pick.light * 100}%`;
     if (pick.chosen) {
@@ -237,8 +241,18 @@ export function createScreens({
     }
     unlockCard.querySelector('.u-pickbtn').disabled = !pick.chosen;
   };
-  // A strip works by a tap or a drag: where the finger is along it sets the value.
-  const slide = (el, set) => {
+  // A strip works by a tap or a drag: where the finger is along it sets the value. With a keyboard, the arrow keys
+  // move it a step (Page Up and Down, a bigger one), Home and End to its ends.
+  const slide = (el, set, get) => {
+    el.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 0.02, ArrowUp: 0.02, ArrowLeft: -0.02, ArrowDown: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      const to = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : step !== undefined ? get() + step : null;
+      if (to === null) return;
+      e.preventDefault();
+      set(Math.max(0, Math.min(1, to)));
+      pick.chosen = true;
+      drawPick();
+    });
     const go = (e) => {
       const r = el.getBoundingClientRect();
       set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
@@ -254,8 +268,8 @@ export function createScreens({
     el.addEventListener('pointerup', stop);
     el.addEventListener('pointercancel', stop);
   };
-  slide(unlockCard.querySelector('.u-hue'), (t) => (pick.hue = t * 359));
-  slide(unlockCard.querySelector('.u-light'), (t) => (pick.light = t));
+  slide(unlockCard.querySelector('.u-hue'), (t) => (pick.hue = t * 359), () => pick.hue / 359);
+  slide(unlockCard.querySelector('.u-light'), (t) => (pick.light = t), () => pick.light);
   const showSure = () => {
     unlockStage('sure', 'Keep this colour?');
     unlockEgg.innerHTML = eggSvg(pickedColour(pick.hue, pick.light));
@@ -268,6 +282,8 @@ export function createScreens({
   unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColour(pickedColour(pick.hue, pick.light)));
   unlockCard.querySelector('.u-share').addEventListener('click', () => onShareCharm());
   unlockCard.querySelector('.u-ok').addEventListener('click', () => unlockCard.close());
+  // Nor does Escape close "Your egg!": only OK.
+  unlockCard.addEventListener('cancel', (e) => unlockCard.classList.contains('done') && e.preventDefault());
 
   // Your own egg in its nest shares it; the unlock button in its place opens the unlock card.
   let unlockTapped = false; // the unlock button sparkles until it's first tapped (this launch)

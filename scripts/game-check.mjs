@@ -1205,9 +1205,16 @@ try {
     const aid = await fresh('preview/?as=app&best=600', { title: true });
     ok(await visible(aid.page, '#title .t-shelf .own.unlock'), '?best=600 with ?as=app shows the unlock button, for trying it');
     await aid.page.click('#title .t-shelf .own');
-    await tapStrip(aid.page, '#unlock .u-hue', 0.2);
+    const darkEnd = () => aid.page.evaluate(() => document.querySelector('#unlock .u-light').style.getPropertyValue('--dark'));
+    const redDark = await darkEnd();
+    await aid.page.focus('#unlock .u-hue');
+    for (let k = 0; k < 25; k++) await aid.page.keyboard.press('ArrowRight');
+    ok(!(await aid.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'the arrow keys choose a colour too');
+    ok((await darkEnd()) !== redDark, `and the darker-to-lighter strip's dark end follows the hue (${redDark} → ${await darkEnd()})`);
     await aid.page.click('#unlock .u-pickbtn');
     await aid.page.click('#unlock .u-keep');
+    await aid.page.keyboard.press('Escape');
+    ok(await opened(aid.page), 'Escape doesn\'t close "Your egg!": only OK does');
     ok((await visible(aid.page, '#unlock .u-share')) && (await kept(aid.page)) === null && (await aid.page.evaluate(() => localStorage.getItem('snakes.bestScore'))) === null,
       'and the egg made there is kept only while the page is open: nothing is saved');
     await aid.ctx.close();
