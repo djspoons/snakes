@@ -130,7 +130,7 @@
       el.onpointerdown = (e) => { el.setPointerCapture(e.pointerId); go(e); el.onpointermove = go; };
       el.onpointerup = () => (el.onpointermove = null); };
     drag(hs, (t) => (hue = t * 359)); drag(ls, (t) => (light = t));
-    if (colour) upd(); else { card.querySelector('#hk').style.cssText = 'left:0;background:#ff4d4d'; card.querySelector('#lk').style.cssText = 'left:50%;background:#ff4d4d'; }
+    if (colour) upd(); else { hue = 0; light = 0.5; card.querySelector('#hk').style.cssText = 'left:0;background:#ff4d4d'; card.querySelector('#lk').style.cssText = 'left:50%;background:#ff4d4d'; }
   }
   const go = (s) => { v = keys[(keys.indexOf(v) + s + keys.length) % keys.length]; colour = null; stage = 'pick';
     const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); };
