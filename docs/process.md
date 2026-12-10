@@ -40,6 +40,10 @@ A ticket closes with its decision written on it. The pull request that builds th
 decides otherwise.
 
 - A change to what the Player sees or feels changes the spec in the same pull request.
+- It also adds one line for the About card's What's new to [`src/app/changes.js`](../src/app/changes.js), written for
+  a kid: short and plain. **Always at the top:** the newest change is first, so when `main` has gained lines since
+  the branch started, after a rebase or merging `main` in, put this pull request's line above them. Process, tests
+  and tooling get no line.
 - A fix that brings the code back to the spec leaves the spec alone, unless the spec was unclear: then
   clarify it too (as [#47](https://github.com/djspoons/snakes/pull/47) did for `?round=1`).
 - A new or renamed word goes into `CONTEXT.md` in the same pull request, and code uses the same word.
@@ -70,8 +74,10 @@ Every change, however small, goes through a pull request to `main`.
 - **Branch:** one per issue.
 - **Title:** what changes, in the imperative, from the Player's side where there is one ("Keep the touch
   that resumes, and keep waiting Rounds waiting"). Squash merging makes it the commit subject on `main`.
-- **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **Screens** if it
-  gets a Preview Build, then **Regression test** or **Testing** (what proves it, and what you ran).
+- **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **What's new**, then
+  **Screens** if it gets a Preview Build, then **Regression test** or **Testing** (what proves it, and what you ran).
+- **What's new:** a `## What's new` section quoting the line the pull request adds to `src/app/changes.js`, or
+  "None" when Players see no change. The owner approves the wording at review.
 - **Screens:** a `## Screens` section listing, as bullets, each screen the change means to alter, by its
   `?screen=` name in backticks (`src/app/screenshow.js`), and what changes on it; or "None". Write it when
   opening the pull request: the Preview workflow reads it at each push, not when the description is edited.

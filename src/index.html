@@ -301,6 +301,12 @@
   .t-card p:last-child { margin-bottom: 0; }
   .t-card a { color: #7fd6ff; text-decoration: underline; text-underline-offset: 3px; }
   .t-card .muted { color: var(--muted); }
+  /* What's new on the About card: a small heading and three short bullets, newest first. */
+  .t-card h3 { margin: 0 0 4px; font-size: 1em; color: var(--me); }
+  .t-card .news { margin: 0 0 14px; padding-left: 1.2em; }
+  .t-card .news li { margin: 0 0 2px; }
+  /* Where the About card is taller than the screen (a phone on its side), it scrolls inside itself. */
+  #about .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
   /* The install steps: numbered, each with a drawing of the button to look for. */
   .t-card .steps { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: step; font-size: 1.15em; }
   .t-card .steps li { counter-increment: step; display: grid; grid-template-columns: 1.6em 2.4em 1fr; align-items: center;
@@ -372,6 +378,8 @@
   <div class="t-card" tabindex="-1" autofocus>
     <button class="x" aria-label="Close"></button>
     <h2>Snakes</h2>
+    <h3>What's new</h3>
+    <ul class="news"></ul>
     <p>Made by The Snakes contributors.</p>
     <p>The code is free software under the
       <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/GPL-3.0-or-later.txt" target="_blank" rel="noopener">GNU GPL, version 3 or later</a>.

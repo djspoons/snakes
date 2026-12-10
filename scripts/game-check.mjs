@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
+import { CHANGES } from '../src/app/changes.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('..', import.meta.url).pathname;
@@ -616,9 +617,9 @@ try {
     await x.ctx.close();
   }
 
-  // 14. The About card (spec 8.10) opens from the title screen, links the licenses and the repository, and closes with
-  //     ✕, a tap outside it or Escape. About and Play answer the keyboard too, Enter and Space, and while the card is
-  //     open nothing behind it can be reached (Copilot on #126).
+  // 14. The About card (spec 8.10) opens from the title screen, shows What's new (issue 169), links the licenses and the
+  //     repository, and closes with ✕, a tap outside it or Escape. About and Play answer the keyboard too, Enter and
+  //     Space, and while the card is open nothing behind it can be reached (Copilot on #126).
   {
     const { ctx, page } = await fresh('', { title: true });
     const open = () => page.evaluate(() => document.getElementById('about').open);
@@ -626,6 +627,8 @@ try {
     ok(await open(), 'About opens the About card');
     const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
     ok(links.length === 5 && links.every((h) => h.startsWith('https://github.com/')), `its links go to the licenses and the repository (${links.length})`);
+    const news = await page.evaluate(() => [...document.querySelectorAll('#about .news li')].map((li) => li.textContent));
+    ok(JSON.stringify(news) === JSON.stringify(CHANGES.slice(0, 3)), `What's new lists the newest three changes, newest first (${news.length})`);
     await page.click('#about .x');
     ok(!(await open()), '✕ closes it');
     await page.click('#t-about button');
