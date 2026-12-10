@@ -78,20 +78,32 @@
       { what: 'The real Snakes game, if it\'s on the Home Screen (no Charm in it, just: does Snakes open?)', make: () => 'webapp://' + bare(game) },
     ];
 
+    // Only one try is watched at a time: a new try cancels the one before, so a later tap can't be credited to it.
+    let cancelWatch = null;
+
     function watch(out) {
       // A page can't ask whether a webapp:// address worked; it can only see whether it lost the screen.
+      if (cancelWatch) cancelWatch();
       const t0 = Date.now();
       let left = null;
+      let timer = null;
       const onHide = () => { if (left === null && document.visibilityState === 'hidden') left = Date.now() - t0; };
+      const stop = () => {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onHide);
+        removeEventListener('pagehide', onHide);
+        if (cancelWatch === cancel) cancelWatch = null;
+      };
+      const cancel = () => { stop(); out.textContent = 'Cancelled by a later try.'; out.className = 'muted'; };
+      cancelWatch = cancel;
       document.addEventListener('visibilitychange', onHide);
       addEventListener('pagehide', onHide);
       out.textContent = 'Watching…';
       out.className = 'muted';
-      setTimeout(() => {
+      timer = setTimeout(() => {
         const check = () => {
-          if (document.visibilityState !== 'visible') { setTimeout(check, 300); return; }
-          document.removeEventListener('visibilitychange', onHide);
-          removeEventListener('pagehide', onHide);
+          if (document.visibilityState !== 'visible') { timer = setTimeout(check, 300); return; }
+          stop();
           out.textContent = left === null ? 'The tab stayed on screen for 2 seconds: probably nothing opened.'
             : 'The tab was left ' + left + ' ms after the tap: something opened.';
           out.className = left === null ? 'no' : 'yes';
