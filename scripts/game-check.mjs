@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
+import { CHANGES } from '../src/app/changes.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('..', import.meta.url).pathname;
@@ -616,16 +617,22 @@ try {
     await x.ctx.close();
   }
 
-  // 14. The About card (spec 8.10) opens from the title screen, links the licenses and the repository, and closes with
-  //     ✕, a tap outside it or Escape. About and Play answer the keyboard too, Enter and Space, and while the card is
-  //     open nothing behind it can be reached (Copilot on #126).
+  // 14. The About card (spec 8.10) opens from the title screen, shows What's new (issue 169), links the game's site, the
+  //     licenses and the repository, and closes with ✕, a tap outside it or Escape. About and Play answer the keyboard
+  //     too, Enter and Space, and while the card is open nothing behind it can be reached (Copilot on #126).
   {
     const { ctx, page } = await fresh('', { title: true });
     const open = () => page.evaluate(() => document.getElementById('about').open);
     await page.click('#t-about button');
     ok(await open(), 'About opens the About card');
     const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
-    ok(links.length === 5 && links.every((h) => h.startsWith('https://github.com/')), `its links go to the licenses and the repository (${links.length})`);
+    const site = 'https://djspoons.github.io/snakes/';
+    ok(
+      links.length === 6 && links.filter((h) => h === site).length === 1 && links.filter((h) => h.startsWith('https://github.com/')).length === 5,
+      `its links go to the game's site, the licenses and the repository (${links.length})`
+    );
+    const news = await page.evaluate(() => [...document.querySelectorAll('#about .news li')].map((li) => li.textContent));
+    ok(JSON.stringify(news) === JSON.stringify(CHANGES.slice(0, 3)), `What's new lists the newest three changes, newest first (${news.length})`);
     await page.click('#about .x');
     ok(!(await open()), '✕ closes it');
     await page.click('#t-about button');
@@ -655,6 +662,17 @@ try {
     ok(await until(page, () => window.__game.state === 'waiting'), 'Play leads on to Round 1 waiting');
     ok(!(await open()), 'and the keyboard cannot open About while the title screen fades');
     await ctx.close();
+    // On a phone on its side the card is taller than the screen, and a finger scrolls it (Macroscope on #170).
+    const p = await fresh('', { title: true, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await p.page.click('#t-about button');
+    const cdp = await p.ctx.newCDPSession(p.page);
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 422, y }] });
+    await touch('touchStart', 300);
+    for (let y = 290; y >= 100; y -= 10) await touch('touchMove', y);
+    await touch('touchEnd');
+    const top = await p.page.evaluate(() => document.querySelector('#about .t-card').scrollTop);
+    ok(top > 0, `on a short screen, a finger scrolls the About card (${top} px)`);
+    await p.ctx.close();
     // Space too: Input takes Space for Boost on the window, but not from the title screen's buttons.
     const k = await fresh('', { title: true });
     await k.page.focus('.t-play button');

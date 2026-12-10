@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What's new (spec 8.10, the About card; issue 169): one line for each change Players can see, newest first. The
+// About card shows the first three.
+//
+// Any pull request that changes what the Player sees or feels adds its line here, at the top (docs/process.md, step 2).
+// Only changes to play or to what's on screen count, never process, tests or tooling. Write it for a kid: short, plain
+// words, one line, no markup.
+//
+// The newest change is always at the top. When main has gained lines since a pull request started (a rebase, or
+// merging main into it), its own line goes above them, since it merges after them.
+
+export const CHANGES = [
+  'The title screen shows how to put Snakes on your Home Screen', // #147
+  'Round 2 starts by showing how to Boost', // #141
+  'Rounds 11 to 30 are harder, with more and smarter Bots', // #136
+];
+
+// The lines the About card shows.
+export const WHATS_NEW = CHANGES.slice(0, 3);
