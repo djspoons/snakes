@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The webapp:// try page, for variant G. Opened in a browser tab, it offers webapp:// addresses of Test G (and of the
+     game) to tap, and says whether the tab was left, which is the only sign a page gets that something opened. Built
+     from this page's own address, so it works wherever the test is served. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>webapp:// try page</title>
+  <link rel="stylesheet" href="../common.css">
+</head>
+<body>
+<main>
+  <p class="muted"><a href="../">← All variants</a> · <a href="../g/">Test G</a></p>
+  <h1>Does <code>webapp://</code> open the Home Screen app?</h1>
+  <p>On iPadOS 26, an address that starts <code>webapp://</code> in place of <code>https://</code> is said to open the installed Home Screen web app for that address, but Apple doesn't document it. If it works, the Charm page's <b>Already have Snakes?</b> could take a friend straight into the app with the egg, without Paste link.</p>
+
+  <section class="banner">
+    <h2>Before you start</h2>
+    <p id="mode" class="big">…</p>
+    <ol>
+      <li><b>Test G</b> must be on the Home Screen: open <a href="../g/">Test G</a> in Safari, Share (□↑) → <b>Add to Home Screen</b>, keep <b>Open as Web App</b> on, <b>Add</b>, and open the icon once.</li>
+      <li>Swipe Test G away in the app switcher, so the first try is a fresh start.</li>
+      <li>Tap each link below in this Safari tab. Note what opened, and what Test G shows: <b>Opened as</b>, the query and fragment, and the top of its log. Come back to this tab with the app switcher.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>The links</h2>
+    <p class="muted">Each try sends a new number, so you can match it to Test G's log. After a tap, this page says whether the tab was left.</p>
+    <ol id="cases"></ol>
+  </section>
+
+  <section>
+    <h2>Then</h2>
+    <ol>
+      <li><b>Already open:</b> with Test G open in the background (not swiped away), tap link 1 again. Does the app show the new number, or only come to the front with the old one? (Its log says <b>load</b>, <b>hashchange</b> or <b>became visible</b>.)</li>
+      <li><b>Chrome on the iPad:</b> open this page in Chrome and tap links 1, 2 and 4. Does Chrome open Test G, ask first, or do nothing?</li>
+      <li><b>In Messages:</b> tap <b>Copy</b> beside link 1 and paste it into a message to yourself. Does it turn into a tappable link?</li>
+      <li>Note the iPadOS version (Settings → General → About).</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>This tab</h2>
+    <dl>
+      <dt>Address</dt><dd class="mono" id="href">…</dd>
+      <dt>User agent</dt><dd class="mono" id="ua">…</dd>
+    </dl>
+  </section>
+</main>
+<script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    $('mode').textContent = app ? 'This is a Home Screen app: open this page in Safari or Chrome instead.' : 'Browser tab: good.';
+    $('href').textContent = location.href;
+    $('ua').textContent = navigator.userAgent;
+
+    // https://host/path/ → host/path/, for webapp://host/path/.
+    const bare = (u) => u.href.replace(/^https?:\/\//, '');
+    const g = new URL('../g/', location.href);
+    const charm = new URL('../g/charm/', location.href);
+    const nowhere = new URL('../not-on-the-home-screen/', location.href);
+    const game = new URL('../../game/', location.href);
+
+    let n = Math.floor(Math.random() * 900) + 100;
+    const tag = () => 'wa-' + (n++);
+    const withData = (base, t) => base + '?s=' + t + '#f=' + t;
+
+    const CASES = [
+      { what: 'Test G, with a query and fragment', make: (t) => withData('webapp://' + bare(g), t) },
+      { what: 'Test G\'s Charm page, one folder deeper, which forwards to Test G (like the game\'s Charm page)', make: (t) => withData('webapp://' + bare(charm), t) },
+      { what: 'Test G with nothing after the address (no query or fragment)', make: () => 'webapp://' + bare(g) },
+      { what: 'A page that isn\'t on the Home Screen. What does the tab do: an error, nothing, or open Safari?', make: (t) => withData('webapp://' + bare(nowhere), t) },
+      { what: 'The real Snakes game, if it\'s on the Home Screen (no Charm in it, just: does Snakes open?)', make: () => 'webapp://' + bare(game) },
+    ];
+
+    function watch(out) {
+      // A page can't ask whether a webapp:// address worked; it can only see whether it lost the screen.
+      const t0 = Date.now();
+      let left = null;
+      const onHide = () => { if (left === null && document.visibilityState === 'hidden') left = Date.now() - t0; };
+      document.addEventListener('visibilitychange', onHide);
+      addEventListener('pagehide', onHide);
+      out.textContent = 'Watching…';
+      out.className = 'muted';
+      setTimeout(() => {
+        const check = () => {
+          if (document.visibilityState !== 'visible') { setTimeout(check, 300); return; }
+          document.removeEventListener('visibilitychange', onHide);
+          removeEventListener('pagehide', onHide);
+          out.textContent = left === null ? 'The tab stayed on screen for 2 seconds: probably nothing opened.'
+            : 'The tab was left ' + left + ' ms after the tap: something opened.';
+          out.className = left === null ? 'no' : 'yes';
+        };
+        check();
+      }, 2000);
+    }
+
+    const list = $('cases');
+    CASES.forEach((c) => {
+      const li = document.createElement('li');
+      const p = document.createElement('p');
+      p.textContent = c.what;
+      const a = document.createElement('a');
+      a.className = 'mono';
+      const fresh = () => { a.href = c.make(tag()); a.textContent = a.href; };
+      fresh();
+      const buttons = document.createElement('div');
+      buttons.className = 'buttons';
+      const go = document.createElement('button');
+      go.className = 'primary';
+      go.textContent = 'Open by script';
+      const copy = document.createElement('button');
+      copy.textContent = 'Copy';
+      const out = document.createElement('p');
+      out.className = 'muted';
+      out.textContent = 'Tap the link, or Open by script (what the game would do).';
+      a.addEventListener('click', () => { watch(out); setTimeout(fresh, 500); });
+      go.addEventListener('click', () => { const href = a.href; watch(out); fresh(); location.href = href; });
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(a.href); out.textContent = 'Copied: ' + a.href; out.className = 'muted'; }
+        catch (e) { out.textContent = 'Copy failed: ' + e; out.className = 'no'; }
+      });
+      buttons.append(go, copy);
+      li.append(p, a, buttons, out);
+      list.appendChild(li);
+    });
+  })();
+</script>
+</body>
+</html>
