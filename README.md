@@ -69,7 +69,8 @@ Simulated Player play. Either skips the title screen. A Game started either way 
 and Play again starts it the same way.
 
 **Charm links by hand** (spec section 8.11): `node scripts/charm-link.mjs ff5d8f` prints a Charm link for an egg of that
-colour with a fresh tag; `--preview <N>` points it at pull request N's Preview Build, which receives eggs but keeps none.
+colour with a fresh tag; `--preview <N>` points it at pull request N's Preview Build, which receives eggs but keeps none, and
+`--as-app` adds `?as=app`, so a tab acts as the Home Screen app (spec section 14).
 
 **Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip, or on "Snakes" on the
 title screen, shows the frame rate at the left, e.g. `60 fps now · 57 lowest this Round`. On the title screen,

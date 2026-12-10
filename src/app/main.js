@@ -34,7 +34,7 @@ const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 const PREVIEW = typeof __PREVIEW__ !== 'undefined' ? __PREVIEW__ : null;
 
 // Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good|expert lets a Simulated Player play,
-// ?screen=<name> opens one screen and holds it (src/app/screenshow.js). A Game started any of these ways, ?round=1
+// ?screen=<name> opens one screen and holds it (src/app/screenshow.js), ?as=app acts as the Home Screen app. A Game started any of these ways, ?round=1
 // included, never saves a Best Score, and neither does any Game in a Preview Build.
 const params = new URLSearchParams(location.search);
 // This launch's start-up times, for Diagnostics mode (src/app/startup.js).
@@ -46,7 +46,10 @@ const hold = shown !== null; // nothing moves on by itself, and touches on the g
 const roundAid = params.has('round') && Number.isInteger(roundParam) && roundParam >= 1; // ?round=1 counts too
 const startRound = shown ? shown.round : roundAid ? Math.min(roundParam, 999) : 1;
 const simSkill = !hold && ['easy', 'medium', 'good', 'expert'].includes(params.get('sim')) ? params.get('sim') : null;
-const aid = roundAid || simSkill !== null || hold;
+// ?as=app: a browser tab acts as the Home Screen app (the slot's Best, the shelf of Charms, Paste link), for trying
+// them on a Preview Build, which can't always be installed.
+const asApp = params.get('as') === 'app';
+const aid = roundAid || simSkill !== null || hold || asApp;
 const testing = aid || PREVIEW !== null;
 // ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
 const skipTitle = roundAid || simSkill !== null || hold;
@@ -68,6 +71,7 @@ if (fromShare || fromCharm) {
 // Whether this is the Home Screen app, not a browser tab. iPadOS can report a Home Screen app as fullscreen and not
 // standalone (webkit.org/b/264218), so both count.
 const homeScreenApp =
+  asApp ||
   navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
 
 // Installing from a browser tab (spec 8.10, issue 142): which install steps fit this browser, if any. On Android the game

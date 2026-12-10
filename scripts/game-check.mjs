@@ -748,7 +748,7 @@ try {
     ok(p.sent.some((c) => c.p === 'launch-browser' && c.site === 'snakes'), "the game opened after a Preview Build in the same tab counts its own launch, to the game's site");
     await p.ctx.close();
 
-    for (const aid of ['?round=2', '?sim=easy', '?screen=title']) {
+    for (const aid of ['?round=2', '?sim=easy', '?screen=title', '?as=app']) {
       const t = await onPages('game/' + aid);
       await settle();
       ok(t.sent.length === 0, `a page opened with ${aid} counts nothing (${t.names()})`);
@@ -1019,6 +1019,14 @@ try {
     ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add')),
       'in a tab that can\'t add Snakes (a laptop), the card shows the Paste steps and says where Snakes can be added');
     await laptop.ctx.close();
+
+    const asApp = await fresh('preview/?as=app' + hash(PINK), { title: true });
+    await waitFor(asApp.page, () => document.getElementById('charm').open);
+    ok((await visible(asApp.page, '#charm .c-ok .go')) && !(await visible(asApp.page, '#charm .c-ways')), 'with ?as=app, a browser tab gets the Home Screen app\'s card, with one OK');
+    await asApp.page.click('#charm .c-ok .go');
+    ok((await shelfEggs(asApp.page)) === 1 && (await visible(asApp.page, '#t-paste button')) && (await kept(asApp.page)) === null,
+      'and its shelf and Paste link, keeping nothing');
+    await asApp.ctx.close();
 
     for (const aid of ['?round=1', '?screen=title']) {
       const t = await fresh(aid + hash(PINK), { title: true, app: true });
