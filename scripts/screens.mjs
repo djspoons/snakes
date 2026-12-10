@@ -9,6 +9,8 @@
 //   --scale <n>           device pixel ratio of the screenshots (default 1)
 //   --no-insets           leave out the Home Screen app's safe-area insets (as in a Safari tab)
 //   --out <dir>           where to write (default screens/)
+//   --root <dir>          take the screens of the game in another checkout (with its own `npm ci`), the same way as
+//                         this one's: the Preview workflow takes a pull request's base with it (scripts/screens-compare.mjs)
 // Each screen is taken on a fake clock (see below), so a run takes the same pictures every time.
 // Chromium is not Safari: fonts differ (no SF Pro Rounded) and so can a few CSS details. It is for layout:
 // overlaps, clipping, wrapping, things too big or too small. Check anything close on a real iPad.
@@ -16,15 +18,17 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { extname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { SCREENS } from '../src/app/screenshow.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const root = new URL('..', import.meta.url).pathname;
-const out = join(root, option('--out', 'screens'));
+const here = new URL('..', import.meta.url).pathname;
+const root = resolve(option('--root', here));
+const out = resolve(here, option('--out', 'screens'));
+const { SCREENS } = await import(pathToFileURL(join(root, 'src/app/screenshow.js')).href);
 const scale = Number(option('--scale', '1'));
 const insets = !args.includes('--no-insets');
 
@@ -75,8 +79,8 @@ const origin = `http://localhost:${server.address().port}`;
 //   MAX_FRAME (0.1 s). Only the last frame is drawn: drawing is done in software, and costs real time.
 // - Math.random is a seeded generator (mulberry32, as src/logic/util.js), for the flames, sparks and confetti.
 // - CSS animations and transitions run on the browser's own clock, which isn't faked, so they take no time: they end
-//   as soon as they start, and those that loop show their start. The Round start's drawn hands keep their animations,
-//   cut to end at a set point of their loop, and the screenshot finishes them (Playwright's `animations: 'disabled'`).
+//   as soon as they start, and those that loop show their start. The Round start's drawn hands keep their animations
+//   until they are pinned at a set point of their loop (holdHands).
 // - Every screen starts in a new context, from the same fake time, so `--only` takes the same pictures as a full run.
 const FRAME_RATE = 10;
 const START = new Date('2026-06-01T12:00:00Z').getTime();
@@ -152,7 +156,8 @@ function seedRandom(seed) {
 function instantCss() {
   document.addEventListener('DOMContentLoaded', () => {
     const style = document.createElement('style');
-    style.textContent = `:not(#hand, #hand *, #hand2, #hand2 *, #key, #key *) {
+    const not = ':not(#hand, #hand *, #hand2, #hand2 *, #key, #key *)';
+    style.textContent = `${not}, ${not}::before, ${not}::after {
       animation-duration: 0s !important; animation-delay: 0s !important;
       transition-duration: 0s !important; transition-delay: 0s !important; }`;
     document.head.append(style);
@@ -166,15 +171,30 @@ function safeArea() {
   });
 }
 
-// The Round start's drawn hands loop (spec 8.5). Each loop is cut to end at `at` ms, where the steering hand is dragging
-// and a second hand, or the Space key, is held down, so the screenshot (which finishes animations that end) shows them
-// there.
+// The Round start's drawn hands loop (spec 8.5). They are pinned where they are `at` ms into their loop, where the
+// steering hand is dragging and a second hand, or the Space key, is held down: each animation is read there, then
+// cancelled, and a style rule holds what it showed. Nothing is left moving on the browser's own clock, so a busy
+// machine can't show the screenshot an earlier moment.
 function holdHands(at) {
+  const rules = [];
   for (const el of document.querySelectorAll('#hand, #hand2, #key')) {
     for (const a of el.getAnimations({ subtree: true })) {
-      a.effect.updateTiming({ iterations: at / a.effect.getComputedTiming().duration, fill: 'forwards' });
+      const { target, pseudoElement } = a.effect;
+      const props = [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter(
+        (p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p),
+      );
+      a.pause();
+      a.currentTime = at;
+      const style = getComputedStyle(target, pseudoElement);
+      const css = (p) => p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      const values = props.map((p) => `${css(p)}: ${style.getPropertyValue(css(p))} !important;`).join(' ');
+      rules.push(`#${target.id}${pseudoElement ?? ''} { animation: none !important; ${values} }`);
+      a.cancel();
     }
   }
+  const pin = document.createElement('style');
+  pin.textContent = rules.join('\n');
+  document.head.append(pin);
 }
 
 // The browser puts the last frame drawn on screen at one of its own real frames, and a busy machine can take a while:
@@ -248,6 +268,14 @@ figure{margin:0;flex:none}img{display:block;border:1px solid #2a3442;border-radi
 <h1>Snakes screens</h1><p>${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC &middot; Chromium, ${insets ? 'Home Screen safe-area insets' : 'no insets'}, scale ${scale}. Tap a shot for full size.</p>
 ${rows}
 `,
+);
+// What was taken, for scripts/screens-compare.mjs: each screen, and each view's file name part and size.
+writeFileSync(
+  join(out, 'screens.json'),
+  JSON.stringify({
+    screens: screens.map((s) => ({ name: s.name, about: s.about })),
+    views: views.map((v) => ({ id: `${v.d}-${v.o}`, label: `${DEVICES[v.d].label} ${v.o}`, w: v.w, h: v.h })),
+  }, null, 2),
 );
 console.log(`Wrote ${screens.length * views.length} screenshots and ${join(out, 'index.html')}`);
 if (problems.length) {
