@@ -456,10 +456,14 @@ function playAgain() {
   if (!playNextVersion()) newGame();
 }
 
-// Stop iPad Safari from scrolling, zooming or showing callouts.
-// The paste box keeps them, so a long-press there can paste (spec 8.11).
+// Stop iPad Safari from scrolling, zooming or showing callouts. Two exceptions: where the About card is taller than the
+// screen, a finger scrolls it (spec 8.10); and the paste box keeps them all, so a long-press there can paste (spec 8.11).
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) {
-  document.addEventListener(ev, (e) => e.target.closest?.('textarea') || e.preventDefault(), { passive: false });
+  document.addEventListener(ev, (e) => {
+    if (e.target.closest?.('textarea')) return;
+    if (ev === 'touchmove' && e.target.closest?.('#about .t-card')) return;
+    e.preventDefault();
+  }, { passive: false });
 }
 
 const idle = { angle: null, boost: false };

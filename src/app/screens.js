@@ -10,6 +10,7 @@ import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
 import { INSTALL, INSTALL_WHY, INSTALL_DONE } from './install.js';
 import { eggSvg, nestSvg } from './egg.js';
+import { WHATS_NEW } from './changes.js';
 
 const $ = (sel) => document.querySelector(sel);
 const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
@@ -148,6 +149,8 @@ export function createScreens({
   title.querySelector('.t-share button').innerHTML = SYM.share;
   title.querySelector('#t-about button').innerHTML = SYM.about;
   about.querySelector('.x').innerHTML = SYM.close;
+  // What's new on the About card: the newest three changes Players can see (changes.js), as plain text.
+  about.querySelector('.news').replaceChildren(...WHATS_NEW.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
   install.querySelector('.x').innerHTML = SYM.close;
   let titleOut = null; // the timer that hides the title screen once it has faded
   let noteOut = null;
