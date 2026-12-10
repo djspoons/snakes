@@ -216,7 +216,7 @@ function arrive(found) {
   else if (r.result === 'new') screens.showArrival(found.egg);
 }
 
-// The shelf's paste button: the clipboard, if the browser lets the page read it; if not (Chrome on Android refuses
+// The paste button: the clipboard, if the browser lets the page read it; if not (Chrome on Android refuses
 // with no prompt, issue 156), a box to paste into by hand.
 async function paste() {
   if (state !== 'title' || leavingTitle) return;

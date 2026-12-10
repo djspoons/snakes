@@ -77,11 +77,12 @@ export const SYM = {
      <circle cx="198" cy="186" r="19" fill="#07090d"/><circle cx="314" cy="186" r="19" fill="#07090d"/></g>`,
     'snakesIcon',
   ),
-  // Paste (the shelf's paste button, spec 8.11): a clipboard
+  // Paste link (the title screen's paste button, spec 8.11): a chain link over a clipboard
   paste: svg(
-    `<rect x="18" y="16" width="64" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="8"/>
-     <rect x="34" y="6" width="32" height="20" rx="6" fill="currentColor"/>
-     <path d="M34 50 H66 M34 68 H58" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>`,
+    `<rect x="14" y="40" width="72" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="7"/>
+     <path d="M30 66 H70 M30 81 H56" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+     <g transform="rotate(-30 50 22)" fill="none" stroke-width="8"><rect x="16" y="10" width="38" height="24" rx="12" stroke="#7fd6ff"/>
+     <rect x="46" y="10" width="38" height="24" rx="12" stroke="#ffd23f"/></g>`,
     'paste',
   ),
   // Copy (copying a Charm link, spec 8.11): two sheets, one over the other

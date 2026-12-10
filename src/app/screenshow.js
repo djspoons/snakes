@@ -145,7 +145,7 @@ export const SCREENS = [
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
 
   // ---- Charms (spec 8.11): the shelf along the bottom of the title screen in the Home Screen app, and its cards
-  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with nothing on the shelf yet: no plank, only the paste button', show: (g) => appTitle(g, 0) },
+  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with nothing on the shelf yet: no shelf, only the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0) },
   { name: 'charm-shelf', round: 1, about: 'A shelf with a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
   { name: 'charm-shelf-many', round: 1, about: 'A full shelf: the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
   {

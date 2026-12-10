@@ -961,8 +961,8 @@ try {
     await app.page.mouse.click(5, 5); // a tap outside the card
     ok(await cardOpen(app.page), 'a tap outside the card does not close it: only OK does');
     await app.page.click('#charm .c-ok .go');
-    ok(!(await cardOpen(app.page)) && (await shelfEggs(app.page)) === 1 && (await visible(app.page, '#title .t-shelf .plank')) && (await visible(app.page, '#title .t-paste')),
-      'after OK, it stands on the shelf, with the paste button');
+    ok(!(await cardOpen(app.page)) && (await shelfEggs(app.page)) === 1 && (await visible(app.page, '#title .t-shelf .plank')) && (await visible(app.page, '#t-paste button')) && !(await visible(app.page, '#t-paste .t-hint')),
+      'after OK, it stands on the shelf, and the paste button shows without its hint');
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     await settle();
@@ -1026,14 +1026,14 @@ try {
 
     // Paste: the clipboard where the browser lets the page read it; otherwise the box.
     const p = await fresh('', { title: true, app: true, permissions: ['clipboard-read', 'clipboard-write'] });
-    ok((await visible(p.page, '#title .t-paste')) && !(await visible(p.page, '#title .t-shelf .plank')),
-      'with nothing on the shelf, there is no plank: only the paste button');
+    ok((await visible(p.page, '#t-paste button')) && (await visible(p.page, '#t-paste .t-hint')) && !(await visible(p.page, '#title .t-shelf')),
+      'with nothing on the shelf, there is no shelf: only the paste button, with its hint');
     await p.page.evaluate((t) => navigator.clipboard.writeText(t), charmLink(BLUE));
-    await p.page.click('#title .t-paste');
+    await p.page.click('#t-paste button');
     ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, and its egg arrives');
     await p.page.click('#charm .c-ok .go');
     await p.page.evaluate(() => (navigator.clipboard.readText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))));
-    await p.page.click('#title .t-paste');
+    await p.page.click('#t-paste button');
     ok(await until(p.page, () => document.getElementById('pastebox').open), 'where the browser refuses, Paste opens a box to paste into');
     // Meanwhile another page (on Android, the tab beside the app) keeps an egg of its own.
     const other = { colour: '7bd389', tag: 'o7h3r0' };
@@ -1049,7 +1049,7 @@ try {
     ok(JSON.stringify((await kept(p.page)).received.map((e) => e.tag)) === JSON.stringify([BLUE.tag, other.tag, PINK.tag]),
       'and is kept after an egg another page kept meanwhile, which stays');
     ok((await shelfEggs(p.page)) === 3, 'all three eggs are on the shelf');
-    await p.page.click('#title .t-paste');
+    await p.page.click('#t-paste button');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', 'hello');
     await p.page.click('#pastebox .go');

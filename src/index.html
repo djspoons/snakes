@@ -316,7 +316,7 @@
 
   /* ---- Charms (spec 8.11): the shelf along the bottom of the title screen, in the Home Screen app. A plank across most
      of the width, above the version corner; your own egg in its nest at the left end; friends' eggs in one row, oldest
-     on the left, overlapping once the row is full, newer in front; the paste button at the right end. The title screen
+     on the left, overlapping once the row is full, newer in front. The title screen
      keeps its bottom clear for it, so it never meets Play, the slot or Share. */
   #title { --egg: min(7.5vmin, 46px); --shelf-bottom: calc(var(--sab) + 40px); }
   #title.shelved { padding-bottom: calc(var(--shelf-bottom) + var(--egg) * 1.6 + 10px); }
@@ -329,15 +329,22 @@
   .t-shelf .own .nest { width: 100%; height: calc(var(--egg) * 0.53); margin-top: calc(var(--egg) * -0.27); }
   .t-shelf .eggs { position: absolute; bottom: 7px; height: calc(var(--egg) * 1.2); left: 10px; right: 10px; --gaps: 1; }
   .t-shelf.has-own .eggs { left: calc(var(--egg) * 1.9 + 18px); }
-  .t-shelf.has-paste .eggs { right: 64px; }
-  .t-shelf.bare .plank, .t-shelf.bare .eggs { display: none; }
   /* Each egg a little to the right of the one before: a gap and a bit apart while they fit, closer once they don't. */
   .t-shelf .eggs .egg { position: absolute; bottom: 0; width: var(--egg); height: calc(var(--egg) * 1.2);
     left: calc(var(--i) * min(var(--egg) * 1.35, (100% - var(--egg)) / var(--gaps))); }
   .t-shelf .egg { display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5)); }
-  .t-paste { position: absolute; right: 0; bottom: 12px; width: 48px; height: 48px; padding: 11px; border: 0; border-radius: 50%;
-    background: #3a4556; box-shadow: 0 4px 0 #252d39; color: #fff; pointer-events: auto; touch-action: none; }
-  .t-paste:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
+  /* Paste, in the top-left corner across from About: a link on a clipboard, "Paste link" under it, and while the shelf
+     is empty, a hint beside it. */
+  #t-paste { position: absolute; top: calc(var(--sat) + 12px); left: calc(var(--sal) + 16px); gap: 3px; text-shadow: none; }
+  #t-paste button { width: 52px; height: 52px; padding: 7px; background: #3a4556; box-shadow: 0 3px 0 #252d39; }
+  #t-paste button:active { transform: translateY(2px); box-shadow: 0 1px 0 #252d39; }
+  #t-paste .word { font-size: 13px; font-weight: 600; color: #c9d2dc; }
+  .t-hint { position: absolute; left: calc(100% + 14px); top: 11px; white-space: nowrap; font-size: min(3.6vmin, 17px);
+    background: #e8edf2; color: #10131a; padding: 7px 14px; border-radius: 999px; pointer-events: none; }
+  /* The hint runs across the top, so the title moves down to make room for it. */
+  #title.hinted .t-head { margin-top: calc(min(2vh, 20px) + 58px); }
+  .t-hint::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent;
+    border-right-color: #e8edf2; border-left: 0; }
   /* Now and then an egg gives a little wobble, each at its own moment; never when the iPad asks for reduced motion. */
   .wob { transform-origin: 50% 90%; animation: wob var(--wob, 5s) ease-in-out var(--wob-at, 0s) infinite; }
   @keyframes wob { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-8deg); } 88% { transform: rotate(7deg); }
@@ -431,8 +438,9 @@
     <div class="plank"></div>
     <div class="own" hidden></div>
     <div class="eggs"></div>
-    <button class="t-paste" aria-label="Paste a Charm link" hidden></button>
   </div>
+  <div class="t-btn" id="t-paste" hidden><button aria-label="Paste link"></button><div class="word">Paste link</div>
+    <div class="t-hint" hidden>Got a link from a friend? Paste it here</div></div>
   <div class="t-toast" role="status" hidden></div>
 </div>
 
@@ -451,7 +459,7 @@
       <ol class="steps">
         <li><div class="k"></div><div><button class="c-btn c-copy"></button><span class="c-copied" role="status" hidden>Copied!</span></div></li>
         <li><div class="k app"></div><div>Open <b>Snakes</b> from your Home Screen.</div></li>
-        <li><div class="k"></div><div>Tap <b>Paste</b> at the bottom.</div></li>
+        <li><div class="k"></div><div>Tap <b>Paste link</b> at the top left.</div></li>
       </ol>
     </div>
   </div>

@@ -136,7 +136,8 @@ export function createScreens({
   const pasteBox = $('#pastebox');
   const pasteText = pasteBox.querySelector('textarea');
   let toastTimers = [];
-  title.querySelector('.t-paste').innerHTML = SYM.paste;
+  const pasteEl = $('#t-paste');
+  pasteEl.querySelector('button').innerHTML = SYM.paste;
   charmCard.querySelector('.x').innerHTML = SYM.close;
   pasteBox.querySelector('.x').innerHTML = SYM.close;
   const charmSteps = charmCard.querySelectorAll('.c-steps .k');
@@ -179,8 +180,8 @@ export function createScreens({
     for (const card of [about, install, charmCard, pasteBox]) if (card.open) card.close();
   };
 
-  // Charms (spec 8.11). The shelf's paste button reads the clipboard (main.js); the paste box is its fallback.
-  title.querySelector('.t-paste').addEventListener('click', () => {
+  // Charms (spec 8.11). The paste button reads the clipboard (main.js); the paste box is its fallback.
+  pasteEl.querySelector('button').addEventListener('click', () => {
     if (!title.classList.contains('out')) onPaste();
   });
   pasteBox.querySelector('.go').addEventListener('click', () => {
@@ -199,19 +200,19 @@ export function createScreens({
   });
   charmCard.querySelector('.c-have').addEventListener('click', () => charmCard.classList.add('have'));
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
-  // shelf: null for none (a browser tab, spec 8.10), or { own, received, paste }.
+  // shelf: null for none (a browser tab, spec 8.10), or { own, received, paste }. The shelf shows only with something
+  // on it; paste shows the paste button, with its hint while the shelf is empty.
   const drawShelf = (shelf) => {
     const own = shelf?.own ?? null;
     const received = shelf?.received ?? [];
-    const on = !!shelf && (own !== null || received.length > 0 || shelf.paste);
-    // With no eggs there's no plank: only the paste button, alone in its place.
-    const bare = own === null && received.length === 0;
+    const on = own !== null || received.length > 0;
+    pasteEl.hidden = !shelf?.paste;
+    pasteEl.querySelector('.t-hint').hidden = on;
+    title.classList.toggle('hinted', !!shelf?.paste && !on);
     shelfEl.hidden = !on;
-    shelfEl.classList.toggle('bare', bare);
-    title.classList.toggle('shelved', on && !bare);
+    title.classList.toggle('shelved', on);
     if (!on) return;
     shelfEl.classList.toggle('has-own', own !== null);
-    shelfEl.classList.toggle('has-paste', !!shelf.paste);
     const ownEl = shelfEl.querySelector('.own');
     ownEl.hidden = own === null;
     ownEl.innerHTML = own ? wobblingEgg(own) + nestSvg() : '';
@@ -219,7 +220,6 @@ export function createScreens({
     eggs.style.setProperty('--gaps', Math.max(1, received.length - 1));
     // Oldest first, so each newer egg is drawn in front of the one before.
     eggs.innerHTML = received.map((e, i) => wobblingEgg(e, `;--i:${i}`)).join('');
-    shelfEl.querySelector('.t-paste').hidden = !shelf.paste;
   };
 
   let againReady = false;
