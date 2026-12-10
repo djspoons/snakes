@@ -34,7 +34,7 @@ PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `scre
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
 sends the Counts to GoatCounter (spec section 16); `install.js` picks the title screen's install steps for the browser
-(spec section 8.10); `egg.js` draws the snake egg Charm (spec section 8.11). `src/launcher/` holds what's published beside
+(spec section 8.10); `egg.js` draws the snake egg Charm (spec section 8.11) from `egg-paths.js`, traced from a drawing. `src/launcher/` holds what's published beside
 the version folders: the launcher, the service worker, the manifest, and the Charm page `charm/egg/`.
 
 ## Working on it

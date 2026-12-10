@@ -12,6 +12,8 @@ link to this repository, and note the license (CC BY-SA 4.0).
   are rendered from it by `scripts/icons.mjs`.
 - `charm-egg-preview.png`: the preview picture an egg Charm link shows in Messages (spec 8.11),
   rendered by `research/prototypes/charm-preview/render.js`.
+- `charm-egg-drawing.jpg`: the snake egg Charm, drawn by hand for Snakes by one of its youngest contributors.
+  `research/prototypes/charm-egg-trace/trace.py` traces it into `src/app/egg-paths.js`.
 
 ## Third-party assets
 

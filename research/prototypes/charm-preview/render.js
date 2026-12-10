@@ -3,15 +3,16 @@
 
 // Renders assets/charm-egg-preview.png, the Charm link preview picture (issue 159):
 //   node research/prototypes/charm-preview/render.js assets/charm-egg-preview.png
-const { chromium } = require('playwright');
-const P = 'M50 6 C76 6 92 52 92 76 C92 102 74 116 50 116 C26 116 8 102 8 76 C8 52 24 6 50 6Z';
+import { createRequire } from 'node:module';
+import { SHAPE as P, SPOTS as SP } from '../../../src/app/egg-paths.js';
+const { chromium } = createRequire(import.meta.url)('playwright');
 // Whole scene in one 1200x630 SVG: light from a door just open off the left edge, across the floor and over a dark egg.
 function scene(light, lightSoft) {
-  // egg placed at x 150..450, y 105..520 (scale 3.4 from the 100x124 box, origin 120,100)
+  // egg placed at x 150..450, y 105..520 (scale 3.4 from the 100x120 box, origin 120,100)
   const ex = 170, ey = 100, s = 3.4;
   return `<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg"><defs>
     <linearGradient id="wedge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${light}" stop-opacity=".55"/><stop offset="1" stop-color="${light}" stop-opacity=".05"/></linearGradient>
-    <radialGradient id="egg" cx="70%" cy="20%" r="95%"><stop offset="0" stop-color="#2e333a"/><stop offset=".4" stop-color="#121419"/><stop offset="1" stop-color="#040506"/></radialGradient>
+    <radialGradient id="egg" gradientUnits="userSpaceOnUse" cx="70" cy="24" r="110"><stop offset="0" stop-color="#2e333a"/><stop offset=".4" stop-color="#121419"/><stop offset="1" stop-color="#040506"/></radialGradient>
     <linearGradient id="rim" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lightSoft}" stop-opacity=".8"/><stop offset=".3" stop-color="${lightSoft}" stop-opacity="0"/></linearGradient>
     <linearGradient id="band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${light}" stop-opacity="0"/><stop offset=".5" stop-color="${light}" stop-opacity=".75"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></linearGradient>
     <clipPath id="eggc"><path transform="translate(${ex} ${ey}) scale(${s})" d="${P}"/></clipPath>
@@ -23,7 +24,8 @@ function scene(light, lightSoft) {
     
     <polygon points="-80,380 -60,380 560,630 330,630" fill="url(#wedge)" filter="url(#soft)"/>
     <ellipse cx="${ex + 50 * s}" cy="${ey + 119 * s}" rx="${34 * s}" ry="${5 * s}" fill="#000" opacity=".85"/>
-    <path transform="translate(${ex} ${ey}) scale(${s})" d="${P}" fill="url(#egg)"/>
+    <path transform="translate(${ex} ${ey}) scale(${s})" d="${P}" fill="#050607"/>
+    <path transform="translate(${ex} ${ey}) scale(${s})" d="${SP}" fill="url(#egg)"/>
     <g clip-path="url(#eggc)"><polygon points="40,40 120,40 480,560 330,560" fill="url(#band)" filter="url(#soft)" opacity=".8"/></g>
     <path transform="translate(${ex} ${ey}) scale(${s})" d="${P}" fill="none" stroke="url(#rim)" stroke-width="0.5"/>
     <rect width="1200" height="630" fill="url(#vig)"/>
