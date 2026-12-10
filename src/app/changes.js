@@ -12,7 +12,7 @@
 // merging main into it), its own line goes above them, since it merges after them.
 
 export const CHANGES = [
-  'Score 500 to get your own egg: pick its colour and send it to friends', // #N-maker
+  'Score 500 to get your own egg: pick its colour and send it to friends', // #173
   'Friends can send you snake eggs with a link, and they sit on a shelf', // #168
   'The title screen shows how to put Snakes on your Home Screen', // #147
   'Round 2 starts by showing how to Boost', // #141
