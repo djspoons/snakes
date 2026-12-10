@@ -172,7 +172,7 @@ function safeArea() {
 function holdHands(at) {
   for (const el of document.querySelectorAll('#hand, #hand2, #key')) {
     for (const a of el.getAnimations({ subtree: true })) {
-      a.effect.updateTiming({ iterations: at / a.effect.getComputedTiming().duration });
+      a.effect.updateTiming({ iterations: at / a.effect.getComputedTiming().duration, fill: 'forwards' });
     }
   }
 }
