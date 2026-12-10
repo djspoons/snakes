@@ -1036,6 +1036,11 @@ try {
     await waitFor(laptop.page, () => document.getElementById('charm').open);
     ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add')),
       'in a tab that can\'t add Snakes (a laptop), the card shows the Paste steps and says where Snakes can be added');
+    await laptop.page.setViewportSize({ width: 844, height: 390 }); // a phone on its side: the card is taller than that
+    ok(await until(laptop.page, () => {
+      const card = document.querySelector('#charm .t-card'), box = card.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight && card.scrollHeight > card.clientHeight && getComputedStyle(card).overflowY === 'auto';
+    }), 'on a screen too short for it, the Charm card fits and scrolls, so its ✕ and its last steps can be reached');
     await laptop.ctx.close();
 
     const asApp = await fresh('preview/?as=app' + hash(PINK), { title: true });

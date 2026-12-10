@@ -367,6 +367,7 @@
   #charm[open], #pastebox[open] { display: flex; align-items: center; justify-content: center; }
   #charm::backdrop, #pastebox::backdrop { background: transparent; }
   #charm .t-card { text-align: center; }
+  #charm .t-card, #pastebox .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
   #charm h2 { padding: 0 36px; }
   #charm:not(.tab) .x { display: none; }
   #charm:not(.tab) h2 { padding: 0; }
