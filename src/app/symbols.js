@@ -79,10 +79,10 @@ export const SYM = {
   ),
   // Paste link (the title screen's paste button, spec 8.11): a chain link over a clipboard
   paste: svg(
-    `<rect x="14" y="40" width="72" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="7"/>
-     <path d="M30 66 H70 M30 81 H56" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-     <g transform="rotate(-30 50 22)" fill="none" stroke-width="8"><rect x="16" y="10" width="38" height="24" rx="12" stroke="#7fd6ff"/>
-     <rect x="46" y="10" width="38" height="24" rx="12" stroke="#ffd23f"/></g>`,
+    `<rect x="14" y="50" width="72" height="46" rx="10" fill="none" stroke="currentColor" stroke-width="7"/>
+     <path d="M30 68 H70 M30 81 H56" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+     <g transform="rotate(-30 50 26)" fill="none" stroke-width="7"><rect x="24" y="17" width="30" height="18" rx="9" stroke="#7fd6ff"/>
+     <rect x="46" y="17" width="30" height="18" rx="9" stroke="#ffd23f"/></g>`,
     'paste',
   ),
   // Copy (copying a Charm link, spec 8.11): two sheets, one over the other
