@@ -85,8 +85,9 @@ npm run screens
 ```
 
 screenshots every screen on three iPad sizes in both orientations, in Chromium, and writes a contact sheet to
-`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). Chromium
-isn't Safari, so it's for layout; check anything close on a real iPad.
+`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). It runs each screen
+on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's for layout; check anything
+close on a real iPad.
 
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
 and the report shows the points per Round:
