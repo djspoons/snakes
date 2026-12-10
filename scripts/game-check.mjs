@@ -1049,6 +1049,19 @@ try {
     ok(JSON.stringify((await kept(p.page)).received.map((e) => e.tag)) === JSON.stringify([BLUE.tag, other.tag, PINK.tag]),
       'and is kept after an egg another page kept meanwhile, which stays');
     ok((await shelfEggs(p.page)) === 3, 'all three eggs are on the shelf');
+    // An egg a tab kept already arrives silently, and the shelf shows it.
+    const tabbed = { colour: 'ff8c42', tag: 't4bb3d' };
+    await p.page.evaluate((e) => {
+      const v = JSON.parse(localStorage.getItem('snakes.charms'));
+      v.received.push(e);
+      localStorage.setItem('snakes.charms', JSON.stringify(v));
+    }, tabbed);
+    await p.page.click('#t-paste button');
+    await waitFor(p.page, () => document.getElementById('pastebox').open);
+    await p.page.fill('#pastebox textarea', charmLink(tabbed));
+    await p.page.click('#pastebox .go');
+    ok(await until(p.page, () => document.querySelectorAll('#title .t-shelf .eggs .egg').length === 4) && !(await cardOpen(p.page)),
+      'pasting an egg a tab kept already shows it on the shelf, with no card');
     await p.page.click('#t-paste button');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', 'hello');

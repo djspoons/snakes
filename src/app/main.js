@@ -204,7 +204,11 @@ function arrive(found) {
   if (found.bad) return screens.charmNote('bad');
   // Another page may have kept eggs since this one loaded (on Android a tab and the installed app share storage), so
   // start from what's kept now. A page that keeps nothing goes on from what it holds.
-  if (keepCharms) charms = loadCharms(storage);
+  // Redraw the shelf from it too: an egg already kept there (by a tab, say) arrives silently, with no card to redraw it.
+  if (keepCharms) {
+    charms = loadCharms(storage);
+    screens.setShelf(shelf());
+  }
   const r = receiveCharm(charms, found.egg);
   if (r.result === 'own') return screens.charmNote('own');
   if (r.result === 'new') {
@@ -224,9 +228,11 @@ async function paste() {
   try {
     text = await navigator.clipboard.readText();
   } catch {
-    return screens.showPasteBox();
+    if (state === 'title' && !leavingTitle) screens.showPasteBox();
+    return;
   }
-  arrive(charmInText(text));
+  // Reading can wait on the iPad's Paste bubble: if Play was pressed meanwhile, nothing opens over the Round.
+  if (state === 'title' && !leavingTitle) arrive(charmInText(text));
 }
 
 // "Already have Snakes?" in a tab: copy the egg's Charm link, to paste in the app.
