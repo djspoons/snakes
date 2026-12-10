@@ -87,6 +87,17 @@
   </section>
 
   <section>
+    <h2>Test 6: a Charm link's own preview</h2>
+    <p>For <a href="https://github.com/djspoons/snakes/issues/159">issue 159</a>. <code>f/charm/</code> is a page of its own inside variant F's scope, with its own title and preview image ("A friend sent you a Snake egg!"). It forwards straight to the launcher, <code>f/</code>, keeping the query and fragment. The link to test is <code>f/charm/?s=charm-test#f=charm-test</code>.</p>
+    <ol>
+      <li>Send yourself that link in Messages, on the iPad and on Android (and WhatsApp, if handy). Does the preview show the egg picture and "A friend sent you a Snake egg!", not "Launch test F"?</li>
+      <li>Tap it. The page should show the fragment <code>f=charm-test</code>, and the address should end in <code>/f/</code>.</li>
+      <li><b>Android, with Test F installed:</b> does the tap open the installed app, with the fragment?</li>
+      <li><b>iPad, Test F not on the Home Screen:</b> from the page the link opened, Share → Add to Home Screen → Add, then open the icon. Does <b>Launcher opened as</b> end in <code>/f/</code> plus the query and fragment?</li>
+    </ol>
+  </section>
+
+  <section>
     <h2>Also worth noting</h2>
     <ul>
       <li>iPadOS version (Settings → General → About).</li>
