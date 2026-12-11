@@ -1259,6 +1259,12 @@ try {
     ok(widths[0] === widths[1] && !(await visible(app.page, '#title .t-shelf')), `the ribbon is as wide as the Best (${widths.join(' and ')}), and there's no shelf yet`);
     await app.page.click('#title .t-unlock');
     ok((await opened(app.page)) && (await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'it opens the unlock card, with Pick waiting for a colour');
+    // A grey: its red, green and blue all within a few steps of each other.
+    const lightGrey = () => app.page.evaluate(() => ['--mid', '--dark'].every((v) => {
+      const rgb = document.querySelector('#unlock .u-light').style.getPropertyValue(v).match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
+      return Math.max(...rgb) - Math.min(...rgb) < 16;
+    }));
+    ok(await lightGrey(), 'before a colour is chosen, the darker-to-lighter strip is grey, like the knobs and the pale egg');
     ok(!(await visible(app.page, '#title .t-unlock.sparkle')), 'and stops sparkling');
     await app.page.click('#unlock .x');
     ok(!(await opened(app.page)) && (await kept(app.page)) === null && (await visible(app.page, '#title .t-unlock')), 'closing it before Keep keeps nothing, and the ribbon stays');

@@ -297,8 +297,10 @@ export function createScreens({
     unlockCard.classList.toggle('chosen', pick.chosen);
     const [hk, lk] = unlockCard.querySelectorAll('.u-knob');
     const lightStrip = unlockCard.querySelector('.u-light');
-    lightStrip.style.setProperty('--mid', '#' + pickedColour(pick.hue, 0.5));
-    lightStrip.style.setProperty('--dark', '#' + pickedColour(pick.hue, 0));
+    // Until a colour is chosen the darker-to-lighter strip is grey, like the knobs, so nothing on the card shows a
+    // colour the pale egg doesn't have.
+    lightStrip.style.setProperty('--mid', pick.chosen ? '#' + pickedColour(pick.hue, 0.5) : '#8a8f96');
+    lightStrip.style.setProperty('--dark', pick.chosen ? '#' + pickedColour(pick.hue, 0) : '#26282b');
     unlockCard.querySelector('.u-hue').setAttribute('aria-valuenow', Math.round(pick.hue));
     lightStrip.setAttribute('aria-valuenow', Math.round(pick.light * 100));
     hk.style.left = `${(pick.hue / 360) * 100}%`;
