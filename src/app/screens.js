@@ -303,10 +303,9 @@ export function createScreens({
     lightStrip.setAttribute('aria-valuenow', Math.round(pick.light * 100));
     hk.style.left = `${(pick.hue / 360) * 100}%`;
     lk.style.left = `${pick.light * 100}%`;
-    if (pick.chosen) {
-      hk.style.background = '#' + pickedColour(pick.hue, 0.5);
-      lk.style.background = '#' + colour;
-    }
+    // Grey knobs until a colour is chosen (the stylesheet's), so a reopened picker doesn't show the last one.
+    hk.style.background = pick.chosen ? '#' + pickedColour(pick.hue, 0.5) : '';
+    lk.style.background = pick.chosen ? '#' + colour : '';
     unlockCard.querySelector('.u-pickbtn').disabled = !pick.chosen;
   };
   // A strip works by a tap or a drag: where the finger is along it sets the value. With a keyboard, the arrow keys

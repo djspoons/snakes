@@ -1266,6 +1266,15 @@ try {
     await tapStrip(app.page, '#unlock .u-hue', 0.55);
     await tapStrip(app.page, '#unlock .u-light', 0.4);
     ok(!(await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'a tap on the rainbow slider chooses a colour');
+    const knobs = () => app.page.evaluate(() => [...document.querySelectorAll('#unlock .u-knob')].map((k) => getComputedStyle(k).backgroundColor).join());
+    const greyKnobs = 'rgb(58, 69, 86),rgb(58, 69, 86)';
+    ok((await knobs()) !== greyKnobs, 'the knobs take the colour');
+    await app.page.click('#unlock .x');
+    await app.page.click('#title .t-unlock');
+    ok((await knobs()) === greyKnobs && (await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)),
+      'closed and opened again, the picker starts over: grey knobs, and Pick waiting');
+    await tapStrip(app.page, '#unlock .u-hue', 0.55);
+    await tapStrip(app.page, '#unlock .u-light', 0.4);
     await app.page.click('#unlock .u-pickbtn');
     ok(await visible(app.page, '#unlock .u-keep'), 'Pick asks "Keep this colour?"');
     await app.page.click('#unlock .u-back');
