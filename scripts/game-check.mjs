@@ -1310,6 +1310,12 @@ try {
     await copy.page.click('#title .t-shelf .own');
     ok(await until(copy.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink({ colour: '4cc9f0', tag: 'myegg1' })) && /Link copied/.test(await copy.page.evaluate(() => document.querySelector('#title .t-toast').textContent)),
       'where there\'s no Share sheet, tapping your egg copies its link and says so');
+    const over = await copy.page.evaluate(() => {
+      const t = document.querySelector('#title .t-toast').getBoundingClientRect();
+      const e = document.querySelector('#title .t-shelf .own .egg').getBoundingClientRect();
+      return { left: t.left >= 0, aboveEgg: t.bottom <= e.top, pointsAtEgg: t.left + 28 >= e.left && t.left + 28 <= e.right };
+    });
+    ok(over.left && over.aboveEgg && over.pointsAtEgg, `"Link copied" sits just above your egg, pointing at it (${JSON.stringify(over)})`);
     await copy.ctx.close();
 
     const aid = await fresh('preview/?as=app&best=600', { title: true });

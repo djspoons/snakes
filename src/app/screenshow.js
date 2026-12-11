@@ -176,7 +176,7 @@ export const SCREENS = [
     show: (g) => (appTitle(g, 0, null), g.screens.showUnlock(), g.screens.showUnlockPicked(200, 0.42, true)),
   },
   { name: 'charm-your-egg', round: 1, about: '"Your egg!" after Keep: the egg, Share and OK', show: (g) => (appTitle(g, 0), g.screens.showYourEgg(OWN)) },
-  { name: 'charm-link-copied', round: 1, about: 'Your egg\'s link copied, where there\'s no Share sheet: "Link copied" over the title screen', show: (g) => (appTitle(g, 3), g.screens.charmNote('copied')) },
+  { name: 'charm-link-copied', round: 1, about: 'Your egg\'s link copied, where there\'s no Share sheet: "Link copied" just above your egg, pointing at it', show: (g) => (appTitle(g, 3), g.screens.charmNote('copied')) },
   {
     name: 'charm-arrives', round: 1, about: 'A friend\'s egg arriving in the Home Screen app: its card, with one OK',
     show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),

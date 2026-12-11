@@ -502,6 +502,7 @@ export function createScreens({
     charmNote(what) {
       toastTimers.forEach(clearTimeout);
       toast.textContent = CHARM_NOTES[what];
+      toast.classList.toggle('at-own', what === 'copied'); // only your own egg's link is copied over the title screen
       toast.classList.remove('fade');
       toast.hidden = false;
       toastTimers = [
