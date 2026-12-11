@@ -1162,10 +1162,15 @@ try {
     const p = await fresh('', { title: true, app: true, permissions: ['clipboard-read', 'clipboard-write'] });
     ok((await visible(p.page, '#t-paste button')) && (await visible(p.page, '#t-paste .t-hint')) && !(await visible(p.page, '#title .t-shelf')),
       'with nothing on the shelf, there is no shelf: only the paste button, with its hint');
+    // Where the title, Play, the slot and Share sit, top to bottom.
+    const layout = () => p.page.evaluate(() => ['.t-head', '.t-play', '.t-slot', '.t-share'].map((q) => Math.round(document.querySelector(`#title ${q}`).getBoundingClientRect().top)).join());
+    const before = await layout();
     await p.page.evaluate((t) => navigator.clipboard.writeText(t), charmLink(BLUE));
     await p.page.click('#t-paste button');
     ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, and its egg arrives');
     await p.page.click('#charm .c-ok .go');
+    ok(await until(p.page, () => !document.querySelector('#title .t-shelf').hidden) && (await layout()) === before,
+      'the first egg on the shelf, and its hint going, move nothing else on the title screen');
     await p.page.evaluate(() => (navigator.clipboard.readText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))));
     await p.page.click('#t-paste button');
     ok(await until(p.page, () => document.getElementById('pastebox').open), 'where the browser refuses, Paste opens a box to paste into');
