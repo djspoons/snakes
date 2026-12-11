@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Spec 6.5, 7 and 12 "Game": the points for a Round, what failing does, Score sums, the Best Score, in terms of
-// the named constants. Which Rounds are Special is what play gets: each Round's kind from roundSettings.
+// Spec 6.5, 7 and 12 "Game": the points for a Round, what failing does, Lives, Score sums, the Best Score, in terms
+// of the named constants. Which Rounds are Special is what play gets: each Round's kind from roundSettings.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, nextRound, finishRound, SPEED_POINTS } from '../src/logic/game.js';
+import { createGame, nextRound, finishRound, SPEED_POINTS, LIVES_START, LIFE_EVERY } from '../src/logic/game.js';
 import { loadBest, saveBest, BEST_KEY, BEST_FORMAT } from '../src/logic/best.js';
 import { roundSettings } from '../src/logic/rounds.js';
 import { table } from './helpers.js';
@@ -21,6 +21,29 @@ const at = (n) => {
   const g = createGame(table, { startRound: n });
   nextRound(g);
   return g;
+};
+// Fails the Round the Game is in, by dying with some way still to go, and moves on to the Round that comes next.
+const failAndGoOn = (g) => {
+  finishRound(g, 'died', 5, g.current.r.startLength + 1);
+  return nextRound(g);
+};
+// Fails the Round the Game is in until every Life is spent: the next failure is the last. Bounded, so a Game that
+// never spends its Lives fails the test rather than hanging it.
+const spendEveryLife = (g) => {
+  for (let k = 0; k < 100 && g.lives > 0; k++) failAndGoOn(g);
+  assert.equal(g.lives, 0, 'failing spends the Lives');
+  return g.current;
+};
+// A Game at regular Round n with every Life spent on it.
+const atLastGo = (n) => {
+  const g = at(n);
+  spendEveryLife(g);
+  return g;
+};
+// Ends the Round the Game is in so that it scores: a clear, or a Special Round's bell.
+const scoreIt = (g) => {
+  const c = g.current;
+  return c.special ? finishRound(g, 'bell', c.limit, c.r.startLength + 10) : finishRound(g, 'cleared', c.target, c.r.goalLength);
 };
 // Spec 7, as the clear card shows it: whole Lengths gained, and SPEED_POINTS for each second between the
 // clear time rounded up and Target Time rounded down.
@@ -94,9 +117,10 @@ describe('points for a Special Round (spec 6.2, 7)', () => {
 describe('clearing and failing (spec 6.5, 6.2)', () => {
   for (const n of SOME_REGULAR) {
     for (const outcome of ['died', 'timeout']) {
-      test(`failing regular Round ${n} (${outcome}) ends the Game and adds nothing`, () => {
-        const g = at(n);
+      test(`failing regular Round ${n} (${outcome}) with no Lives in reserve ends the Game and adds nothing`, () => {
+        const g = atLastGo(n);
         assert.equal(g.current.special, false);
+        assert.equal(g.current.n, n);
         assert.equal(finishRound(g, outcome, 30, g.current.r.goalLength - 1), null);
         assert.equal(g.over, true);
         assert.equal(g.score, 0);
@@ -128,7 +152,7 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
   test('the Score is the sum of the points of every Round that scores', () => {
     // Clear regular Rounds at these fractions of Target Time (one slower than it); end Special Rounds at the
     // bell and then at a death, alternately, having grown 40; once four clears and two Special Rounds are
-    // behind it, die in the next regular Round.
+    // behind it, die in every regular Round, spending every Life, until the Game ends.
     const fractions = [0.5, 1.2, 0, 0.9];
     const g = createGame(table);
     let sum = 0;
@@ -160,11 +184,9 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
         clears++;
       } else assert.equal(p, null);
       assert.equal(g.score, sum);
-      if (outcome === 'died' && !c.special) assert.equal(g.over, true, 'dying in a regular Round ends the Game');
     }
     assert.ok(outcomes.includes('bell') && outcomes.filter((o) => o === 'died').length >= 2);
     assert.deepEqual(g.history.map((h) => h.outcome), outcomes);
-    assert.deepEqual(g.history.map((h) => h.round), outcomes.map((_, i) => i + 1));
   });
 
   test('Rounds come in order from the start Round; the first one is marked first of the Game', () => {
@@ -177,6 +199,127 @@ describe('clearing and failing (spec 6.5, 6.2)', () => {
     assert.equal(b.n, 8);
     assert.equal(b.firstOfGame, false);
     assert.equal(b.kind, kindOf(8));
+  });
+});
+
+describe('Lives (spec 6.5)', () => {
+  test('a new Game starts with LIVES_START Lives in reserve', () => {
+    assert.equal(createGame(table).lives, LIVES_START);
+  });
+
+  for (const n of SOME_REGULAR) {
+    for (const outcome of ['died', 'timeout']) {
+      test(`failing regular Round ${n} (${outcome}) with a Life in reserve spends it, adds nothing, and the same Round comes again`, () => {
+        const g = at(n);
+        assert.ok(g.lives > 0);
+        const lives = g.lives;
+        assert.equal(finishRound(g, outcome, 30, g.current.r.goalLength - 1), null);
+        assert.equal(g.over, false);
+        assert.equal(g.lives, lives - 1);
+        assert.equal(g.score, 0);
+        const again = nextRound(g);
+        assert.equal(again.n, n);
+        assert.equal(again.kind, 'regular');
+      });
+    }
+  }
+
+  test('a retry scores as any clear does, from its own clock, and the Score carries through', () => {
+    // Clear Round 1, fail Round 2, then clear Round 2's retry fast.
+    const g = createGame(table);
+    nextRound(g);
+    scoreIt(g);
+    const before = g.score;
+    assert.ok(before > 0);
+    nextRound(g);
+    const c = failAndGoOn(g);
+    assert.equal(c.n, 2);
+    const p = finishRound(g, 'cleared', c.target / 2, c.r.goalLength);
+    assert.equal(p.total, clearPoints(c, c.target / 2, c.r.goalLength));
+    assert.ok(p.speed > 0, 'the speed bonus counts from the retry\'s own clock');
+    assert.equal(g.score, before + p.total);
+    assert.equal(nextRound(g).n, 3);
+  });
+
+  test('each failure spends one Life, and the failure after the last one ends the Game', () => {
+    const n = REGULAR[1];
+    const g = at(n);
+    for (let k = LIVES_START; k > 0; k--) {
+      assert.equal(g.lives, k);
+      assert.equal(failAndGoOn(g).n, n);
+      assert.equal(g.over, false);
+    }
+    assert.equal(g.lives, 0);
+    finishRound(g, 'timeout', 30, g.current.r.startLength);
+    assert.equal(g.over, true);
+  });
+
+  test('a Special Round never spends a Life, at its bell or at a death', () => {
+    for (const n of SPECIAL.slice(0, 3)) {
+      for (const outcome of ['bell', 'died']) {
+        const g = at(n);
+        const lives = g.lives;
+        finishRound(g, outcome, 3, g.current.r.startLength);
+        assert.equal(g.lives, lives, `Round ${n} ${outcome}`);
+      }
+    }
+  });
+
+  test('one Life is earned each time Round LIFE_EVERY, 2 × LIFE_EVERY, … ends and scores, Special Rounds included, with no cap', () => {
+    // A Game from Round 1 that scores in every Round, past several Rounds that earn a Life, of both kinds.
+    const last = 6 * LIFE_EVERY;
+    const earners = ROUNDS.filter((n) => n <= last && n % LIFE_EVERY === 0);
+    assert.ok(earners.some((n) => kindOf(n) === 'regular') && earners.some((n) => kindOf(n) !== 'regular'));
+    const g = createGame(table);
+    for (let n = 1; n <= last; n++) {
+      assert.equal(nextRound(g).n, n);
+      const lives = g.lives;
+      scoreIt(g);
+      assert.equal(g.lives, lives + (n % LIFE_EVERY === 0 ? 1 : 0), `Round ${n}`);
+    }
+    assert.equal(g.lives, LIVES_START + earners.length);
+  });
+
+  test('a Special Round that earns a Life earns it at a death too', () => {
+    const n = SPECIAL.find((r) => r % LIFE_EVERY === 0);
+    const g = at(n);
+    const lives = g.lives;
+    finishRound(g, 'died', 3, g.current.r.startLength + 5);
+    assert.equal(g.lives, lives + 1);
+  });
+
+  test('failing a Round that earns a Life spends one and earns nothing; clearing its retry earns it', () => {
+    const n = REGULAR.find((r) => r % LIFE_EVERY === 0);
+    const g = at(n);
+    const lives = g.lives;
+    const c = failAndGoOn(g);
+    assert.equal(g.lives, lives - 1);
+    finishRound(g, 'cleared', c.target, c.r.goalLength);
+    assert.equal(g.lives, lives);
+  });
+
+  test('a Game started at Round N (?round=N) has the Lives a Game played from Round 1 would have there', () => {
+    for (const N of [1, 2, LIFE_EVERY, LIFE_EVERY + 1, 2 * LIFE_EVERY + 1, 3 * LIFE_EVERY + 5]) {
+      const played = createGame(table);
+      while (nextRound(played).n < N) scoreIt(played);
+      assert.equal(createGame(table, { startRound: N }).lives, played.lives, `Round ${N}`);
+    }
+  });
+
+  test('a retry of the Game\'s first Round is still its first Round; a retry of a later one is not', () => {
+    for (const start of [1, 7]) {
+      const g = createGame(table, { startRound: start });
+      nextRound(g);
+      const again = failAndGoOn(g);
+      assert.equal(again.n, start);
+      assert.equal(again.firstOfGame, true, `Round ${start}`);
+      scoreIt(g);
+      while (nextRound(g).special) scoreIt(g); // on to the next regular Round
+      const n = g.current.n;
+      const later = failAndGoOn(g);
+      assert.equal(later.n, n);
+      assert.equal(later.firstOfGame, false);
+    }
   });
 });
 
@@ -247,6 +390,7 @@ describe('the Best Score (spec 7)', () => {
     assert.equal(saveBest(s, g.score, c.n + 1), true);
     const best = g.score;
     c = nextRound(g);
+    c = spendEveryLife(g); // spending a Life saves nothing: the Game goes on
     finishRound(g, 'died', 5, c.r.startLength);
     assert.equal(g.over, true);
     assert.equal(saveBest(s, g.score, c.n), false, 'the total no longer beats the Best it set itself');

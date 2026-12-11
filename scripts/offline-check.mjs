@@ -316,10 +316,14 @@ try {
     await answer; // the service worker's answer, with v1 still the version a new Game would open
     const where = await page.evaluate(() => 'v' + document.documentElement.dataset.version).catch(() => 'another page (it navigated)');
     ok(where === 'v2', `the rollback waits for a new Game${where === 'v2' ? '' : ': it is on ' + where}`);
-    // The Game ends (set up by reaching in, as scripts/game-check.mjs does): the end screen checks again,
-    // offers the rollback, and Play again starts the new Game in v1. (The update above went through Start over.)
+    // The Game ends (set up by reaching in, as scripts/game-check.mjs does: no Lives left, then a death): the end
+    // screen checks again, offers the rollback, and Play again starts the new Game in v1. (The update above went
+    // through Start over.)
     const asked = hits['/snakes/game/latest.json'] || 0;
-    await page.evaluate(() => { window.__game.world.player.alive = false; });
+    await page.evaluate(() => {
+      window.__game.game.lives = 0;
+      window.__game.world.player.alive = false;
+    });
     await waitFor(page, () => window.__game.state === 'over');
     await reached('the end screen checks for a new version', serverSees(() => hits['/snakes/game/latest.json'] > asked));
     ok((await corner()) === 'v2 (update to v1 available)', 'the version corner shows on the end screen');
