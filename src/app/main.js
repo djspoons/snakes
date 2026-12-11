@@ -398,9 +398,13 @@ function playAgain() {
   if (!playNextVersion()) newGame();
 }
 
-// Stop iPad Safari from scrolling, zooming or showing callouts.
+// Stop iPad Safari from scrolling, zooming or showing callouts. The About card is the one exception: where it's taller
+// than the screen, a finger scrolls it (spec 8.10).
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) {
-  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener(ev, (e) => {
+    if (ev === 'touchmove' && e.target.closest?.('#about .t-card')) return;
+    e.preventDefault();
+  }, { passive: false });
 }
 
 const idle = { angle: null, boost: false };
