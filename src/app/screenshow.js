@@ -11,7 +11,7 @@
 // from src/app/main.js (world, cur, game, screens, renderer, title, play, pause, freeze, holdClock, everyFrame).
 // `settle` is how long, in seconds, its animations take to come to rest (for screenshots).
 
-import { roundPoints } from '../logic/game.js';
+import { roundPoints, LIFE_EVERY } from '../logic/game.js';
 import { spawnFood, REMAINS } from '../logic/world.js';
 import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
 
@@ -19,7 +19,8 @@ const best = (score, round) => ({ score, round });
 const noBest = { score: 0, round: 0 };
 
 // The card scoreRound() in main.js shows: for a clear in `time` seconds, or a Special Round's end ('bell', or
-// 'died' after `time` seconds) with the Snake `grown` Lengths past its Start Length.
+// 'died' after `time` seconds) with the Snake `grown` Lengths past its Start Length. A Round that's a multiple of
+// LIFE_EVERY earns a Life, as it would in play (spec 6.5).
 function scored(g, outcome, time, grown) {
   g.play(12);
   g.freeze();
@@ -27,9 +28,23 @@ function scored(g, outcome, time, grown) {
   const length = c.special ? c.r.startLength + grown : c.r.goalLength;
   const points = roundPoints(c, outcome, time, length);
   const before = 160 * (c.n - 1);
+  const earned = c.n % LIFE_EVERY === 0 ? 1 : 0;
   g.screens.updateStrip(length, c.limit ? c.limit - time : null);
   if (outcome !== 'died') g.renderer.sparkle(g.world);
-  g.screens.celebrate({ c, outcome, time, points, before, after: before + points.total });
+  g.screens.celebrate({ c, outcome, time, points, before, after: before + points.total, lives: g.game.lives + earned, earned });
+}
+
+// The "life lost" card lifeLost() in main.js shows, after a death (or with o.timeout, a time out) at o.progress of the
+// way to the Goal Length, with o.lives Lives in reserve before it spends one.
+function lost(g, o) {
+  g.play(6);
+  g.freeze();
+  const c = g.cur;
+  const length = Math.round(c.r.startLength + (c.r.goalLength - c.r.startLength) * o.progress);
+  if (o.timeout) g.holdClock(0);
+  g.screens.setLives(o.lives);
+  g.screens.updateStrip(length, c.limit ? (o.timeout ? 0 : c.limit / 2) : null);
+  g.screens.lifeLost({ start: c.r.startLength, goal: c.r.goalLength, length, timeout: !!o.timeout, lives: o.lives - 1 });
 }
 
 // Short Snakes, close up: the Player and four Bots, cut down as a Bite would (world.js, bite()) to Lengths
@@ -182,10 +197,28 @@ export const SCREENS = [
   { name: 'cleared', round: 3, settle: 5.5, about: 'Round cleared, fast: a speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 0.5) },
   { name: 'cleared-slow', round: 7, settle: 5.5, about: 'Round cleared after the Target Time: no speed bonus', show: (g) => scored(g, 'cleared', g.cur.target * 1.2) },
 
+  {
+    name: 'cleared-extra-life', round: 10, settle: 7, about: 'Round 10 cleared: it earns a Life, whose +1 flies into the strip',
+    show: (g) => scored(g, 'cleared', g.cur.target * 0.8),
+  },
+
   // ---- a Special Round's end (spec 8.8)
   { name: 'special-bell', round: 8, settle: 5.5, about: 'A Feast run to the bell: the Length grown × 3', show: (g) => scored(g, 'bell', g.cur.limit, 142) },
   { name: 'special-died', round: 4, settle: 5.5, about: 'A Swarm ended by dying: it keeps the Length grown, × 2', show: (g) => scored(g, 'died', 30, 47) },
   { name: 'special-bell-giant', round: 12, settle: 5.5, about: 'A Giant run to the bell: the Length grown × 4', show: (g) => scored(g, 'bell', g.cur.limit, 188) },
+
+  {
+    name: 'special-extra-life', round: 20, settle: 7, about: 'A Feast in Round 20, run to the bell: it earns a Life too',
+    show: (g) => scored(g, 'bell', g.cur.limit, 210),
+  },
+
+  // ---- a regular Round failed with a Life in reserve: the "life lost" card (spec 8.9)
+  { name: 'life-lost', round: 6, settle: 1.8, about: 'Dying with a Life left: the "life lost" card, the Lives drop from 2 to 1', show: (g) => lost(g, { progress: 0.7, lives: 2 }) },
+  {
+    name: 'life-lost-timeout', round: 9, settle: 1.8, about: 'Running out of time with a Life left: the card with the clock',
+    show: (g) => lost(g, { progress: 0.9, lives: 2, timeout: true }),
+  },
+  { name: 'life-lost-last', round: 7, settle: 1.8, about: 'Spending the last Life: the Lives drop from 1 to 0, and the strip shows 0', show: (g) => lost(g, { progress: 0.35, lives: 1 }) },
 
   // ---- the end screen (spec 8.9)
   { name: 'end', round: 5, settle: 1.5, about: 'End screen, the first Game on this device (no Best yet)', show: (g) => end(g, { score: 434 }) },

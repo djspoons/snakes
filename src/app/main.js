@@ -4,9 +4,10 @@
 // The game page: a whole Game, Round after Round (spec sections 7 and 8). Wires the headless logic
 // (src/logic), touch input, the renderer, the screens and versions.
 // States: title (the title screen, over Round 1's Arena; Play) → waiting (Arena live, Snake waits for a new touch)
-// → playing ⇄ paused → frozen (celebration) → next Round; or dying / time out → the end screen (regular Round),
-// whose Play again leads back to the title screen. A Special Round ends at its bell or at a death (after dying)
-// with its own card, then the next Round.
+// → playing ⇄ paused → frozen (celebration) → next Round; or dying / time out in a regular Round → with a Life in
+// reserve, frozen (the "life lost" card) → the same Round again; with none, the end screen, whose Play again leads
+// back to the title screen. A Special Round ends at its bell or at a death (after dying) with its own card, then the
+// next Round.
 
 import { createRenderer } from './render.js';
 import { Input } from './input.js';
@@ -152,6 +153,8 @@ let bestAtStart = null;
 let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
 const frameFns = []; // ?screen= only: run every frame, before drawing (see everyFrame below)
 
+const LIFE_LOST_SECS = 2.5; // how long the "life lost" card shows before the same Round fades in (spec 8.9)
+
 // Timers run on the game's clock, so they stop while the app is in the background.
 const timers = [];
 const after = (s, fn) => timers.push({ t: s, fn });
@@ -254,6 +257,7 @@ function beginRound() {
   diagnostics.newRound();
   screens.clearCenter();
   screens.setRound(cur);
+  screens.setLives(game.lives);
   screens.updateStrip(world.player.L, cur.limit);
   screens.showIntro(cur, introOpts());
   state = 'waiting';
@@ -329,12 +333,15 @@ function scoreRound(outcome) {
   const time = Math.min(elapsed(), cur.limit ?? Infinity);
   screens.updateStrip(world.player.L, cur.limit ? cur.limit - time : null);
   const before = game.score;
+  const livesBefore = game.lives;
   const points = finishRound(game, outcome, time, world.player.L);
   // The Best Score is saved at every Round that adds points and takes the running total past it, with the
   // Round the Game has reached.
   if (!testing) saveBest(storage, game.score, cur.n + 1);
   if (outcome !== 'died') R.sparkle(world);
-  const secs = screens.celebrate({ c: cur, outcome, time, points, before, after: game.score });
+  // A Round that earns a Life says so on its card, and lasts longer.
+  const earned = game.lives - livesBefore;
+  const secs = screens.celebrate({ c: cur, outcome, time, points, before, after: game.score, lives: game.lives, earned });
   after(secs, nextRoundFade);
 }
 
@@ -346,14 +353,22 @@ function nextRoundFade() {
   });
 }
 
-// A regular Round failed: the Game ends.
+// A regular Round failed (after the death hold, or at a time out, whose freeze comes first): with a Life in reserve,
+// it's spent, and the "life lost" card leads to the same Round again; with none, the Game ends. Spending a Life saves
+// no Best Score and sends no Count.
 function failRound(outcome) {
   state = 'frozen';
   endAbilities(world);
   screens.updateStrip(world.player.L, timeLeft());
   const L = world.player.L;
   finishRound(game, outcome, elapsed(), L);
-  after(outcome === 'timeout' ? 0.9 : 0, () => endGame(outcome, L));
+  after(outcome === 'timeout' ? 0.9 : 0, () => (game.over ? endGame(outcome, L) : lifeLost(outcome, L)));
+}
+
+// The "life lost" card, then the same Round fades in, started fresh and waiting for its first touch.
+function lifeLost(outcome, L) {
+  screens.lifeLost({ start: cur.r.startLength, goal: cur.r.goalLength, length: L, timeout: outcome === 'timeout', lives: game.lives });
+  after(LIFE_LOST_SECS, nextRoundFade);
 }
 
 function endGame(outcome, L) {

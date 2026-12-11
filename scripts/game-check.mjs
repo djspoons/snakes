@@ -6,8 +6,9 @@
 // the page itself decides: the title screen and where the Game leads back to it (spec 8.10), pausing and resuming with
 // touches and buttons (spec 4.2 and 8.6), how a Special Round ends (spec 6.5), when a Best Score is saved (spec 7 and
 // 14), which drawn hands a Round start shows (spec 8.5), Diagnostics mode: turning it on and off, and where and when
-// it shows the frame rate and the start-up times (spec 14), Counts: which are sent to GoatCounter, where, when, and with
-// what (spec 16), and the slot's install steps in a browser tab (spec 8.10).
+// it shows the frame rate and the start-up times (spec 14), Counts: which are sent to GoatCounter, where, when, and
+// with what (spec 16), the slot's install steps in a browser tab (spec 8.10), and Lives: a failure with a Life left
+// plays the Round again, saving nothing (spec 6.5, 7, 8.9).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -19,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
+import { LIVES_START, LIFE_EVERY } from '../src/logic/game.js';
 import { CHANGES } from '../src/app/changes.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -150,8 +152,8 @@ async function pauseButton(page) {
 }
 const keepPlaying = (page) => page.click('.resume');
 
-// Plays a Game opened with `search` through one cleared Round and a death in the next, and reads the stored
-// Best Score after each. The Round after the clear must be a regular one, so the death ends the Game.
+// Plays a Game opened with `search` through one cleared Round and a death in the next, with no Life left, and reads
+// the stored Best Score after each. The Round after the clear must be a regular one, so the death ends the Game.
 async function bestScore(search) {
   const { ctx, page } = await fresh(search);
   const sim = search.includes('sim=');
@@ -171,6 +173,7 @@ async function bestScore(search) {
   const afterClear = await read();
   await nextRoundWaits(page);
   await play();
+  await lastLife(page);
   await endRound(page, 'die');
   await waitFor(page, () => window.__game.state === 'over');
   const final = await page.evaluate(() => window.__game.game.score);
@@ -188,6 +191,9 @@ async function startRound(page, sim = false) {
   }
   await waitFor(page, () => window.__game.state === 'playing');
 }
+
+// Spends every Life the Game has, by reaching into the page, so the next failure ends the Game (spec 6.5).
+const lastLife = (page) => page.evaluate(() => (window.__game.game.lives = 0));
 
 // Ends the playing Round by reaching into the page: 'clear' sets the Length to the Goal Length, 'die' marks the
 // Snake dead, and 'bell' moves the start of the clock back by the time limit. grow: Lengths added first.
@@ -486,6 +492,7 @@ try {
     await nextRoundWaits(page);
     await startRound(page);
     await giveAll(page);
+    await lastLife(page);
     await endRound(page, 'die');
     await waitFor(page, () => window.__game.state === 'over');
     ok((await anyLeft(page)) === 0, 'a failed Round ends every ability, behind the end screen');
@@ -686,6 +693,7 @@ try {
   {
     const endGame = async (page) => {
       await startRound(page);
+      await lastLife(page);
       await endRound(page, 'die');
       await waitFor(page, () => window.__game.state === 'over');
       await waitFor(page, () => document.getElementById('again').classList.contains('ready'));
@@ -694,6 +702,7 @@ try {
     const { ctx, page } = await fresh();
     await endGame(page);
     ok(await until(page, () => window.__game.state === 'title' && window.__game.cur.n === 1), 'Play again leads to the title screen, over Round 1');
+    ok((await page.evaluate(() => window.__game.game.lives)) === LIVES_START, `with a new Game that has ${LIVES_START} Lives`);
     await pressPlay(page);
     await pauseButton(page);
     await page.click('.restart');
@@ -743,9 +752,15 @@ try {
     await waitFor(page, () => window.__game.state === 'title');
     await pressPlay(page);
     await startRound(page);
+    await endRound(page, 'die'); // with a Life left: Round 1 again
+    await nextRoundWaits(page);
+    await settle();
+    ok(!names().some((n) => n.startsWith('game-ended')), 'spending a Life counts nothing');
+    await startRound(page);
+    await lastLife(page);
     await endRound(page, 'die');
     await waitFor(page, () => window.__game.state === 'over');
-    ok(await arrives(sent, 'game-ended-round-1'), 'failing Round 1 counts game-ended-round-1');
+    ok(await arrives(sent, 'game-ended-round-1'), 'failing Round 1 with no Life left counts game-ended-round-1');
     ok(names().filter((n) => n === 'game-started').length === 2, 'each Game started counts once');
     await ctx.close();
   }
@@ -947,6 +962,77 @@ try {
     await settle();
     ok(counted.names().filter((n) => n === 'install-opened').length === 1, 'once per browsing session');
     await counted.ctx.close();
+  }
+
+  // 20. Lives (spec 6.5, 7, 8.4, 8.5, 8.7, 8.9; issue 124). A failure with a Life left spends it and shows the "life
+  //     lost" card, not the end screen, then the same Round comes again, waiting; a retry of the first Round shows the
+  //     hand and the version number again. Spending a Life saves no Best Score; the failure after the last one ends the
+  //     Game, which saves it. A Round that's a multiple of LIFE_EVERY earns one on its card, and ?round=N starts with
+  //     the Lives earned before N.
+  const strip = (page) => page.evaluate(() => Number(document.querySelector('#lives .n').textContent));
+  const lives = (page) => page.evaluate(() => window.__game.game.lives);
+  {
+    const showing = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && !el.hidden && el.getClientRects().length > 0; }, sel);
+    const read = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.bestScore')));
+    const { ctx, page } = await fresh();
+    ok((await lives(page)) === LIVES_START && (await strip(page)) === LIVES_START, `a new Game starts with ${LIVES_START} Lives, shown in the strip`);
+    await startRound(page);
+    await endRound(page, 'die');
+    ok(await until(page, () => document.querySelector('#center .lost') !== null, undefined, 30), 'dying with a Life left shows the "life lost" card');
+    ok(!(await showing(page, '#end')) && (await lives(page)) === LIVES_START - 1, 'not the end screen, and the Life is spent');
+    ok(await until(page, (n) => Number(document.querySelector('#lives .n').textContent) === n, LIVES_START - 1, 30), 'the strip shows one Life fewer');
+    await nextRoundWaits(page);
+    ok(await page.evaluate(() => window.__game.cur.n === 1 && !window.__game.game.over), 'then Round 1 comes again, waiting for its first touch');
+    ok((await showing(page, '#hand')) && (await showing(page, '#version')), 'a retry of the first Round shows the drawn hand and the version number again');
+    await startRound(page);
+    await endRound(page, 'clear');
+    await nextRoundWaits(page);
+    // A Best lower than the Score, so that a save while spending a Life would show.
+    await page.evaluate(() => localStorage.setItem('snakes.bestScore', JSON.stringify({ format: 1, score: 1, round: 1 })));
+    const score = await page.evaluate(() => window.__game.game.score);
+    await startRound(page);
+    await endRound(page, 'die');
+    await nextRoundWaits(page);
+    const best = await read(page);
+    ok(best?.score === 1 && best?.round === 1, `spending a Life saves no Best Score (${JSON.stringify(best)})`);
+    ok(await page.evaluate((s) => window.__game.cur.n === 2 && window.__game.game.score === s, score), 'and Round 2 comes again, with the Score carried through');
+    while ((await lives(page)) > 0) {
+      await startRound(page);
+      await endRound(page, 'die');
+      await nextRoundWaits(page);
+    }
+    ok((await strip(page)) === 0, 'with no Lives left, the strip shows 0');
+    await startRound(page);
+    await endRound(page, 'die');
+    await waitFor(page, () => window.__game.state === 'over', undefined, 30);
+    const saved = await read(page);
+    ok((await showing(page, '#end')) && saved?.score === score && saved?.round === 2, `the failure after the last Life ends the Game, which saves the Best with its Round (${JSON.stringify(saved)})`);
+    await ctx.close();
+  }
+  {
+    // A time out with a Life left: the card has the clock, and the timed Round comes again.
+    const { ctx, page } = await fresh('?round=9');
+    await startRound(page);
+    await endRound(page, 'bell'); // the clock runs out
+    ok(await until(page, () => document.querySelector('#center .lost .clock') !== null, undefined, 30), 'running out of time with a Life left shows the card with the clock');
+    await nextRoundWaits(page);
+    ok(await page.evaluate(() => window.__game.cur.n === 9 && !window.__game.game.over), 'and the Round comes again');
+    await ctx.close();
+  }
+  {
+    // A Round that's a multiple of LIFE_EVERY earns a Life on its card; ?round=N starts with those earned before N.
+    const { ctx, page } = await fresh(`?round=${LIFE_EVERY}`);
+    ok((await lives(page)) === LIVES_START, `?round=${LIFE_EVERY} starts with ${LIVES_START} Lives: none earned before it`);
+    await startRound(page);
+    await endRound(page, 'clear');
+    ok(await until(page, () => document.querySelector('#center .earn') !== null, undefined, 30), `clearing Round ${LIFE_EVERY} adds an "Extra life" row to its card`);
+    ok(await until(page, (n) => Number(document.querySelector('#lives .n').textContent) === n, LIVES_START + 1, 60), 'whose Life lands in the strip');
+    await nextRoundWaits(page);
+    ok(await page.evaluate(([n, l]) => window.__game.cur.n === n + 1 && window.__game.game.lives === l, [LIFE_EVERY, LIVES_START + 1]), 'and the Game goes on with it');
+    await ctx.close();
+    const later = await fresh(`?round=${2 * LIFE_EVERY + 1}`);
+    ok((await lives(later.page)) === LIVES_START + 2 && (await strip(later.page)) === LIVES_START + 2, `?round=${2 * LIFE_EVERY + 1} starts with ${LIVES_START + 2} Lives`);
+    await later.ctx.close();
   }
 
   ok(stray.length === 0, `no page served from localhost sends a Count${stray.length ? ': ' + stray.join(' ') : ''}`);

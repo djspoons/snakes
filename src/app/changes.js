@@ -12,6 +12,7 @@
 // merging main into it), its own line goes above them, since it merges after them.
 
 export const CHANGES = [
+  'Lives let you try a Round again, and you earn one every 10 Rounds', // #139
   'The title screen shows how to put Snakes on your Home Screen', // #147
   'Round 2 starts by showing how to Boost', // #141
   'Rounds 11 to 30 are harder, with more and smarter Bots', // #136
