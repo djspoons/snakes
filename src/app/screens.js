@@ -361,9 +361,8 @@ export function createScreens({
     const eggless = own === null && received.length === 0;
     pasteEl.hidden = !shelf?.paste;
     pasteEl.querySelector('.t-hint').hidden = !eggless;
-    title.classList.toggle('hinted', !!shelf?.paste && eggless);
+    title.classList.toggle('app', !!shelf);
     shelfEl.hidden = !on;
-    title.classList.toggle('shelved', on);
     if (!on) return;
     shelfEl.classList.toggle('has-own', own !== null || unlock);
     const ownEl = shelfEl.querySelector('.own');
