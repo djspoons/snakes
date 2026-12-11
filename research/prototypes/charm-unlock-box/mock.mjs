@@ -62,9 +62,11 @@ for (const [vn, w, h] of views) {
       document.getElementById('ub-css')?.remove();
       document.querySelector('.ub')?.remove();
       const st = document.createElement('style'); st.id = 'ub-css'; st.textContent = CSS; document.head.append(st);
-      const own = document.querySelector('.t-shelf .own');
-      const egg = own.querySelector('svg')?.outerHTML ?? '';
-      own.hidden = true; // the egg moves up into the box; the nest stays empty until Keep
+      // Drawn first against the shelf's old unlock egg in its nest; since the game has the chosen ribbon, take its
+      // pale egg and hide it, so only the mockup shows.
+      const real = document.querySelector('.t-unlock');
+      const egg = (real ?? document.querySelector('.t-shelf .own'))?.querySelector('svg')?.outerHTML ?? '';
+      if (real) real.style.cssText = "position:absolute;visibility:hidden"; // hidden, not removed: the copied egg uses its gradients by id
       document.querySelector('.t-shelf').hidden = true;
       const box = document.createElement('div');
       box.className = `ub ${k}`;
