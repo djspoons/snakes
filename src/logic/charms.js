@@ -78,8 +78,9 @@ export function charmInFragment(hash) {
 }
 
 // What was pasted (spec 8.11, Paste): a Charm link, as { egg } or { bad: true }. The link may sit inside a longer
-// message (a whole chat message copied by mistake): the first link with a Charm in its fragment counts, and whatever
-// comes before or after it is ignored. Text with no link that has a Charm in its fragment is { bad: true } too.
+// message (a whole chat message copied by mistake): the first Charm link the game can read counts, a broken one before
+// it passed over so the message still gives its egg, and whatever comes before or after it is ignored. Text with no
+// readable Charm link is { bad: true } too.
 export function charmInText(text) {
   // A link runs to the next space; punctuation a sentence puts after it isn't part of it (a code never ends in it).
   const links = String(text ?? '').match(/https?:\/\/\S+/gi) ?? [];

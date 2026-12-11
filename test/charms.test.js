@@ -97,6 +97,7 @@ describe('the Charm link (spec 8.11)', () => {
     }
     assert.deepEqual(charmInText(`${charmLink(BLUE)} ${link}`), { egg: BLUE }, 'with two, the first');
     assert.deepEqual(charmInText(`Hi! ${link.replace(/c=.*/, 'c=xyz')} bye`), { bad: true }, 'a broken one in a message');
+    assert.deepEqual(charmInText(`${link.replace(/c=.*/, 'c=xyz')} ${link}`), { egg: PINK }, 'a broken one before a good one is passed over');
     assert.deepEqual(charmInText('I sent you a Snake egg! https://djspoons.github.io/snakes/'), { bad: true }, 'no Charm in it');
   });
 
