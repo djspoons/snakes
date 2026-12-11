@@ -287,7 +287,8 @@ export function createScreens({
   // The picker opens on a random hue at its middle lightness, so the egg starts in a colour the sliders show and Pick
   // works straight away.
   const freshPick = (random = Math.random) => ({ hue: Math.floor(random() * 360), light: 0.5 });
-  let pick = freshPick();
+  let pick = { hue: 0, light: 0.5 }; // set afresh each time the card opens (no random draw here: it would shift the
+  // seeded randomness that ?screen= and the screen pictures rely on)
   const unlockEgg = unlockCard.querySelector('.c-egg');
   const unlockStage = (stage, head) => {
     for (const st of ['pick', 'sure', 'done']) unlockCard.classList.toggle(st, st === stage);
