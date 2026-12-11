@@ -166,7 +166,7 @@ export const SCREENS = [
   { name: 'charm-shelf-own', round: 1, about: 'The Player\'s own egg in its nest, and no friends\' eggs yet', show: (g) => appTitle(g, 0) },
   { name: 'charm-shelf', round: 1, about: 'Your own egg in its nest, and a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
   { name: 'charm-shelf-many', round: 1, about: 'A full shelf: your own egg, and the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
-  { name: 'charm-unlock', round: 1, about: 'The unlock card, before a colour is chosen: Pick is greyed out', show: (g) => (appTitle(g, 0, null), g.screens.showUnlock()) },
+  { name: 'charm-unlock', round: 1, about: 'The unlock card as it opens, on a random colour: the egg, the knobs and the strips all show it, and Pick is ready', show: (g) => (appTitle(g, 0, null), g.screens.showUnlock()) },
   {
     name: 'charm-unlock-picked', round: 1, about: 'The unlock card with a colour chosen on the rainbow slider: the egg takes it',
     show: (g) => (appTitle(g, 0, null), g.screens.showUnlock(), g.screens.showUnlockPicked(200, 0.42)),

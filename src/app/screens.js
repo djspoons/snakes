@@ -90,7 +90,7 @@ const installHtml = (guide) =>
 
 // The short lines that fade over the title screen (spec 8.11).
 const CHARM_NOTES = { bad: 'That Charm link didn’t work', own: 'That’s your own egg!', copied: 'Link copied' };
-const UNLOCK_EGG = 'e8dcc0'; // the pale egg on the unlock ribbon and the picker, before a colour is chosen
+const UNLOCK_EGG = 'e8dcc0'; // the pale egg on the unlock ribbon
 
 // The unlock ribbon (spec 8.11): a gold banner under the Best, as wide as it, with a pale egg, "You've unlocked an
 // egg!" and a "Claim it!" chip; sparkles round it until it's first tapped. The whole ribbon is the button.
@@ -284,7 +284,10 @@ export function createScreens({
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
   // The unlock card: the picker, then "Keep this colour?", then "Your egg!" (spec 8.11, Picking the colour). Closing it
   // before Keep keeps nothing. The colour lives here until Keep hands it to main.js.
-  let pick = { hue: 0, light: 0.5, chosen: false };
+  // The picker opens on a random hue at its middle lightness, so the egg starts in a colour the sliders show and Pick
+  // works straight away.
+  const freshPick = (random = Math.random) => ({ hue: Math.floor(random() * 360), light: 0.5 });
+  let pick = freshPick();
   const unlockEgg = unlockCard.querySelector('.c-egg');
   const unlockStage = (stage, head) => {
     for (const st of ['pick', 'sure', 'done']) unlockCard.classList.toggle(st, st === stage);
@@ -292,23 +295,18 @@ export function createScreens({
     unlockCard.querySelector('.u-copied').hidden = true;
   };
   const drawPick = () => {
-    const colour = pick.chosen ? pickedColour(pick.hue, pick.light) : UNLOCK_EGG;
+    const colour = pickedColour(pick.hue, pick.light);
     unlockEgg.innerHTML = eggSvg(colour);
-    unlockCard.classList.toggle('chosen', pick.chosen);
     const [hk, lk] = unlockCard.querySelectorAll('.u-knob');
     const lightStrip = unlockCard.querySelector('.u-light');
-    // Until a colour is chosen the darker-to-lighter strip is grey, like the knobs, so nothing on the card shows a
-    // colour the pale egg doesn't have.
-    lightStrip.style.setProperty('--mid', pick.chosen ? '#' + pickedColour(pick.hue, 0.5) : '#8a8f96');
-    lightStrip.style.setProperty('--dark', pick.chosen ? '#' + pickedColour(pick.hue, 0) : '#26282b');
+    lightStrip.style.setProperty('--mid', '#' + pickedColour(pick.hue, 0.5));
+    lightStrip.style.setProperty('--dark', '#' + pickedColour(pick.hue, 0));
     unlockCard.querySelector('.u-hue').setAttribute('aria-valuenow', Math.round(pick.hue));
     lightStrip.setAttribute('aria-valuenow', Math.round(pick.light * 100));
     hk.style.left = `${(pick.hue / 360) * 100}%`;
     lk.style.left = `${pick.light * 100}%`;
-    // Grey knobs until a colour is chosen (the stylesheet's), so a reopened picker doesn't show the last one.
-    hk.style.background = pick.chosen ? '#' + pickedColour(pick.hue, 0.5) : '';
-    lk.style.background = pick.chosen ? '#' + colour : '';
-    unlockCard.querySelector('.u-pickbtn').disabled = !pick.chosen;
+    hk.style.background = '#' + pickedColour(pick.hue, 0.5);
+    lk.style.background = '#' + colour;
   };
   // A strip works by a tap or a drag: where the finger is along it sets the value. With a keyboard, the arrow keys
   // move it a step (Page Up and Down, a bigger one), Home and End to its ends.
@@ -319,13 +317,11 @@ export function createScreens({
       if (to === null) return;
       e.preventDefault();
       set(Math.max(0, Math.min(1, to)));
-      pick.chosen = true;
       drawPick();
     });
     const go = (e) => {
       const r = el.getBoundingClientRect();
       set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
-      pick.chosen = true;
       drawPick();
     };
     el.addEventListener('pointerdown', (e) => {
@@ -343,9 +339,9 @@ export function createScreens({
     unlockStage('sure', 'Keep this colour?');
     unlockEgg.innerHTML = eggSvg(pickedColour(pick.hue, pick.light));
   };
-  unlockCard.querySelector('.u-pickbtn').addEventListener('click', () => pick.chosen && showSure());
+  unlockCard.querySelector('.u-pickbtn').addEventListener('click', () => showSure());
   unlockCard.querySelector('.u-back').addEventListener('click', () => {
-    unlockStage('pick', 'You’ve unlocked a Charm!');
+    unlockStage('pick', 'You’ve unlocked an egg!');
     drawPick();
   });
   unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColour(pickedColour(pick.hue, pick.light)));
@@ -453,16 +449,16 @@ export function createScreens({
     setShelf(shelf) {
       drawShelf(shelf);
     },
-    // The unlock card, at the picker with nothing chosen yet.
+    // The unlock card, at the picker on a fresh random colour.
     showUnlock() {
-      pick = { hue: 0, light: 0.5, chosen: false };
-      unlockStage('pick', 'You’ve unlocked a Charm!');
+      pick = freshPick();
+      unlockStage('pick', 'You’ve unlocked an egg!');
       drawPick();
       if (!unlockCard.open) unlockCard.showModal();
     },
     // For ?screen=: the picker with a colour chosen, or "Keep this colour?" for it.
     showUnlockPicked(hue, light, sure = false) {
-      pick = { hue, light, chosen: true };
+      pick = { hue, light };
       drawPick();
       if (sure) showSure();
     },

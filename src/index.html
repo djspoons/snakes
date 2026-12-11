@@ -429,7 +429,6 @@
   .u-knob { position: absolute; top: 50%; left: 0; width: min(14vmin, 70px); height: min(14vmin, 70px); box-sizing: border-box;
     border-radius: 50%; border: 5px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none; }
   .u-light .u-knob { width: min(10vmin, 50px); height: min(10vmin, 50px); left: 50%; }
-  #unlock:not(.chosen) .u-knob { background: #3a4556; }
   .u-strip:focus { outline: none; }
   .u-strip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .u-acts { display: flex; justify-content: center; gap: 14px; margin-top: 20px; }
@@ -548,7 +547,7 @@
   </div>
 </dialog>
 
-<dialog id="unlock" aria-label="You’ve unlocked a Charm!">
+<dialog id="unlock" aria-label="You’ve unlocked an egg!">
   <div class="t-card" tabindex="-1" autofocus>
     <button class="x" aria-label="Close"></button>
     <h2></h2>
@@ -556,7 +555,7 @@
     <div class="u-pick">
       <div class="u-strip u-hue" role="slider" tabindex="0" aria-label="Colour" aria-valuemin="0" aria-valuemax="359"><div class="u-knob"></div></div>
       <div class="u-strip u-light" role="slider" tabindex="0" aria-label="Darker or lighter" aria-valuemin="0" aria-valuemax="100"><div class="u-knob"></div></div>
-      <div class="u-acts"><button class="c-btn go u-pickbtn" disabled>Pick</button></div>
+      <div class="u-acts"><button class="c-btn go u-pickbtn">Pick</button></div>
     </div>
     <div class="u-sure">
       <p>You can’t change it later.</p>

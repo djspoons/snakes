@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
-import { charmLink, CHARM_SHELF_MAX, CHARM_UNLOCK_BEST } from '../src/logic/charms.js';
+import { charmLink, CHARM_SHELF_MAX, CHARM_UNLOCK_BEST, pickedColour } from '../src/logic/charms.js';
 import { LIVES_START, LIFE_EVERY } from '../src/logic/game.js';
 import { CHANGES } from '../src/app/changes.js';
 
@@ -1257,30 +1257,32 @@ try {
       `a Best of ${CHARM_UNLOCK_BEST} shows the sparkling unlock ribbon under the Best, and Paste`);
     const widths = await app.page.evaluate(() => ['.t-slot .e-best', '.t-unlock'].map((q) => Math.round(document.querySelector(`#title ${q}`).getBoundingClientRect().width)));
     ok(widths[0] === widths[1] && !(await visible(app.page, '#title .t-shelf')), `the ribbon is as wide as the Best (${widths.join(' and ')}), and there's no shelf yet`);
+    // The picker as it stands: its hue and lightness, and whether the egg, both knobs and Pick all agree with them.
+    const picker = () => app.page.evaluate(() => {
+      const card = document.getElementById('unlock');
+      const hex = (el) => '#' + el.style.background.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+      const [hk, lk] = card.querySelectorAll('.u-knob');
+      return { hue: Number(card.querySelector('.u-hue').getAttribute('aria-valuenow')), light: Number(card.querySelector('.u-light').getAttribute('aria-valuenow')),
+        knobs: [hex(hk), hex(lk)], egg: card.querySelector('.c-egg').innerHTML, pick: !card.querySelector('.u-pickbtn').disabled };
+    });
+    // The egg wears the lightness knob's colour; for a whole-number hue (as it opens), both knobs are exactly pickedColour's.
+    const agrees = (p) => p.egg.includes(p.knobs[1].slice(1)) && p.pick;
+    const exact = (p) => p.knobs[0] === '#' + pickedColour(p.hue, 0.5) && p.knobs[1] === '#' + pickedColour(p.hue, p.light / 100);
+    await app.page.evaluate(() => (Math.random = () => 0.5));
     await app.page.click('#title .t-unlock');
-    ok((await opened(app.page)) && (await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'it opens the unlock card, with Pick waiting for a colour');
-    // A grey: its red, green and blue all within a few steps of each other.
-    const lightGrey = () => app.page.evaluate(() => ['--mid', '--dark'].every((v) => {
-      const rgb = document.querySelector('#unlock .u-light').style.getPropertyValue(v).match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
-      return Math.max(...rgb) - Math.min(...rgb) < 16;
-    }));
-    ok(await lightGrey(), 'before a colour is chosen, the darker-to-lighter strip is grey, like the knobs and the pale egg');
+    const first = await picker();
+    ok((await opened(app.page)) && first.hue === 180 && first.light === 50 && agrees(first) && exact(first),
+      `it opens the unlock card on a random hue (${first.hue}) at middle lightness: the egg, the knobs and the strips all show it, and Pick is ready`);
     ok(!(await visible(app.page, '#title .t-unlock.sparkle')), 'and stops sparkling');
     await app.page.click('#unlock .x');
     ok(!(await opened(app.page)) && (await kept(app.page)) === null && (await visible(app.page, '#title .t-unlock')), 'closing it before Keep keeps nothing, and the ribbon stays');
+    await app.page.evaluate(() => (Math.random = () => 0.25));
     await app.page.click('#title .t-unlock');
+    ok((await picker()).hue === 90, 'opened again, it starts on a fresh random hue');
     await tapStrip(app.page, '#unlock .u-hue', 0.55);
     await tapStrip(app.page, '#unlock .u-light', 0.4);
-    ok(!(await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'a tap on the rainbow slider chooses a colour');
-    const knobs = () => app.page.evaluate(() => [...document.querySelectorAll('#unlock .u-knob')].map((k) => getComputedStyle(k).backgroundColor).join());
-    const greyKnobs = 'rgb(58, 69, 86),rgb(58, 69, 86)';
-    ok((await knobs()) !== greyKnobs, 'the knobs take the colour');
-    await app.page.click('#unlock .x');
-    await app.page.click('#title .t-unlock');
-    ok((await knobs()) === greyKnobs && (await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)),
-      'closed and opened again, the picker starts over: grey knobs, and Pick waiting');
-    await tapStrip(app.page, '#unlock .u-hue', 0.55);
-    await tapStrip(app.page, '#unlock .u-light', 0.4);
+    const tapped = await picker();
+    ok(tapped.hue !== 90 && agrees(tapped), `a tap on each slider changes the colour, and the egg and knobs follow (hue ${tapped.hue}, light ${tapped.light})`);
     await app.page.click('#unlock .u-pickbtn');
     ok(await visible(app.page, '#unlock .u-keep'), 'Pick asks "Keep this colour?"');
     await app.page.click('#unlock .u-back');
@@ -1312,13 +1314,13 @@ try {
 
     const aid = await fresh('preview/?as=app&best=600', { title: true });
     ok(await visible(aid.page, '#title .t-unlock'), '?best=600 with ?as=app shows the unlock ribbon, for trying it');
+    await aid.page.evaluate(() => (Math.random = () => 0)); // red, so the arrow keys have room to move it
     await aid.page.click('#title .t-unlock');
     const darkEnd = () => aid.page.evaluate(() => document.querySelector('#unlock .u-light').style.getPropertyValue('--dark'));
-    const redDark = await darkEnd();
+    const startDark = await darkEnd();
     await aid.page.focus('#unlock .u-hue');
     for (let k = 0; k < 25; k++) await aid.page.keyboard.press('ArrowRight');
-    ok(!(await aid.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'the arrow keys choose a colour too');
-    ok((await darkEnd()) !== redDark, `and the darker-to-lighter strip's dark end follows the hue (${redDark} → ${await darkEnd()})`);
+    ok((await darkEnd()) !== startDark, `the arrow keys move the hue, and the darker-to-lighter strip's dark end follows it (${startDark} → ${await darkEnd()})`);
     await aid.page.click('#unlock .u-pickbtn');
     await aid.page.click('#unlock .u-keep');
     await aid.page.keyboard.press('Escape');
