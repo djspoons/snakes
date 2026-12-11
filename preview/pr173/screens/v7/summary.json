@@ -1,0 +1,1064 @@
+{
+  "before": "the merge base, 281594c",
+  "after": "this pull request, e2fcb79",
+  "listed": [
+    "title-about",
+    "charm-shelf-empty",
+    "charm-shelf",
+    "charm-shelf-many",
+    "charm-arrives",
+    "charm-paste-box",
+    "charm-bad-link",
+    "charm-shelf-own",
+    "charm-unlock",
+    "charm-unlock-picked",
+    "charm-keep",
+    "charm-your-egg",
+    "charm-link-copied"
+  ],
+  "views": 6,
+  "screens": [
+    {
+      "name": "title",
+      "about": "The title screen in a browser tab that can't install the game (a laptop): the slot is empty",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install",
+      "about": "The title screen in Safari on an iPad: the slot offers to add it to the Home Screen",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-android",
+      "about": "The title screen in Chrome on Android: the slot offers to install it",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-steps",
+      "about": "The install steps for Safari on an iPad or iPhone",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-steps-other",
+      "about": "The install steps for another browser on an iPad or iPhone",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-steps-android",
+      "about": "The install steps for Android, before the browser offers its own prompt",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-installed",
+      "about": "Installed by the browser's own prompt: the slot says to open it from the Home Screen",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-best",
+      "about": "The title screen in the Home Screen app, with a Best Score",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-best-big",
+      "about": "The title screen with a long Best Score (widths)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-about",
+      "about": "The About card open over the title screen",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 6532,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 6629,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6537,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6608,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6527,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 6535,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf-empty",
+      "about": "The Home Screen app with the egg unlocked and no egg yet: the sparkling \"You've unlocked an egg!\" ribbon under the Best, no shelf, and the paste button in the top-left corner, with its hint",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 34216,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 51808,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 34136,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 52331,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 70178,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 33419,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf-own",
+      "about": "The Player's own egg in its nest, and no friends' eggs yet",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": null
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": null
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": null
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf",
+      "about": "Your own egg in its nest, and a few friends' eggs, oldest on the left",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 14448,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 14539,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 14487,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 14570,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 14511,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 14541,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf-many",
+      "about": "A full shelf: your own egg, and the most friends' eggs, overlapping, newest in front",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 23488,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 37014,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 25683,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 38949,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 34188,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 45765,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-unlock",
+      "about": "The unlock card, before a colour is chosen: Pick is greyed out",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": null
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": null
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": null
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "charm-unlock-picked",
+      "about": "The unlock card with a colour chosen on the rainbow slider: the egg takes it",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": null
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": null
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": null
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "charm-keep",
+      "about": "\"Keep this colour?\": the egg, a line saying it can't be changed, ↺ and ✓ Keep",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": null
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": null
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": null
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "charm-your-egg",
+      "about": "\"Your egg!\" after Keep: the egg, Share and OK",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": null
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": null
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": null
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "charm-link-copied",
+      "about": "Your egg's link copied, where there's no Share sheet: \"Link copied\" over the title screen",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": null
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": null
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": null
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "charm-arrives",
+      "about": "A friend's egg arriving in the Home Screen app: its card, with one OK",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 8298,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 8358,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 8317,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 8324,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 8333,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 8296,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-tab",
+      "about": "Safari opened from a Charm link: the card offers adding Snakes to the Home Screen, or the app already there",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-have",
+      "about": "The same card after \"Already have Snakes?\": copy the link, open Snakes, tap Paste",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-elsewhere",
+      "about": "A tab that can't add Snakes (a laptop) opened from a Charm link: the Paste steps, and where Snakes can be added",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-paste-box",
+      "about": "Paste couldn't read the clipboard: the box to paste a Charm link into",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 9965,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 10012,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 10016,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 10040,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 10058,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 10062,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-bad-link",
+      "about": "A Charm link the game can't read: a short line that fades",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 14448,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 14539,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 14487,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 14570,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 14511,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 14541,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round-1",
+      "about": "Round start, first Round of a Game: the big number and the drawn hand",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-1-mouse",
+      "about": "Round 1's start for a mouse or trackpad: an arrow pointer in place of the hand",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-2",
+      "about": "Round start, Round 2: the Boost demo, a second hand holding while the first drags",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-2-mouse",
+      "about": "Round 2's Boost demo for a mouse or trackpad: an arrow pointer drags, and the Space key is held down",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round",
+      "about": "Round start, a regular Round",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-swarm",
+      "about": "Round start, a Swarm",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-feast",
+      "about": "Round start, a Feast",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-giant",
+      "about": "Round start, a Giant",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-123",
+      "about": "Round start with a three-digit Round number (badge and big number widths)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing",
+      "about": "Playing an untimed Round",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing-timed",
+      "about": "Playing a timed Round: the clock in the strip",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing-hurry",
+      "about": "The last 10 seconds: the clock turns red and pulses",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing-swarm",
+      "about": "Playing a Swarm: its floor, badge symbol, the Length grown and the clock",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing-giant",
+      "about": "Playing a Giant: the biggest Snakes",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing-short",
+      "about": "Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "paused",
+      "about": "Paused during play",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "paused-start-over",
+      "about": "Paused, after one tap on Start over",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "paused-round-1",
+      "about": "Paused before the first touch in Round 1 (the drawn hand hides)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "cleared",
+      "about": "Round cleared, fast: a speed bonus",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "cleared-slow",
+      "about": "Round cleared after the Target Time: no speed bonus",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "cleared-extra-life",
+      "about": "Round 10 cleared: it earns a Life, whose +1 flies into the strip",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "special-bell",
+      "about": "A Feast run to the bell: the Length grown × 3",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "special-died",
+      "about": "A Swarm ended by dying: it keeps the Length grown, × 2",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "special-bell-giant",
+      "about": "A Giant run to the bell: the Length grown × 4",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "special-extra-life",
+      "about": "A Feast in Round 20, run to the bell: it earns a Life too",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "life-lost",
+      "about": "Dying with a Life left: the \"life lost\" card, the Lives drop from 2 to 1",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "life-lost-timeout",
+      "about": "Running out of time with a Life left: the card with the clock",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "life-lost-last",
+      "about": "Spending the last Life: the Lives drop from 1 to 0, and the strip shows 0",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "end",
+      "about": "End screen, the first Game on this device (no Best yet)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "end-timeout",
+      "about": "End screen after a time out, Best not beaten",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "end-new-best",
+      "about": "End screen with a new Best (it flies into the crown); a newer version is ready",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "end-big",
+      "about": "End screen with long numbers (widths)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-ups",
+      "about": "Power-ups in the Arena (the comet is Super Speed, the magnet Super Magnet), by Food and Remains",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-up-speed",
+      "about": "The Player with Super Speed: comet flames off the tail, fire along the body",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-up-magnet",
+      "about": "The Player with Super Magnet: the field fades out at the magnet's reach",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-up-both",
+      "about": "The Player with both abilities at once",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-up-ending",
+      "about": "Abilities ending: each blinks faster and faster in its last 2 seconds, then stops (Super Speed first)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-up-bots",
+      "about": "Bots with abilities, and Power-ups around the Player",
+      "status": "same",
+      "listed": false,
+      "views": []
+    }
+  ]
+}
