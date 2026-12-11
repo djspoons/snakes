@@ -1165,9 +1165,9 @@ try {
     // Where the title, Play, the slot and Share sit, top to bottom.
     const layout = () => p.page.evaluate(() => ['.t-head', '.t-play', '.t-slot', '.t-share'].map((q) => Math.round(document.querySelector(`#title ${q}`).getBoundingClientRect().top)).join());
     const before = await layout();
-    await p.page.evaluate((t) => navigator.clipboard.writeText(t), charmLink(BLUE));
+    await p.page.evaluate((t) => navigator.clipboard.writeText(t), `I sent you a Snake egg!\n${charmLink(BLUE)}\n\nSent from my iPad`);
     await p.page.click('#t-paste button');
-    ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, and its egg arrives');
+    ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, even inside a whole message, and its egg arrives');
     await p.page.click('#charm .c-ok .go');
     ok(await until(p.page, () => !document.querySelector('#title .t-shelf').hidden) && (await layout()) === before,
       'the first egg on the shelf, and its hint going, move nothing else on the title screen');
