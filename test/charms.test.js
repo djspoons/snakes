@@ -27,6 +27,7 @@ import {
 } from '../src/logic/charms.js';
 
 const PINK = { colour: 'ff5d8f', tag: 'k3x9q2' };
+const BLUE = { colour: '3fa9f5', tag: 'b7m2p4' };
 // base64url with no padding, from the text the spec gives.
 const code = (text) => Buffer.from(text).toString('base64url');
 // The n-th of many different friends' eggs.
@@ -82,6 +83,23 @@ describe('the Charm link (spec 8.11)', () => {
     for (const text of ['', 'hello', 'https://djspoons.github.io/snakes/game/?from=share', charmLink(PINK).replace(/c=.*/, 'c=xyz'), null]) {
       assert.deepEqual(charmInText(text), { bad: true }, String(text));
     }
+  });
+
+  test('Paste: a Charm link inside a longer message still works, whatever comes before or after it', () => {
+    const link = charmLink(PINK);
+    for (const text of [
+      `Look what I made! ${link}`,
+      `Hi!\n\nI sent you a Snake egg!\n${link}\n\nSent from my iPad`,
+      `(${link})`,
+      `${link}.`,
+      `Here:${link} have fun`,
+      `https://djspoons.github.io/snakes/game/?from=share and ${link}`,
+    ]) {
+      assert.deepEqual(charmInText(text), { egg: PINK }, text);
+    }
+    assert.deepEqual(charmInText(`${charmLink(BLUE)} ${link}`), { egg: BLUE }, 'with two, the first');
+    assert.deepEqual(charmInText(`Hi! ${link.replace(/c=.*/, 'c=xyz')} bye`), { bad: true }, 'a broken one in a message');
+    assert.deepEqual(charmInText('I sent you a Snake egg! https://djspoons.github.io/snakes/'), { bad: true }, 'no Charm in it');
   });
 
   test('a fresh tag is six characters from a–z and 0–9, and the generator\'s whole range stays in them', () => {

@@ -77,16 +77,25 @@ export function charmInFragment(hash) {
   return egg ? { egg } : { bad: true };
 }
 
-// What was pasted (spec 8.11, Paste): a Charm link, as { egg } or { bad: true }. Anything that isn't a link with a
-// Charm in its fragment is { bad: true } too.
+// What was pasted (spec 8.11, Paste): a Charm link, as { egg } or { bad: true }. The link may sit inside a longer
+// message (a whole chat message copied by mistake): the first link with a Charm in its fragment counts, and whatever
+// comes before or after it is ignored. Text with no link that has a Charm in its fragment is { bad: true } too.
 export function charmInText(text) {
-  let url;
-  try {
-    url = new URL(String(text ?? '').trim());
-  } catch {
-    return { bad: true };
+  // A link runs to the next space; punctuation a sentence puts after it isn't part of it (a code never ends in it).
+  const links = String(text ?? '').match(/https?:\/\/\S+/gi) ?? [];
+  let found = null;
+  for (const link of links) {
+    let url;
+    try {
+      url = new URL(link.replace(/[).,!?;:'"\]>]+$/, ''));
+    } catch {
+      continue;
+    }
+    const charm = charmInFragment(url.hash);
+    if (charm?.egg) return charm;
+    found ??= charm;
   }
-  return charmInFragment(url.hash) ?? { bad: true };
+  return found ?? { bad: true };
 }
 
 export const noCharms = () => ({ own: null, received: [] });
