@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The screens (DOM over the canvas, spec sections 8.4 to 8.11): the title screen, its About card and its install steps
-// card, its shelf of Charms and their cards, the top strip,
-// the middle of the screen (Round start, pause, the card for a clear or a Special Round's end), the end screen and the
-// version corner.
+// card, its shelf of Charms and their cards, the top strip, the middle of the screen (Round start, pause, the card for a
+// clear or a Special Round's end, the "life lost" card), the end screen and the version corner.
 
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
@@ -26,6 +25,57 @@ function countUp(el, from, to, ms, prefix = '') {
     if (k < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+
+// A number flying from one element to another (into the Score, the crown or the strip's Lives). to: the target's
+// position, as getBoundingClientRect gives it; opts.scale and opts.opacity: how it lands. Removed after `ms`, then done().
+function fly(text, from, to, { scale = 0.8, opacity = 1, ms = 700, done = () => {} } = {}) {
+  const fl = document.createElement('div');
+  fl.className = 'flyer';
+  fl.textContent = text;
+  fl.style.left = from.left + 'px';
+  fl.style.top = from.top + 'px';
+  document.body.appendChild(fl);
+  requestAnimationFrame(() => {
+    fl.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${scale})`;
+    fl.style.opacity = opacity;
+  });
+  setTimeout(() => {
+    fl.remove();
+    done();
+  }, ms);
+}
+
+// Sparkles bursting out of an element's middle (a new Best in the crown, a Life landing in the strip).
+function sparkle(el, n = 16, reach = 50) {
+  const c = el.getBoundingClientRect();
+  for (let k = 0; k < n; k++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    s.style.left = c.left + c.width / 2 + 'px';
+    s.style.top = c.top + c.height / 2 + 'px';
+    document.body.appendChild(s);
+    const a = (k / n) * Math.PI * 2;
+    const d = reach + Math.random() * reach;
+    requestAnimationFrame(() => {
+      s.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
+      s.style.opacity = 0;
+    });
+    setTimeout(() => s.remove(), 900);
+  }
+}
+
+// Replays a CSS animation class on an element.
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+// The failed Round's progress bar ("so close"), with a clock after a time out: on the end screen and the "life lost" card.
+function barHtml({ start, goal, length, timeout }) {
+  const f = Math.max(0, Math.min(1, (length - start) / (goal - start)));
+  return `${timeout ? icon('clock') : ''}<div class="track"><div class="fillx" style="width:${(f * 100).toFixed(1)}%"></div></div>${icon('flag', 'flag')}<div class="goal">${goal}</div>`;
 }
 
 // The crown row (crown, the Best, "Best", flag and its Round), on the end screen and the title screen.
@@ -79,6 +129,9 @@ export function createScreens({
 }) {
   const strip = $('#strip');
   const badge = $('#badge');
+  const lives = $('#lives');
+  const livesNum = lives.querySelector('.n');
+  lives.insertAdjacentHTML('afterbegin', SYM.life);
   const track = $('#track');
   const fill = $('#fill');
   const goal = $('#goal');
@@ -510,10 +563,14 @@ export function createScreens({
         } else clock.style.setProperty('--c', '#dfe7ef');
       }
     },
+    // The Lives in reserve, beside the Round badge. how: 'gain' or 'lose' to show the change.
+    setLives(n, how = null) {
+      livesNum.textContent = n;
+      lives.classList.remove('gain', 'lose');
+      if (how) replay(lives, how);
+    },
     popFlag() {
-      goal.classList.remove('pop');
-      void goal.offsetWidth;
-      goal.classList.add('pop');
+      replay(goal, 'pop');
     },
     hideStrip() {
       strip.hidden = true;
@@ -605,13 +662,18 @@ export function createScreens({
     // bell or at a death. Playtest feedback: words help here. Line by line: the Length gained, then for a clear
     // the speed bonus with the time against the Target Time, or for a Special Round its multiplier; this Round's
     // points; then those points fly into the Score.
-    // outcome: 'cleared', or for a Special Round 'bell' or 'died'. Returns how long it lasts, in seconds: until a
-    // second after the Score has finished counting up.
-    celebrate({ c, outcome, time, points, before, after }) {
+    // In a Round that earns a Life, a last row then adds "Extra life", whose +1 flies into the strip's Lives.
+    // outcome: 'cleared', or for a Special Round 'bell' or 'died'. lives: the Lives in reserve after this Round;
+    // earned: how many it earned (1 or 0). Returns how long it lasts, in seconds: until a second after the Score has
+    // finished counting up, or after the Life has landed in the strip.
+    celebrate({ c, outcome, time, points, before, after, lives: livesAfter = null, earned = 0 }) {
       const FLY_AT = 3.5; // the points leave "Round N"
       const FLY = 0.7; // … land in the Score
       const COUNT = 0.9; // … and the Score counts up
       const HOLD = 1; // then the card stays this long before the next Round
+      const LIFE_AT = FLY_AT + FLY + COUNT; // the "Extra life" row, once the Score has counted up
+      const LIFE_FLY = 0.3; // … its +1 leaves for the strip
+      const LIFE = 1; // the "Extra life" row, until the +1 has landed
       const special = c.special;
       if (!special) this.popFlag();
       const title = special ? `${KIND_WORD[c.kind]} over!` : 'Round cleared!';
@@ -622,11 +684,12 @@ export function createScreens({
       const second = special
         ? ''
         : `<div class="row r2">${icon('lightning')}<div class="lab">Speed bonus<div class="sub">Your time: ${secs(Math.ceil(time))}</div><div class="sub">Target time: ${secs(Math.floor(c.target))}</div></div><div class="val ${fast ? '' : 'none'}">+0</div></div>`;
-      center.innerHTML = `<div class="big above cel-wrap"><div class="cel">
+      center.innerHTML = `<div class="big above cel-wrap${earned ? ' earns' : ''}"><div class="cel">
         <div class="row r1">${icon(special ? c.kind : 'flag', 'flag')}<div class="lab">${title}${why}</div><div class="val">+${fmt(points.gained)}</div>${special ? `<div class="mult">×${points.mult}</div>` : ''}</div>
         ${second}
         <div class="row r3 sum"><div class="lab">Round ${c.n}</div><div class="val">+${fmt(points.total)}</div></div>
         <div class="row r4 total">${icon('star')}<div class="lab">Score</div><div class="val">${fmt(before)}</div></div>
+        ${earned ? `<div class="row r5 earn">${icon('life')}<div class="lab">Extra life</div><div class="val">+${earned}</div></div>` : ''}
       </div></div>`;
       const q = (sel) => center.querySelector(sel);
       const show = (sel) => q(sel).classList.add('in');
@@ -642,25 +705,57 @@ export function createScreens({
       setTimeout(() => show('.r4'), 2900);
       // This Round's points fly down into the Score, which counts up.
       setTimeout(() => {
-        const from = q('.r3 .val').getBoundingClientRect();
-        const to = q('.r4 .val').getBoundingClientRect();
-        const fl = document.createElement('div');
-        fl.className = 'flyer';
-        fl.textContent = `+${fmt(points.total)}`;
-        fl.style.left = from.left + 'px';
-        fl.style.top = from.top + 'px';
-        document.body.appendChild(fl);
-        requestAnimationFrame(() => {
-          fl.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(0.7)`;
-          fl.style.opacity = 0.2;
+        fly(`+${fmt(points.total)}`, q('.r3 .val').getBoundingClientRect(), q('.r4 .val').getBoundingClientRect(), {
+          scale: 0.7,
+          opacity: 0.2,
+          ms: FLY * 1000,
+          done: () => {
+            q('.r4').classList.add('bump');
+            countUp(q('.r4 .val'), before, after, COUNT * 1000);
+          },
         });
-        setTimeout(() => {
-          fl.remove();
-          q('.r4').classList.add('bump');
-          countUp(q('.r4 .val'), before, after, COUNT * 1000);
-        }, FLY * 1000);
       }, FLY_AT * 1000);
-      return FLY_AT + FLY + COUNT + HOLD;
+      if (!earned) return FLY_AT + FLY + COUNT + HOLD;
+      // The Life earned: its row, then its +1 flies up into the strip's Lives, which sparkle.
+      setTimeout(() => show('.r5'), LIFE_AT * 1000);
+      setTimeout(() => {
+        const val = q('.r5 .val');
+        if (!val) return;
+        fly(`+${earned}`, val.getBoundingClientRect(), livesNum.getBoundingClientRect(), {
+          scale: 0.5,
+          opacity: 0.4,
+          ms: (LIFE - LIFE_FLY) * 1000,
+          done: () => {
+            this.setLives(livesAfter, 'gain');
+            sparkle(lives, 12, 30);
+          },
+        });
+      }, (LIFE_AT + LIFE_FLY) * 1000);
+      return LIFE_AT + LIFE + HOLD;
+    },
+
+    // ---- the "life lost" card (spec 8.9): a regular Round failed with a Life in reserve, which it spends. The failed
+    // Round's progress bar ("so close"), the tiny Snake with the Lives dropping by one, and "Try again!". No button: the
+    // same Round comes again by itself. o: { start, goal, length, timeout, lives } (lives: the Lives left after this).
+    lifeLost(o) {
+      const DROP_AT = 0.8; // the number drops by one, here and in the strip
+      center.innerHTML = `<div class="big above cel-wrap"><div class="cel lost">
+        <div class="row r1 e-bar">${barHtml(o)}</div>
+        <div class="row r2 lives">${icon('life')}<div class="num">${o.lives + 1}</div></div>
+        <div class="row r3 again">Try again!</div>
+      </div></div>`;
+      const q = (sel) => center.querySelector(sel);
+      const show = (sel) => q(sel)?.classList.add('in');
+      setTimeout(() => show('.r1'), 100);
+      setTimeout(() => show('.r2'), 350);
+      setTimeout(() => {
+        const num = q('.r2 .num');
+        if (!num) return;
+        num.textContent = o.lives;
+        replay(num, 'drop');
+        this.setLives(o.lives, 'lose');
+      }, DROP_AT * 1000);
+      setTimeout(() => show('.r3'), (DROP_AT + 0.4) * 1000);
     },
 
     clearCenter() {
@@ -685,8 +780,7 @@ export function createScreens({
       strip.hidden = true;
       const q = (s) => end.querySelector(s);
       q('.e-round').innerHTML = `${icon('flag', 'flag')}<div class="num">${o.round}</div><div class="word">Round</div>`;
-      const f = Math.max(0, Math.min(1, (o.length - o.start) / (o.goal - o.start)));
-      q('.e-bar').innerHTML = `${o.timeout ? icon('clock') : ''}<div class="track"><div class="fillx" style="width:${(f * 100).toFixed(1)}%"></div></div>${icon('flag', 'flag')}<div class="goal">${o.goal}</div>`;
+      q('.e-bar').innerHTML = barHtml(o);
       q('.e-score').innerHTML = `${icon('star')}<div class="num">${fmt(o.score)}</div><div class="word">Score</div>`;
       const shownBest = o.newBest ? o.oldBest : o.best;
       const bestLine = end.querySelector('.e-best');
@@ -698,39 +792,16 @@ export function createScreens({
       // A new Best Score: the Score flies up into the crown, which bounces and sparkles, and shows the new Best.
       if (o.newBest) {
         setTimeout(() => {
-          const from = q('.e-score .num').getBoundingClientRect();
-          const to = q('.e-best .num').getBoundingClientRect();
-          const fl = document.createElement('div');
-          fl.className = 'flyer';
-          fl.textContent = fmt(o.score);
-          fl.style.left = from.left + 'px';
-          fl.style.top = from.top + 'px';
-          document.body.appendChild(fl);
-          requestAnimationFrame(() => {
-            fl.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(0.8)`;
+          fly(fmt(o.score), q('.e-score .num').getBoundingClientRect(), q('.e-best .num').getBoundingClientRect(), {
+            ms: 720,
+            done: () => {
+              bestLine.innerHTML = bestHtml(o.best);
+              bestLine.classList.add('new');
+              const crown = bestLine.querySelector('.crown');
+              crown.classList.add('bounce');
+              sparkle(crown);
+            },
           });
-          setTimeout(() => {
-            fl.remove();
-            bestLine.innerHTML = bestHtml(o.best);
-            bestLine.classList.add('new');
-            const crown = bestLine.querySelector('.crown');
-            crown.classList.add('bounce');
-            const c = crown.getBoundingClientRect();
-            for (let k = 0; k < 16; k++) {
-              const s = document.createElement('div');
-              s.className = 'spark';
-              s.style.left = c.left + c.width / 2 + 'px';
-              s.style.top = c.top + c.height / 2 + 'px';
-              document.body.appendChild(s);
-              const a = (k / 16) * Math.PI * 2;
-              const d = 50 + Math.random() * 50;
-              requestAnimationFrame(() => {
-                s.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
-                s.style.opacity = 0;
-              });
-              setTimeout(() => s.remove(), 900);
-            }
-          }, 720);
         }, 500);
       }
       // Play again appears after 1 s; only a new tap on it counts.
