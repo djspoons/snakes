@@ -337,7 +337,7 @@ export function createScreens({
   slide(unlockCard.querySelector('.u-hue'), (t) => (pick.hue = t * 359), () => pick.hue / 359);
   slide(unlockCard.querySelector('.u-light'), (t) => (pick.light = t), () => pick.light);
   const showSure = () => {
-    unlockStage('sure', 'Keep this colour?');
+    unlockStage('sure', 'Keep this color?');
     unlockEgg.innerHTML = eggSvg(pickedColour(pick.hue, pick.light));
   };
   unlockCard.querySelector('.u-pickbtn').addEventListener('click', () => showSure());

@@ -1284,7 +1284,7 @@ try {
     const tapped = await picker();
     ok(tapped.hue !== 90 && agrees(tapped), `a tap on each slider changes the colour, and the egg and knobs follow (hue ${tapped.hue}, light ${tapped.light})`);
     await app.page.click('#unlock .u-pickbtn');
-    ok(await visible(app.page, '#unlock .u-keep'), 'Pick asks "Keep this colour?"');
+    ok((await visible(app.page, '#unlock .u-keep')) && (await app.page.evaluate(() => document.querySelector('#unlock h2').textContent)) === 'Keep this color?', 'Pick asks "Keep this color?" (American spelling, as all Player-facing words)');
     await app.page.click('#unlock .u-back');
     ok(await visible(app.page, '#unlock .u-hue'), '↺ goes back to the picker');
     await app.page.click('#unlock .u-pickbtn');

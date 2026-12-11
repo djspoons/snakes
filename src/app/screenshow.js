@@ -172,7 +172,7 @@ export const SCREENS = [
     show: (g) => (appTitle(g, 0, null), g.screens.showUnlock(), g.screens.showUnlockPicked(200, 0.42)),
   },
   {
-    name: 'charm-keep', round: 1, about: '"Keep this colour?": the egg, a line saying it can\'t be changed, ↺ and ✓ Keep',
+    name: 'charm-keep', round: 1, about: '"Keep this color?": the egg, ↺ and ✓ Keep',
     show: (g) => (appTitle(g, 0, null), g.screens.showUnlock(), g.screens.showUnlockPicked(200, 0.42, true)),
   },
   { name: 'charm-your-egg', round: 1, about: '"Your egg!" after Keep: the egg, Share and OK', show: (g) => (appTitle(g, 0), g.screens.showYourEgg(OWN)) },
