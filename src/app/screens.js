@@ -90,7 +90,13 @@ const installHtml = (guide) =>
 
 // The short lines that fade over the title screen (spec 8.11).
 const CHARM_NOTES = { bad: 'That Charm link didn’t work', own: 'That’s your own egg!', copied: 'Link copied' };
-const UNLOCK_EGG = 'e8dcc0'; // the pale egg on the unlock button and the picker, before a colour is chosen
+const UNLOCK_EGG = 'e8dcc0'; // the pale egg on the unlock ribbon and the picker, before a colour is chosen
+
+// The unlock ribbon (spec 8.11): a gold banner under the Best, as wide as it, with a pale egg, "You've unlocked an
+// egg!" and a "Claim it!" chip; sparkles round it until it's first tapped. The whole ribbon is the button.
+const unlockRibbon = (sparkle) =>
+  `<button class="t-unlock${sparkle ? ' sparkle' : ''}"><span class="rb">${eggSvg(UNLOCK_EGG)}` +
+  `<span class="tx"><span class="t1">You’ve unlocked<br>an egg!</span><span class="chip">Claim it!</span></span></span></button>`;
 const NOTE_SHOWN = 2600; // ms before it starts to fade
 const NOTE_FADE = 600; // ms it takes to fade
 
@@ -226,8 +232,17 @@ export function createScreens({
     if (!title.classList.contains('out')) about.showModal();
   });
   // The slot's install button (it's drawn again with each title screen, so listen on the slot).
+  // The unlock ribbon under the Best (spec 8.11) is drawn there too.
+  let unlockTapped = false; // the ribbon sparkles until it's first tapped (this launch)
   slot.addEventListener('click', (e) => {
-    if (e.target.closest('.t-add') && !title.classList.contains('out')) onInstall();
+    if (title.classList.contains('out')) return;
+    if (e.target.closest('.t-add')) onInstall();
+    const ribbon = e.target.closest('.t-unlock');
+    if (ribbon) {
+      unlockTapped = true;
+      ribbon.classList.remove('sparkle');
+      onUnlock();
+    }
   });
   for (const card of [about, install, charmCard, pasteBox, unlockCard]) {
     card.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -338,39 +353,31 @@ export function createScreens({
   // Nor does Escape close "Your egg!": only OK.
   unlockCard.addEventListener('cancel', (e) => unlockCard.classList.contains('done') && e.preventDefault());
 
-  // Your own egg in its nest shares it; the unlock button in its place opens the unlock card.
-  let unlockTapped = false; // the unlock button sparkles until it's first tapped (this launch)
-  shelfEl.querySelector('.own').addEventListener('click', (e) => {
-    if (title.classList.contains('out')) return;
-    if (e.currentTarget.classList.contains('unlock')) {
-      unlockTapped = true;
-      e.currentTarget.classList.remove('sparkle');
-      onUnlock();
-    } else onShareCharm();
+  // Your own egg in its nest shares it.
+  shelfEl.querySelector('.own').addEventListener('click', () => {
+    if (!title.classList.contains('out')) onShareCharm();
   });
 
-  // shelf: null for none (a browser tab, spec 8.10), or { own, received, unlock, paste }. unlock: the unlock button sits
-  // where the Player's own egg will. The shelf shows only with something on it; paste shows the paste button, with its
-  // hint while there's no egg on it.
+  // shelf: null for none (a browser tab, spec 8.10), or { own, received, unlock, paste }. unlock: the ribbon under the
+  // Best, "You've unlocked an egg!", until a colour is kept. The shelf shows only with an egg on it; paste shows the
+  // paste button, with its hint while there's no egg on it.
   const drawShelf = (shelf) => {
     const own = shelf?.own ?? null;
     const unlock = own === null && !!shelf?.unlock;
     const received = shelf?.received ?? [];
-    const on = own !== null || unlock || received.length > 0;
-    // The hint shows while there's no egg on the shelf, the unlock button aside.
-    const eggless = own === null && received.length === 0;
+    const on = own !== null || received.length > 0;
     pasteEl.hidden = !shelf?.paste;
-    pasteEl.querySelector('.t-hint').hidden = !eggless;
+    pasteEl.querySelector('.t-hint').hidden = on;
     title.classList.toggle('app', !!shelf);
+    slot.querySelector('.t-unlock')?.remove();
+    if (unlock) slot.insertAdjacentHTML('beforeend', unlockRibbon(!unlockTapped));
+    slot.classList.toggle('unlocking', unlock);
     shelfEl.hidden = !on;
     if (!on) return;
-    shelfEl.classList.toggle('has-own', own !== null || unlock);
+    shelfEl.classList.toggle('has-own', own !== null);
     const ownEl = shelfEl.querySelector('.own');
-    ownEl.hidden = own === null && !unlock;
-    ownEl.classList.toggle('unlock', unlock);
-    ownEl.classList.toggle('sparkle', unlock && !unlockTapped);
-    ownEl.setAttribute('aria-label', unlock ? 'You’ve unlocked a Charm!' : 'Send your egg to a friend');
-    ownEl.innerHTML = own ? wobblingEgg(own) + nestSvg() : unlock ? eggSvg(UNLOCK_EGG) + nestSvg() : '';
+    ownEl.hidden = own === null;
+    ownEl.innerHTML = own ? wobblingEgg(own) + nestSvg() : '';
     const eggs = shelfEl.querySelector('.eggs');
     eggs.style.setProperty('--gaps', Math.max(1, received.length - 1));
     // Oldest first, so each newer egg is drawn in front of the one before.

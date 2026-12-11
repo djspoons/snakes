@@ -22,7 +22,7 @@ Add them to either address. None of them saves a Best Score or Charms, or sends 
 | `?screen=<name>` | Opens one screen and holds it, with a picker in the corner (◀ ▶) to step through the rest. `&bar=0` hides the picker. Names are in `src/app/screenshow.js`. | Checking how a screen looks, on each iPad size and both ways round, without playing to it. The Preview comment links the changed ones. |
 | `?round=N` | Skips the title screen and starts at Round N. | Playing a later Round, a Special Round (4, 8, 12…), or how a timed Round feels. |
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
-| `?best=N` | The title screen takes N as the Best Score: its slot, and at 500 or more, the unlock button for your own egg. | Trying the unlock, the colour picker and sharing your egg without playing to a Best of 500. With `?as=app` on a Preview Build: `?as=app&best=600`. |
+| `?best=N` | The title screen takes N as the Best Score: its slot, and at 500 or more, the "You've unlocked an egg!" ribbon under it. | Trying the unlock, the colour picker and sharing your egg without playing to a Best of 500. With `?as=app` on a Preview Build: `?as=app&best=600`. |
 | `?as=app` | A browser tab acts as the Home Screen app: the Best in the slot, the shelf of Charms, Paste link, the one-OK card for a friend's egg. | Trying what only the app shows, on a Preview Build or a device where you'd rather not install it. |
 
 Aids combine: `?round=8&sim=good` watches a Feast.

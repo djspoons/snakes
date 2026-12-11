@@ -1224,7 +1224,7 @@ try {
   }
 
   // 22. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
-  //     unlock button where the egg will sit, with Paste; below it, and in a browser tab, there's neither. The unlock
+  //     unlock ribbon under the Best, as wide as it, with Paste; below it, and in a browser tab, there's neither. The unlock
   //     card's Pick waits for a colour; closing before Keep keeps nothing; ↺ goes back to the picker; Keep keeps the
   //     egg with a fresh tag, shows "Your egg!", and puts it in its nest. Tapping it, or Share on the card, shares its
   //     Charm link (the published address) and counts charm-shared, or copies the link where there's no Share sheet.
@@ -1241,7 +1241,7 @@ try {
 
     const below = await fresh('', { title: true, app: true, setup: bestOf(CHARM_UNLOCK_BEST - 1) });
     ok(!(await visible(below.page, '#title .t-shelf')) && !(await visible(below.page, '#t-paste button')),
-      `below a Best of ${CHARM_UNLOCK_BEST}, with no eggs, there's no shelf, no unlock button and no Paste`);
+      `below a Best of ${CHARM_UNLOCK_BEST}, with no eggs, there's no shelf, no unlock ribbon and no Paste`);
     await below.ctx.close();
     const tab = await fresh('', { title: true, setup: bestOf(CHARM_UNLOCK_BEST) });
     ok(!(await visible(tab.page, '#title .t-shelf')) && !(await visible(tab.page, '#t-paste button')), 'a browser tab never offers the unlock');
@@ -1253,14 +1253,16 @@ try {
     };
     const app = await onPages('game/', { app: true, setup: `${bestOf(CHARM_UNLOCK_BEST)}; (${shared})()` });
     await waitFor(app.page, () => window.__game?.state === 'title');
-    ok((await visible(app.page, '#title .t-shelf .own.unlock.sparkle')) && (await visible(app.page, '#t-paste button')),
-      `a Best of ${CHARM_UNLOCK_BEST} shows the sparkling unlock button where the egg will sit, and Paste`);
-    await app.page.click('#title .t-shelf .own');
+    ok((await visible(app.page, '#title .t-unlock.sparkle')) && (await visible(app.page, '#t-paste button')),
+      `a Best of ${CHARM_UNLOCK_BEST} shows the sparkling unlock ribbon under the Best, and Paste`);
+    const widths = await app.page.evaluate(() => ['.t-slot .e-best', '.t-unlock'].map((q) => Math.round(document.querySelector(`#title ${q}`).getBoundingClientRect().width)));
+    ok(widths[0] === widths[1] && !(await visible(app.page, '#title .t-shelf')), `the ribbon is as wide as the Best (${widths.join(' and ')}), and there's no shelf yet`);
+    await app.page.click('#title .t-unlock');
     ok((await opened(app.page)) && (await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'it opens the unlock card, with Pick waiting for a colour');
-    ok(!(await visible(app.page, '#title .t-shelf .own.sparkle')), 'and stops sparkling');
+    ok(!(await visible(app.page, '#title .t-unlock.sparkle')), 'and stops sparkling');
     await app.page.click('#unlock .x');
-    ok(!(await opened(app.page)) && (await kept(app.page)) === null && (await visible(app.page, '#title .t-shelf .own.unlock')), 'closing it before Keep keeps nothing, and the unlock button stays');
-    await app.page.click('#title .t-shelf .own');
+    ok(!(await opened(app.page)) && (await kept(app.page)) === null && (await visible(app.page, '#title .t-unlock')), 'closing it before Keep keeps nothing, and the ribbon stays');
+    await app.page.click('#title .t-unlock');
     await tapStrip(app.page, '#unlock .u-hue', 0.55);
     await tapStrip(app.page, '#unlock .u-light', 0.4);
     ok(!(await app.page.evaluate(() => document.querySelector('#unlock .u-pickbtn').disabled)), 'a tap on the rainbow slider chooses a colour');
@@ -1277,14 +1279,14 @@ try {
     ok(await until(app.page, (link) => window.__shared.some((d) => d.url === link), charmLink(own)), 'Share there shares its Charm link');
     ok(await arrives(app.sent, 'charm-shared'), 'and counts charm-shared');
     await app.page.click('#unlock .u-ok');
-    ok(!(await opened(app.page)) && !(await visible(app.page, '#title .t-shelf .own.unlock')) && (await visible(app.page, '#title .t-shelf .own .egg')),
-      'after OK, the egg sits in its nest, and the unlock button is gone');
+    ok(!(await opened(app.page)) && !(await visible(app.page, '#title .t-unlock')) && (await visible(app.page, '#title .t-shelf .own .egg')),
+      'after OK, the egg sits in its nest, and the ribbon is gone');
     await app.page.evaluate(() => (window.__shared = []));
     await app.page.click('#title .t-shelf .own');
     ok(await until(app.page, (link) => window.__shared.some((d) => d.url === link && /egg/.test(d.text)), charmLink(own)), 'tapping your own egg shares its Charm link');
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
-    ok((await visible(app.page, '#title .t-shelf .own .egg')) && !(await visible(app.page, '#title .t-shelf .own.unlock')), 'the egg is still there after a reload');
+    ok((await visible(app.page, '#title .t-shelf .own .egg')) && !(await visible(app.page, '#title .t-unlock')), 'the egg is still there after a reload');
     await app.ctx.close();
 
     const copy = await fresh('', { title: true, app: true, setup: `${bestOf(CHARM_UNLOCK_BEST)}; localStorage.setItem('snakes.charms', '{"format":1,"own":{"colour":"4cc9f0","tag":"myegg1"},"received":[]}'); navigator.share = undefined`, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -1294,8 +1296,8 @@ try {
     await copy.ctx.close();
 
     const aid = await fresh('preview/?as=app&best=600', { title: true });
-    ok(await visible(aid.page, '#title .t-shelf .own.unlock'), '?best=600 with ?as=app shows the unlock button, for trying it');
-    await aid.page.click('#title .t-shelf .own');
+    ok(await visible(aid.page, '#title .t-unlock'), '?best=600 with ?as=app shows the unlock ribbon, for trying it');
+    await aid.page.click('#title .t-unlock');
     const darkEnd = () => aid.page.evaluate(() => document.querySelector('#unlock .u-light').style.getPropertyValue('--dark'));
     const redDark = await darkEnd();
     await aid.page.focus('#unlock .u-hue');

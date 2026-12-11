@@ -233,7 +233,7 @@ const titleBest = () => (bestAid !== null ? { score: bestAid, round: Math.max(1,
 
 // ---- Charms (spec 8.11)
 // The shelf: only in the Home Screen app, since a tab never shows what it saves (spec 8.10). Once the Best unlocks the
-// Player's egg, and until a colour is kept, the unlock button sits where it will. Paste shows once the Charm is
+// Player's egg, and until a colour is kept, the unlock ribbon shows under the Best. Paste shows once the Charm is
 // unlocked or something is on the shelf.
 const shelf = () => {
   if (!homeScreenApp || !charms.known) return null;

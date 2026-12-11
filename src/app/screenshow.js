@@ -162,7 +162,7 @@ export const SCREENS = [
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
 
   // ---- Charms (spec 8.11): the shelf along the bottom of the title screen in the Home Screen app, and its cards
-  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with the egg unlocked and no egg yet: the sparkling unlock button in its nest, and the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0, null) },
+  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with the egg unlocked and no egg yet: the sparkling "You\'ve unlocked an egg!" ribbon under the Best, no shelf, and the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0, null) },
   { name: 'charm-shelf-own', round: 1, about: 'The Player\'s own egg in its nest, and no friends\' eggs yet', show: (g) => appTitle(g, 0) },
   { name: 'charm-shelf', round: 1, about: 'Your own egg in its nest, and a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
   { name: 'charm-shelf-many', round: 1, about: 'A full shelf: your own egg, and the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
