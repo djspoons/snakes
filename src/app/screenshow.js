@@ -19,8 +19,10 @@ const best = (score, round) => ({ score, round });
 // Friends' eggs for the shelf (spec 8.11): n of them, in a spread of colours, oldest first.
 const EGG_COLOURS = ['ff5d8f', '4cc9f0', '7bd389', 'ff8c42', '8b7bff', '2ec4b6', 'ffd23f', 'f2f2f2', 'ff4d4d', '9ad1ff'];
 const friends = (n) => Array.from({ length: n }, (_, i) => ({ colour: EGG_COLOURS[i % EGG_COLOURS.length], tag: `fr${String(i).padStart(4, '0')}` }));
-const shelf = (n) => ({ own: null, received: friends(n), paste: true });
-const appTitle = (g, n) => g.title(best(1234, 9), null, shelf(n));
+// The Player's own egg (spec 8.11), and a shelf of n friends' eggs with it (the Best below has unlocked it).
+const OWN = { colour: '4cc9f0', tag: 'myegg1' };
+const shelf = (n, own = OWN) => ({ own, received: friends(n), unlock: own === null, paste: true });
+const appTitle = (g, n, own = OWN) => g.title(best(1234, 9), null, shelf(n, own));
 const noBest = { score: 0, round: 0 };
 
 // The card scoreRound() in main.js shows: for a clear in `time` seconds, or a Special Round's end ('bell', or
@@ -160,9 +162,21 @@ export const SCREENS = [
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
 
   // ---- Charms (spec 8.11): the shelf along the bottom of the title screen in the Home Screen app, and its cards
-  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with nothing on the shelf yet: no shelf, only the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0) },
-  { name: 'charm-shelf', round: 1, about: 'A shelf with a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
-  { name: 'charm-shelf-many', round: 1, about: 'A full shelf: the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
+  { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with the egg unlocked and no egg yet: the sparkling "You\'ve unlocked an egg!" ribbon under the Best, no shelf, and the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0, null) },
+  { name: 'charm-shelf-own', round: 1, about: 'The Player\'s own egg in its nest, and no friends\' eggs yet', show: (g) => appTitle(g, 0) },
+  { name: 'charm-shelf', round: 1, about: 'Your own egg in its nest, and a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
+  { name: 'charm-shelf-many', round: 1, about: 'A full shelf: your own egg, and the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
+  { name: 'charm-unlock', round: 1, about: 'The unlock card as it opens, on a random colour: the egg, the knobs and the strips all show it, and Pick is ready', show: (g) => (appTitle(g, 0, null), g.screens.showUnlock()) },
+  {
+    name: 'charm-unlock-picked', round: 1, about: 'The unlock card with a colour chosen on the rainbow slider: the egg takes it',
+    show: (g) => (appTitle(g, 0, null), g.screens.showUnlock(), g.screens.showUnlockPicked(200, 0.42)),
+  },
+  {
+    name: 'charm-keep', round: 1, about: '"Keep this color?": the egg, ↺ and ✓ Keep',
+    show: (g) => (appTitle(g, 0, null), g.screens.showUnlock(), g.screens.showUnlockPicked(200, 0.42, true)),
+  },
+  { name: 'charm-your-egg', round: 1, about: '"Your egg!" after Keep: the egg, Share and OK', show: (g) => (appTitle(g, 0), g.screens.showYourEgg(OWN)) },
+  { name: 'charm-link-copied', round: 1, about: 'Your egg\'s link copied, where there\'s no Share sheet: "Link copied" just above your egg, pointing at it', show: (g) => (appTitle(g, 3), g.screens.charmNote('copied')) },
   {
     name: 'charm-arrives', round: 1, about: 'A friend\'s egg arriving in the Home Screen app: its card, with one OK',
     show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),
