@@ -13,7 +13,7 @@
 #                                    preview/pr<N>/screens/v<K>/
 #   scripts/preview.sh sweep         delete preview/pr<N>/ for every pull request N that has closed, in one commit,
 #                                    after saying so in each one's comment (scripts/preview-comment.sh)
-# A preview folder holds the launcher page, latest.json and the version folders, and no service worker
+# A preview folder holds the launcher page, latest.json, the version folders and the Charm page, and no service worker
 # (scripts/build.mjs --preview): the launcher then opens what latest.json names, and the real game's caches,
 # which every page on the origin shares, are never touched. One commit is enough: with nothing cached, the new
 # folder and latest.json go live together.

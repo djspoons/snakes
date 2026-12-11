@@ -12,6 +12,7 @@
 // merging main into it), its own line goes above them, since it merges after them.
 
 export const CHANGES = [
+  'Friends can send you snake eggs with a link, and they sit on a shelf', // #168
   'Lives let you try a Round again, and you earn one every 10 Rounds', // #139
   'The title screen shows how to put Snakes on your Home Screen', // #147
   'Round 2 starts by showing how to Boost', // #141

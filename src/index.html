@@ -342,6 +342,83 @@
   .t-card .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; padding: 11px; border: 0;
     border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; }
 
+  /* ---- Charms (spec 8.11): the shelf along the bottom of the title screen, in the Home Screen app. A plank across most
+     of the width, above the version corner; your own egg in its nest at the left end; friends' eggs in one row, oldest
+     on the left, overlapping once the row is full, newer in front. The title screen
+     keeps its bottom clear for it, so it never meets Play, the slot or Share. */
+  #title { --egg: min(7.5vmin, 46px); --shelf-bottom: calc(var(--sab) + 40px); }
+  /* In the Home Screen app the title screen always keeps room for the shelf and for Paste's hint, whether or not they
+     show, so nothing moves when an egg arrives or the hint goes. */
+  #title.app { padding-bottom: calc(var(--shelf-bottom) + var(--egg) * 1.6 + 10px); }
+  .t-shelf { position: absolute; left: calc(var(--sal) + 8%); right: calc(var(--sar) + 8%); bottom: var(--shelf-bottom);
+    height: calc(var(--egg) * 1.6); pointer-events: none; text-shadow: none; }
+  .t-shelf .plank { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; border-radius: 4px;
+    background: linear-gradient(#6b4a2b, #3e2a17); box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+  .t-shelf .own { position: absolute; left: 6px; bottom: 4px; width: calc(var(--egg) * 1.9); display: flex; flex-direction: column; align-items: center; }
+  .t-shelf .own .egg { width: calc(var(--egg) * 1.25); height: calc(var(--egg) * 1.5); }
+  .t-shelf .own .nest { width: 100%; height: calc(var(--egg) * 0.53); margin-top: calc(var(--egg) * -0.27); }
+  .t-shelf .eggs { position: absolute; bottom: 7px; height: calc(var(--egg) * 1.2); left: 10px; right: 10px; --gaps: 1; }
+  .t-shelf.has-own .eggs { left: calc(var(--egg) * 1.9 + 18px); }
+  /* Each egg a little to the right of the one before: a gap and a bit apart while they fit, closer once they don't. */
+  .t-shelf .eggs .egg { position: absolute; bottom: 0; width: var(--egg); height: calc(var(--egg) * 1.2);
+    left: calc(var(--i) * min(var(--egg) * 1.35, (100% - var(--egg)) / var(--gaps))); }
+  .t-shelf .egg { display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5)); }
+  /* Paste, in the top-left corner across from About: a link on a clipboard, "Paste link" under it, and while the shelf
+     is empty, a hint beside it. */
+  #t-paste { position: absolute; top: calc(var(--sat) + 12px); left: calc(var(--sal) + 16px); gap: 3px; text-shadow: none; }
+  #t-paste button { width: 52px; height: 52px; padding: 7px; background: #3a4556; box-shadow: 0 3px 0 #252d39; }
+  #t-paste button:active { transform: translateY(2px); box-shadow: 0 1px 0 #252d39; }
+  #t-paste .word { font-size: 13px; font-weight: 600; color: #c9d2dc; }
+  .t-hint { position: absolute; left: calc(100% + 14px); top: 11px; white-space: nowrap; font-size: min(3.6vmin, 17px);
+    background: #e8edf2; color: #10131a; padding: 7px 14px; border-radius: 999px; pointer-events: none; }
+  /* The hint runs across the top, so in the app the title sits lower to leave room for it. */
+  #title.app .t-head { margin-top: calc(min(2vh, 20px) + 58px); }
+  .t-hint::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent;
+    border-right-color: #e8edf2; border-left: 0; }
+  /* Now and then an egg gives a little wobble, each at its own moment; never when the iPad asks for reduced motion. */
+  .wob { transform-origin: 50% 90%; animation: wob var(--wob, 5s) ease-in-out var(--wob-at, 0s) infinite; }
+  @keyframes wob { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-8deg); } 88% { transform: rotate(7deg); }
+    92% { transform: rotate(-3deg); } 96% { transform: rotate(1deg); } }
+  @media (prefers-reduced-motion: reduce) { .wob { animation: none; } }
+  /* A short line over the title screen that fades ("That Charm link didn't work"). It blocks nothing. */
+  .t-toast { position: absolute; left: 50%; bottom: calc(var(--shelf-bottom) + var(--egg) * 2.2); transform: translateX(-50%);
+    max-width: 80vw; text-align: center; font-size: min(4vmin, 21px); background: #e8edf2; color: #10131a; padding: 8px 18px;
+    border-radius: 999px; text-shadow: none; pointer-events: none; transition: opacity 0.6s; }
+  .t-toast.fade { opacity: 0; }
+  /* The cards: a friend's egg arriving (one OK in the Home Screen app; in a tab, the two ways in), and the paste box. */
+  #charm, #pastebox { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+    border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
+  #charm[open], #pastebox[open] { display: flex; align-items: center; justify-content: center; }
+  #charm::backdrop, #pastebox::backdrop { background: transparent; }
+  #charm .t-card { text-align: center; }
+  #charm .t-card, #pastebox .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  #charm h2 { padding: 0 36px; }
+  #charm:not(.tab) .x { display: none; }
+  #charm:not(.tab) h2 { padding: 0; }
+  .c-egg { width: min(26vmin, 130px); height: min(31.2vmin, 156px); margin: 6px auto 16px; }
+  .c-egg .egg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5)); }
+  .c-ok, .c-ways { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #charm .c-what { margin: 0 auto 16px; max-width: 22em; font-size: 0.95em; color: var(--muted); }
+  #charm.tab .c-what, #charm.tab .c-ok, #charm:not(.tab) .c-ways, #charm:not(.tab) .c-steps, #charm.have .c-ways, #charm:not(.have) .c-steps { display: none; }
+  .c-btn { display: inline-flex; align-items: center; gap: 0.45em; border: 0; border-radius: 999px; padding: 0.5em 1.1em;
+    font: inherit; font-size: 1.15em; color: #fff; background: #3a4556; box-shadow: 0 4px 0 #252d39; touch-action: none; }
+  .c-btn .sym { flex: none; width: 1.3em; height: 1.3em; }
+  .c-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
+  .c-btn.go { background: #3fa34d; box-shadow: 0 4px 0 #2a7434; font-size: 1.3em; padding: 0.45em 1.6em; }
+  .c-btn.go:active { box-shadow: 0 1px 0 #2a7434; }
+  .c-steps { text-align: left; }
+  .c-steps .c-have-head { margin: 0; font-size: 1.15em; color: #fff; text-align: center; }
+  .c-steps .c-btn { font-size: 1em; padding: 0.4em 0.9em; }
+  .c-copied { margin-left: 10px; color: var(--me); }
+  /* Below the steps, the way to get Snakes first: back to adding it here, or where this browser can't, which can. */
+  .c-steps .c-get, .c-steps .c-get-elsewhere { margin: 18px 0 0; padding-top: 14px; border-top: 2px solid rgba(255,255,255,0.12); }
+  .c-steps .c-get { text-align: center; }
+  .c-steps .c-get .c-btn { margin-left: 6px; }
+  #charm.noguide .c-get, #charm:not(.noguide) .c-get-elsewhere { display: none; }
+  #pastebox textarea { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 16px; padding: 10px 12px; resize: none;
+    font: 600 16px/1.3 ui-monospace, Menlo, monospace; color: #10131a; background: #e8edf2; border: 0; border-radius: 12px;
+    -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: auto; }
+
   /* ---- Diagnostics mode (grown-ups), small, under the top strip: what changes as you play (the frame rate) in the
      left third; what was measured once (this launch's start-up times, while the game is still) in the right third */
   #diag, #diag-startup { position: fixed; top: calc(var(--sat) + 74px); z-index: 6; max-width: calc(33vw - 16px);
@@ -395,7 +472,50 @@
   <div class="t-btn t-play"><button>Play</button></div>
   <div class="t-btn t-share"><div class="t-note" role="status" hidden>Link copied</div><button aria-label="Share"></button><div class="word">Share</div></div>
   <div class="t-btn" id="t-about"><button aria-label="About"></button><div class="word">About</div></div>
+  <div class="t-shelf" hidden>
+    <div class="plank"></div>
+    <div class="own" hidden></div>
+    <div class="eggs"></div>
+  </div>
+  <div class="t-btn" id="t-paste" hidden><button aria-label="Paste link"></button><div class="word">Paste link</div>
+    <div class="t-hint" hidden>Got a link from a friend? Paste it here</div></div>
+  <div class="t-toast" role="status" hidden></div>
 </div>
+
+<dialog id="charm" aria-label="A friend sent you an egg!">
+  <div class="t-card" tabindex="-1" autofocus>
+    <button class="x" aria-label="Close"></button>
+    <h2>A friend sent you an egg!</h2>
+    <div class="c-egg"></div>
+    <p class="c-what">Collect eggs from your friends and line them up on your shelf!</p>
+    <div class="c-ok"><button class="c-btn go">OK</button></div>
+    <div class="c-ways">
+      <button class="c-btn go c-add"></button>
+      <button class="c-btn c-have">Already have Snakes?</button>
+    </div>
+    <div class="c-steps">
+      <p class="c-have-head">Already have Snakes?</p>
+      <ol class="steps">
+        <li><div class="k"></div><div><button class="c-btn c-copy"></button><span class="c-copied" role="status" hidden>Copied!</span></div></li>
+        <li><div class="k app"></div><div>Open <b>Snakes</b> from your Home Screen.</div></li>
+        <li><div class="k"></div><div>Tap <b>Paste link</b> at the top left.</div></li>
+      </ol>
+      <p class="c-get">Don’t have Snakes yet? <button class="c-btn c-back">Get Snakes</button></p>
+      <p class="c-get-elsewhere">Don’t have Snakes yet? Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
+        on Android, to add Snakes to your Home Screen.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="pastebox" aria-label="Paste a Charm link">
+  <div class="t-card" tabindex="-1" autofocus>
+    <button class="x" aria-label="Close"></button>
+    <h2>Paste a Charm link</h2>
+    <p>Press and hold in the box, then tap <b>Paste</b>.</p>
+    <textarea rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Charm link"></textarea>
+    <div class="c-ok"><button class="c-btn go">OK</button></div>
+  </div>
+</dialog>
 
 <dialog id="about" aria-label="About Snakes">
   <div class="t-card" tabindex="-1" autofocus>

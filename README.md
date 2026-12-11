@@ -29,12 +29,15 @@ REUSE.toml  which license applies to which path
 
 In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's simulation; `bots.js` the
 Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game,
-its Score and its Lives; `best.js` the Best Score. In `src/app/`, `main.js` runs a Game; `render.js` draws with
+its Score and its Lives; `best.js` the Best Score; `charms.js` Charms: the Charm link's code, receiving and what's
+kept. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
 sends the Counts to GoatCounter (spec section 16); `install.js` picks the title screen's install steps for the browser
-(spec section 8.10); `changes.js` holds the About card's What's new lines, newest first (spec section 8.10).
+(spec section 8.10); `changes.js` holds the About card's What's new lines, newest first (spec section 8.10); `egg.js`
+draws the snake egg Charm (spec section 8.11) from `egg-paths.js`, traced from a drawing. `src/launcher/` holds what's
+published beside the version folders: the launcher, the service worker, the manifest, and the Charm page `charm/egg/`.
 
 ## Working on it
 
@@ -65,7 +68,13 @@ runs the logic tests.
 
 **Testing aids** (spec section 14): `?round=N` starts at Round N, with the Lives a Game would have earned by then, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
-and Play again starts it the same way.
+and Play again starts it the same way. `?screen=<name>` holds one screen, and `?as=app` makes a tab act as the Home
+Screen app. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
+published game.
+
+**Charm links by hand** (spec section 8.11): `node scripts/charm-link.mjs ff5d8f` prints a Charm link for an egg of that
+colour with a fresh tag; `--preview <N>` points it at pull request N's Preview Build, which receives eggs but keeps none, and
+`--as-app` adds `?as=app`, so a tab acts as the Home Screen app (spec section 14).
 
 **Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip, or on "Snakes" on the
 title screen, shows the frame rate at the left, e.g. `60 fps now · 57 lowest this Round`. On the title screen,

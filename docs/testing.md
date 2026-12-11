@@ -98,7 +98,7 @@ game page for a stand-in that runs only `versions.js`.
 What only a real iPad shows: Safari's gestures and safe areas, the Home Screen app, Airplane Mode, the frame
 rate, how it feels. An agent can't observe these, and Chromium isn't Safari: `npm run screens` is for
 layout only. When a change touches one of them, say so when presenting it, and ask the owner to check on
-the iPad.
+the iPad. [`manual-testing.md`](manual-testing.md) says where to try it and with which testing aids.
 
 **Content check**:
 A test that confirms content is valid: for example, that `rounds.json` has Rounds 1–10, each with every
