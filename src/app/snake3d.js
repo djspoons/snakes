@@ -167,7 +167,7 @@ function drawHead(ctx, p, hr, a, open, between) {
 const DIRS = 16;
 const OPENS = 4; // shut, then up to 0.7 open (the prototype's widest)
 const REF = 22; // the head's drawing radius in a frame, in pixels
-const CELL = Math.ceil(REF * 4.6); // the frame spans ±2.3 head radii
+const CELL = Math.ceil(REF * 5.6); // the frame spans ±2.8 head radii, room for an open mouth facing up
 const COLS = 16;
 
 function bakeHeads(skin) {
@@ -218,7 +218,7 @@ function bakeHeads(skin) {
 
 // ---- one Snake's drawing
 export function createSnake3D(skinName) {
-  const skin = SKINS[skinName] ?? SKINS.plain;
+  const skin = Object.hasOwn(SKINS, skinName) ? SKINS[skinName] : SKINS.plain;
   const atlases = new Map(); // colour → body texture
   let heads = null;
 
@@ -255,7 +255,6 @@ export function createSnake3D(skinName) {
       v.upT.tint = (A.cols.back[0] << 16) | (A.cols.back[1] << 8) | (A.cols.back[2] | 0);
       v.cols = A.cols;
     }
-    stepChomp(v, dt);
     // points along the drawn body, from the head back
     const r = s.r;
     const hr = headRadius(s);
@@ -278,7 +277,8 @@ export function createSnake3D(skinName) {
     // the head: the nearest baked direction, turned the rest of the way; the nearest mouth opening
     const a = ((s.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const di = Math.round((a / (Math.PI * 2)) * DIRS) % DIRS;
-    const rest = a - (di / DIRS) * Math.PI * 2;
+    const off = a - (di / DIRS) * Math.PI * 2;
+    const rest = Math.atan2(Math.sin(off), Math.cos(off)); // the shortest way round, so 355° turns -5°, not 355°
     const o = Math.min(OPENS - 1, Math.round(v.open * (OPENS - 1)));
     const f = (o * DIRS + di) * 4;
     const size = (CELL * (hr * 1.2)) / REF;
@@ -292,7 +292,7 @@ export function createSnake3D(skinName) {
     }
   }
 
-  return { view, draw, chomp };
+  return { view, draw, chomp, step: stepChomp };
 }
 
 // ---- mesh building (as the prototype)

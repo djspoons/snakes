@@ -579,6 +579,7 @@ export async function createRenderer(host) {
       const reach = len + FLAME_REACH;
       bodyNear = s.x > view.x0 - reach && s.x < view.x1 + reach && s.y > view.y0 - reach && s.y < view.y1 + reach;
       v.v3.c.visible = s.x > view.x0 - len - pad && s.x < view.x1 + len + pad && s.y > view.y0 - len - pad && s.y < view.y1 + len + pad;
+      S3.step(v.v3, frameDt); // the chomp runs on off screen too, so an old one doesn't play on arrival
       if (v.v3.c.visible) S3.draw(v.v3, s, frameDt);
     }
     for (let j = 0; j < v.sprites.length; j++) {
