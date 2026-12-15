@@ -234,8 +234,8 @@ function bakeHeads(skin, ink) {
 }
 
 // ---- one Snake's drawing
-export function createSnake3D(skinName, { jawLayer, ink = 'a' } = {}) {
-  const inkOpt = Object.hasOwn(INK_OPTS, ink) ? INK_OPTS[ink] : INK_OPTS.a;
+export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
+  const inkOpt = Object.hasOwn(INK_OPTS, ink) ? INK_OPTS[ink] : INK_OPTS.g;
   const skin = Object.hasOwn(SKINS, skinName) ? SKINS[skinName] : SKINS.plain;
   const atlases = new Map(); // colour → body texture
   let heads = null;
@@ -260,7 +260,7 @@ export function createSnake3D(skinName, { jawLayer, ink = 'a' } = {}) {
   // v.want: Food is being pulled toward the mouth, so it opens (over 0.16 s) and stays open while Food keeps coming
   function stepChomp(v, dt) {
     v.chompT = Math.min(1, v.chompT + dt / 0.36);
-    v.near = Math.max(0, Math.min(1, v.near + (v.want ? dt / 0.16 : -dt / 0.12)));
+    v.near = Math.max(0, Math.min(1, v.near + (v.want ? dt / 0.16 : -dt / 0.1)));
     const x = v.chompT;
     const c = x < 0.45 ? Math.sin(((x / 0.45) * Math.PI) / 2) : x < 0.6 ? 1 : Math.max(0, 1 - (x - 0.6) / 0.15);
     v.open = Math.max(c, Math.sin((v.near * Math.PI) / 2));
@@ -326,7 +326,7 @@ export function createSnake3D(skinName, { jawLayer, ink = 'a' } = {}) {
       const spr = parts[k];
       spr.texture = heads[f + k];
       spr.position.set(s.x, s.y);
-      spr.rotation = rest * 0.6; // most of the in-between turn, less than all so the tilt stays mostly upright
+      spr.rotation = rest; // the rest of the way to the true angle (at most 11°), so the head turns smoothly
       spr.width = spr.height = size;
     }
   }

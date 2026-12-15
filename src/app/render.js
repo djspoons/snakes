@@ -8,16 +8,21 @@ import { Application, Container, Sprite, Texture, Graphics, TilingSprite, Bitmap
 import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
 import {
-  bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
+  SPEED, BOOST_MULT, MAGNET_SPEED, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
 } from '../logic/rules.js';
-import { has } from '../logic/power-ups.js';
+import { has, speedMult, magnetPullMult } from '../logic/power-ups.js';
 import { createSnake3D } from './snake3d.js';
 
 // PROTOTYPE (issue 186): Snakes drawn in 3D. ?look=flat draws them as before, for comparing; ?skin=tiger tries a
 // second Skin with colours of its own.
 const QS = new URLSearchParams(globalThis.location?.search ?? '');
 const LOOK_3D = QS.get('look') !== 'flat';
-const METER = ['a', 'b', 'c', 'd'].includes(QS.get('meter')) ? QS.get('meter') : 'a';
+const METER = ['a', 'b', 'c', 'd'].includes(QS.get('meter')) ? QS.get('meter') : 'b';
+// The mouth (prototype rules, issue 182): it opens when the next piece of Food or Remains will reach the lips within
+// LEAD seconds (the 0.16 s it takes to open, plus a little to spare), judged by time, not distance, from the Snake's
+// speed toward it and the magnet's pull; it stays open while pieces keep coming within LEAD; it snaps shut once none
+// is. ?lead= (seconds) tries other values.
+const LEAD = Math.min(1, Math.max(0.05, Number(QS.get('lead')) || 0.24));
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -530,13 +535,21 @@ export async function createRenderer(host) {
   const views = new Map();
   const spare = [];
   let curWorld = null;
-  let wantFood = false;
-  let seeX = 0, seeY = 0, seeR = 0;
+  // the soonest any piece near the head will reach its lips, in seconds
+  let seeT = Infinity;
+  let seeX = 0, seeY = 0, seeR = 0, seeHR = 0, seeCa = 1, seeSa = 0, seeV = 0, seeMag = 0, seePull = 0;
   const seeFood = (i) => {
     const f = curWorld.food[i];
-    if (f.alive && (f.x - seeX) ** 2 + (f.y - seeY) ** 2 < seeR * seeR) wantFood = true;
+    if (!f.alive) return;
+    const dx = f.x - seeX, dy = f.y - seeY, d2 = dx * dx + dy * dy;
+    if (d2 > seeR * seeR) return; // the grid hands back whole cells
+    const d = Math.sqrt(d2) || 1e-6, fr = f.kind === REMAINS ? REMAINS_R : FOOD_R;
+    const gap = d - seeHR - fr;
+    if (gap <= 0) { seeT = 0; return; }
+    const closing = Math.max(0, (seeV * (dx * seeCa + dy * seeSa)) / d) + (d < seeMag + fr ? seePull : 0);
+    if (closing > 0) seeT = Math.min(seeT, gap / closing);
   };
-  const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain', { jawLayer, ink: QS.get('ink') ?? 'a' }) : null;
+  const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain', { jawLayer, ink: QS.get('ink') ?? 'g' }) : null;
   function makeView() {
     const c = new Container();
     const glow = new Container();
@@ -590,12 +603,15 @@ export async function createRenderer(host) {
       v.v3.c.visible = s.x > view.x0 - len - pad && s.x < view.x1 + len + pad && s.y > view.y0 - len - pad && s.y < view.y1 + len + pad;
       // the mouth opens while Food or Remains is in the magnet's reach, being pulled in (a little before, for Food
       // right at the edge)
-      wantFood = false;
+      seeT = Infinity;
       if (v.v3.c.visible) {
-        seeX = s.x; seeY = s.y; seeR = magnetReach(s) * 1.15 + REMAINS_R;
-        curWorld.foodGrid.query(s.x, s.y, seeR, seeFood); // the grid hands back whole cells, so seeFood checks the distance
+        seeX = s.x; seeY = s.y; seeHR = headRadius(s); seeCa = Math.cos(s.angle); seeSa = Math.sin(s.angle);
+        seeV = SPEED * (s.boosting ? BOOST_MULT : 1) * speedMult(s);
+        seeMag = magnetReach(s); seePull = MAGNET_SPEED * magnetPullMult(s);
+        seeR = seeMag + REMAINS_R + seeV * LEAD;
+        curWorld.foodGrid.query(s.x, s.y, seeR, seeFood);
       }
-      v.v3.want = wantFood;
+      v.v3.want = seeT < LEAD;
       S3.step(v.v3, frameDt); // the chomp runs on off screen too, so an old one doesn't play on arrival
       v.v3.jaw.visible = v.v3.c.visible;
       if (v.v3.c.visible) S3.draw(v.v3, s, frameDt);
@@ -770,7 +786,7 @@ export async function createRenderer(host) {
         v.c.removeFromParent();
         v.label.visible = false;
         if (v.ring) v.ring.visible = false;
-        if (v.v3) v.v3.jaw.visible = false;
+        if (v.v3) Object.assign(v.v3, { chompT: 1, near: 0, open: 0 }), (v.v3.jaw.visible = false);
         spare.push(v);
       }
       views.clear();
@@ -791,7 +807,7 @@ export async function createRenderer(host) {
       for (const e of w.events) {
         if (S3) {
           // 3D: a chomp for each Food, Remains or Power-up eaten, and for each Bite
-          const who = e.type === 'bite' ? e.by : e.type === 'eat' || e.type === 'power-up' ? e.snake : null;
+          const who = e.type === 'bite' ? e.by : e.type === 'power-up' ? e.snake : null; // eating is the mouth rule above
           const v = who && views.get(who.id);
           if (v?.v3) S3.chomp(v.v3);
         }
