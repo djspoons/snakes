@@ -86,9 +86,9 @@ Every change, however small, goes through a pull request to `main`.
 
 If the pull request changes what the build reads, the Preview workflow publishes a Preview Build of it and
 comments the link (README, *Preview Builds*). Each push updates it. If no comment comes, check the Preview run.
-The comment also shows the screens before and after: which changed, up to four of them inline, and, flagged,
-any screen that changed but isn't in the **Screens** list. That is how the owner reviews what's on screen, so
-look at it after each push too.
+A few minutes later, the comment also shows the screens before and after: which changed, up to four of them
+inline, and, flagged, any screen that changed but isn't in the **Screens** list. That is how the owner
+reviews what's on screen, so look at it after each push too.
 
 Then wait for the automated review. An automated reviewer reviews the pull request by itself when it is
 opened and again after each push; don't request one. Which reviewer it is can change, so don't count on a
