@@ -56,7 +56,7 @@ function rand(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647)
 
 // ---- settings: ?length=N, ?zoom=close, ?skin=blue
 const q = new URLSearchParams(location.search);
-const settings = { length: Math.max(1, Math.min(400, +q.get('length') || 30)), zoom: q.get('zoom') === 'close' ? 'close' : 'game', skin: SKINS[q.get('skin')] ? q.get('skin') : 'tiger' };
+const settings = { length: Math.max(1, Math.min(400, +q.get('length') || 30)), zoom: q.get('zoom') === 'close' ? 'close' : 'game', skin: Object.hasOwn(SKINS, q.get('skin') ?? '') ? q.get('skin') : 'tiger' };
 
 // ---- the back's skin: one repeat of the pattern, unrolled (x along the body, y across the back)
 const PERIOD = 152, TPX = 4, TH = 64; // units per repeat, texture pixels per unit, texture height
@@ -119,11 +119,13 @@ function step(dt) {
     if (best) want = Math.atan2(best.y - s.y, best.x - s.x);
   }
   if (Math.hypot(s.x, s.y) > ARENA_R - 120) want = Math.atan2(-s.y, -s.x); // turn back from the wall
-  if (want !== undefined) { let d = ((want - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const m = turnRate(s.L) * dt; s.a += Math.max(-m, Math.min(m, d)); }
+  if (want !== undefined) { const TAU = Math.PI * 2, d = ((((want - s.a + Math.PI) % TAU) + TAU) % TAU) - Math.PI; const m = turnRate(s.L) * dt; s.a += Math.max(-m, Math.min(m, d)); }
   const v = SPEED * dt;
   s.x += Math.cos(s.a) * v; s.y += Math.sin(s.a) * v; s.ground += v;
-  const t0 = s.trail[0];
-  if (Math.hypot(s.x - t0[0], s.y - t0[1]) >= SP) s.trail.unshift([s.x, s.y]);
+  // lay trail points exactly SP apart along the way to the head, as along() expects
+  for (let t0 = s.trail[0], gap = Math.hypot(s.x - t0[0], s.y - t0[1]); gap >= SP; t0 = s.trail[0], gap = Math.hypot(s.x - t0[0], s.y - t0[1])) {
+    s.trail.unshift([t0[0] + ((s.x - t0[0]) / gap) * SP, t0[1] + ((s.y - t0[1]) / gap) * SP]);
+  }
   const need = Math.ceil(bodyLength(s.L) / SP) + 3; if (s.trail.length > need) s.trail.length = need;
   // eat
   const hr = radiusFor(s.L) * HEAD_SCALE;
