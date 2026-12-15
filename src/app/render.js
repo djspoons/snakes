@@ -11,6 +11,12 @@ import {
   bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
+import { createSnake3D } from './snake3d.js';
+
+// PROTOTYPE (issue 186): Snakes drawn in 3D. ?look=flat draws them as before, for comparing; ?skin=tiger tries a
+// second Skin with colours of its own.
+const QS = new URLSearchParams(globalThis.location?.search ?? '');
+const LOOK_3D = QS.get('look') !== 'flat';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -521,6 +527,7 @@ export async function createRenderer(host) {
   // ---- Snakes
   const views = new Map();
   const spare = [];
+  const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain') : null;
   function makeView() {
     const c = new Container();
     const glow = new Container();
@@ -539,10 +546,17 @@ export async function createRenderer(host) {
       return p;
     });
     c.addChild(glow, body, head, ...eyes, ...pupils);
+    let v3 = null;
+    if (S3) {
+      v3 = S3.view();
+      body.visible = head.visible = false;
+      for (const e of [...eyes, ...pupils]) e.visible = false;
+      c.addChild(v3.c);
+    }
     const label = new BitmapText({ text: '0', style: { fontFamily: 'LengthFont', fontSize: 40 } });
     label.anchor.set(0.5, 1);
     labelLayer.addChild(label);
-    return { c, glow, body, head, eyes, pupils, label, sprites: [], glows: [] };
+    return { c, glow, body, head, eyes, pupils, label, sprites: [], glows: [], v3 };
   }
 
   const at = [0, 0];
@@ -560,7 +574,15 @@ export async function createRenderer(host) {
     const light = mix(s.color, 0xffffff, 0.28);
     const pad = r * 2;
     let bodyNear = false; // any of the body within FLAME_REACH of the screen, for the abilities below
+    if (v.v3) {
+      // 3D: the whole Snake is drawn by snake3d.js; the disc sprites are placed only for the Boost glow
+      const reach = len + FLAME_REACH;
+      bodyNear = s.x > view.x0 - reach && s.x < view.x1 + reach && s.y > view.y0 - reach && s.y < view.y1 + reach;
+      v.v3.c.visible = s.x > view.x0 - len - pad && s.x < view.x1 + len + pad && s.y > view.y0 - len - pad && s.y < view.y1 + len + pad;
+      if (v.v3.c.visible) S3.draw(v.v3, s, frameDt);
+    }
     for (let j = 0; j < v.sprites.length; j++) {
+      if (v.v3 && !s.boosting) break;
       const sp = v.sprites[j];
       if (j >= m) {
         sp.visible = false;
@@ -625,7 +647,7 @@ export async function createRenderer(host) {
     const text = String(Math.floor(s.L));
     if (v.label.text !== text) v.label.text = text;
     v.label.visible = true;
-    v.label.position.set(s.x, s.y - hr - 5);
+    v.label.position.set(s.x, s.y - (v.v3 ? hr * 2.05 : hr + 5));
     v.label.scale.set((17 + (r - MIN_R) * 0.6) / (40 * cam.zoom));
     v.label.tint = s.isPlayer ? PLAYER_COLOR : 0xffffff;
     // Abilities (spec 8.2), Bots' too, on Snakes near the screen: flames anywhere along the body, the field
@@ -745,6 +767,12 @@ export async function createRenderer(host) {
     },
     events(w) {
       for (const e of w.events) {
+        if (S3) {
+          // 3D: a chomp for each Food, Remains or Power-up eaten, and for each Bite
+          const who = e.type === 'bite' ? e.by : e.type === 'eat' || e.type === 'power-up' ? e.snake : null;
+          const v = who && views.get(who.id);
+          if (v?.v3) S3.chomp(v.v3);
+        }
         if (e.type === 'eat' && e.snake.isPlayer) addFx(e.x, e.y, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25);
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
         if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
@@ -803,6 +831,7 @@ export async function createRenderer(host) {
           v.c.zIndex = s.isPlayer ? 1 : 0; // the Player's Snake on top
           snakeLayer.addChild(v.c);
         }
+        if (S3 && !s.isPlayer) v.c.zIndex = -1 / (1 + s.L); // 3D: longer Bots over shorter, the Player over all
         drawSnake(v, s, time, view);
       }
       for (const [id, v] of views) {
