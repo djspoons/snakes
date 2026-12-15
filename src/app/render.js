@@ -288,12 +288,12 @@ export async function createRenderer(host) {
   const powerLayer = new Container(); // Power-ups in the Arena
   const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
   const flameLayer = new Container(); // over the Snakes: Super Speed flames
-  const jawLayer = new Container(); // 3D: every Snake's lower jaw, under every body
+  const jawLayer = new Container(); // 3D: every Snake's lower jaw, under every body and under Food, so Food goes into the mouth
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, jawLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, jawLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',

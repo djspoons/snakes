@@ -127,11 +127,8 @@ function drawHead(ctx, p, hr, a, open, between, ink = INK_OPTS.a) {
   };
   const tooth = (b1, b2, t) => { ctx.beginPath(); ctx.moveTo(...b1); ctx.lineTo(...t); ctx.lineTo(...b2); ctx.closePath(); ctx.fillStyle = '#fff8e8'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2 * lw; ctx.stroke(); };
   const marks = p.pat === 'tiger';
-  // lower jaw: a wall in the belly colour with scales; its top is the mouth while open
-  solid(JAW_OUTLINE, Lw, JT, p.belly, '#7a1024', () => {
-    ctx.strokeStyle = css(mixc(p.belly, [23, 16, 14], 0.55)); ctx.lineWidth = 1.1 * lw;
-    for (let k = 0; k < 14; k++) { const ang = (k / 14) * Math.PI * 2, u = 0.25 + Math.cos(ang) * 1.05, v = Math.sin(ang) * 0.75; ctx.beginPath(); ctx.moveTo(...Lw(u, v, 2 * lw)); ctx.lineTo(...Lw(u, v, JT - lw)); ctx.stroke(); }
-  });
+  // lower jaw: a plain wall in the belly colour (no scales: they didn't sit right on it); its top is the mouth while open
+  solid(JAW_OUTLINE, Lw, JT, p.belly, '#7a1024', null);
   smooth([[0, 0.25], [0.8, 0.15], [0.95, 0], [0.8, -0.15], [0, -0.25]].map(([u, v]) => Lw(u, v))); ctx.fillStyle = '#e0607a'; ctx.fill();
   for (const [u, v] of [[0.95, 0.4], [0.6, 0.6], [0.95, -0.4], [0.6, -0.6]]) tooth(Lw(u - 0.08, v), Lw(u + 0.08, v * 0.94), Lw(u, v * 0.9, -hr * 0.2));
   ctx = between();
@@ -142,14 +139,24 @@ function drawHead(ctx, p, hr, a, open, between, ink = INK_OPTS.a) {
     for (const [u0, v0] of [[-0.75, 0.9], [-0.3, 1.0], [-0.75, -0.9], [-0.3, -1.0]]) { ctx.beginPath(); ctx.moveTo(...U(u0 - 0.1, v0, 1)); ctx.lineTo(...U(u0 + 0.12, v0 * 0.98, 1)); ctx.lineTo(...U(u0 + 0.02, v0, UT * 0.85)); ctx.closePath(); ctx.fillStyle = INK; ctx.fill(); }
   } : null, true);
   const L3 = norm([-0.35, 0.2, 0.9]);
-  for (const sd of [1, -1]) {
+  const shadeOf = (sd) => { const n = norm([-sa * sd * 0.55, ca * sd * 0.55, 1]), lam = Math.max(0, dot(n, L3)); return Math.min(1, 0.45 + 0.75 * lam * lam); };
+  if (ink.smooth) {
+    // one top, shaded across from one side to the other with a soft light along the ridge, and no lines on it
+    const a1 = U(0.1, 1), a2 = U(0.1, -1), g = ctx.createLinearGradient(a1[0], a1[1], a2[0], a2[1]);
+    const s1 = shadeOf(1), s2 = shadeOf(-1), top = Math.min(1, Math.max(s1, s2) + 0.12);
+    g.addColorStop(0, css(mul(p.back, s1 * 0.85))); g.addColorStop(0.3, css(mul(p.back, s1))); g.addColorStop(0.5, css(mul(p.back, top)));
+    g.addColorStop(0.7, css(mul(p.back, s2))); g.addColorStop(1, css(mul(p.back, s2 * 0.85)));
+    ctx.beginPath(); HEAD_RING.forEach(([u, v], k) => { const qq = U(u, v); k ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+  } else for (const sd of [1, -1]) {
     const side = HEAD_RING.filter(([, v]) => v * sd > 0.0001);
     const pts = [[-1.25, 0], ...(sd > 0 ? side : side.reverse()), [1.42, 0]];
     const n = norm([-sa * sd * 0.55, ca * sd * 0.55, 1]), lam = Math.max(0, dot(n, L3));
     ctx.beginPath(); pts.forEach(([u, v], k) => { const qq = U(u, v); k ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath();
-    ctx.fillStyle = css(mul(p.back, Math.min(1, 0.45 + 0.75 * lam * lam))); ctx.fill(); ctx.lineWidth = 2.4 * lw; ctx.strokeStyle = inner; ctx.stroke();
+    ctx.fillStyle = css(mul(p.back, Math.min(1, 0.45 + 0.75 * lam * lam))); ctx.fill();
+    if (!ink.noTop) { ctx.lineWidth = 2.4 * lw; ctx.strokeStyle = inner; ctx.stroke(); }
   }
-  ctx.beginPath(); ctx.moveTo(...U(-1.2, 0)); ctx.lineTo(...U(1.38, 0)); ctx.strokeStyle = inner; ctx.lineWidth = 2 * lw; ctx.stroke();
+  if (!ink.noTop) { ctx.beginPath(); ctx.moveTo(...U(-1.2, 0)); ctx.lineTo(...U(1.38, 0)); ctx.strokeStyle = inner; ctx.lineWidth = 2 * lw; ctx.stroke(); }
   const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const qq = U(u, v); i ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
   if (marks) for (const sd of [-1, 1]) { poly([[-1.1, sd * 0.5], [-0.65, sd * 0.62], [-0.3, sd * 0.4], [-0.75, sd * 0.42]], INK); poly([[0.45, sd * 0.25], [0.85, sd * 0.32], [1.0, sd * 0.2], [0.7, sd * 0.15]], INK); }
   for (const sd of [-1, 1]) {
@@ -158,14 +165,19 @@ function drawHead(ctx, p, hr, a, open, between, ink = INK_OPTS.a) {
     ctx.fillStyle = '#fff6d8'; ctx.fill(); ctx.lineWidth = 2 * lw; ctx.strokeStyle = INK; ctx.stroke();
     const pc = U(0.18, sd * 0.76); ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(pc[0], pc[1], hr * 0.09, hr * 0.15, s.a, 0, 7); ctx.fill();
     const gl = U(0.12, sd * 0.8); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(gl[0], gl[1], hr * 0.045, 0, 7); ctx.fill();
-    const w1 = U(-0.35, sd * 0.78), w2 = U(0.1, sd * 0.62), w3 = U(0.6, sd * 0.5); ctx.strokeStyle = inner; ctx.lineWidth = 2.6 * lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...w1); ctx.quadraticCurveTo(...w2, ...w3); ctx.stroke();
+    const w1 = U(-0.35, sd * 0.78), w2 = U(0.1, sd * 0.62), w3 = U(0.6, sd * 0.5); if (!ink.noBrow) { ctx.strokeStyle = inner; ctx.lineWidth = 2.6 * lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...w1); ctx.quadraticCurveTo(...w2, ...w3); ctx.stroke(); }
   }
   for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
 }
 
 // PROTOTYPE: the head's lines, ?ink=a (as first built), b (lighter), c (thin, near the body's), d (lighter, with
 // the inner lines in a dark shade of the Snake's colour)
-export const INK_OPTS = { a: { k: 1 }, b: { k: 0.65 }, c: { k: 0.45 }, d: { k: 0.65, shade: 0.4 } };
+export const INK_OPTS = {
+  a: { k: 1 }, b: { k: 0.65 }, c: { k: 0.45 }, d: { k: 0.65, shade: 0.4 },
+  e: { k: 0.65, shade: 0.4, noTop: true }, // no lines on top: the two halves' shading gives the shape
+  f: { k: 0.65, shade: 0.4, noTop: true, noBrow: true }, // and no brows
+  g: { k: 0.65, shade: 0.4, noTop: true, noBrow: true, smooth: true }, // one top shaded smoothly across, lit along the ridge
+};
 
 // ---- baking the heads: per Skin, one texture of DIRS × OPENS frames; each frame has four cells: the jaw's details,
 // the jaw's tint, the upper head's details, the upper head's tint
@@ -287,6 +299,20 @@ export function createSnake3D(skinName, { jawLayer, ink = 'a' } = {}) {
     }
     if (n === 0) { pts[0] = { x: s.x, y: s.y, tx: Math.cos(s.angle), ty: Math.sin(s.angle), d: 0, r }; n = 1; }
     buildBody(v, pts, n, r, stepD);
+    // a Snake crossing itself: its jaw goes over its own body (in its own container, under the neck) while the head
+    // is over it; otherwise in the layer under every body, so it goes under the Snake it Bites and under Food
+    if (jawLayer) {
+      const reach = hr * 1.3 + r, far = hr * 3;
+      let over = false;
+      for (let i = 0; i < n && !over; i++) {
+        const p = pts[i];
+        if (p.d > far && (p.x - s.x) ** 2 + (p.y - s.y) ** 2 < reach * reach) over = true;
+      }
+      const home = over ? v.c : jawLayer;
+      if (v.jaw.parent !== home) {
+        if (over) v.c.addChildAt(v.jaw, v.c.getChildIndex(v.body) + 1); else jawLayer.addChild(v.jaw);
+      }
+    }
     // the head: the nearest baked direction, turned the rest of the way; the nearest mouth opening
     const a = ((s.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const di = Math.round((a / (Math.PI * 2)) * DIRS) % DIRS;
@@ -335,8 +361,8 @@ function strip(pts, i0, i1, dyK, k, extra, row, along, dx = 0) {
     B.nv += 4; B.ni += 6;
   }
 }
-function cap(p, dyK, k, extra, row, dx = 0, u = 0.5) {
-  const N = 8, h = (p.r * 2 * k + extra) / 2, cx = p.x + dx * p.r, cy = p.y + dyK * p.r, base = Math.atan2(-p.ty, -p.tx), v = (row[0] + row[1]) / 2 / AH;
+function cap(p, dyK, k, extra, row, dx = 0, u = 0.5, fwd = false) {
+  const N = 8, h = (p.r * 2 * k + extra) / 2, cx = p.x + dx * p.r, cy = p.y + dyK * p.r, base = fwd ? Math.atan2(p.ty, p.tx) : Math.atan2(-p.ty, -p.tx), v = (row[0] + row[1]) / 2 / AH;
   room(N);
   const { P, UV, IX } = B;
   for (let j = 0; j < N; j++) {
@@ -346,6 +372,16 @@ function cap(p, dyK, k, extra, row, dx = 0, u = 0.5) {
     for (let q = 0; q < 8; q += 2) { UV[o + q] = u; UV[o + q + 1] = v; }
     IX[B.ni] = nv; IX[B.ni + 1] = nv + 1; IX[B.ni + 2] = nv + 2; IX[B.ni + 3] = nv; IX[B.ni + 4] = nv + 2; IX[B.ni + 5] = nv + 3;
     B.nv += 4; B.ni += 6;
+  }
+}
+// a round joint at each sharp bend in pts[i0..i1] (a Bounce can kink the body), so the strips' square corners don't show
+const uOf = (p) => ((((p.d % PERIOD) + PERIOD) % PERIOD) * TPX + 1) / AW;
+function joints(pts, i0, i1, dyK, k, extra, row, along) {
+  for (let i = Math.max(1, i0); i <= i1; i++) {
+    const p = pts[i];
+    if (!p.sharp) continue;
+    const u = along ? uOf(p) : 0.5;
+    cap(p, dyK, k, extra, row, 0, u); cap(p, dyK, k, extra, row, 0, u, true);
   }
 }
 function upload(mesh) {
@@ -362,15 +398,26 @@ function buildBody(v, pts, n, r, stepD) {
   const CH = Math.max(3, Math.round((r * 3) / stepD));
   const OV = Math.ceil((r * 2 + 10) / stepD);
   const OVB = Math.max(1, OV - Math.ceil((r * (LIFT + DROP)) / stepD) - 2);
+  // sharp bends: where the body turns more than about 20° from one point to the next
+  for (let i = 1; i < last; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const x1 = b.x - a.x, y1 = b.y - a.y, x2 = c.x - b.x, y2 = c.y - b.y;
+    b.sharp = x1 * x2 + y1 * y2 < 0.94 * Math.hypot(x1, y1) * Math.hypot(x2, y2);
+  }
+  pts[0].sharp = pts[last].sharp = false;
   const piece = (start, end) => {
     const fillEnd = Math.min(last, end + OV), bellyEnd = Math.min(last, end + OVB);
     strip(pts, start, end, DROP, 0.9, OUT, ROW.ink, false); strip(pts, start, end, -LIFT, 1, OUT, ROW.ink, false);
+    joints(pts, start, end, DROP, 0.9, OUT, ROW.ink, false); joints(pts, start, end, -LIFT, 1, OUT, ROW.ink, false);
     if (end === last) { cap(tail, DROP, 0.9, OUT, ROW.ink); cap(tail, -LIFT, 1, OUT, ROW.ink); }
     strip(pts, start, bellyEnd, DROP, 0.9, 0, ROW.belly, true);
+    joints(pts, start, bellyEnd, DROP, 0.9, 0, ROW.belly, true);
     if (end === last) cap(tail, DROP, 0.9, 0, ROW.belly);
     strip(pts, start, fillEnd, -LIFT, 1, EDGE, ROW.ink, false);
+    joints(pts, start, fillEnd, -LIFT, 1, EDGE, ROW.ink, false);
     if (end === last) cap(tail, -LIFT, 1, EDGE, ROW.ink);
     strip(pts, start, fillEnd, -LIFT, 1, 0, ROW.skin, true);
+    joints(pts, start, fillEnd, -LIFT, 1, 0, ROW.skin, true);
     if (end === last) cap(tail, -LIFT, 1, 0, ROW.skin, 0, ((((tail.d % PERIOD) + PERIOD) % PERIOD) * TPX + 1) / AW); // the back's own round end, over the edge line's
   };
   const NE = Math.min(last, Math.ceil((r * 3) / stepD));
