@@ -181,11 +181,13 @@ export const INK_OPTS = {
 
 // ---- baking the heads: per Skin, one texture of DIRS × OPENS frames; each frame has four cells: the jaw's details,
 // the jaw's tint, the upper head's details, the upper head's tint
-const DIRS = 16;
+// PROTOTYPE: ?dirs=16|32|48|64 (default 32). Between baked directions the picture is turned the rest of the way,
+// which also tips its up-the-screen parts (the lift, the side walls) a little; more directions keep that tip small.
+const DIRS = (() => { const d = Number(new URLSearchParams(globalThis.location?.search ?? '').get('dirs')); return [16, 32, 48, 64].includes(d) ? d : 32; })();
 const OPENS = 4; // shut, then up to 0.7 open (the prototype's widest)
 const REF = 22; // the head's drawing radius in a frame, in pixels
 const CELL = Math.ceil(REF * 5.6); // the frame spans ±2.8 head radii, room for an open mouth facing up
-const COLS = 16;
+const COLS = 32; // 32 × 124 px = 3968 px wide; 64 directions make it 3968 × 3968, under the 4096 limit
 
 function bakeHeads(skin, ink) {
   const n = DIRS * OPENS * 4;
@@ -326,7 +328,7 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
       const spr = parts[k];
       spr.texture = heads[f + k];
       spr.position.set(s.x, s.y);
-      spr.rotation = rest; // the rest of the way to the true angle (at most 11°), so the head turns smoothly
+      spr.rotation = rest; // the rest of the way to the true angle (at most half a step: 5.6° with 32 directions), so the head turns smoothly
       spr.width = spr.height = size;
     }
   }

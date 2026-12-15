@@ -8,7 +8,7 @@ import { Application, Container, Sprite, Texture, Graphics, TilingSprite, Bitmap
 import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
 import {
-  SPEED, BOOST_MULT, MAGNET_SPEED, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
+  SPEED, BOOST_MULT, MAGNET_SPEED, HIT_SCALE, NECK, SP, BITE_IMMUNE_REACH, canBite, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
 } from '../logic/rules.js';
 import { has, speedMult, magnetPullMult } from '../logic/power-ups.js';
 import { createSnake3D } from './snake3d.js';
@@ -22,6 +22,7 @@ const METER = ['a', 'b', 'c', 'd'].includes(QS.get('meter')) ? QS.get('meter') :
 // LEAD seconds (the 0.16 s it takes to open, plus a little to spare), judged by time, not distance, from the Snake's
 // speed toward it and the magnet's pull; it stays open while pieces keep coming within LEAD; it snaps shut once none
 // is. ?lead= (seconds) tries other values.
+const MOUTH = 0.55; // the middle of the mouth, ahead of the head's centre, × head radius
 const LEAD = Math.min(1, Math.max(0.05, Number(QS.get('lead')) || 0.24));
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
@@ -289,6 +290,7 @@ export async function createRenderer(host) {
   app.stage.addChild(world);
   const arenaLayer = new Container();
   const foodLayer = new Container();
+  const fxUnderLayer = new Container(); // PROTOTYPE (3D): the flash of Food being eaten, under the Snakes' heads
   const remainsLayer = new Container();
   const powerLayer = new Container(); // Power-ups in the Arena
   const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
@@ -298,7 +300,7 @@ export async function createRenderer(host) {
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, jawLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, jawLayer, foodLayer, remainsLayer, fxUnderLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -546,7 +548,33 @@ export async function createRenderer(host) {
     const d = Math.sqrt(d2) || 1e-6, fr = f.kind === REMAINS ? REMAINS_R : FOOD_R;
     const gap = d - seeHR - fr;
     if (gap <= 0) { seeT = 0; return; }
-    const closing = Math.max(0, (seeV * (dx * seeCa + dy * seeSa)) / d + (d < seeMag + fr ? seePull : 0));
+    const inside = d < seeMag + fr;
+    const closing = Math.max(0, (seeV * (dx * seeCa + dy * seeSa)) / d + (inside ? seePull : 0));
+    if (closing > 0) seeT = Math.min(seeT, gap / closing);
+    // a piece being pulled in is drawn bending toward the middle of the mouth, reaching it as it's eaten (drawing
+    // only: the game still pulls it at the head's centre)
+    const sp = foodSprites[i];
+    if (inside && sp) {
+      const t = Math.max(0, Math.min(1, (seeMag + fr - d) / Math.max(1, seeMag - seeHR))) ** 2;
+      sp.position.set(f.x + (seeX + seeCa * seeHR * MOUTH - f.x) * t, f.y + (seeY + seeSa * seeHR * MOUTH - f.y) * t);
+      sp._ver = -1; // put back where the game has it next frame, unless still pulled
+    }
+  };
+  // a Body this head can Bite, coming up within the lead: the mouth opens for it as for Food
+  let seeSelf = null;
+  const seeBody = (item) => {
+    const B = curWorld.gridSnakes[item >> 16];
+    if (!B || B === seeSelf || !B.alive || !canBite(seeSelf, B)) return;
+    const i = item & 0xffff;
+    if (i * SP < headRadius(B) * NECK) return;
+    const t = B.trail, bx = t.x(i), by = t.y(i);
+    const reach = (seeHR + B.r) * HIT_SCALE;
+    const imm = seeSelf.immune.get(B.id);
+    if (imm && imm.until > curWorld.t && Math.hypot(bx - imm.x, by - imm.y) < reach * BITE_IMMUNE_REACH) return;
+    const dx = bx - seeX, dy = by - seeY, d = Math.hypot(dx, dy) || 1e-6;
+    const gap = d - reach;
+    if (gap <= 0) { seeT = 0; return; }
+    const closing = (seeV * (dx * seeCa + dy * seeSa)) / d;
     if (closing > 0) seeT = Math.min(seeT, gap / closing);
   };
   const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain', { jawLayer, ink: QS.get('ink') ?? 'g' }) : null;
@@ -610,6 +638,14 @@ export async function createRenderer(host) {
         seeMag = magnetReach(s); seePull = MAGNET_SPEED * magnetPullMult(s);
         seeR = seeMag + REMAINS_R + seeV * LEAD;
         curWorld.foodGrid.query(s.x, s.y, seeR, seeFood);
+        // Power-ups and Bites get the same lead (they aren't pulled in)
+        for (const p of curWorld.powerUps ?? []) {
+          const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1e-6, gap = d - seeHR - POWER_UP_R;
+          const closing = (seeV * (dx * seeCa + dy * seeSa)) / d;
+          if (gap <= 0) seeT = 0; else if (closing > 0) seeT = Math.min(seeT, gap / closing);
+        }
+        seeSelf = s;
+        curWorld.bodyGrid?.query(s.x, s.y, seeHR + MAX_R + 4 + seeV * LEAD, seeBody);
       }
       v.v3.want = seeT < LEAD;
       S3.step(v.v3, frameDt); // the chomp runs on off screen too, so an old one doesn't play on arrival
@@ -696,14 +732,14 @@ export async function createRenderer(host) {
   // ---- effects
   const fx = [];
   const fxSpare = [];
-  function addFx(x, y, color, r0, r1, life, add = true, vx = 0, vy = 0) {
+  function addFx(x, y, color, r0, r1, life, add = true, vx = 0, vy = 0, layer = fxLayer) {
     let e = fxSpare.pop();
     if (!e) {
       const sp = new Sprite(TEX.glow);
       sp.anchor.set(0.5);
-      fxLayer.addChildAt(sp, 0);
       e = { sp };
     }
+    if (e.sp.parent !== layer) layer.addChildAt(e.sp, 0);
     e.sp.visible = true;
     e.sp.position.set(x, y);
     e.sp.tint = color;
@@ -806,12 +842,13 @@ export async function createRenderer(host) {
     events(w) {
       for (const e of w.events) {
         if (S3) {
-          // 3D: a chomp for each Food, Remains or Power-up eaten, and for each Bite
-          const who = e.type === 'bite' ? e.by : e.type === 'power-up' ? e.snake : null; // eating is the mouth rule above
-          const v = who && views.get(who.id);
-          if (v?.v3) S3.chomp(v.v3);
-        }
-        if (e.type === 'eat' && e.snake.isPlayer) addFx(e.x, e.y, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25);
+          // 3D: eating, Power-ups and Bites all open the mouth by the time-to-arrival rule in drawSnake. Food's
+          // flash is at the mouth, under the heads, so it doesn't show over the Snake.
+          if (e.type === 'eat' && e.snake.isPlayer) {
+            const s = e.snake, hr = headRadius(s);
+            addFx(s.x + Math.cos(s.angle) * hr * MOUTH, s.y + Math.sin(s.angle) * hr * MOUTH, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25, true, 0, 0, fxUnderLayer);
+          }
+        } else if (e.type === 'eat' && e.snake.isPlayer) addFx(e.x, e.y, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25);
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
         if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
