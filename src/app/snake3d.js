@@ -350,10 +350,12 @@ function roundCorners(pts, n, r, stepD) {
   const W = Math.max(2, Math.ceil((r * 1.6) / stepD));
   let any = false;
   for (let i = 0; i < n; i++) nearCorner[i] = 0;
+  // measured two points either side, so a corner that falls between two points (it slides along as the Snake
+  // moves) is still found every frame; found on one frame and missed on the next, the body flickered
   for (let i = 1; i < n - 1; i++) {
-    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const a = pts[Math.max(0, i - 2)], b = pts[i], c = pts[Math.min(n - 1, i + 2)];
     const x1 = b.x - a.x, y1 = b.y - a.y, x2 = c.x - b.x, y2 = c.y - b.y;
-    if (x1 * x2 + y1 * y2 < 0.87 * Math.hypot(x1, y1) * Math.hypot(x2, y2)) { // a turn of 30° or more at one point
+    if (x1 * x2 + y1 * y2 < 0.87 * Math.hypot(x1, y1) * Math.hypot(x2, y2)) { // a turn of 30° or more
       for (let j = Math.max(1, i - W); j <= Math.min(n - 2, i + W); j++) nearCorner[j] = 1;
       any = true;
     }
