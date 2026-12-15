@@ -201,8 +201,8 @@ function drawFood(near) {
 }
 const LIFT = 0.3, DROP = 0.42;
 // stroke the body as runs of the same width, so the taper shows: offset dy (× radius), width = 2 × radius × k + extra
-function strokeBody(pts, dyK, k, extra, style) {
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = style;
+function strokeBody(pts, dyK, k, extra, style, cap = 'round') {
+  ctx.lineCap = cap; ctx.lineJoin = 'round'; ctx.strokeStyle = style;
   let i = pts.length - 1;
   while (i > 0) {
     const w = Math.round(pts[i].r * 2 * k + extra); let j = i;
@@ -213,25 +213,40 @@ function strokeBody(pts, dyK, k, extra, style) {
 }
 function drawSnake(pts) {
   const skin = SKINS[settings.skin], r = r0();
-  // shadow, ink round belly and back, the belly, its ribs, the back's ink edge, then the back's skin
+  // the shadow on the ground, under the whole Snake
   ctx.globalAlpha = 0.4; strokeBody(pts.map((p) => ({ ...p, x: p.x + p.r * 0.35 })), 0.75, 1, 0, '#000'); ctx.globalAlpha = 1;
-  strokeBody(pts, DROP, 0.9, 6, INK);
-  strokeBody(pts, -LIFT, 1, 6, INK);
-  strokeBody(pts, DROP, 0.9, 0, css(skin.belly));
-  ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.beginPath();
-  for (let k = pts.length - 1; k >= 0; k -= 4) { const p = pts[k], br = p.r * 0.9, cx = p.x, cy = p.y + p.r * DROP; ctx.moveTo(cx - p.ty * br, cy + p.tx * br); ctx.lineTo(cx + p.ty * br, cy - p.tx * br); }
-  ctx.stroke();
-  strokeBody(pts, -LIFT, 1, 4.4, INK);
-  // the skin: one slice of the texture per stretch of body, laid along it
-  for (let k = pts.length - 1; k > 0; k--) {
-    const a = pts[k], b = pts[k - 1], seg = Math.hypot(a.x - b.x, a.y - b.y) || 0.01, rr = (a.r + b.r) / 2;
-    const sx = ((b.d % PERIOD) + PERIOD) % PERIOD * TPX, sw = Math.max(1, (a.d - b.d) * TPX);
-    ctx.save(); ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2 - rr * LIFT); ctx.rotate(Math.atan2(a.y - b.y, a.x - b.x));
-    ctx.drawImage(skinTex, sx, 0, sw, TH, -seg / 2 - 0.6, -rr, seg + 1.2, rr * 2); ctx.restore();
+  // then the body in pieces from the tail to the head, each with all its layers, so where the Snake
+  // crosses itself the part nearer the head goes over, outline and all. Each piece's fills also repaint
+  // a stretch of the piece before it, hiding the outline where the two meet.
+  // The belly repaints a shorter stretch than the back: it sits lower on screen, so on a stretch running up
+  // the screen its end would stick out past the back's end.
+  const CH = Math.max(8, Math.round(r)), OV = Math.ceil((r * 2 + 10) / 3), OVB = OV - Math.ceil((r * (LIFT + DROP)) / 3), last = pts.length - 1;
+  for (let end = last; end > 0; end -= CH) {
+    const start = Math.max(0, end - CH), ink = pts.slice(start, end + 1), fill = pts.slice(start, Math.min(pts.length, end + 1 + OV)), belly = pts.slice(start, Math.min(pts.length, end + 1 + OVB));
+    const cap = end === last ? 'round' : 'butt'; // a round end on a repainted stretch would show as a seam
+    // ink round belly and back, the belly, its ribs, the back's ink edge, then the back's skin
+    strokeBody(ink, DROP, 0.9, 6, INK);
+    strokeBody(ink, -LIFT, 1, 6, INK);
+    strokeBody(belly, DROP, 0.9, 0, css(skin.belly), cap);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.beginPath();
+    for (let k = start; k < start + belly.length; k++) {
+      if ((last - k) % 4) continue;
+      const p = pts[k], br = p.r * 0.9, cx = p.x, cy = p.y + p.r * DROP; ctx.moveTo(cx - p.ty * br, cy + p.tx * br); ctx.lineTo(cx + p.ty * br, cy - p.tx * br);
+    }
+    ctx.stroke();
+    strokeBody(fill, -LIFT, 1, 4.4, INK, cap);
+    // the skin: one slice of the texture per stretch of body, laid along it
+    for (let k = start + fill.length - 1; k > start; k--) {
+      const a = pts[k], b = pts[k - 1], seg = Math.hypot(a.x - b.x, a.y - b.y) || 0.01, rr = (a.r + b.r) / 2;
+      const sx = ((b.d % PERIOD) + PERIOD) % PERIOD * TPX, sw = Math.max(1, (a.d - b.d) * TPX);
+      ctx.save(); ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2 - rr * LIFT); ctx.rotate(Math.atan2(a.y - b.y, a.x - b.x));
+      ctx.drawImage(skinTex, sx, 0, sw, TH, -seg / 2 - 0.6, -rr, seg + 1.2, rr * 2); ctx.restore();
+    }
   }
   drawHead(skin, () => drawFood(true));
-  // the Length above the head, at a steady height (not following the head's top as it turns and chomps)
-  const z = cam.zoom, top = snake.y - r * HEAD_SCALE * 1.2 * 2.8; // clears the snout facing up at the widest chomp
+  // the Length just above the shut head, a little higher while it faces up (steady through a chomp;
+  // facing straight up, the widest chomp reaches the number)
+  const z = cam.zoom, top = snake.y - r * HEAD_SCALE * 1.2 * (1.75 + 0.4 * Math.max(0, -Math.sin(snake.a)));
   ctx.font = `bold ${17 / z}px Arial`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5 / z; ctx.strokeStyle = '#05070a';
   ctx.strokeText(String(Math.floor(snake.L)), snake.x, top - 5 / z); ctx.fillStyle = '#ffd23f'; ctx.fillText(String(Math.floor(snake.L)), snake.x, top - 5 / z);
 }
