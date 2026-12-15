@@ -5,19 +5,22 @@
 # Publishes and removes Preview Builds (spec section 14) at preview/pr<N>/ on gh-pages. The Preview and Preview
 # Cleanup workflows (.github/workflows/) run it; it also works by hand from a checkout with `npm ci` done and
 # push access to origin.
-#   scripts/preview.sh publish <N> [<screens>]
-#                                    build the checked-out code as the next Preview Build of pull request N:
+#   scripts/preview.sh publish <N>   build the checked-out code as the next Preview Build of pull request N:
 #                                    preview/pr<N>/v<K>/, K one more than the highest there, then point
-#                                    preview/pr<N>/latest.json at it and wait for the Pages deploy. <screens>, a folder
-#                                    scripts/screens-compare.mjs wrote, goes in the same commit at
-#                                    preview/pr<N>/screens/v<K>/
+#                                    preview/pr<N>/latest.json at it and wait for the Pages deploy
+#   scripts/preview.sh screens <N> <K> <screens>
+#                                    add <screens>, a folder scripts/screens-compare.mjs wrote, to Preview Build v<K>
+#                                    of pull request N at preview/pr<N>/screens/v<K>/, and wait for the Pages deploy.
+#                                    The Preview workflow publishes the build first, so it can be played while the
+#                                    screens are still being taken, then adds them in a second commit
 #   scripts/preview.sh sweep         delete preview/pr<N>/ for every pull request N that has closed, in one commit,
 #                                    after saying so in each one's comment (scripts/preview-comment.sh)
 # A preview folder holds the launcher page, latest.json, the version folders and the Charm page, and no service worker
 # (scripts/build.mjs --preview): the launcher then opens what latest.json names, and the real game's caches,
 # which every page on the origin shares, are never touched. One commit is enough: with nothing cached, the new
 # folder and latest.json go live together.
-# publish prints the URL to play on its last line, or nothing to play if the pull request has closed. DRY_RUN=1 does everything but the push and the wait.
+# publish prints the URL to play on its last line, and screens the URL of the screens page, or neither prints a URL if
+# the pull request has closed. DRY_RUN=1 does everything but the push and the wait.
 # Both use `gh api` (GH_TOKEN in a workflow): to ask whether pull requests have closed, to wait for the Pages
 # deploy and to edit comments.
 set -euo pipefail
@@ -25,9 +28,13 @@ source "$(dirname "$0")/gh-pages.sh"
 
 action=${1:-}
 pr=${2:-}
-screens=${3:-}
-if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$) && $action != sweep ]] || [[ -n $screens && ! -d $screens ]]; then
-  echo "Usage: scripts/preview.sh publish <pull request number> [<screens folder>] | sweep" >&2
+k=${3:-}
+screens=${4:-}
+if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$ && -z $k) && $action != sweep &&
+  ! ($action == screens && $pr =~ ^[1-9][0-9]*$ && $k =~ ^[1-9][0-9]*$ && -d $screens) ]]; then
+  echo "Usage: scripts/preview.sh publish <pull request number>" >&2
+  echo "       scripts/preview.sh screens <pull request number> <version> <screens folder>" >&2
+  echo "       scripts/preview.sh sweep" >&2
   exit 1
 fi
 if [ -n "$screens" ]; then screens=$(cd "$screens" && pwd); fi
@@ -67,6 +74,28 @@ if [ "$action" = sweep ]; then
   exit 0
 fi
 
+# Both publish and screens: a pull request that closed while this ran gets nothing, since a sweep may already have
+# removed its folder.
+still_open() {
+  local state
+  state=$(gh api "repos/$repo/pulls/$pr" --jq .state)
+  if [ "$state" != open ]; then echo "Pull request $pr is $state; not publishing"; return 1; fi
+}
+
+if [ "$action" = screens ]; then
+  echo "Publishing the screens of the Preview Build of pull request $pr v$k"
+  still_open || exit 0
+  mkdir -p "$site/$folder/screens/v$k"
+  cp -R "$screens/." "$site/$folder/screens/v$k/"
+  git -C "$site" add "$folder"
+  git -C "$site" commit --quiet -m "Publish the screens of the Preview Build of pull request $pr v$k from $from"
+  push_gh_pages "$site"
+  wait_for_pages "$(git -C "$site" rev-parse HEAD)"
+  if [ -n "${DRY_RUN:-}" ]; then echo "DRY_RUN: the commit is in $site (git worktree remove --force $site)"; fi
+  echo "${url}screens/v$k/"
+  exit 0
+fi
+
 last=''
 if [ -d "$site/$folder" ]; then
   last=$(find "$site/$folder" -maxdepth 1 -type d -name 'v[0-9]*' -printf '%f\n' | sed -n 's/^v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)
@@ -75,18 +104,9 @@ k=$(( ${last:-0} + 1 ))
 echo "Publishing the Preview Build of pull request $pr as v$k (from $from)"
 node scripts/build.mjs "$k" --preview "$pr" --out "$work/dist"
 
-# A pull request that closed while this ran gets nothing: a sweep may already have removed its folder.
-state=$(gh api "repos/$repo/pulls/$pr" --jq .state)
-if [ "$state" != open ]; then
-  echo "Pull request $pr is $state; not publishing"
-  exit 0
-fi
+still_open || exit 0
 mkdir -p "$site/$folder"
 cp -R "$work/dist/." "$site/$folder/"
-if [ -n "$screens" ]; then
-  mkdir -p "$site/$folder/screens/v$k"
-  cp -R "$screens/." "$site/$folder/screens/v$k/"
-fi
 git -C "$site" add "$folder"
 git -C "$site" commit --quiet -m "Publish the Preview Build of pull request $pr as v$k from $from" \
   -m "From $(git rev-parse HEAD): $(git log -1 --format=%s HEAD)"
