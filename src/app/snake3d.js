@@ -103,10 +103,11 @@ function chaikin(pts, n) { for (let it = 0; it < n; it++) { const o = []; for (l
 const HEAD_RING = chaikin(HEAD_OUTLINE, 3);
 
 // hr: the head's drawing radius; between() switches to the upper head's canvas and returns its context
-function drawHead(ctx, p, hr, a, open, between) {
+function drawHead(ctx, p, hr, a, open, between, ink = INK_OPTS.a) {
   const s = { x: 0, y: 0, a };
   const ca = Math.cos(a), sa = Math.sin(a);
-  const lw = hr / 16; // line widths were in units for a head of about 16
+  const lw = (hr / 16) * ink.k; // line widths were in units for a head of about 16
+  const inner = ink.shade ? css(mul(p.back, ink.shade)) : INK; // the ridge, brows and halves' lines
   const HINGE = -0.55, th = open * 0.62, bob = -open * 0.12 * hr, UT = hr * 0.5, JT = hr * 0.6, RID = hr * 0.5;
   const U = (u, v, dz = 0) => {
     dz -= RID * Math.max(0, 1 - Math.abs(v)) * Math.max(0, Math.min(1, (1.42 - u) / 0.6, (u + 1.25) / 0.4));
@@ -146,9 +147,9 @@ function drawHead(ctx, p, hr, a, open, between) {
     const pts = [[-1.25, 0], ...(sd > 0 ? side : side.reverse()), [1.42, 0]];
     const n = norm([-sa * sd * 0.55, ca * sd * 0.55, 1]), lam = Math.max(0, dot(n, L3));
     ctx.beginPath(); pts.forEach(([u, v], k) => { const qq = U(u, v); k ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath();
-    ctx.fillStyle = css(mul(p.back, Math.min(1, 0.45 + 0.75 * lam * lam))); ctx.fill(); ctx.lineWidth = 2.4 * lw; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = css(mul(p.back, Math.min(1, 0.45 + 0.75 * lam * lam))); ctx.fill(); ctx.lineWidth = 2.4 * lw; ctx.strokeStyle = inner; ctx.stroke();
   }
-  ctx.beginPath(); ctx.moveTo(...U(-1.2, 0)); ctx.lineTo(...U(1.38, 0)); ctx.strokeStyle = INK; ctx.lineWidth = 2 * lw; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(...U(-1.2, 0)); ctx.lineTo(...U(1.38, 0)); ctx.strokeStyle = inner; ctx.lineWidth = 2 * lw; ctx.stroke();
   const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const qq = U(u, v); i ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
   if (marks) for (const sd of [-1, 1]) { poly([[-1.1, sd * 0.5], [-0.65, sd * 0.62], [-0.3, sd * 0.4], [-0.75, sd * 0.42]], INK); poly([[0.45, sd * 0.25], [0.85, sd * 0.32], [1.0, sd * 0.2], [0.7, sd * 0.15]], INK); }
   for (const sd of [-1, 1]) {
@@ -157,10 +158,14 @@ function drawHead(ctx, p, hr, a, open, between) {
     ctx.fillStyle = '#fff6d8'; ctx.fill(); ctx.lineWidth = 2 * lw; ctx.strokeStyle = INK; ctx.stroke();
     const pc = U(0.18, sd * 0.76); ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(pc[0], pc[1], hr * 0.09, hr * 0.15, s.a, 0, 7); ctx.fill();
     const gl = U(0.12, sd * 0.8); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(gl[0], gl[1], hr * 0.045, 0, 7); ctx.fill();
-    const w1 = U(-0.35, sd * 0.78), w2 = U(0.1, sd * 0.62), w3 = U(0.6, sd * 0.5); ctx.strokeStyle = INK; ctx.lineWidth = 2.6 * lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...w1); ctx.quadraticCurveTo(...w2, ...w3); ctx.stroke();
+    const w1 = U(-0.35, sd * 0.78), w2 = U(0.1, sd * 0.62), w3 = U(0.6, sd * 0.5); ctx.strokeStyle = inner; ctx.lineWidth = 2.6 * lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...w1); ctx.quadraticCurveTo(...w2, ...w3); ctx.stroke();
   }
   for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
 }
+
+// PROTOTYPE: the head's lines, ?ink=a (as first built), b (lighter), c (thin, near the body's), d (lighter, with
+// the inner lines in a dark shade of the Snake's colour)
+export const INK_OPTS = { a: { k: 1 }, b: { k: 0.65 }, c: { k: 0.45 }, d: { k: 0.65, shade: 0.4 } };
 
 // ---- baking the heads: per Skin, one texture of DIRS × OPENS frames; each frame has four cells: the jaw's details,
 // the jaw's tint, the upper head's details, the upper head's tint
@@ -170,7 +175,7 @@ const REF = 22; // the head's drawing radius in a frame, in pixels
 const CELL = Math.ceil(REF * 5.6); // the frame spans ±2.8 head radii, room for an open mouth facing up
 const COLS = 16;
 
-function bakeHeads(skin) {
+function bakeHeads(skin, ink) {
   const n = DIRS * OPENS * 4;
   const rows = Math.ceil(n / COLS);
   const atlas = document.createElement('canvas');
@@ -182,7 +187,7 @@ function bakeHeads(skin) {
   const black = { pat: skin.pat, back: [0, 0, 0], belly: [0, 0, 0] };
   const draw = (p, jawC, upC, a, open) => {
     for (const c of [jawC, upC]) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CELL, CELL); g.setTransform(1, 0, 0, 1, CELL / 2, CELL / 2); }
-    drawHead(jawC.getContext('2d'), p, REF, a, open, () => upC.getContext('2d'));
+    drawHead(jawC.getContext('2d'), p, REF, a, open, () => upC.getContext('2d'), ink);
   };
   let k = 0;
   const put = (c) => { ag.drawImage(c, (k % COLS) * CELL, Math.floor(k / COLS) * CELL); k++; };
@@ -217,7 +222,8 @@ function bakeHeads(skin) {
 }
 
 // ---- one Snake's drawing
-export function createSnake3D(skinName) {
+export function createSnake3D(skinName, { jawLayer, ink = 'a' } = {}) {
+  const inkOpt = Object.hasOwn(INK_OPTS, ink) ? INK_OPTS[ink] : INK_OPTS.a;
   const skin = Object.hasOwn(SKINS, skinName) ? SKINS[skinName] : SKINS.plain;
   const atlases = new Map(); // colour → body texture
   let heads = null;
@@ -229,22 +235,29 @@ export function createSnake3D(skinName) {
     const neck = new Mesh({ geometry: geo(), texture: Texture.WHITE });
     const sp = () => { const s = new Sprite(); s.anchor.set(0.5); return s; };
     const jawD = sp(), jawT = sp(), upD = sp(), upT = sp();
-    c.addChild(body, jawD, jawT, neck, upD, upT);
-    return { c, body, neck, jawD, jawT, upD, upT, chompT: 1, open: 0, color: -1, bufs: [mkBuf(), mkBuf()] };
+    // the lower jaw goes in a layer under every Snake's body, so a big Snake's jaw goes under the Snake it Bites
+    const jaw = new Container();
+    jaw.addChild(jawD, jawT);
+    if (jawLayer) jawLayer.addChild(jaw); else c.addChild(jaw);
+    c.addChild(body, neck, upD, upT);
+    return { c, jaw, body, neck, jawD, jawT, upD, upT, chompT: 1, near: 0, want: false, open: 0, color: -1, bufs: [mkBuf(), mkBuf()] };
   }
 
   // the chomp: open over 0.16 s, hold, snap shut
   function chomp(v) { if (v.chompT > 0.5) v.chompT = 0; }
+  // v.want: Food is being pulled toward the mouth, so it opens (over 0.16 s) and stays open while Food keeps coming
   function stepChomp(v, dt) {
     v.chompT = Math.min(1, v.chompT + dt / 0.36);
+    v.near = Math.max(0, Math.min(1, v.near + (v.want ? dt / 0.16 : -dt / 0.12)));
     const x = v.chompT;
-    v.open = x < 0.45 ? Math.sin(((x / 0.45) * Math.PI) / 2) : x < 0.6 ? 1 : Math.max(0, 1 - (x - 0.6) / 0.15);
+    const c = x < 0.45 ? Math.sin(((x / 0.45) * Math.PI) / 2) : x < 0.6 ? 1 : Math.max(0, 1 - (x - 0.6) / 0.15);
+    v.open = Math.max(c, Math.sin((v.near * Math.PI) / 2));
   }
 
   const pts = [];
   const at = [0, 0];
   function draw(v, s, dt) {
-    if (!heads) heads = bakeHeads(skin);
+    if (!heads) heads = bakeHeads(skin, inkOpt);
     if (v.color !== s.color) {
       v.color = s.color;
       if (!atlases.has(s.color)) { const cols = skin.colors(s.color); atlases.set(s.color, { tex: makeAtlas(skin, cols.back, cols.belly), cols }); }
@@ -322,7 +335,7 @@ function strip(pts, i0, i1, dyK, k, extra, row, along, dx = 0) {
     B.nv += 4; B.ni += 6;
   }
 }
-function cap(p, dyK, k, extra, row, dx = 0) {
+function cap(p, dyK, k, extra, row, dx = 0, u = 0.5) {
   const N = 8, h = (p.r * 2 * k + extra) / 2, cx = p.x + dx * p.r, cy = p.y + dyK * p.r, base = Math.atan2(-p.ty, -p.tx), v = (row[0] + row[1]) / 2 / AH;
   room(N);
   const { P, UV, IX } = B;
@@ -330,7 +343,7 @@ function cap(p, dyK, k, extra, row, dx = 0) {
     const a0 = base - Math.PI / 2 + (Math.PI * j) / N, a1 = base - Math.PI / 2 + (Math.PI * (j + 1)) / N, o = B.nv * 2, nv = B.nv;
     P[o] = cx; P[o + 1] = cy; P[o + 2] = cx + Math.cos(a0) * h; P[o + 3] = cy + Math.sin(a0) * h;
     P[o + 4] = cx + Math.cos(a1) * h; P[o + 5] = cy + Math.sin(a1) * h; P[o + 6] = cx; P[o + 7] = cy;
-    for (let q = 0; q < 8; q += 2) { UV[o + q] = 0.5; UV[o + q + 1] = v; }
+    for (let q = 0; q < 8; q += 2) { UV[o + q] = u; UV[o + q + 1] = v; }
     IX[B.ni] = nv; IX[B.ni + 1] = nv + 1; IX[B.ni + 2] = nv + 2; IX[B.ni + 3] = nv; IX[B.ni + 4] = nv + 2; IX[B.ni + 5] = nv + 3;
     B.nv += 4; B.ni += 6;
   }
@@ -358,6 +371,7 @@ function buildBody(v, pts, n, r, stepD) {
     strip(pts, start, fillEnd, -LIFT, 1, EDGE, ROW.ink, false);
     if (end === last) cap(tail, -LIFT, 1, EDGE, ROW.ink);
     strip(pts, start, fillEnd, -LIFT, 1, 0, ROW.skin, true);
+    if (end === last) cap(tail, -LIFT, 1, 0, ROW.skin, 0, ((((tail.d % PERIOD) + PERIOD) % PERIOD) * TPX + 1) / AW); // the back's own round end, over the edge line's
   };
   const NE = Math.min(last, Math.ceil((r * 3) / stepD));
   for (let end = last; end > NE; end -= CH) piece(Math.max(NE, end - CH), end);

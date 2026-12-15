@@ -17,6 +17,7 @@ import { createSnake3D } from './snake3d.js';
 // second Skin with colours of its own.
 const QS = new URLSearchParams(globalThis.location?.search ?? '');
 const LOOK_3D = QS.get('look') !== 'flat';
+const METER = QS.get('meter') ?? 'a';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -287,11 +288,12 @@ export async function createRenderer(host) {
   const powerLayer = new Container(); // Power-ups in the Arena
   const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
   const flameLayer = new Container(); // over the Snakes: Super Speed flames
+  const jawLayer = new Container(); // 3D: every Snake's lower jaw, under every body
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, jawLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -527,7 +529,10 @@ export async function createRenderer(host) {
   // ---- Snakes
   const views = new Map();
   const spare = [];
-  const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain') : null;
+  let curWorld = null;
+  let wantFood = false;
+  const seeFood = (i) => { if (curWorld.food[i].alive) wantFood = true; };
+  const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain', { jawLayer, ink: QS.get('ink') ?? 'a' }) : null;
   function makeView() {
     const c = new Container();
     const glow = new Container();
@@ -579,7 +584,13 @@ export async function createRenderer(host) {
       const reach = len + FLAME_REACH;
       bodyNear = s.x > view.x0 - reach && s.x < view.x1 + reach && s.y > view.y0 - reach && s.y < view.y1 + reach;
       v.v3.c.visible = s.x > view.x0 - len - pad && s.x < view.x1 + len + pad && s.y > view.y0 - len - pad && s.y < view.y1 + len + pad;
+      // the mouth opens while Food or Remains is in the magnet's reach, being pulled in (a little before, for Food
+      // right at the edge)
+      wantFood = false;
+      if (v.v3.c.visible) curWorld.foodGrid.query(s.x, s.y, magnetReach(s) * 1.15 + REMAINS_R, seeFood);
+      v.v3.want = wantFood;
       S3.step(v.v3, frameDt); // the chomp runs on off screen too, so an old one doesn't play on arrival
+      v.v3.jaw.visible = v.v3.c.visible;
       if (v.v3.c.visible) S3.draw(v.v3, s, frameDt);
     }
     for (let j = 0; j < v.sprites.length; j++) {
@@ -648,7 +659,7 @@ export async function createRenderer(host) {
     const text = String(Math.floor(s.L));
     if (v.label.text !== text) v.label.text = text;
     v.label.visible = true;
-    v.label.position.set(s.x, s.y - (v.v3 ? hr * 2.05 : hr + 5));
+    v.label.position.set(s.x, s.y - (v.v3 ? hr * (s.isPlayer && METER === 'd' ? 2.6 : 2.05) : hr + 5));
     v.label.scale.set((17 + (r - MIN_R) * 0.6) / (40 * cam.zoom));
     v.label.tint = s.isPlayer ? PLAYER_COLOR : 0xffffff;
     // Abilities (spec 8.2), Bots' too, on Snakes near the screen: flames anywhere along the body, the field
@@ -719,6 +730,8 @@ export async function createRenderer(host) {
   hud.addChild(fingerRing, ...extraRings);
   const meter = new Graphics(); // Boost budget: an arc around the Player's head while it isn't full
   fxLayer.addChild(hint, meter);
+  const meterUnder = new Graphics(); // PROTOTYPE ?meter=c: the meter on the floor, under the Snakes
+  abilityLayer.addChild(meterUnder);
   let meterAlpha = 0;
 
   function drawHud(input, boosting, show) {
@@ -798,6 +811,7 @@ export async function createRenderer(host) {
     // opts.hands: show the finger rings (only while playing).
     // opts.player: false leaves out the Player's Snake (the title screen).
     draw(w, input, dt, opts = {}) {
+      curWorld = w;
       time += dt;
       frameDt = dt;
       const W = app.screen.width;
@@ -838,6 +852,7 @@ export async function createRenderer(host) {
       for (const [id, v] of views) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
+          if (v.v3) v.v3.jaw.visible = false;
           v.label.visible = false;
           if (v.ring) v.ring.visible = false;
           views.delete(id);
@@ -857,12 +872,31 @@ export async function createRenderer(host) {
       const full = frac >= 0.999;
       meterAlpha = full ? Math.max(0, meterAlpha - dt * 2) : 1;
       meter.visible = p.alive && w.started && meterAlpha > 0;
+      meterUnder.visible = meter.visible && METER === 'c';
       if (meter.visible) {
         const mr = headRadius(p) + 12;
         const a0 = -Math.PI / 2;
         const col = p.boosting ? 0xffa94d : p.boostArmed ? 0xffd9a8 : 0x8a94a3;
-        meter.clear().circle(p.x, p.y, mr).stroke({ width: 5, color: 0xffffff, alpha: 0.12 });
-        if (frac > 0.005) {
+        const hr = headRadius(p);
+        // PROTOTYPE (?meter=): b a bigger, thinner ring; c a ring lying on the floor under the Snake; d a halo
+        // floating above the head
+        const M = { b: [p.x, p.y, hr * 2.5 + 6, hr * 2.5 + 6, 4], c: [p.x, p.y + hr * 0.45, hr * 2.4 + 6, hr * 1.5 + 4, 6], d: [p.x, p.y - hr * 2.0, hr * 1.15, hr * 0.38, 4] }[METER];
+        if (M) {
+          const [cx, cy, rx, ry, wd] = M;
+          const ring = METER === 'c' ? meterUnder : meter;
+          (METER === 'c' ? meter : meterUnder).clear();
+          ring.clear().ellipse(cx, cy, rx, ry).stroke({ width: wd, color: 0xffffff, alpha: METER === 'c' ? 0.18 : 0.12 });
+          if (frac > 0.005) {
+            const N = Math.max(2, Math.ceil(frac * 48));
+            for (let k = 0; k <= N; k++) {
+              const t = a0 + (k / N) * frac * Math.PI * 2;
+              if (k) ring.lineTo(cx + Math.cos(t) * rx, cy + Math.sin(t) * ry); else ring.moveTo(cx + Math.cos(t) * rx, cy + Math.sin(t) * ry);
+            }
+            ring.stroke({ width: wd, color: col, alpha: 0.95, cap: 'round' });
+          }
+          ring.alpha = meterAlpha;
+        } else meter.clear().circle(p.x, p.y, mr).stroke({ width: 5, color: 0xffffff, alpha: 0.12 });
+        if (!M && frac > 0.005) {
           meter
             .moveTo(p.x + Math.cos(a0) * mr, p.y + Math.sin(a0) * mr)
             .arc(p.x, p.y, mr, a0, a0 + frac * Math.PI * 2)
