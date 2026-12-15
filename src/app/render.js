@@ -546,7 +546,7 @@ export async function createRenderer(host) {
     const d = Math.sqrt(d2) || 1e-6, fr = f.kind === REMAINS ? REMAINS_R : FOOD_R;
     const gap = d - seeHR - fr;
     if (gap <= 0) { seeT = 0; return; }
-    const closing = Math.max(0, (seeV * (dx * seeCa + dy * seeSa)) / d) + (d < seeMag + fr ? seePull : 0);
+    const closing = Math.max(0, (seeV * (dx * seeCa + dy * seeSa)) / d + (d < seeMag + fr ? seePull : 0));
     if (closing > 0) seeT = Math.min(seeT, gap / closing);
   };
   const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain', { jawLayer, ink: QS.get('ink') ?? 'g' }) : null;
@@ -876,7 +876,7 @@ export async function createRenderer(host) {
       for (const [id, v] of views) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
-          if (v.v3) v.v3.jaw.visible = false;
+          if (v.v3) Object.assign(v.v3, { chompT: 1, near: 0, open: 0 }), (v.v3.jaw.visible = false);
           v.label.visible = false;
           if (v.ring) v.ring.visible = false;
           views.delete(id);
