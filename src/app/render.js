@@ -17,7 +17,7 @@ import { createSnake3D } from './snake3d.js';
 // second Skin with colours of its own.
 const QS = new URLSearchParams(globalThis.location?.search ?? '');
 const LOOK_3D = QS.get('look') !== 'flat';
-const METER = QS.get('meter') ?? 'a';
+const METER = ['a', 'b', 'c', 'd'].includes(QS.get('meter')) ? QS.get('meter') : 'a';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -531,7 +531,11 @@ export async function createRenderer(host) {
   const spare = [];
   let curWorld = null;
   let wantFood = false;
-  const seeFood = (i) => { if (curWorld.food[i].alive) wantFood = true; };
+  let seeX = 0, seeY = 0, seeR = 0;
+  const seeFood = (i) => {
+    const f = curWorld.food[i];
+    if (f.alive && (f.x - seeX) ** 2 + (f.y - seeY) ** 2 < seeR * seeR) wantFood = true;
+  };
   const S3 = LOOK_3D ? createSnake3D(QS.get('skin') ?? 'plain', { jawLayer, ink: QS.get('ink') ?? 'a' }) : null;
   function makeView() {
     const c = new Container();
@@ -587,7 +591,10 @@ export async function createRenderer(host) {
       // the mouth opens while Food or Remains is in the magnet's reach, being pulled in (a little before, for Food
       // right at the edge)
       wantFood = false;
-      if (v.v3.c.visible) curWorld.foodGrid.query(s.x, s.y, magnetReach(s) * 1.15 + REMAINS_R, seeFood);
+      if (v.v3.c.visible) {
+        seeX = s.x; seeY = s.y; seeR = magnetReach(s) * 1.15 + REMAINS_R;
+        curWorld.foodGrid.query(s.x, s.y, seeR, seeFood); // the grid hands back whole cells, so seeFood checks the distance
+      }
       v.v3.want = wantFood;
       S3.step(v.v3, frameDt); // the chomp runs on off screen too, so an old one doesn't play on arrival
       v.v3.jaw.visible = v.v3.c.visible;
@@ -763,6 +770,7 @@ export async function createRenderer(host) {
         v.c.removeFromParent();
         v.label.visible = false;
         if (v.ring) v.ring.visible = false;
+        if (v.v3) v.v3.jaw.visible = false;
         spare.push(v);
       }
       views.clear();
