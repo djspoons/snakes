@@ -822,7 +822,7 @@ export async function createRenderer(host) {
         v.c.removeFromParent();
         v.label.visible = false;
         if (v.ring) v.ring.visible = false;
-        if (v.v3) Object.assign(v.v3, { chompT: 1, near: 0, open: 0 }), (v.v3.jaw.visible = false);
+        if (v.v3) Object.assign(v.v3, { chompT: 1, near: 0, open: 0, ha: null }), (v.v3.jaw.visible = false);
         spare.push(v);
       }
       views.clear();
@@ -913,7 +913,7 @@ export async function createRenderer(host) {
       for (const [id, v] of views) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
-          if (v.v3) Object.assign(v.v3, { chompT: 1, near: 0, open: 0 }), (v.v3.jaw.visible = false);
+          if (v.v3) Object.assign(v.v3, { chompT: 1, near: 0, open: 0, ha: null }), (v.v3.jaw.visible = false);
           v.label.visible = false;
           if (v.ring) v.ring.visible = false;
           views.delete(id);

@@ -294,6 +294,7 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
       p.x = at[0]; p.y = at[1]; p.d = d; p.r = r * taperAt(s, d);
       n++;
     }
+    roundCorners(pts, n, r, stepD);
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const dx = a.x - b.x, dy = a.y - b.y, l = Math.hypot(dx, dy) || 1;
@@ -315,8 +316,14 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
         if (over) v.c.addChildAt(v.jaw, v.c.getChildIndex(v.body) + 1); else jawLayer.addChild(v.jaw);
       }
     }
+    // the head swings round to a sudden new heading (a Bounce) over a few frames instead of in one; ordinary
+    // steering, a little at a time, it follows exactly
+    if (v.ha == null) v.ha = s.angle;
+    const turn = Math.atan2(Math.sin(s.angle - v.ha), Math.cos(s.angle - v.ha));
+    const ease = Math.max(0, Math.min(1, (Math.abs(turn) - 0.1) / 0.4));
+    v.ha = ease > 0 ? v.ha + turn * Math.min(1, dt / (0.05 * ease)) : s.angle;
     // the head: the nearest baked direction, turned the rest of the way; the nearest mouth opening
-    const a = ((s.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const a = ((v.ha % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const di = Math.round((a / (Math.PI * 2)) * DIRS) % DIRS;
     const off = a - (di / DIRS) * Math.PI * 2;
     const rest = Math.atan2(Math.sin(off), Math.cos(off)); // the shortest way round, so 355° turns -5°, not 355°
@@ -334,6 +341,32 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
   }
 
   return { view, draw, chomp, step: stepChomp };
+}
+
+// Sharp corners in the trail (a Bounce turns the head at once) drawn as curves: points within about a body width
+// of a corner are pulled toward their neighbours' middle a few times. Drawing only; the trail is unchanged.
+const nearCorner = [];
+function roundCorners(pts, n, r, stepD) {
+  const W = Math.max(2, Math.ceil((r * 1.6) / stepD));
+  let any = false;
+  for (let i = 0; i < n; i++) nearCorner[i] = 0;
+  for (let i = 1; i < n - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const x1 = b.x - a.x, y1 = b.y - a.y, x2 = c.x - b.x, y2 = c.y - b.y;
+    if (x1 * x2 + y1 * y2 < 0.87 * Math.hypot(x1, y1) * Math.hypot(x2, y2)) { // a turn of 30° or more at one point
+      for (let j = Math.max(1, i - W); j <= Math.min(n - 2, i + W); j++) nearCorner[j] = 1;
+      any = true;
+    }
+  }
+  if (!any) return;
+  for (let it = 0; it < 8; it++) {
+    for (let i = 1; i < n - 1; i++) {
+      if (!nearCorner[i]) continue;
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+      b.x += ((a.x + c.x) / 2 - b.x) * 0.6;
+      b.y += ((a.y + c.y) / 2 - b.y) * 0.6;
+    }
+  }
 }
 
 // ---- mesh building (as the prototype)
