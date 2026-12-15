@@ -88,7 +88,7 @@ addEventListener('resize', resize); resize();
 let snake, food, cam;
 function start() {
   const L = settings.length;
-  snake = { x: 0, y: 0, a: -Math.PI / 2, L, trail: [], ground: 0, open: 0, chompT: 1 };
+  snake = { x: 0, y: 0, a: -Math.PI / 2, L, trail: [], ground: 0, open: 0, chompT: 1, gulps: [] };
   // lay a trail straight back from the head
   for (let i = 0; i < bodyLength(L) / SP + 3; i++) snake.trail.push([0, i * SP]);
   food = [];
@@ -127,15 +127,21 @@ function step(dt) {
     s.trail.unshift([t0[0] + ((s.x - t0[0]) / gap) * SP, t0[1] + ((s.y - t0[1]) / gap) * SP]);
   }
   const need = Math.ceil(bodyLength(s.L) / SP) + 3; if (s.trail.length > need) s.trail.length = need;
-  // eat
-  const hr = radiusFor(s.L) * HEAD_SCALE;
+  // eat: open the mouth just before Food in front arrives, so it goes in rather than under the snout
+  const hr = radiusFor(s.L) * HEAD_SCALE, reach = hr + FOOD_R + 4, ca = Math.cos(s.a), sa = Math.sin(s.a);
   for (let i = 0; i < food.length; i++) {
     const f = food[i];
-    if (Math.abs(f.x - s.x) < 60 && Math.hypot(f.x - s.x, f.y - s.y) < hr + FOOD_R + 4) {
+    if (Math.abs(f.x - s.x) > 80 || Math.abs(f.y - s.y) > 80) continue;
+    const fx = f.x - s.x, fy = f.y - s.y, ahead = fx * ca + fy * sa, side = Math.abs(fy * ca - fx * sa);
+    if (s.chompT >= 1 && ahead > 0 && side < hr && ahead < reach + SPEED * 0.15) s.chompT = 0; // wide open as it arrives
+    if (Math.hypot(fx, fy) < reach) {
+      s.gulps.push({ x: f.x, y: f.y, c: f.c, t: 0 }); // it slides into the mouth and shrinks as the jaws shut
       food[i] = newFood(); s.L += 1; document.getElementById('len').textContent = Math.floor(s.L);
-      if (s.chompT > 0.5) s.chompT = 0; // one chomp per Food, unless one is just starting
+      if (s.chompT > 0.5) s.chompT = 0; // one chomp per Food, unless one is under way
     }
   }
+  for (const g of s.gulps) { g.t += dt / 0.2; const k = 1 - Math.exp(-25 * dt), mx = s.x + ca * hr * 0.5, my = s.y + sa * hr * 0.5; g.x += (mx - g.x) * k; g.y += (my - g.y) * k; }
+  s.gulps = s.gulps.filter((g) => g.t < 1);
   // the chomp: open over 0.16 s, hold, snap shut; at most the third step of the mockup (no "open wide")
   s.chompT = Math.min(1, s.chompT + dt / 0.36);
   const x = s.chompT; s.open = 0.7 * (x < 0.45 ? Math.sin((x / 0.45) * Math.PI / 2) : x < 0.6 ? 1 : Math.max(0, 1 - (x - 0.6) / 0.15));
@@ -191,6 +197,7 @@ const nearHead = (f) => Math.hypot(f.x - snake.x, f.y - snake.y) < r0() * HEAD_S
 function drawFood(near) {
   const x0 = cam.x - W / 2 / cam.zoom - 20, x1 = cam.x + W / 2 / cam.zoom + 20, y0 = cam.y - H / 2 / cam.zoom - 20, y1 = cam.y + H / 2 / cam.zoom + 20;
   for (const f of food) if (f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1 && nearHead(f) === near) ctx.drawImage(foodTex(f.c), f.x - 10, f.y - 10, 20, 20);
+  if (near) for (const g of snake.gulps) { const z = 20 * (1 - g.t * 0.7); ctx.drawImage(foodTex(g.c), g.x - z / 2, g.y - z / 2, z, z); }
 }
 const LIFT = 0.3, DROP = 0.42;
 // stroke the body as runs of the same width, so the taper shows: offset dy (× radius), width = 2 × radius × k + extra
@@ -302,7 +309,7 @@ function loop(now) {
   while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
   frame(); requestAnimationFrame(loop);
 }
-window.__proto = { step, frame, get snake() { return snake; }, settings }; // for checking in a headless browser
+window.__proto = { step, frame, get snake() { return snake; }, get food() { return food; }, settings }; // for checking in a headless browser
 
 // ---- the panel
 const starts = document.getElementById('starts');
