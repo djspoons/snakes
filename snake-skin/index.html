@@ -1,0 +1,322 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Snake skin prototype</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07090d; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #panel { position: fixed; left: 12px; top: 12px; background: rgba(16,20,28,0.85); color: #e8edf2; font: 15px/1.4 system-ui, -apple-system, sans-serif; padding: 10px 12px; border-radius: 12px; }
+  #panel b { font-size: 17px; }
+  #panel .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  #panel button { font: inherit; background: #2a3344; color: #e8edf2; border: 0; border-radius: 8px; padding: 6px 10px; }
+  #panel button.on { background: #ffd23f; color: #111; }
+  #hide { position: fixed; left: 12px; top: 12px; display: none; }
+  #hint { position: fixed; bottom: 16px; width: 100%; text-align: center; color: #9aa6b8; font: 15px system-ui, sans-serif; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <b>Snake skin prototype</b> · Length <span id="len">0</span>
+  <div class="row">Start Length: <span id="starts"></span></div>
+  <div class="row">Zoom: <button data-zoom="game">Game</button><button data-zoom="close">Close</button></div>
+  <div class="row">Skin: <button data-skin="tiger">Tiger</button><button data-skin="blue">Blue bands</button><button data-skin="green">Green diamonds</button></div>
+  <div class="row"><button id="hideBtn">Hide</button></div>
+</div>
+<div id="hint">Drag to steer. Let go and it finds Food by itself.</div>
+<script>
+'use strict';
+// A throwaway prototype of the cartoon snake look from the "Mock up 3D snake looks" thread: a kid's tiger
+// sketch as a skin, drawn with a pretend tilt (the ground stays flat; the Snake is drawn as if seen from
+// above at an angle), and a head with a fixed lower jaw and a hinged upper head that chomps once per Food.
+// Not game code. Numbers follow src/logic/rules.js where the game has them.
+const SP = 4, BODY_BASE = 40, BODY_PER_L = 8, MIN_R = 8, MAX_R = 17, SIZE_FROM = 10, FULL_LENGTH = 250, HEAD_SCALE = 1.15;
+const TURN = 4, TURN_SLOWDOWN = 1.5, SPEED = 150, FOOD_R = 5, FOOD_AREA = 15000, ARENA_R = 1350;
+const FOOD_COLORS = ['#ff6b6b', '#4ecdc4', '#ffe66d', '#95e06c', '#c77dff', '#5ab0ff', '#ff9f1c'];
+const sizeT = (L) => Math.min(1, Math.max(0, (L - SIZE_FROM) / (FULL_LENGTH - SIZE_FROM)));
+const radiusFor = (L) => MIN_R + (MAX_R - MIN_R) * sizeT(L);
+const bodyLength = (L) => BODY_BASE + Math.max(0, L) * BODY_PER_L;
+const turnRate = (L) => TURN / (1 + TURN_SLOWDOWN * sizeT(L));
+const INK = '#17100e';
+const SKINS = {
+  tiger: { base: [214, 34, 30], stripe: [23, 16, 14], belly: [242, 160, 40], eye: '#f5a623', pat: 'tiger' },
+  blue: { base: [76, 201, 240], stripe: [255, 255, 255], belly: [200, 240, 255], eye: '#ffe14d', pat: 'bands' },
+  green: { base: [110, 200, 120], stripe: [30, 90, 50], belly: [235, 230, 150], eye: '#ffb43a', pat: 'diamonds' },
+};
+const mul = (c, k) => c.map((v) => v * k);
+const mixc = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const css = (c, a = 1) => `rgba(${c.map((v) => Math.max(0, Math.min(255, Math.round(v)))).join(',')},${a})`;
+const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function rand(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+
+// ---- settings: ?length=N, ?zoom=close, ?skin=blue
+const q = new URLSearchParams(location.search);
+const settings = { length: Math.max(1, Math.min(400, +q.get('length') || 30)), zoom: q.get('zoom') === 'close' ? 'close' : 'game', skin: SKINS[q.get('skin')] ? q.get('skin') : 'tiger' };
+
+// ---- the back's skin: one repeat of the pattern, unrolled (x along the body, y across the back)
+const PERIOD = 152, TPX = 4, TH = 64; // units per repeat, texture pixels per unit, texture height
+function makeSkin(skin) {
+  const c = document.createElement('canvas'); c.width = PERIOD * TPX * 2; c.height = TH;
+  const g = c.getContext('2d'), img = g.createImageData(c.width, TH);
+  for (let x = 0; x < c.width; x++) for (let y = 0; y < TH; y++) {
+    const d = (x / TPX) % PERIOD, v = (y + 0.5) / TH * 2 - 1, a = Math.abs(v);
+    let col = skin.base;
+    if (skin.pat === 'tiger') {
+      const side = v >= 0 ? 0 : 9.5, xx = (((d + side + a * 14) % PERIOD) + PERIOD) % PERIOD / 19, idx = Math.floor(xx), ph = xx - idx;
+      const R = rand(idx * 31 + (v >= 0 ? 7 : 3)); R(); const w = 0.5 + R() * 0.3, reach = 0.02 + R() * 0.3;
+      if (ph < w * Math.max(0, (a - reach) / (1 - reach)) ** 0.7 + (a > 0.9 ? 0.1 : 0)) col = skin.stripe;
+    } else if (skin.pat === 'bands') { if (Math.floor(d / 38) % 2 === 0 && a < 0.85) col = skin.stripe; }
+    else { const u = (d % 38) / 38; if (Math.abs(u - 0.5) * 2 + a * 1.3 < 0.7) col = skin.stripe; }
+    col = mul(col, 1 - 0.22 * a ** 3);
+    const i = (y * c.width + x) * 4; img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+let skinTex = makeSkin(SKINS[settings.skin]);
+
+// ---- the world
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; canvas.width = W * DPR; canvas.height = H * DPR; }
+addEventListener('resize', resize); resize();
+
+let snake, food, cam;
+function start() {
+  const L = settings.length;
+  snake = { x: 0, y: 0, a: -Math.PI / 2, L, trail: [], ground: 0, open: 0, chompT: 1 };
+  // lay a trail straight back from the head
+  for (let i = 0; i < bodyLength(L) / SP + 3; i++) snake.trail.push([0, i * SP]);
+  food = [];
+  const n = Math.round((Math.PI * ARENA_R * ARENA_R) / FOOD_AREA);
+  for (let i = 0; i < n; i++) food.push(newFood());
+  cam = { x: 0, y: 0, zoom: targetZoom() };
+  document.getElementById('len').textContent = Math.floor(L);
+}
+function newFood() { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (ARENA_R - 40); return { x: Math.cos(a) * r, y: Math.sin(a) * r, c: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)] }; }
+function targetZoom() { const base = Math.min(W, H) / 820 / (1 + (0.35 * (radiusFor(snake.L) - 8)) / 9); return settings.zoom === 'close' ? base * 2.2 : base; }
+
+// ---- steering: drag toward a point on screen; with no finger, head for the nearest Food
+let finger = null;
+canvas.addEventListener('pointerdown', (e) => { finger = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => { if (finger) finger = [e.clientX, e.clientY]; });
+const up = () => { finger = null; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+
+function step(dt) {
+  const s = snake;
+  let want;
+  if (finger) {
+    const hx = (s.x - cam.x) * cam.zoom + W / 2, hy = (s.y - cam.y) * cam.zoom + H / 2;
+    if (Math.hypot(finger[0] - hx, finger[1] - hy) > 15) want = Math.atan2(finger[1] - hy, finger[0] - hx);
+  } else {
+    let best = null, bd = Infinity;
+    for (const f of food) { const ax = f.x - s.x, ay = f.y - s.y, d = Math.hypot(ax, ay); const ahead = (ax * Math.cos(s.a) + ay * Math.sin(s.a)) / (d || 1); const score = d * (1.6 - ahead); if (score < bd) { bd = score; best = f; } }
+    if (best) want = Math.atan2(best.y - s.y, best.x - s.x);
+  }
+  if (Math.hypot(s.x, s.y) > ARENA_R - 120) want = Math.atan2(-s.y, -s.x); // turn back from the wall
+  if (want !== undefined) { let d = ((want - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const m = turnRate(s.L) * dt; s.a += Math.max(-m, Math.min(m, d)); }
+  const v = SPEED * dt;
+  s.x += Math.cos(s.a) * v; s.y += Math.sin(s.a) * v; s.ground += v;
+  const t0 = s.trail[0];
+  if (Math.hypot(s.x - t0[0], s.y - t0[1]) >= SP) s.trail.unshift([s.x, s.y]);
+  const need = Math.ceil(bodyLength(s.L) / SP) + 3; if (s.trail.length > need) s.trail.length = need;
+  // eat
+  const hr = radiusFor(s.L) * HEAD_SCALE;
+  for (let i = 0; i < food.length; i++) {
+    const f = food[i];
+    if (Math.abs(f.x - s.x) < 60 && Math.hypot(f.x - s.x, f.y - s.y) < hr + FOOD_R + 4) {
+      food[i] = newFood(); s.L += 1; document.getElementById('len').textContent = Math.floor(s.L);
+      if (s.chompT > 0.5) s.chompT = 0; // one chomp per Food, unless one is just starting
+    }
+  }
+  // the chomp: open over 0.16 s, hold, snap shut; at most the third step of the mockup (no "open wide")
+  s.chompT = Math.min(1, s.chompT + dt / 0.36);
+  const x = s.chompT; s.open = 0.7 * (x < 0.45 ? Math.sin((x / 0.45) * Math.PI / 2) : x < 0.6 ? 1 : Math.max(0, 1 - (x - 0.6) / 0.15));
+  // camera
+  const k = 1 - Math.exp(-10 * dt); cam.x += (s.x - cam.x) * k; cam.y += (s.y - cam.y) * k;
+  cam.zoom += (targetZoom() - cam.zoom) * (1 - Math.exp(-2 * dt));
+}
+
+// ---- body geometry: a point at arc length d back from the head, with its direction and the slither's sway
+const r0 = () => radiusFor(snake.L);
+function along(d) {
+  const t = snake.trail; const first = Math.hypot(snake.x - t[0][0], snake.y - t[0][1]);
+  let ax, ay, bx, by, f;
+  if (d <= first) { ax = snake.x; ay = snake.y; bx = t[0][0]; by = t[0][1]; f = first ? d / first : 0; }
+  else { const k = (d - first) / SP, i = Math.min(t.length - 2, Math.floor(k)); ax = t[i][0]; ay = t[i][1]; bx = t[i + 1][0]; by = t[i + 1][1]; f = Math.min(1, k - i); }
+  const dx = ax - bx, dy = ay - by, l = Math.hypot(dx, dy) || 1;
+  return [ax + (bx - ax) * f, ay + (by - ay) * f, dx / l, dy / l];
+}
+function taper(d, len) { const u = d / len; return u > 0.7 ? 1 - ((u - 0.7) / 0.3) * 0.45 : 1; }
+function bodyPoints() {
+  const s = snake, len = bodyLength(s.L), r = r0(), hr = r * HEAD_SCALE;
+  const sway = 0.25 * (MIN_R * HEAD_SCALE + r), wave = 2 * Math.PI * Math.sqrt(sway / (1.7 / (SPEED / turnRate(s.L))));
+  const pts = [], stepD = 3;
+  for (let d = hr * 0.7; d <= len; d += stepD) {
+    const [x, y, tx, ty] = along(d);
+    const neck = 2 * hr, env = d < neck ? 0 : Math.min(1, (d - neck) / wave) * (d > 0.7 * len ? Math.max(0.2, 1 - (d - 0.7 * len) / (0.3 * len)) : 1);
+    const off = sway * env * Math.sin((2 * Math.PI * (s.ground - (len - d))) / wave * 0 + (2 * Math.PI * (s.ground + d)) / wave * 0 + (2 * Math.PI * (s.ground - d)) / wave);
+    pts.push({ x: x - ty * off, y: y + tx * off, tx, ty, d, r: r * taper(d, len) });
+  }
+  // directions from the swayed points
+  for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const dx = a.x - b.x, dy = a.y - b.y, l = Math.hypot(dx, dy) || 1; pts[i].tx = dx / l; pts[i].ty = dy / l; }
+  return pts;
+}
+
+// ---- drawing
+function drawFloor() {
+  ctx.fillStyle = '#111723'; ctx.beginPath(); ctx.arc(0, 0, ARENA_R, 0, 7); ctx.fill();
+  const x0 = cam.x - W / 2 / cam.zoom, x1 = cam.x + W / 2 / cam.zoom, y0 = cam.y - H / 2 / cam.zoom, y1 = cam.y + H / 2 / cam.zoom;
+  ctx.fillStyle = 'rgba(255,255,255,0.09)';
+  for (let x = Math.floor(x0 / 48) * 48; x < x1; x += 48) for (let y = Math.floor(y0 / 48) * 48; y < y1; y += 48) if (x * x + y * y < ARENA_R * ARENA_R) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(255,79,139,0.9)'; ctx.beginPath(); ctx.arc(0, 0, ARENA_R + 6, 0, 7); ctx.stroke();
+  ctx.lineWidth = 16; ctx.strokeStyle = 'rgba(255,79,139,0.25)'; ctx.beginPath(); ctx.arc(0, 0, ARENA_R + 20, 0, 7); ctx.stroke();
+}
+const foodSprite = {};
+function foodTex(c) {
+  if (foodSprite[c]) return foodSprite[c];
+  const t = document.createElement('canvas'); t.width = t.height = 40; const g = t.getContext('2d');
+  const gr = g.createRadialGradient(20, 20, 0, 20, 20, 20); gr.addColorStop(0, c); gr.addColorStop(0.32, c); gr.addColorStop(0.42, c + '73'); gr.addColorStop(1, c + '00');
+  g.fillStyle = gr; g.fillRect(0, 0, 40, 40); return (foodSprite[c] = t);
+}
+function drawFood() {
+  const x0 = cam.x - W / 2 / cam.zoom - 20, x1 = cam.x + W / 2 / cam.zoom + 20, y0 = cam.y - H / 2 / cam.zoom - 20, y1 = cam.y + H / 2 / cam.zoom + 20;
+  for (const f of food) if (f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) ctx.drawImage(foodTex(f.c), f.x - 10, f.y - 10, 20, 20);
+}
+const LIFT = 0.3, DROP = 0.42;
+// stroke the body as runs of the same width, so the taper shows: offset dy (× radius), width = 2 × radius × k + extra
+function strokeBody(pts, dyK, k, extra, style) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = style;
+  let i = pts.length - 1;
+  while (i > 0) {
+    const w = Math.round(pts[i].r * 2 * k + extra); let j = i;
+    ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y + pts[i].r * dyK);
+    while (j > 0 && Math.round(pts[j].r * 2 * k + extra) === w) { j--; ctx.lineTo(pts[j].x, pts[j].y + pts[j].r * dyK); }
+    ctx.lineWidth = w; ctx.stroke(); i = j;
+  }
+}
+function drawSnake(pts) {
+  const skin = SKINS[settings.skin], r = r0();
+  // shadow, ink round belly and back, the belly, its ribs, the back's ink edge, then the back's skin
+  ctx.globalAlpha = 0.4; strokeBody(pts.map((p) => ({ ...p, x: p.x + p.r * 0.35 })), 0.75, 1, 0, '#000'); ctx.globalAlpha = 1;
+  strokeBody(pts, DROP, 0.9, 6, INK);
+  strokeBody(pts, -LIFT, 1, 6, INK);
+  strokeBody(pts, DROP, 0.9, 0, css(skin.belly));
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.beginPath();
+  for (let k = pts.length - 1; k >= 0; k -= 4) { const p = pts[k], br = p.r * 0.9, cx = p.x, cy = p.y + p.r * DROP; ctx.moveTo(cx - p.ty * br, cy + p.tx * br); ctx.lineTo(cx + p.ty * br, cy - p.tx * br); }
+  ctx.stroke();
+  strokeBody(pts, -LIFT, 1, 4.4, INK);
+  // the skin: one slice of the texture per stretch of body, laid along it
+  for (let k = pts.length - 1; k > 0; k--) {
+    const a = pts[k], b = pts[k - 1], seg = Math.hypot(a.x - b.x, a.y - b.y) || 0.01, rr = (a.r + b.r) / 2;
+    const sx = ((b.d % PERIOD) + PERIOD) % PERIOD * TPX, sw = Math.max(1, (a.d - b.d) * TPX);
+    ctx.save(); ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2 - rr * LIFT); ctx.rotate(Math.atan2(a.y - b.y, a.x - b.x));
+    ctx.drawImage(skinTex, sx, 0, sw, TH, -seg / 2 - 0.6, -rr, seg + 1.2, rr * 2); ctx.restore();
+  }
+  const top = drawHead(skin);
+  // the Length above the head
+  const z = cam.zoom; ctx.font = `bold ${17 / z}px Arial`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5 / z; ctx.strokeStyle = '#05070a';
+  ctx.strokeText(String(Math.floor(snake.L)), snake.x, top - 5 / z); ctx.fillStyle = '#ffd23f'; ctx.fillText(String(Math.floor(snake.L)), snake.x, top - 5 / z);
+}
+
+// the head: a fixed lower jaw, and an upper head split down the middle into two halves at a ridge, on a hinge
+const HEAD_OUTLINE = [[-1.1, 0.82], [-0.4, 1.0], [0.2, 0.95], [0.8, 0.62], [1.25, 0.3], [1.42, 0], [1.25, -0.3], [0.8, -0.62], [0.2, -0.95], [-0.4, -1.0], [-1.1, -0.82], [-1.25, 0]];
+const JAW_OUTLINE = [[-0.75, 0.72], [0.2, 0.78], [0.9, 0.5], [1.3, 0.22], [1.38, 0], [1.3, -0.22], [0.9, -0.5], [0.2, -0.78], [-0.75, -0.72], [-0.9, 0]];
+function chaikin(pts, n) { for (let it = 0; it < n; it++) { const o = []; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } pts = o; } return pts; }
+const HEAD_RING = chaikin(HEAD_OUTLINE, 3);
+function drawHead(p) {
+  const s = snake, hr = r0() * HEAD_SCALE * 1.2, ca = Math.cos(s.a), sa = Math.sin(s.a), open = s.open;
+  const HINGE = -0.55, th = open * 0.62, bob = -open * 0.12 * hr, UT = hr * 0.5, JT = hr * 0.38, RID = hr * 0.5;
+  const U = (u, v, dz = 0) => {
+    dz -= RID * Math.max(0, 1 - Math.abs(v)) * Math.max(0.35, Math.min(1, 1.25 - Math.max(0, u - 0.2) * 0.5));
+    const du = u - HINGE, uu = HINGE + du * Math.cos(th), lift = du * Math.sin(th) * hr;
+    return [s.x + (ca * uu - sa * v) * hr, s.y + (sa * uu + ca * v) * hr - hr * 0.5 - lift * 1.15 + bob + dz];
+  };
+  const Lw = (u, v, dz = 0) => [s.x + (ca * u - sa * v) * hr, s.y + (sa * u + ca * v) * hr + hr * 0.08 + dz];
+  const smooth = (pts) => { ctx.beginPath(); for (let i = 0; i <= pts.length; i++) { const a = pts[i % pts.length], b = pts[(i + 1) % pts.length]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; i ? ctx.quadraticCurveTo(a[0], a[1], m[0], m[1]) : ctx.moveTo(m[0], m[1]); } ctx.closePath(); };
+  const solid = (shape, F, t0, side, top, deco) => {
+    const layers = 6, hgt = (u) => t0 * Math.max(0.4, Math.min(1, 1.15 - Math.max(0, u - 0.1) * 0.55));
+    const Fz = (u, v, k) => F(u, v, (hgt(u) * k) / layers);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = INK;
+    for (let k = layers; k >= 0; k--) { smooth(shape.map(([u, v]) => Fz(u, v, k))); ctx.stroke(); }
+    for (let k = layers; k >= 1; k--) { smooth(shape.map(([u, v]) => Fz(u, v, k))); ctx.fillStyle = css(mul(side, 0.86 + 0.1 * (1 - k / layers))); ctx.fill(); }
+    if (deco) deco();
+    smooth(shape.map(([u, v]) => F(u, v, 0))); ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = top; ctx.fill();
+  };
+  const tooth = (b1, b2, t) => { ctx.beginPath(); ctx.moveTo(...b1); ctx.lineTo(...t); ctx.lineTo(...b2); ctx.closePath(); ctx.fillStyle = '#fff8e8'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(); };
+  const mark = p.pat === 'tiger' ? INK : css(p.stripe);
+  // lower jaw: an orange chin wall with ribs; its top is the mouth while open
+  solid(JAW_OUTLINE, Lw, JT, p.belly, open < 0.12 ? css(mul(p.belly, 0.8)) : '#7a1024', () => {
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+    for (let k = 0; k < 14; k++) { const ang = (k / 14) * Math.PI * 2, u = 0.25 + Math.cos(ang) * 1.05, v = Math.sin(ang) * 0.75; ctx.beginPath(); ctx.moveTo(...Lw(u, v, 2)); ctx.lineTo(...Lw(u, v, JT - 1)); ctx.stroke(); }
+  });
+  if (open >= 0.12) { smooth([[0, 0.25], [0.8, 0.15], [0.95, 0], [0.8, -0.15], [0, -0.25]].map(([u, v]) => Lw(u, v))); ctx.fillStyle = '#e0607a'; ctx.fill(); }
+  for (const [u, v] of [[0.95, 0.4], [0.6, 0.6], [0.95, -0.4], [0.6, -0.6]]) tooth(Lw(u - 0.08, v), Lw(u + 0.08, v * 0.94), Lw(u, v * 0.9, -hr * 0.2));
+  if (open > 0.02) { smooth([[0.1, 0.75], [0.8, 0.5], [1.2, 0.22], [1.3, 0], [1.2, -0.22], [0.8, -0.5], [0.1, -0.75]].map(([u, v]) => U(u, v, UT))); ctx.fillStyle = '#9c1830'; ctx.fill(); }
+  for (const sd of [-1, 1]) tooth(U(0.88, sd * 0.42, UT * 0.75), U(1.05, sd * 0.3, UT * 0.75), U(0.95, sd * 0.37, UT * 0.75 + hr * 0.38));
+  // upper head: side wall with stripes, then the two halves of the top
+  solid(HEAD_OUTLINE, U, UT, mul(p.base, 0.82), css(p.base), () => {
+    for (const [u0, v0] of [[-0.75, 0.9], [-0.3, 1.0], [-0.75, -0.9], [-0.3, -1.0]]) { ctx.beginPath(); ctx.moveTo(...U(u0 - 0.1, v0, 1)); ctx.lineTo(...U(u0 + 0.12, v0 * 0.98, 1)); ctx.lineTo(...U(u0 + 0.02, v0, UT * 0.85)); ctx.closePath(); ctx.fillStyle = mark; ctx.fill(); }
+  });
+  const L3 = norm([-0.35, 0.2, 0.9]);
+  for (const sd of [1, -1]) {
+    const side = HEAD_RING.filter(([, v]) => v * sd > 0.0001);
+    const pts = [[-1.25, 0], ...(sd > 0 ? side : side.reverse()), [1.42, 0]];
+    const n = norm([-sa * sd * 0.55, ca * sd * 0.55, 1]), lam = Math.max(0, dot(n, L3));
+    ctx.beginPath(); pts.forEach(([u, v], k) => { const qq = U(u, v); k ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath();
+    ctx.fillStyle = css(mul(p.base, 0.45 + 0.75 * lam * lam)); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(...U(-1.2, 0)); ctx.lineTo(...U(1.38, 0)); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+  const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const qq = U(u, v); i ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+  for (const sd of [-1, 1]) { poly([[-1.1, sd * 0.5], [-0.65, sd * 0.62], [-0.3, sd * 0.4], [-0.75, sd * 0.42]], mark); poly([[0.45, sd * 0.25], [0.85, sd * 0.32], [1.0, sd * 0.2], [0.7, sd * 0.15]], mark); }
+  for (const sd of [-1, 1]) {
+    const f = U(0.55, sd * 0.62), b = U(-0.25, sd * 0.86), o1 = U(0.12, sd * 0.45), o2 = U(0.2, sd * 1.12);
+    ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...o1, ...f); ctx.quadraticCurveTo(...o2, ...b); ctx.closePath();
+    ctx.fillStyle = p.eye; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+    const pc = U(0.18, sd * 0.76); ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(pc[0], pc[1], hr * 0.09, hr * 0.15, s.a, 0, 7); ctx.fill();
+    const gl = U(0.12, sd * 0.8); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(gl[0], gl[1], hr * 0.045, 0, 7); ctx.fill();
+    const w1 = U(-0.35, sd * 0.78), w2 = U(0.1, sd * 0.62), w3 = U(0.6, sd * 0.5); ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...w1); ctx.quadraticCurveTo(...w2, ...w3); ctx.stroke();
+  }
+  for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
+  let minY = Infinity; for (const [u, v] of HEAD_OUTLINE) minY = Math.min(minY, U(u, v)[1]); return minY;
+}
+
+function frame() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(DPR * cam.zoom, 0, 0, DPR * cam.zoom, DPR * (W / 2 - cam.x * cam.zoom), DPR * (H / 2 - cam.y * cam.zoom));
+  drawFloor(); drawFood(); drawSnake(bodyPoints());
+}
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += Math.min(0.1, (now - last) / 1000); last = now;
+  while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
+  frame(); requestAnimationFrame(loop);
+}
+window.__proto = { step, frame, get snake() { return snake; }, settings }; // for checking in a headless browser
+
+// ---- the panel
+const starts = document.getElementById('starts');
+for (const L of [10, 30, 80, 150, 250]) { const b = document.createElement('button'); b.textContent = L; b.dataset.len = L; starts.appendChild(b); }
+function syncButtons() {
+  document.querySelectorAll('[data-len]').forEach((b) => b.classList.toggle('on', +b.dataset.len === settings.length));
+  document.querySelectorAll('[data-zoom]').forEach((b) => b.classList.toggle('on', b.dataset.zoom === settings.zoom));
+  document.querySelectorAll('[data-skin]').forEach((b) => b.classList.toggle('on', b.dataset.skin === settings.skin));
+  const u = new URL(location.href); u.searchParams.set('length', settings.length); u.searchParams.set('zoom', settings.zoom); u.searchParams.set('skin', settings.skin); history.replaceState(null, '', u);
+}
+document.getElementById('panel').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.len) { settings.length = +b.dataset.len; start(); }
+  if (b.dataset.zoom) settings.zoom = b.dataset.zoom;
+  if (b.dataset.skin) { settings.skin = b.dataset.skin; skinTex = makeSkin(SKINS[settings.skin]); }
+  if (b.id === 'hideBtn') { document.getElementById('panel').style.display = 'none'; document.getElementById('hint').style.display = 'none'; }
+  syncButtons();
+});
+start(); syncButtons(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
