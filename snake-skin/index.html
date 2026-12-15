@@ -224,7 +224,7 @@ function drawSnake(pts) {
   }
   drawHead(skin, () => drawFood(true));
   // the Length above the head, at a steady height (not following the head's top as it turns and chomps)
-  const z = cam.zoom, top = snake.y - r * HEAD_SCALE * 1.2 * 2.1; ctx.font = `bold ${17 / z}px Arial`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5 / z; ctx.strokeStyle = '#05070a';
+  const z = cam.zoom, top = snake.y - r * HEAD_SCALE * 1.2 * 2.8; // clears the snout facing up at the widest chomp ctx.font = `bold ${17 / z}px Arial`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5 / z; ctx.strokeStyle = '#05070a';
   ctx.strokeText(String(Math.floor(snake.L)), snake.x, top - 5 / z); ctx.fillStyle = '#ffd23f'; ctx.fillText(String(Math.floor(snake.L)), snake.x, top - 5 / z);
 }
 
