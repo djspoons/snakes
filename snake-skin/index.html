@@ -240,7 +240,11 @@ const mkLayer = () => { const c = document.createElement('canvas'), t = Texture.
 const jaw = mkLayer(), upper = mkLayer();
 world.addChild(jaw.s, neckMesh, upper.s);
 // ?head=under puts the upper head under the neck too
-const orderHead = () => world.setChildIndex(neckMesh, world.getChildIndex(settings.head === 'under' ? upper.s : jaw.s));
+const orderHead = () => {
+  const order = settings.head === 'under' ? [jaw.s, upper.s, neckMesh] : [jaw.s, neckMesh, upper.s];
+  const base = Math.min(...order.map((c) => world.getChildIndex(c)));
+  order.forEach((c, k) => world.setChildIndex(c, base + k));
+};
 orderHead();
 let ctx = jaw.g, headPx = 0, headK = 1;
 const useLayer = (L) => { ctx = L.g; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, headPx, headPx); ctx.setTransform(headK, 0, 0, headK, headPx / 2 - snake.x * headK, headPx / 2 - snake.y * headK); };
