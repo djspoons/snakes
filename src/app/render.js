@@ -11,6 +11,7 @@ import {
   bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
+import { createSnakes3D, MOUTH } from './snake3d.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -175,33 +176,6 @@ export async function createRenderer(host) {
   host.appendChild(app.canvas);
 
   const TEX = {
-    disc: canvasTex(64, (g, s) => {
-      const gr = g.createRadialGradient(s * 0.42, s * 0.38, 2, s / 2, s / 2, s / 2);
-      gr.addColorStop(0, '#ffffff');
-      gr.addColorStop(0.7, '#dedede');
-      gr.addColorStop(0.92, '#a8a8a8');
-      gr.addColorStop(1, '#7a7a7a');
-      g.fillStyle = gr;
-      g.beginPath();
-      g.arc(s / 2, s / 2, s / 2 - 0.5, 0, Math.PI * 2);
-      g.fill();
-    }),
-    body: canvasTex(64, (g, s) => {
-      const gr = g.createRadialGradient(s * 0.45, s * 0.42, 2, s / 2, s / 2, s / 2);
-      gr.addColorStop(0, '#ffffff');
-      gr.addColorStop(0.8, '#e6e6e6');
-      gr.addColorStop(1, '#bdbdbd');
-      g.fillStyle = gr;
-      g.beginPath();
-      g.arc(s / 2, s / 2, s / 2 - 0.5, 0, Math.PI * 2);
-      g.fill();
-    }),
-    flat: canvasTex(64, (g, s) => {
-      g.fillStyle = '#fff';
-      g.beginPath();
-      g.arc(s / 2, s / 2, s / 2 - 0.5, 0, Math.PI * 2);
-      g.fill();
-    }),
     glow: canvasTex(64, (g, s) => {
       const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
       gr.addColorStop(0, 'rgba(255,255,255,0.9)');
@@ -277,15 +251,17 @@ export async function createRenderer(host) {
   app.stage.addChild(world);
   const arenaLayer = new Container();
   const foodLayer = new Container();
+  const fxUnderLayer = new Container(); // the flash of Food being eaten, at the mouth, under the Snakes
   const remainsLayer = new Container();
   const powerLayer = new Container(); // Power-ups in the Arena
   const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
   const flameLayer = new Container(); // over the Snakes: Super Speed flames
+  const jawLayer = new Container(); // every Snake's lower jaw, under every body and under Food, so Food goes into the mouth
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, foodLayer, remainsLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, jawLayer, foodLayer, remainsLayer, fxUnderLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -521,68 +497,34 @@ export async function createRenderer(host) {
   // ---- Snakes
   const views = new Map();
   const spare = [];
+  const S3 = createSnakes3D({ jawLayer });
   function makeView() {
     const c = new Container();
-    const glow = new Container();
-    const body = new Container();
-    const head = new Sprite(TEX.disc);
-    head.anchor.set(0.5);
-    const eyes = [0, 1].map(() => {
-      const e = new Sprite(TEX.flat);
-      e.anchor.set(0.5);
-      return e;
-    });
-    const pupils = [0, 1].map(() => {
-      const p = new Sprite(TEX.flat);
-      p.anchor.set(0.5);
-      p.tint = 0x10131a;
-      return p;
-    });
-    c.addChild(glow, body, head, ...eyes, ...pupils);
+    const glow = new Container(); // Boost's glow, under the body
+    const v3 = S3.view();
+    c.addChild(glow, v3.c);
     const label = new BitmapText({ text: '0', style: { fontFamily: 'LengthFont', fontSize: 40 } });
     label.anchor.set(0.5, 1);
     labelLayer.addChild(label);
-    return { c, glow, body, head, eyes, pupils, label, sprites: [], glows: [] };
+    return { c, glow, label, glows: [], v3 };
   }
 
   const at = [0, 0];
   function drawSnake(v, s, time, view) {
     const r = s.r;
     const len = bodyLength(s.L);
-    const gap = Math.max(3, r * 0.42);
-    const m = Math.floor(len / gap) + 1;
-    while (v.sprites.length < m) {
-      const sp = new Sprite(TEX.body);
-      sp.anchor.set(0.5);
-      v.body.addChild(sp);
-      v.sprites.push(sp);
-    }
-    const light = mix(s.color, 0xffffff, 0.28);
+    const hr = headRadius(s);
     const pad = r * 2;
-    let bodyNear = false; // any of the body within FLAME_REACH of the screen, for the abilities below
-    for (let j = 0; j < v.sprites.length; j++) {
-      const sp = v.sprites[j];
-      if (j >= m) {
-        sp.visible = false;
-        continue;
-      }
-      const d = (m - 1 - j) * gap;
-      // Cull on the trail (the Slither sways less than `pad` off it), then draw where the Slither puts it.
-      const [x, y] = pointAlong(s, d, at);
-      if (!bodyNear && x > view.x0 - FLAME_REACH && x < view.x1 + FLAME_REACH && y > view.y0 - FLAME_REACH && y < view.y1 + FLAME_REACH) bodyNear = true;
-      if (x < view.x0 - pad || x > view.x1 + pad || y < view.y0 - pad || y > view.y1 + pad) {
-        sp.visible = false;
-        continue;
-      }
-      sp.visible = true;
-      slitherPoint(s, d, at);
-      sp.position.set(at[0], at[1]);
-      sp.scale.set((r * 2 * taperAt(s, d)) / 64);
-      sp.tint = Math.floor(d / 34) % 2 ? light : s.color;
-    }
-    // Boost glow
-    const showGlow = s.boosting;
-    const gm = showGlow ? Math.ceil(m / 3) : 0;
+    // Cull on the head and the body's length: the body can't reach further than that from the head.
+    const reach = len + FLAME_REACH;
+    const bodyNear = s.x > view.x0 - reach && s.x < view.x1 + reach && s.y > view.y0 - reach && s.y < view.y1 + reach; // for the abilities below
+    const shown = s.x > view.x0 - len - pad && s.x < view.x1 + len + pad && s.y > view.y0 - len - pad && s.y < view.y1 + len + pad;
+    v.v3.c.visible = shown;
+    if (shown) S3.draw(v.v3, s, frameDt);
+    else v.v3.jaw.visible = false;
+    // Boost glow: a pulsing glow along the body, every third of the points the discs were once drawn at
+    const gap = Math.max(3, r * 0.42) * 3;
+    const gm = shown && s.boosting ? Math.floor(len / gap) + 1 : 0;
     while (v.glows.length < gm) {
       const g = new Sprite(TEX.glow);
       g.anchor.set(0.5);
@@ -596,36 +538,19 @@ export async function createRenderer(host) {
         g.visible = false;
         continue;
       }
-      const sp = v.sprites[m - 1 - k * 3];
-      g.visible = sp.visible;
-      g.position.copyFrom(sp.position);
-      g.scale.set((r * 5) / 64);
+      slitherPoint(s, k * gap, at);
+      g.visible = at[0] > view.x0 - pad && at[0] < view.x1 + pad && at[1] > view.y0 - pad && at[1] < view.y1 + pad;
+      g.position.set(at[0], at[1]);
+      g.scale.set((r * 5 * taperAt(s, k * gap)) / 64);
       g.tint = s.color;
       g.alpha = 0.55 + 0.3 * Math.sin(time * 18 - k * 0.6);
-    }
-    // Head and eyes; pupils look where the Snake wants to go.
-    const hr = headRadius(s);
-    v.head.position.set(s.x, s.y);
-    v.head.scale.set((hr * 2) / 64);
-    v.head.tint = s.color;
-    const ca = Math.cos(s.angle);
-    const sa = Math.sin(s.angle);
-    const wa = s.wantAngle ?? s.angle;
-    for (let k = 0; k < 2; k++) {
-      const side = k ? 1 : -1;
-      const ex = s.x + ca * hr * 0.35 - sa * hr * 0.5 * side;
-      const ey = s.y + sa * hr * 0.35 + ca * hr * 0.5 * side;
-      v.eyes[k].position.set(ex, ey);
-      v.eyes[k].scale.set((hr * 0.84) / 64);
-      v.pupils[k].position.set(ex + Math.cos(wa) * hr * 0.16, ey + Math.sin(wa) * hr * 0.16);
-      v.pupils[k].scale.set((hr * 0.44) / 64);
     }
     // Length as a number above the head, so size decides can be read at a glance. Same size on screen
     // at any zoom, a little bigger for a wider Snake.
     const text = String(Math.floor(s.L));
     if (v.label.text !== text) v.label.text = text;
     v.label.visible = true;
-    v.label.position.set(s.x, s.y - hr - 5);
+    v.label.position.set(s.x, s.y - hr * 2.05); // clear of the head, which is drawn taller than its hit circle
     v.label.scale.set((17 + (r - MIN_R) * 0.6) / (40 * cam.zoom));
     v.label.tint = s.isPlayer ? PLAYER_COLOR : 0xffffff;
     // Abilities (spec 8.2), Bots' too, on Snakes near the screen: flames anywhere along the body, the field
@@ -639,14 +564,14 @@ export async function createRenderer(host) {
   // ---- effects
   const fx = [];
   const fxSpare = [];
-  function addFx(x, y, color, r0, r1, life, add = true, vx = 0, vy = 0) {
+  function addFx(x, y, color, r0, r1, life, add = true, vx = 0, vy = 0, layer = fxLayer) {
     let e = fxSpare.pop();
     if (!e) {
       const sp = new Sprite(TEX.glow);
       sp.anchor.set(0.5);
-      fxLayer.addChildAt(sp, 0);
       e = { sp };
     }
+    if (e.sp.parent !== layer) layer.addChildAt(e.sp, 0);
     e.sp.visible = true;
     e.sp.position.set(x, y);
     e.sp.tint = color;
@@ -727,6 +652,7 @@ export async function createRenderer(host) {
         v.c.removeFromParent();
         v.label.visible = false;
         if (v.ring) v.ring.visible = false;
+        S3.reset(v.v3);
         spare.push(v);
       }
       views.clear();
@@ -745,7 +671,11 @@ export async function createRenderer(host) {
     },
     events(w) {
       for (const e of w.events) {
-        if (e.type === 'eat' && e.snake.isPlayer) addFx(e.x, e.y, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25);
+        if (e.type === 'eat' && e.snake.isPlayer) {
+          // at the mouth, under the Snakes, so it doesn't show over the head
+          const s = e.snake, hr = headRadius(s);
+          addFx(s.x + Math.cos(s.angle) * hr * MOUTH, s.y + Math.sin(s.angle) * hr * MOUTH, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25, true, 0, 0, fxUnderLayer);
+        }
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
         if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
@@ -800,14 +730,15 @@ export async function createRenderer(host) {
         if (!v) {
           v = spare.pop() ?? makeView();
           views.set(s.id, v);
-          v.c.zIndex = s.isPlayer ? 1 : 0; // the Player's Snake on top
           snakeLayer.addChild(v.c);
         }
+        v.c.zIndex = s.isPlayer ? 1 : -1 / (1 + s.L); // the Player's Snake on top, then longer Bots over shorter
         drawSnake(v, s, time, view);
       }
       for (const [id, v] of views) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
+          S3.reset(v.v3);
           v.label.visible = false;
           if (v.ring) v.ring.visible = false;
           views.delete(id);
@@ -828,15 +759,16 @@ export async function createRenderer(host) {
       meterAlpha = full ? Math.max(0, meterAlpha - dt * 2) : 1;
       meter.visible = p.alive && w.started && meterAlpha > 0;
       if (meter.visible) {
-        const mr = headRadius(p) + 12;
+        // a ring clear of the head, which is drawn taller than its hit circle
+        const mr = headRadius(p) * 2.5 + 6;
         const a0 = -Math.PI / 2;
         const col = p.boosting ? 0xffa94d : p.boostArmed ? 0xffd9a8 : 0x8a94a3;
-        meter.clear().circle(p.x, p.y, mr).stroke({ width: 5, color: 0xffffff, alpha: 0.12 });
+        meter.clear().circle(p.x, p.y, mr).stroke({ width: 4, color: 0xffffff, alpha: 0.12 });
         if (frac > 0.005) {
           meter
             .moveTo(p.x + Math.cos(a0) * mr, p.y + Math.sin(a0) * mr)
             .arc(p.x, p.y, mr, a0, a0 + frac * Math.PI * 2)
-            .stroke({ width: 5, color: col, alpha: 0.95, cap: 'round' });
+            .stroke({ width: 4, color: col, alpha: 0.95, cap: 'round' });
         }
         meter.alpha = meterAlpha;
       }
