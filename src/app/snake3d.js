@@ -16,7 +16,7 @@
 
 import { Container, Mesh, MeshGeometry, Sprite, Texture, Rectangle } from 'pixi.js';
 import { slitherPoint, taperAt } from './slither.js';
-import { bodyLength, headRadius } from '../logic/rules.js';
+import { bodyLength, headRadius, MOUTH_OPEN, MOUTH_SHUT } from '../logic/rules.js';
 
 const INK = '#17100e';
 const LIFT = 0.3; // the back, up the screen, × radius
@@ -235,12 +235,21 @@ export function createSnakes3D({ jawLayer }) {
     jawLayer.addChild(jaw);
     const pupils = [0, 1].map(() => { const s = new Sprite(pupilTex()); s.anchor.set(0.5); return s; });
     c.addChild(body, neck, upD, upT, ...pupils);
-    // open: how open the mouth is, 0..1 (shut for now); ha: the angle the head is drawn at
-    return { c, jaw, body, neck, jawD, jawT, upD, upT, pupils, open: 0, ha: null, look: '', bufs: [mkBuf(), mkBuf()] };
+    // near: how far the mouth has gone toward open, 0..1; open: how open it's drawn; ha: the angle the head is drawn at
+    return { c, jaw, body, neck, jawD, jawT, upD, upT, pupils, near: 0, open: 0, ha: null, look: '', bufs: [mkBuf(), mkBuf()] };
   }
 
-  // a view handed to another Snake starts afresh
+  // The chomp (spec 8.2): while `want` (something is within the lead), the mouth opens over MOUTH_OPEN seconds and
+  // stays open; once not, it shuts over MOUTH_SHUT seconds. Run every frame, on screen or not, so a mouth that comes
+  // on screen is already where it should be.
+  function step(v, want, dt) {
+    v.near = Math.max(0, Math.min(1, v.near + (want ? dt / MOUTH_OPEN : -dt / MOUTH_SHUT)));
+    v.open = Math.sin((v.near * Math.PI) / 2);
+  }
+
+  // a view handed to another Snake starts afresh, its mouth shut
   function reset(v) {
+    v.near = 0;
     v.open = 0;
     v.ha = null;
     v.jaw.visible = false;
@@ -337,7 +346,7 @@ export function createSnakes3D({ jawLayer }) {
     }
   }
 
-  return { view, draw, reset };
+  return { view, draw, step, reset };
 }
 
 // Sharp corners in the trail (a Bounce turns the head at once) drawn as curves: points within about a body width
