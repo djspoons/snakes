@@ -63,6 +63,12 @@ export const BITE_DEATH = 3; // a Bite leaving less than this kills instead
 export const BITE_IMMUNE = 0.6; // seconds the biter passes over that body near the cut
 export const BITE_IMMUNE_REACH = 2; // … over its trail points within this × the hit distance of where it was cut
 
+// The chomp (spec 8.2): a Snake's mouth opens once anything it could close on is within MOUTH_LEAD seconds of its
+// lips, fully over MOUTH_OPEN seconds, and shuts over MOUTH_SHUT seconds once nothing is.
+export const MOUTH_LEAD = 0.3;
+export const MOUTH_OPEN = 0.16;
+export const MOUTH_SHUT = 0.1;
+
 // ---- death and replacement (spec 4.7)
 export const BOT_REPLACE_DELAY = 2; // seconds after a Bot dies until its replacement appears
 export const SPAWN_WALL_GAP = 200; // a Bot's head appears at least this far inside the wall

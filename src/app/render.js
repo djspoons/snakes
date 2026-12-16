@@ -8,10 +8,11 @@ import { Application, Container, Sprite, Texture, Graphics, TilingSprite, Bitmap
 import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
 import {
-  bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
+  MOUTH_LEAD, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
 import { createSnakes3D, MOUTH } from './snake3d.js';
+import { timeToMouth } from '../logic/mouth.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
@@ -498,6 +499,20 @@ export async function createRenderer(host) {
   const views = new Map();
   const spare = [];
   const S3 = createSnakes3D({ jawLayer });
+  let curWorld = null;
+  // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
+  // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
+  let pullW = null, pullS = null;
+  const bendIntoMouth = (i, k) => {
+    const f = pullW.food[i];
+    const sp = foodSprites[i];
+    if (!sp) return;
+    const s = pullS, hr = headRadius(s), t = k * k;
+    const mx = s.x + Math.cos(s.angle) * hr * MOUTH, my = s.y + Math.sin(s.angle) * hr * MOUTH;
+    sp.position.set(f.x + (mx - f.x) * t, f.y + (my - f.y) * t);
+    sp.visible = true; // it's by a head on screen, wherever the game has it
+    sp._ver = -1; // back where the game has it next frame, unless still pulled
+  };
   function makeView() {
     const c = new Container();
     const glow = new Container(); // Boost's glow, under the body
@@ -520,6 +535,10 @@ export async function createRenderer(host) {
     const bodyNear = s.x > view.x0 - reach && s.x < view.x1 + reach && s.y > view.y0 - reach && s.y < view.y1 + reach; // for the abilities below
     const shown = s.x > view.x0 - len - pad && s.x < view.x1 + len + pad && s.y > view.y0 - len - pad && s.y < view.y1 + len + pad;
     v.v3.c.visible = shown;
+    // the chomp: the mouth opens once anything it could close on is within MOUTH_LEAD seconds of the lips
+    pullW = curWorld;
+    pullS = s;
+    S3.step(v.v3, shown && timeToMouth(curWorld, s, MOUTH_LEAD, bendIntoMouth) < MOUTH_LEAD, frameDt);
     if (shown) S3.draw(v.v3, s, frameDt);
     else v.v3.jaw.visible = false;
     // Boost glow: a pulsing glow along the body, every third of the points the discs were once drawn at
@@ -699,6 +718,7 @@ export async function createRenderer(host) {
     // opts.hands: show the finger rings (only while playing).
     // opts.player: false leaves out the Player's Snake (the title screen).
     draw(w, input, dt, opts = {}) {
+      curWorld = w;
       time += dt;
       frameDt = dt;
       const W = app.screen.width;
