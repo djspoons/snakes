@@ -13,6 +13,7 @@ import { createRenderer } from './render.js';
 import { Input } from './input.js';
 import { createScreens } from './screens.js';
 import { createDiagnostics } from './diagnostics.js';
+import { createRecorder, keepRecord, loadRecords } from '../logic/crossings.js';
 import { initVersions, checkNow, onNextVersion, playNextVersion } from './versions.js';
 import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
 import { endAbilities } from '../logic/power-ups.js';
@@ -174,8 +175,11 @@ const diagnostics = createDiagnostics({
   targets: [document.getElementById('badge'), document.querySelector('#title .t-name')],
   readout: document.getElementById('diag'),
   startup: document.getElementById('diag-startup'),
+  crossing: document.getElementById('diag-crossing'),
 });
 diagnostics.setCounting(counts.text());
+diagnostics.setCrossings(loadRecords(storage).length);
+document.getElementById('diag-crossing').addEventListener('click', () => shareCrossing());
 
 // However the game was installed (the browser's prompt, or its menu), the slot then says what's left.
 addEventListener('appinstalled', () => (markTriedHomeScreen(), screens.installed()));
@@ -190,6 +194,8 @@ let state = 'none'; // title | waiting | playing | paused | dying | frozen | ove
 let leavingTitle = false; // Play was pressed: the title screen is fading out
 let pausedFrom = null; // waiting | playing
 let bestAtStart = null;
+let seed = 0; // the Round's seed, for the crossing recorder
+let recorder = null; // the crossing recorder, in Diagnostics mode (src/logic/crossings.js; issue 200)
 let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
 const frameFns = []; // ?screen= only: run every frame, before drawing (see everyFrame below)
 
@@ -337,6 +343,32 @@ async function share() {
   }
 }
 
+// Share crossing (Diagnostics mode, issue 200): the newest crossing the recorder kept, as a file through the Share
+// sheet, to save or send for replaying; where files can't be shared, copied as text.
+async function shareCrossing() {
+  const rec = loadRecords(storage)[0];
+  if (!rec) return;
+  const text = JSON.stringify(rec);
+  const name = `snakes-crossing-round-${rec.round}-${rec.seed}.json`;
+  const btn = document.getElementById('diag-crossing');
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return; // closed without sharing
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+    setTimeout(() => (btn.textContent = 'Share crossing'), 1500);
+  } catch {
+    // no clipboard either: nothing to say
+  }
+}
+
 // The Round start's drawn demos are for a mouse or trackpad (an arrow pointer, and the Space key for Boost) after a
 // press made with one, and for fingers after a finger or pen. Before any press (as with ?round=2), they go by the
 // device's main pointer (spec 8.5).
@@ -346,7 +378,9 @@ const introOpts = () => ({
 
 function beginRound() {
   cur = nextRound(game);
-  world = createWorld(cur.r, hold ? 1000 + cur.n : (Math.random() * 2 ** 31) >>> 0);
+  seed = hold ? 1000 + cur.n : (Math.random() * 2 ** 31) >>> 0;
+  world = createWorld(cur.r, seed);
+  recorder = null;
   if (simSkill) world.player.brain = makeBrain(world, simSkill, { simulatedPlayer: true });
   R.reset(world, cur.kind);
   input.reset();
@@ -363,6 +397,9 @@ function beginRound() {
 function startPlay() {
   if (state !== 'waiting') return;
   start(world);
+  // In Diagnostics mode, the Round is recorded from its first step, to catch a Snake crossing a body with nothing
+  // happening; turned on later, from the next Round's.
+  if (diagnostics.on && !hold) recorder = createRecorder({ round: cur.r, seed, n: cur.n, version: VERSION, sim: simSkill });
   state = 'playing';
   screens.hideIntro();
 }
@@ -510,7 +547,11 @@ function tick() {
   if (state === 'playing') {
     ctl = world.player.brain ? botControl(world, world.player, SIM_DT, inGrace(world)) : input.control(R.headScreen(world));
   }
+  if (recorder && !diagnostics.on) recorder = null; // turned off: this Round is no longer recorded
+  recorder?.before(world);
   step(world, SIM_DT, ctl);
+  const caught = recorder?.after(world, ctl);
+  if (caught) diagnostics.setCrossings(keepRecord(storage, caught).length);
   R.events(world);
   if (state !== 'playing' || hold) return;
   const st = roundStatus(world);

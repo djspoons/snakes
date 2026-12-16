@@ -16,7 +16,8 @@ const WINDOW_MS = 1000; // the frame rate is counted over a second
 // storage: localStorage, or null when the device blocks it (then the mode lasts until the page closes).
 // targets: the elements where a triple tap lands (the Round badge, the title); only those showing count.
 // readout: the element that shows the frame rate. startup: the element that shows the start-up times (optional).
-export function createDiagnostics({ storage, targets, readout, startup = null }) {
+// crossing: the Share crossing button, shown while a crossing the recorder caught is kept (optional; issue 200).
+export function createDiagnostics({ storage, targets, readout, startup = null, crossing = null }) {
   let on = false;
   try {
     on = storage?.getItem(KEY) === '1';
@@ -33,10 +34,12 @@ export function createDiagnostics({ storage, targets, readout, startup = null })
   let lowest = null; // the lowest second so far in this Round
   let still = false; // waiting for the first touch, or paused
   let counting = ''; // the Counts line, from src/app/counts.js
+  let crossings = 0; // crossings the recorder caught and the device keeps (src/logic/crossings.js)
 
   function show() {
     readout.hidden = !on;
     if (startup) startup.hidden = !(on && still && startup.textContent);
+    if (crossing) crossing.hidden = !(on && crossings > 0);
     if (!on) return;
     const rate = fps === null ? '… fps' : lowest === null ? `${fps} fps now` : `${fps} fps now · ${lowest} lowest this Round`;
     readout.textContent = counting ? `${rate}\n${counting}` : rate;
@@ -150,6 +153,11 @@ export function createDiagnostics({ storage, targets, readout, startup = null })
     // The Counts line (src/app/counts.js), under the frame rate.
     setCounting(text) {
       counting = text;
+      show();
+    },
+    // How many crossings the device keeps: the Share crossing button shows while there are any.
+    setCrossings(n) {
+      crossings = n;
       show();
     },
     // The start-up times' text (src/app/startup.js).
