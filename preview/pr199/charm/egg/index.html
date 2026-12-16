@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Charm page for an egg (published as game/charm/egg/index.html; spec section 8.11, "The Charm link"). Every
+     Charm link points here, so it gets a preview of its own in Messages and other apps: the same for every egg, since
+     the #fragment that holds the egg never reaches a server. It forwards at once to the launcher, game/, keeping
+     ?from=charm and the #fragment. It sits inside the service worker's and the manifest's scope, so on Android a
+     tapped link opens the installed app, and the service worker keeps it for offline (spec section 10). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07090d">
+<title>A friend sent you a Snake egg!</title>
+<meta name="description" content="Open it in Snakes to see it.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snakes">
+<meta property="og:title" content="A friend sent you a Snake egg!">
+<meta property="og:description" content="Open it in Snakes to see it.">
+<meta property="og:url" content="https://djspoons.github.io/snakes/game/charm/egg/">
+<meta property="og:image" content="https://djspoons.github.io/snakes/game/charm/egg/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A snake egg in deep shadow, lit by warm light from a door just open">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="../../icon-180.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #07090d; color: #9aa6b2; font: 16px system-ui, -apple-system, sans-serif; }
+  body { display: grid; place-items: center; }
+</style>
+<script>
+  location.replace('../../' + location.search + location.hash);
+</script>
+</head>
+<body><p>Opening Snakes…</p></body>
+</html>
