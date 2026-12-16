@@ -510,6 +510,7 @@ export async function createRenderer(host) {
     const s = pullS, hr = headRadius(s), t = k * k;
     const mx = s.x + Math.cos(s.angle) * hr * MOUTH, my = s.y + Math.sin(s.angle) * hr * MOUTH;
     sp.position.set(f.x + (mx - f.x) * t, f.y + (my - f.y) * t);
+    sp.visible = true; // it's by a head on screen, wherever the game has it
     sp._ver = -1; // back where the game has it next frame, unless still pulled
   };
   function makeView() {

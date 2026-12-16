@@ -45,11 +45,15 @@ export function timeToMouth(w, s, horizon = MOUTH_LEAD, onPulled = null) {
     if (pulled && onPulled) onPulled(i, Math.max(0, Math.min(1, (mag + fr - d) / Math.max(1, mag - hr))));
   });
 
+  // a Power-up isn't pulled in, so only one the head's path runs through arrives: when the head reaches its edge
   for (const p of w.powerUps ?? []) {
     const dx = p.x - s.x;
     const dy = p.y - s.y;
-    const d = Math.hypot(dx, dy) || 1e-6;
-    arrive(d - hr - POWER_UP_R, (v * (dx * ca + dy * sa)) / d);
+    const reach = hr + POWER_UP_R;
+    const along = dx * ca + dy * sa;
+    const across2 = dx * dx + dy * dy - along * along;
+    if (dx * dx + dy * dy <= reach * reach) arrive(0, 0);
+    else if (along > 0 && across2 < reach * reach) arrive(along - Math.sqrt(reach * reach - across2), v);
   }
 
   // bodies it can Bite: the hit distance as in a collision (spec 4.6), past the neck, not where it's immune
@@ -58,6 +62,7 @@ export function timeToMouth(w, s, horizon = MOUTH_LEAD, onPulled = null) {
     const B = S[item >> 16];
     if (!B || B === s || !B.alive || !canBite(s, B)) return;
     const i = item & 0xffff;
+    if (i >= B.trail.n) return; // cut off by a Bite since the grid was built
     if (i * SP < headRadius(B) * NECK) return;
     const t = B.trail;
     const bx = t.x(i);

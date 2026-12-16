@@ -92,6 +92,15 @@ describe('when the mouth opens (spec 8.2, the chomp)', () => {
     assert.ok(timeToMouth(w, s) < MOUTH_LEAD);
   });
 
+  test('a Power-up just off the head\'s path never opens it, however close', () => {
+    const w = alone();
+    const s = w.player;
+    const off = headRadius(s) + POWER_UP_R + 5; // its edge passes 5 units clear of the head
+    setPowerUps(w, [{ x: SPEED * MOUTH_LEAD * 0.3, y: off, kind: 'speed' }]);
+    settle(w);
+    assert.equal(timeToMouth(w, s), Infinity);
+  });
+
   // A Bot lying across the Player's path, ahead of its head.
   function across(playerL, botL) {
     const w = scene({ food: 0.05 });
