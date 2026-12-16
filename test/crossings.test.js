@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { createWorld, start, step } from '../src/logic/world.js';
 import { roundSettings } from '../src/logic/rounds.js';
 import { headsBefore, findCrossings, createRecorder, replay, keepRecord, loadRecords, KEEP } from '../src/logic/crossings.js';
-import { scene, place, bots, events, table, DT, NONE, deg } from './helpers.js';
-import { bodyLength, SIM_DT, BOOST_MAX } from '../src/logic/rules.js';
+import { scene, place, placeAlong, bots, events, table, DT, NONE, deg } from './helpers.js';
+import { bodyLength, SIM_DT, BOOST_MAX, SP } from '../src/logic/rules.js';
 
 // The Player (Length PL) below the middle of a Bot's body (Length BL), which lies along the x axis heading +x, both
 // standing still between steps. dx: where P is from the middle of the body, which is a trail point; the default
@@ -50,6 +50,27 @@ describe('the crossing recorder (spec 14, issue 200)', () => {
     // Straight through a trail point, between two segments, is one crossing too.
     const { w, P } = across(100, 40, 0);
     assert.equal(jumpOver(w, P).length, 1, 'through a trail point');
+  });
+
+  test('catches nothing when a head only touches a bend in a body', () => {
+    // The Bot's body bends at a trail point into a V opening upward; the Player's head slides along the line through
+    // the bend's point, from one side of the V to the other, touching the body there without crossing it.
+    const w = scene();
+    const B = bots(w)[0];
+    const P = w.player;
+    const M = SP * 30; // the bend, at a trail point
+    placeAlong(B, { L: 60, path: (d) => [-d, Math.abs(d - M) * 0.5], angle: 0 });
+    place(P, { x: 600, y: 600, angle: 0, L: 100 }); // out of the way for the step that builds the body grid
+    step(w, DT, NONE);
+    let k = 0; // the bend: the lowest trail point
+    for (let i = 1; i < B.trail.n; i++) if (B.trail.y(i) < B.trail.y(k)) k = i;
+    const bend = [B.trail.x(k), B.trail.y(k)];
+    P.x = bend[0] - 20;
+    P.y = bend[1];
+    const before = headsBefore(w);
+    w.events.length = 0;
+    P.x = bend[0] + 20;
+    assert.deepEqual(findCrossings(w, before), []);
   });
 
   test('catches nothing when the crossing came with a Bite, or a head stays on its side', () => {

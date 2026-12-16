@@ -30,14 +30,17 @@ export function headsBefore(w) {
   return m;
 }
 
-function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
+// Whether the head's path from p1 to p2 crosses the body's segment from q1 to q2. o is the body point before q1 (toward
+// the head). A path straight through q1, between two segments, crosses this one only if the body goes from one side
+// of the path to the other there (o and q2 on opposite sides); one that only touches a bend crosses neither.
+function crosses(p1x, p1y, p2x, p2y, ox, oy, q1x, q1y, q2x, q2y) {
+  const side = (x, y) => (p2x - p1x) * (y - p1y) - (p2y - p1y) * (x - p1x); // which side of the path's line
   const d1 = (q2x - q1x) * (p1y - q1y) - (q2y - q1y) * (p1x - q1x);
   const d2 = (q2x - q1x) * (p2y - q1y) - (q2y - q1y) * (p2x - q1x);
-  const d3 = (p2x - p1x) * (q1y - p1y) - (p2y - p1y) * (q1x - p1x);
-  const d4 = (p2x - p1x) * (q2y - p1y) - (p2y - p1y) * (q2x - p1x);
-  // The body's segment is taken as including its start and not its end, so a head path through a trail point
-  // between two segments crosses exactly one of them.
-  return d1 * d2 < 0 && (d3 * d4 < 0 || (d3 === 0 && d4 !== 0));
+  if (d1 * d2 >= 0) return false;
+  const d3 = side(q1x, q1y);
+  const d4 = side(q2x, q2y);
+  return d3 * d4 < 0 || (d3 === 0 && side(ox, oy) * d4 < 0);
 }
 
 // The crossings in the step just taken. before: headsBefore(w) from before it. Each is { A, B, i, kind }: A's head
@@ -62,7 +65,9 @@ export function findCrossings(w, before) {
       const len = bodyLength(B.L) - Math.hypot(B.x - t.x(0), B.y - t.y(0));
       const even = item & 0xffff;
       for (let i = Math.max(0, even - 1); i <= even && i + 1 < t.n && (i + 1) * SP < len; i++) {
-        if (!segmentsCross(a0.x, a0.y, A.x, A.y, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) continue;
+        const ox = i > 0 ? t.x(i - 1) : B.x;
+        const oy = i > 0 ? t.y(i - 1) : B.y;
+        if (!crosses(a0.x, a0.y, A.x, A.y, ox, oy, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) continue;
         seen.add(B);
         const longer = a0.L > before.get(B).L;
         if (longer) {
