@@ -35,7 +35,9 @@ function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
   const d2 = (q2x - q1x) * (p2y - q1y) - (q2y - q1y) * (p2x - q1x);
   const d3 = (p2x - p1x) * (q1y - p1y) - (p2y - p1y) * (q1x - p1x);
   const d4 = (p2x - p1x) * (q2y - p1y) - (p2y - p1y) * (q2x - p1x);
-  return d1 * d2 < 0 && d3 * d4 < 0;
+  // The body's segment is taken as including its start and not its end, so a head path through a trail point
+  // between two segments crosses exactly one of them.
+  return d1 * d2 < 0 && (d3 * d4 < 0 || (d3 === 0 && d4 !== 0));
 }
 
 // The crossings in the step just taken. before: headsBefore(w) from before it. Each is { A, B, i, kind }: A's head
@@ -192,7 +194,7 @@ export function createRecorder({ round, seed, n, version, sim = null }) {
 }
 
 // Keeps a record on the device, newest first, KEEP at most; a record of the same Round replaces its last one.
-// storage: localStorage, or null; a full or blocked storage keeps nothing.
+// storage: localStorage, or null; a full or blocked storage keeps nothing new. Returns the records the device keeps.
 export const STORAGE_KEY = 'snakes.crossings';
 export function loadRecords(storage) {
   try {
@@ -209,9 +211,9 @@ export function keepRecord(storage, rec) {
   try {
     storage?.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch {
-    // full or blocked: nothing kept
+    // full or blocked: nothing new kept
   }
-  return list;
+  return loadRecords(storage); // what the device really keeps, for the Share crossing button
 }
 
 // Plays a record's Round again, step by step, with the same controls. Returns where it strayed from the positions
@@ -226,7 +228,8 @@ export function replay(rec) {
   const want = new Map(rec.checks.map(([k, x, y]) => [k, [x, y]]));
   let strayed = null;
   for (let k = 0; k < controls.length; k++) {
-    const ctl = rec.sim ? botControl(w, w.player, SIM_DT, inGrace(w)) : controls[k];
+    // A dead Player gets no control in the death hold, as in the game.
+    const ctl = rec.sim && w.player.alive ? botControl(w, w.player, SIM_DT, inGrace(w)) : controls[k];
     rr.before(w);
     step(w, SIM_DT, ctl);
     rr.after(w, ctl);

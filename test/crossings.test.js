@@ -16,13 +16,14 @@ import { scene, place, bots, events, table, DT, NONE, deg } from './helpers.js';
 import { bodyLength, SIM_DT, BOOST_MAX } from '../src/logic/rules.js';
 
 // The Player (Length PL) below the middle of a Bot's body (Length BL), which lies along the x axis heading +x, both
-// standing still between steps. Returns the world and the two.
-function across(PL, BL) {
+// standing still between steps. dx: where P is from the middle of the body, which is a trail point; the default
+// puts it between two. Returns the world and the two.
+function across(PL, BL, dx = 1) {
   const w = scene();
   const B = bots(w)[0];
   const P = w.player;
   place(B, { x: 0, y: 0, angle: 0, L: BL });
-  place(P, { x: -bodyLength(BL) / 2 + 1, y: -40, angle: Math.PI / 2, L: PL });
+  place(P, { x: -bodyLength(BL) / 2 + dx, y: -40, angle: Math.PI / 2, L: PL });
   return { w, P, B };
 }
 
@@ -46,6 +47,9 @@ describe('the crossing recorder (spec 14, issue 200)', () => {
       assert.equal(found[0].B, B);
       assert.equal(found[0].kind, kind);
     }
+    // Straight through a trail point, between two segments, is one crossing too.
+    const { w, P } = across(100, 40, 0);
+    assert.equal(jumpOver(w, P).length, 1, 'through a trail point');
   });
 
   test('catches nothing when the crossing came with a Bite, or a head stays on its side', () => {
@@ -113,6 +117,10 @@ describe('the crossing recorder (spec 14, issue 200)', () => {
     for (let s = 2; s <= KEEP + 2; s++) keepRecord(storage, rec(s, 1));
     assert.deepEqual(loadRecords(storage).map((r) => r.seed), Array.from({ length: KEEP }, (_, i) => KEEP + 2 - i));
     assert.deepEqual(loadRecords({ getItem: () => 'not json' }), []);
+    // A full or blocked storage keeps nothing new, so there's nothing new to share.
+    const full = { getItem: (k) => items.get(k) ?? null, setItem: () => { throw new Error('full'); } };
+    assert.equal(keepRecord(full, rec(99, 1)).some((r) => r.seed === 99), false);
+    assert.deepEqual(keepRecord(null, rec(99, 1)), []);
   });
 });
 
