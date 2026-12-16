@@ -85,7 +85,7 @@ export const BOT_LIMIT_FRAC = 0.9; // of the Round's Goal Length
 export const BOT_FULL_FRAC = 0.95; // of its limit: from here a Bot is full and stops going after Food
 
 // ---- Power-ups (spec 4.10), playtested in the Power-ups prototype (issue 88), and applied in power-ups.js.
-export const POWER_UP_R = 20; // radius of a Power-up, for eating it
+export const POWER_UP_R = 26; // radius of a Power-up, for eating it and drawing it (#195: 30% bigger than the prototype's 20)
 export const POWER_UP_AREA = 2_000_000; // one Power-up per this many square units of Arena, if the Round has any kind …
 export const POWER_UP_MIN = 2; // … but at least this many
 export const POWER_UP_DELAY = 5; // seconds after one is eaten until the next appears
