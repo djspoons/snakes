@@ -1,0 +1,3258 @@
+{
+  "before": "the merge base, 552c8d4",
+  "after": "this pull request, 945fb12",
+  "listed": [
+    "title",
+    "title-install",
+    "title-install-android",
+    "title-install-steps",
+    "title-install-steps-other",
+    "title-install-steps-android",
+    "title-installed",
+    "title-best",
+    "title-best-big",
+    "title-about",
+    "charm-shelf-empty",
+    "charm-shelf",
+    "charm-shelf-many",
+    "charm-arrives",
+    "charm-tab",
+    "charm-tab-have",
+    "charm-tab-elsewhere",
+    "charm-paste-box",
+    "charm-bad-link",
+    "start-round-1",
+    "start-round-1-mouse",
+    "start-round-2",
+    "start-round-2-mouse",
+    "start-round",
+    "start-swarm",
+    "start-feast",
+    "start-giant",
+    "start-round-123",
+    "playing",
+    "playing-timed",
+    "playing-hurry",
+    "playing-swarm",
+    "playing-giant",
+    "playing-short",
+    "paused",
+    "paused-start-over",
+    "paused-round-1",
+    "cleared",
+    "cleared-slow",
+    "cleared-extra-life",
+    "special-bell",
+    "special-died",
+    "special-bell-giant",
+    "special-extra-life",
+    "life-lost",
+    "life-lost-timeout",
+    "life-lost-last",
+    "end",
+    "end-timeout",
+    "end-new-best",
+    "end-big",
+    "power-ups",
+    "power-up-speed",
+    "power-up-magnet",
+    "power-up-both",
+    "power-up-ending",
+    "power-up-bots"
+  ],
+  "views": 6,
+  "screens": [
+    {
+      "name": "title",
+      "about": "The title screen in a browser tab that can't install the game (a laptop): the slot is empty",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 770,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-install",
+      "about": "The title screen in Safari on an iPad: the slot offers to add it to the Home Screen",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 770,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-install-android",
+      "about": "The title screen in Chrome on Android: the slot offers to install it",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 770,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-install-steps",
+      "about": "The install steps for Safari on an iPad or iPhone",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 331,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 252,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 347,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-install-steps-other",
+      "about": "The install steps for another browser on an iPad or iPhone",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 331,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 252,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 347,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-install-steps-android",
+      "about": "The install steps for Android, before the browser offers its own prompt",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 331,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 252,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 347,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-installed",
+      "about": "Installed by the browser's own prompt: the slot says to open it from the Home Screen",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 770,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-best",
+      "about": "The title screen in the Home Screen app, with a Best Score",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 770,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-best-big",
+      "about": "The title screen with a long Best Score (widths)",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 770,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "title-about",
+      "about": "The About card open over the title screen",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 6990,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 6988,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 7070,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6996,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 7155,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 7022,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf-empty",
+      "about": "The Home Screen app with nothing on the shelf yet: no shelf, only the paste button in the top-left corner, with its hint",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 275,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 485,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 802,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 777,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf",
+      "about": "A shelf with a few friends' eggs, oldest on the left",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 793,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 535,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 738,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-shelf-many",
+      "about": "A full shelf: the most friends' eggs, overlapping, newest in front",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 793,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 493,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 530,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 549,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-arrives",
+      "about": "A friend's egg arriving in the Home Screen app: its card, with one OK",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 341,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 218,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 307,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-tab",
+      "about": "Safari opened from a Charm link: the card offers adding Snakes to the Home Screen, or the app already there",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 331,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 252,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 347,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-tab-have",
+      "about": "The same card after \"Already have Snakes?\": copy the link, open Snakes, tap Paste",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 331,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 252,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 347,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-tab-elsewhere",
+      "about": "A tab that can't add Snakes (a laptop) opened from a Charm link: the Paste steps, and where Snakes can be added",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 331,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 252,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 347,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-paste-box",
+      "about": "Paste couldn't read the clipboard: the box to paste a Charm link into",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 341,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 218,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 220,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 307,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "charm-bad-link",
+      "about": "A Charm link the game can't read: a short line that fades",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 793,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 502,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 892,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 535,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 1186,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 738,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round-1",
+      "about": "Round start, first Round of a Game: the big number and the drawn hand",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2265,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2398,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3089,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 2780,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 4456,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 3856,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round-1-mouse",
+      "about": "Round 1's start for a mouse or trackpad: an arrow pointer in place of the hand",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2265,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2398,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3089,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 2780,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 4456,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 3856,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round-2",
+      "about": "Round start, Round 2: the Boost demo, a second hand holding while the first drags",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2432,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 1562,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 2655,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 1838,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 3266,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 2543,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round-2-mouse",
+      "about": "Round 2's Boost demo for a mouse or trackpad: an arrow pointer drags, and the Space key is held down",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2432,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 1562,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 2655,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 1838,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 3266,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 2543,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round",
+      "about": "Round start, a regular Round",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2829,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 3490,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3224,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 3701,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 4482,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 4921,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-swarm",
+      "about": "Round start, a Swarm",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 3512,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 4989,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3437,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 5371,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 5090,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 6625,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-feast",
+      "about": "Round start, a Feast",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 5923,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 4056,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6833,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 4187,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 9802,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 5923,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-giant",
+      "about": "Round start, a Giant",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 12514,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 18236,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 13885,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 20602,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 20843,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 27559,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-round-123",
+      "about": "Round start with a three-digit Round number (badge and big number widths)",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 23949,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 18446,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 27681,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 21226,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 39081,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 31990,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing",
+      "about": "Playing an untimed Round",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 7483,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 8616,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 8769,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 9973,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 12870,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 14267,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-timed",
+      "about": "Playing a timed Round: the clock in the strip",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 8993,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 11620,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 10472,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 13078,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 15246,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 18284,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-hurry",
+      "about": "The last 10 seconds: the clock turns red and pulses",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 14608,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 11571,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 16402,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 13257,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 23466,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 19340,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-swarm",
+      "about": "Playing a Swarm: its floor, badge symbol, the Length grown and the clock",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 11654,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 10540,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 12929,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 12215,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 17970,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 18740,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-giant",
+      "about": "Playing a Giant: the biggest Snakes",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 22722,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 18584,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 24890,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 21506,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 35798,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 30828,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-short",
+      "about": "Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 7408,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 7105,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 7991,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 8167,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 10022,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 11633,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "paused",
+      "about": "Paused during play",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 3938,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2172,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 4428,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 2565,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6246,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 3474,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "paused-start-over",
+      "about": "Paused, after one tap on Start over",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 3910,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2144,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 4386,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 2523,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6134,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 3362,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "paused-round-1",
+      "about": "Paused before the first touch in Round 1 (the drawn hand hides)",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 1419,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 1633,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 2088,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 1884,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 2989,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 2584,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "cleared",
+      "about": "Round cleared, fast: a speed bonus",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 3633,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2746,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 4334,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 3513,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6299,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 5759,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "cleared-slow",
+      "about": "Round cleared after the Target Time: no speed bonus",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2884,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2964,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3770,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 3900,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6926,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 7143,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "cleared-extra-life",
+      "about": "Round 10 cleared: it earns a Life, whose +1 flies into the strip",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 2729,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 3772,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3657,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 4877,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6661,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 8563,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-bell",
+      "about": "A Feast run to the bell: the Length grown × 3",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 3834,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 5132,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 4741,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6258,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 7687,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 9913,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-died",
+      "about": "A Swarm ended by dying: it keeps the Length grown, × 2",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 6037,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 5558,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 7170,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 5706,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 11224,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 9072,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-bell-giant",
+      "about": "A Giant run to the bell: the Length grown × 4",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 23732,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 15393,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 28080,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 17344,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 40012,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 25673,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-extra-life",
+      "about": "A Feast in Round 20, run to the bell: it earns a Life too",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 11295,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 11241,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 13349,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 13399,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 22544,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 22182,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "life-lost",
+      "about": "Dying with a Life left: the \"life lost\" card, the Lives drop from 2 to 1",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 6629,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 9362,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 7885,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 9892,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 12069,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 14084,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "life-lost-timeout",
+      "about": "Running out of time with a Life left: the card with the clock",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 4782,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 11080,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 5896,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 13293,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 9873,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 19686,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "life-lost-last",
+      "about": "Spending the last Life: the Lives drop from 1 to 0, and the strip shows 0",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 7085,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 5413,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 7629,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6376,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 12392,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 11057,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end",
+      "about": "End screen, the first Game on this device (no Best yet)",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 196,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 1567,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 317,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 1884,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 2482,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 3812,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end-timeout",
+      "about": "End screen after a time out, Best not beaten",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 1294,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 568,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 1794,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 953,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 3443,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 2061,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end-new-best",
+      "about": "End screen with a new Best (it flies into the crown); a newer version is ready",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 1730,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 787,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 1889,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 1166,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 3751,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 2801,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end-big",
+      "about": "End screen with long numbers (widths)",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 8074,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 7942,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 8882,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 9649,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 16155,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 20045,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-ups",
+      "about": "Power-ups in the Arena (the comet is Super Speed, the magnet Super Magnet), by Food and Remains",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 4332,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 2434,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 4831,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 2708,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 6783,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 3853,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-speed",
+      "about": "The Player with Super Speed: comet flames off the tail, fire along the body",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 5435,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 6458,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6201,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6778,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 8586,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 7936,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-magnet",
+      "about": "The Player with Super Magnet: the field fades out at the magnet's reach",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 5435,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 6458,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6201,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6778,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 8586,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 7936,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-both",
+      "about": "The Player with both abilities at once",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 5435,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 6458,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6201,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6778,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 8586,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 7936,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-ending",
+      "about": "Abilities ending: each blinks faster and faster in its last 2 seconds, then stops (Super Speed first)",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 5435,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 6458,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6201,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6778,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 8586,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 7936,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-bots",
+      "about": "Bots with abilities, and Power-ups around the Player",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "mini-portrait",
+          "label": "iPad mini (8.3\") portrait",
+          "w": 744,
+          "h": 1133,
+          "pixels": 12081,
+          "diff": true
+        },
+        {
+          "id": "mini-landscape",
+          "label": "iPad mini (8.3\") landscape",
+          "w": 1133,
+          "h": 744,
+          "pixels": 9697,
+          "diff": true
+        },
+        {
+          "id": "air-portrait",
+          "label": "iPad Air 11\" / iPad (10th) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 12548,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air 11\" / iPad (10th) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 11559,
+          "diff": true
+        },
+        {
+          "id": "pro13-portrait",
+          "label": "iPad Pro 13\" portrait",
+          "w": 1032,
+          "h": 1376,
+          "pixels": 17560,
+          "diff": true
+        },
+        {
+          "id": "pro13-landscape",
+          "label": "iPad Pro 13\" landscape",
+          "w": 1376,
+          "h": 1032,
+          "pixels": 16966,
+          "diff": true
+        }
+      ]
+    }
+  ]
+}
