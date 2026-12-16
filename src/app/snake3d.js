@@ -319,7 +319,7 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
       pts[i].tx = dx / l; pts[i].ty = dy / l;
     }
     if (n === 0) { pts[0] = { x: s.x, y: s.y, tx: Math.cos(s.angle), ty: Math.sin(s.angle), d: 0, r }; n = 1; }
-    buildBody(v, pts, n, r, stepD);
+    buildBody(v, pts, n, r, stepD, hr);
     // a Snake crossing itself: its jaw goes over its own body (in its own container, under the neck) while the head
     // is over it; otherwise in the layer under every body, so it goes under the Snake it Bites and under Food
     if (jawLayer) {
@@ -479,10 +479,17 @@ function upload(mesh) {
   if (g.positions !== B.P) { g.positions = B.P; g.uvs = B.UV; } else { g.getAttribute('aPosition').buffer.update(); g.getAttribute('aUV').buffer.update(); }
   if (g.indices !== B.IX) g.indices = B.IX; else g.indexBuffer.update();
 }
-function buildBody(v, pts, n, r, stepD) {
+function buildBody(v, pts, n, r, stepD, hr) {
   const last = n - 1, tail = pts[last];
   B = v.bufs[0]; B.nv = 0; B.ni = 0;
-  strip(pts, 0, last, 0.75, 1, 0, ROW.shadow, false, 0.35); cap(tail, 0.75, 1, 0, ROW.shadow, 0.35);
+  // the shadow starts behind the head: the lower jaw is in a layer under every body, so a shadow reaching up to
+  // the head fell on the Snake's own jaw (darkest on a big Snake, whose shadow is far below it)
+  let s0 = 0;
+  while (s0 < last && pts[s0].d < hr * 1.4) s0++;
+  if (s0 < last) {
+    strip(pts, s0, last, 0.75, 1, 0, ROW.shadow, false, 0.35); cap(tail, 0.75, 1, 0, ROW.shadow, 0.35);
+    cap(pts[s0], 0.75, 1, 0, ROW.shadow, 0.35, 0.5, true);
+  }
   // pieces from the tail to the head, each with all its layers; fills repaint a stretch of the piece before it
   const CH = Math.max(3, Math.round((r * 3) / stepD));
   const OV = Math.ceil((r * 2 + 10) / stepD);
