@@ -413,12 +413,32 @@ function cap(p, dyK, k, extra, row, dx = 0, u = 0.5, fwd = false) {
 }
 // a round joint at each sharp bend in pts[i0..i1] (a Bounce can kink the body), so the strips' square corners don't show
 const uOf = (p) => ((((p.d % PERIOD) + PERIOD) % PERIOD) * TPX + 1) / AW;
+// Only the wedge on the outside of the bend, between the two pieces' sides: a whole round cap there reached back
+// across the body behind it, and its outline showed as a black crescent over that body.
 function joints(pts, i0, i1, dyK, k, extra, row, along) {
-  for (let i = Math.max(1, i0); i <= i1; i++) {
+  for (let i = Math.max(1, i0); i <= Math.min(i1, pts.length - 2); i++) {
     const p = pts[i];
     if (!p.sharp) continue;
-    const u = along ? uOf(p) : 0.5;
-    cap(p, dyK, k, extra, row, 0, u); cap(p, dyK, k, extra, row, 0, u, true);
+    const a = pts[i - 1], c = pts[i + 1];
+    if (!c) continue;
+    const x1 = p.x - a.x, y1 = p.y - a.y, x2 = c.x - p.x, y2 = c.y - p.y;
+    const side = x1 * y2 - y1 * x2 > 0 ? -1 : 1; // the outside of the bend
+    const t1 = Math.atan2(y1, x1) + (side * Math.PI) / 2;
+    const sweep = Math.atan2(Math.sin(Math.atan2(y2, x2) - Math.atan2(y1, x1)), Math.cos(Math.atan2(y2, x2) - Math.atan2(y1, x1)));
+    wedge(p, dyK, k, extra, row, along ? uOf(p) : 0.5, t1, sweep);
+  }
+}
+function wedge(p, dyK, k, extra, row, u, t1, sweep) {
+  const N = Math.max(2, Math.ceil(Math.abs(sweep) / 0.3)), h = (p.r * 2 * k + extra) / 2, cx = p.x, cy = p.y + dyK * p.r, v = (row[0] + row[1]) / 2 / AH;
+  room(N);
+  const { P, UV, IX } = B;
+  for (let j = 0; j < N; j++) {
+    const a0 = t1 + (sweep * j) / N, a1 = t1 + (sweep * (j + 1)) / N, o = B.nv * 2, nv = B.nv;
+    P[o] = cx; P[o + 1] = cy; P[o + 2] = cx + Math.cos(a0) * h; P[o + 3] = cy + Math.sin(a0) * h;
+    P[o + 4] = cx + Math.cos(a1) * h; P[o + 5] = cy + Math.sin(a1) * h; P[o + 6] = cx; P[o + 7] = cy;
+    for (let q = 0; q < 8; q += 2) { UV[o + q] = u; UV[o + q + 1] = v; }
+    IX[B.ni] = nv; IX[B.ni + 1] = nv + 1; IX[B.ni + 2] = nv + 2; IX[B.ni + 3] = nv; IX[B.ni + 4] = nv + 2; IX[B.ni + 5] = nv + 3;
+    B.nv += 4; B.ni += 6;
   }
 }
 function upload(mesh) {
