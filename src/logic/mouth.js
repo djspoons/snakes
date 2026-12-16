@@ -41,7 +41,11 @@ export function timeToMouth(w, s, horizon = MOUTH_LEAD, onPulled = null) {
     const d = Math.sqrt(d2) || 1e-6;
     const fr = f.kind === REMAINS ? REMAINS_R : FOOD_R;
     const pulled = d < mag + fr;
-    arrive(d - hr - fr, (v * (dx * ca + dy * sa)) / d + (pulled ? pull : 0));
+    const closing = (v * (dx * ca + dy * sa)) / d;
+    if (pulled) arrive(d - hr - fr, closing + pull);
+    // not pulled yet: the head's own speed to the magnet's edge, then helped by the pull the rest of the way
+    else if (mag > hr && closing > 0) arrive((d - mag - fr) / closing + (mag - hr) / (closing + pull), 1);
+    else arrive(d - hr - fr, closing);
     if (pulled && onPulled) onPulled(i, Math.max(0, Math.min(1, (mag + fr - d) / Math.max(1, mag - hr))));
   });
 
@@ -70,10 +74,13 @@ export function timeToMouth(w, s, horizon = MOUTH_LEAD, onPulled = null) {
     const reach = (hr + B.r) * HIT_SCALE;
     const imm = s.immune.get(B.id);
     if (imm && imm.until > w.t && Math.hypot(bx - imm.x, by - imm.y) < reach * BITE_IMMUNE_REACH) return;
+    // like a Power-up: only a point the head's path runs through arrives, when the head reaches its hit distance
     const dx = bx - s.x;
     const dy = by - s.y;
-    const d = Math.hypot(dx, dy) || 1e-6;
-    arrive(d - reach, (v * (dx * ca + dy * sa)) / d);
+    const along = dx * ca + dy * sa;
+    const across2 = dx * dx + dy * dy - along * along;
+    if (dx * dx + dy * dy <= reach * reach) arrive(0, 0);
+    else if (along > 0 && across2 < reach * reach) arrive(along - Math.sqrt(reach * reach - across2), v);
   });
   return best;
 }

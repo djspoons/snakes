@@ -41,6 +41,16 @@ describe('when the mouth opens (spec 8.2, the chomp)', () => {
     assert.ok(timeToMouth(w, s) > MOUTH_LEAD, 'three leads away: not yet');
   });
 
+  test('Food beyond the magnet counts the pull for the last stretch, so it arrives sooner than at the Snake\'s own speed', () => {
+    const w = alone();
+    const s = w.player;
+    const f = pieceAt(w, magnetOf(s) + FOOD_R + 40, 0);
+    settle(w);
+    const own = (Math.hypot(f.x - s.x, f.y - s.y) - headRadius(s) - FOOD_R) / SPEED;
+    const t = timeToMouth(w, s);
+    assert.ok(t < own - 1e-6, `${t.toFixed(3)} s, against ${own.toFixed(3)} s at its own speed`);
+  });
+
   test('judged by time, not distance: the same Food ahead arrives sooner with Boost', () => {
     const w = alone();
     const s = w.player;
@@ -123,6 +133,19 @@ describe('when the mouth opens (spec 8.2, the chomp)', () => {
   test('a body it would Bounce off never opens it, however close', () => {
     const { w, s } = across(40, 80);
     assert.equal(timeToMouth(w, s), Infinity);
+  });
+
+  test('a body it could Bite running beside its path, just clear of its head, never opens it', () => {
+    const w = scene({ food: 0.05 });
+    const b = bots(w)[0];
+    w.snakes = [w.player, b];
+    place(w.player, { x: 0, y: 0, angle: 0, L: 80 });
+    park(w, -900, -900);
+    setPowerUps(w, []);
+    const off = (headRadius(w.player) + radiusFor(40)) * HIT_SCALE + 5;
+    place(b, { x: 300, y: off, angle: 0, L: 40 }); // its body runs back along y = off
+    settle(w);
+    assert.equal(timeToMouth(w, w.player), Infinity);
   });
 
   test('nor does the body near a cut it is still immune to', () => {
