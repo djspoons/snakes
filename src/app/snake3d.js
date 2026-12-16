@@ -103,17 +103,24 @@ function chaikin(pts, n) { for (let it = 0; it < n; it++) { const o = []; for (l
 const HEAD_RING = chaikin(HEAD_OUTLINE, 3);
 
 // hr: the head's drawing radius; between() switches to the upper head's canvas and returns its context
+// a point on the upper head, at (u, v) in head radii (u forward, v across) and dz pixels down from its top, for a
+// head of radius hr facing (ca, sa) with the mouth this open; relative to the head's centre
+function upperAt(hr, ca, sa, open, u, v, dz = 0) {
+  const HINGE = -0.55, th = open * 0.62, bob = -open * 0.12 * hr, UT = hr * 0.5, RID = hr * 0.5;
+  dz -= RID * Math.max(0, 1 - Math.abs(v)) * Math.max(0, Math.min(1, (1.42 - u) / 0.6, (u + 1.25) / 0.4));
+  const du = u - HINGE, uu = HINGE + du * Math.cos(th), lift = du * Math.sin(th) * hr;
+  return [(ca * uu - sa * v) * hr, (sa * uu + ca * v) * hr - UT + hr * 0.1 - lift * 1.15 + bob + dz];
+}
+// where the pupils sit in the eye (u, ±v), and how far they move toward where the Snake wants to go
+const PUPIL_U = 0.18, PUPIL_V = 0.76, LOOK_U = 0.1, LOOK_V = 0.13;
+
 function drawHead(ctx, p, hr, a, open, between, ink = INK_OPTS.a) {
   const s = { x: 0, y: 0, a };
   const ca = Math.cos(a), sa = Math.sin(a);
   const lw = (hr / 16) * ink.k; // line widths were in units for a head of about 16
   const inner = ink.shade ? css(mul(p.back, ink.shade)) : INK; // the ridge, brows and halves' lines
   const HINGE = -0.55, th = open * 0.62, bob = -open * 0.12 * hr, UT = hr * 0.5, JT = hr * 0.6, RID = hr * 0.5;
-  const U = (u, v, dz = 0) => {
-    dz -= RID * Math.max(0, 1 - Math.abs(v)) * Math.max(0, Math.min(1, (1.42 - u) / 0.6, (u + 1.25) / 0.4));
-    const du = u - HINGE, uu = HINGE + du * Math.cos(th), lift = du * Math.sin(th) * hr;
-    return [s.x + (ca * uu - sa * v) * hr, s.y + (sa * uu + ca * v) * hr - UT + hr * 0.1 - lift * 1.15 + bob + dz];
-  };
+  const U = (u, v, dz = 0) => upperAt(hr, ca, sa, open, u, v, dz);
   const Lw = (u, v, dz = 0) => [s.x + (ca * u - sa * v) * hr, s.y + (sa * u + ca * v) * hr + hr * 0.08 + dz];
   const smooth = (pts) => { ctx.beginPath(); for (let i = 0; i <= pts.length; i++) { const q = pts[i % pts.length], b = pts[(i + 1) % pts.length]; const m = [(q[0] + b[0]) / 2, (q[1] + b[1]) / 2]; i ? ctx.quadraticCurveTo(q[0], q[1], m[0], m[1]) : ctx.moveTo(m[0], m[1]); } ctx.closePath(); };
   const solid = (shape, F, t0, side, top, deco, even = false) => {
@@ -163,8 +170,7 @@ function drawHead(ctx, p, hr, a, open, between, ink = INK_OPTS.a) {
     const f = U(0.55, sd * 0.62), b = U(-0.25, sd * 0.86), o1 = U(0.12, sd * 0.45), o2 = U(0.2, sd * 1.12);
     ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...o1, ...f); ctx.quadraticCurveTo(...o2, ...b); ctx.closePath();
     ctx.fillStyle = '#fff6d8'; ctx.fill(); ctx.lineWidth = 2 * lw; ctx.strokeStyle = INK; ctx.stroke();
-    const pc = U(0.18, sd * 0.76); ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(pc[0], pc[1], hr * 0.09, hr * 0.15, s.a, 0, 7); ctx.fill();
-    const gl = U(0.12, sd * 0.8); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(gl[0], gl[1], hr * 0.045, 0, 7); ctx.fill();
+    // the pupil (a slit, with a glint) is drawn live over the baked head, so it can look where the Snake wants to go
     const w1 = U(-0.35, sd * 0.78), w2 = U(0.1, sd * 0.62), w3 = U(0.6, sd * 0.5); if (!ink.noBrow) { ctx.strokeStyle = inner; ctx.lineWidth = 2.6 * lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(...w1); ctx.quadraticCurveTo(...w2, ...w3); ctx.stroke(); }
   }
   for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
@@ -235,6 +241,17 @@ function bakeHeads(skin, ink) {
   return frames;
 }
 
+// the pupil: a slit ellipse 0.09 × 0.15 head radii with a glint, drawn on its own so it can move
+let PUPIL_TEX = null;
+function pupilTex() {
+  if (PUPIL_TEX) return PUPIL_TEX;
+  const c = document.createElement('canvas'); c.width = 36; c.height = 60;
+  const g = c.getContext('2d');
+  g.fillStyle = INK; g.beginPath(); g.ellipse(18, 30, 17, 29, 0, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(12, 20, 8, 0, 7); g.fill();
+  return (PUPIL_TEX = Texture.from(c));
+}
+
 // ---- one Snake's drawing
 export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
   const inkOpt = Object.hasOwn(INK_OPTS, ink) ? INK_OPTS[ink] : INK_OPTS.g;
@@ -253,8 +270,9 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
     const jaw = new Container();
     jaw.addChild(jawD, jawT);
     if (jawLayer) jawLayer.addChild(jaw); else c.addChild(jaw);
-    c.addChild(body, neck, upD, upT);
-    return { c, jaw, body, neck, jawD, jawT, upD, upT, chompT: 1, near: 0, want: false, open: 0, color: -1, bufs: [mkBuf(), mkBuf()] };
+    const pupils = [0, 1].map(() => { const s = new Sprite(pupilTex()); s.anchor.set(0.5); return s; });
+    c.addChild(body, neck, upD, upT, ...pupils);
+    return { c, jaw, body, neck, jawD, jawT, upD, upT, pupils, chompT: 1, near: 0, want: false, open: 0, color: -1, bufs: [mkBuf(), mkBuf()] };
   }
 
   // the chomp: open over 0.16 s, hold, snap shut
@@ -337,6 +355,20 @@ export function createSnake3D(skinName, { jawLayer, ink = 'g' } = {}) {
       spr.position.set(s.x, s.y);
       spr.rotation = rest; // the rest of the way to the true angle (at most half a step: 5.6° with 32 directions), so the head turns smoothly
       spr.width = spr.height = size;
+    }
+    // the pupils: placed on the baked head's eyes (same direction and opening as the frame), turned and scaled the
+    // same way, and moved toward where the Snake wants to go
+    const ab = (di / DIRS) * Math.PI * 2, cb = Math.cos(ab), sb = Math.sin(ab), ob = (o / (OPENS - 1)) * 0.7;
+    const kk = (hr * 1.2) / REF, cr = Math.cos(rest), sr = Math.sin(rest);
+    const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
+    const lu = PUPIL_U + LOOK_U * Math.cos(rel), lv = LOOK_V * Math.sin(rel);
+    for (let k = 0; k < 2; k++) {
+      const [px, py] = upperAt(REF, cb, sb, ob, lu, (k ? 1 : -1) * PUPIL_V + lv);
+      const pp = v.pupils[k];
+      pp.position.set(s.x + (px * cr - py * sr) * kk, s.y + (px * sr + py * cr) * kk);
+      pp.rotation = ab + rest;
+      pp.width = REF * 0.18 * kk;
+      pp.height = REF * 0.3 * kk;
     }
   }
 
