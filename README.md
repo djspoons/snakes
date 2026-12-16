@@ -155,12 +155,14 @@ closed pull request. It also runs daily, for a pull request closed while it had 
 pull request workflow then), and by hand (Actions → Preview Cleanup → Run workflow). Pull requests from forks get
 no Preview Build.
 
-The Preview workflow also takes every screen twice, with `npm run screens`: at the pull request's merge base with
-`main` (`--root`, a second checkout) and at the pull request. `scripts/screens-compare.mjs` compares them with
-pixelmatch: what changed goes to `preview/pr<N>/screens/v<K>/` with the build, a page with each changed view before,
-after and their difference, and the comment lists the changed screens, up to four inline, flagging any not in the pull
-request's **Screens** section ([`docs/process.md`](docs/process.md)). If taking or comparing them fails, the Preview
-Build still goes out, and the comment says so.
+Once the Preview Build is out and its link commented, the Preview workflow takes every screen twice, with `npm run
+screens`: at the pull request's merge base with `main` (`--root`, a second checkout) and at the pull request. That
+takes minutes, so the build comes first, and the comment says the screens are on their way.
+`scripts/screens-compare.mjs` compares them with pixelmatch, and `scripts/preview.sh screens <N> <K> <folder>` adds
+what changed to `preview/pr<N>/screens/v<K>/` in a second commit: a page with each changed view before, after and
+their difference. The comment then lists the changed screens, up to four inline, flagging any not in the pull
+request's **Screens** section ([`docs/process.md`](docs/process.md)). If taking, comparing or publishing them fails,
+the comment says so.
 
 Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
 race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later

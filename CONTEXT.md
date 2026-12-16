@@ -36,6 +36,10 @@ _Avoid_: Size, mass, score
 The side-to-side wave drawn along a Snake's body behind its neck, while the head and neck point straight where it's going. It's drawn only: collisions use the trail.
 _Avoid_: Wiggle, wave (alone), undulation
 
+**Skin**:
+How a Snake looks: its back pattern, its belly, its head, any add-ons, and its colours. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, or take the Snake's own colour, as **Plain** does. Plain is the first Skin and, for now, the only one, worn by every Snake. A Skin isn't a Charm, though both can be shared by link.
+_Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
+
 **Food**:
 Pieces in the Arena that a Snake eats to gain Length.
 _Avoid_: Pellets, orbs, dots

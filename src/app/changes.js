@@ -13,6 +13,7 @@
 
 export const CHANGES = [
   'Score 500 to get your own egg: pick its color and send it to friends', // #173
+  'Snakes look 3D now, with a belly, a shadow and a real snake head', // #192
   'Friends can send you snake eggs with a link, and they sit on a shelf', // #168
   'Lives let you try a Round again, and you earn one every 10 Rounds', // #139
   'The title screen shows how to put Snakes on your Home Screen', // #147

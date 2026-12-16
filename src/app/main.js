@@ -652,8 +652,10 @@ if (shown) {
       R.reset(world, cur.kind); // the camera jumps to the Snake
     },
     // The title screen, with best (or null) in its slot, or for a browser tab, the install button for guide; and
-    // shelf, the shelf of Charms ({ own, received, paste }), or null for none.
+    // shelf, the shelf of Charms ({ own, received, paste }), or null for none. Its Arena has no Bots: in play they
+    // are only scenery there, and without them a change to how Snakes look leaves these screens alone.
     title(best = null, guide = null, shelf = null) {
+      world.snakes = world.snakes.filter((s) => s.isPlayer);
       state = 'title';
       screens.clearCenter();
       screens.showTitle({ best, guide, shelf });
