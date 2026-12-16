@@ -41,11 +41,18 @@ export function timeToMouth(w, s, horizon = MOUTH_LEAD, onPulled = null) {
     const d = Math.sqrt(d2) || 1e-6;
     const fr = f.kind === REMAINS ? REMAINS_R : FOOD_R;
     const pulled = d < mag + fr;
-    const closing = (v * (dx * ca + dy * sa)) / d;
-    if (pulled) arrive(d - hr - fr, closing + pull);
-    // not pulled yet: the head's own speed to the magnet's edge, then helped by the pull the rest of the way
-    else if (mag > hr && closing > 0) arrive((d - mag - fr) / closing + (mag - hr) / (closing + pull), 1);
-    else arrive(d - hr - fr, closing);
+    const along = dx * ca + dy * sa;
+    if (pulled) arrive(d - hr - fr, (v * along) / d + pull);
+    else if (along > 0) {
+      // not pulled yet: only if the head's path brings it into the magnet (or onto the lips, with no magnet), at
+      // the head's own speed to there, then helped by the pull the rest of the way
+      const across2 = d2 - along * along;
+      const edge = Math.max(mag, hr) + fr;
+      if (across2 < edge * edge) {
+        const toEdge = (along - Math.sqrt(edge * edge - across2)) / v;
+        arrive(toEdge + (mag > hr ? (mag - hr) / (v + pull) : 0), 1);
+      }
+    }
     if (pulled && onPulled) onPulled(i, Math.max(0, Math.min(1, (mag + fr - d) / Math.max(1, mag - hr))));
   });
 

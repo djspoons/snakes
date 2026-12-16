@@ -51,6 +51,14 @@ describe('when the mouth opens (spec 8.2, the chomp)', () => {
     assert.ok(t < own - 1e-6, `${t.toFixed(3)} s, against ${own.toFixed(3)} s at its own speed`);
   });
 
+  test('Food ahead that the head\'s path takes nowhere near its magnet never opens it', () => {
+    const w = alone();
+    const s = w.player;
+    pieceAt(w, SPEED * MOUTH_LEAD * 0.5, magnetOf(s) + FOOD_R + 10);
+    settle(w);
+    assert.equal(timeToMouth(w, s), Infinity);
+  });
+
   test('judged by time, not distance: the same Food ahead arrives sooner with Boost', () => {
     const w = alone();
     const s = w.player;
