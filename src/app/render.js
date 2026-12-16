@@ -23,7 +23,7 @@ const METER = ['a', 'b', 'c', 'd'].includes(QS.get('meter')) ? QS.get('meter') :
 // speed toward it and the magnet's pull; it stays open while pieces keep coming within LEAD; it snaps shut once none
 // is. ?lead= (seconds) tries other values.
 const MOUTH = 0.55; // the middle of the mouth, ahead of the head's centre, × head radius
-const LEAD = Math.min(1, Math.max(0.05, Number(QS.get('lead')) || 0.24));
+const LEAD = Math.min(1, Math.max(0.05, Number(QS.get('lead')) || 0.3));
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
 const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
