@@ -37,7 +37,7 @@ export const SKINS = {
   plain: { pat: 'bands', colors: (c) => { const back = rgb(c); return { back, belly: mixc(back, [255, 255, 255], 0.45) }; } },
   // Tiger, from a kid's drawing: a red back with black tiger stripes, an orange belly, orange ears and eyes. It sets
   // all its own colours.
-  tiger: { pat: 'tiger', res: 3, ears: true, eye: [245, 150, 30], colors: () => ({ back: [214, 34, 30], belly: [242, 160, 40] }) },
+  tiger: { pat: 'tiger', res: 3, ears: true, shine: false, out: 7, edge: 5.5, drop: 0.55, scales: { gap: 13, slant: 0.7 }, eye: [245, 150, 30], colors: () => ({ back: [214, 34, 30], belly: [242, 160, 40] }) },
 };
 function rand(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
@@ -51,64 +51,52 @@ const ROW = { skin: [0, TH], belly: [TH, TH + 16], ink: [TH + 16, TH + 20], shad
 const AH = TH + 24;
 const SCALE_GAP = 6; // units between the belly's scale lines
 
-// Tiger stripes on the back, as in the drawing: black bands that taper to a point, of three kinds, each in a place
-// of its own along the body so no two touch:
-// - down the side: widest at the spine (the middle of the back), running down each flank to a point at its edge;
-// - up from the belly: widest at an edge of the back (where the flank meets the belly), tapering up toward the spine
-//   but stopping short of it, from one edge or both;
-// - on the spine: short, widest at the spine, not reaching far down either side.
-// All bend a little back toward the tail as they go down a flank. Both edges of the back are flanks, so the pattern
-// looks the same from either side of the Snake. Drawn in the back's rows of the atlas (x along the body, in units ×
-// TPX; y across it, the spine in the middle), every PERIOD units the same, so the pattern wraps where the texture
-// repeats.
-const STRIPES = 10; // places for stripes every PERIOD units
+// Tiger stripes on the back, as in the drawing, where there is more black than red: wide black blades that come up
+// from the belly, widest at an edge of the back (where a flank meets the belly) and tapering to a point. Most are
+// long: they cross the spine and reach well down the other flank. They come from one edge and then the other, and
+// slant one way from one edge and the other way from the other, so the red left between them zigzags (N, W, M) as in
+// the drawing. Now and then one stops short of the spine instead, and a short blade sits on the spine alone. Each has
+// a place of its own along the body, so no two touch. Both edges of the back are flanks, so the pattern looks the
+// same from either side of the Snake. Drawn in the back's rows of the atlas (x along the body, in units × TPX; y
+// across it, the spine in the middle), every PERIOD units the same, so the pattern wraps where the texture repeats.
+const STRIPES = 12; // places for stripes every PERIOD units
 function tigerStripes(g) {
   const R = rand(4242);
   const gap = PERIOD / STRIPES;
-  const kinds = ['side', 'belly', 'spine', 'belly', 'side', 'spine', 'belly', 'side', 'belly', 'spine']; // mixed, never two spines running
+  // long from one edge, long from the other, and now and then a short one or one on the spine
+  const kinds = ['long', 'long', 'long', 'long', 'short', 'long', 'long', 'spine', 'long', 'long', 'long', 'short'];
   g.save();
   g.beginPath(); g.rect(0, 0, AW, TH); g.clip();
   g.fillStyle = INK;
   const X = (u) => u * TPX, Y = (v) => ((v + 1) / 2) * TH; // v from -1 (one edge of the back) through 0 (the spine) to 1
-  // a band along one flank (sd ±1) from t0 to t1 across (0 the spine, 1 the edge), widest at `wide` (t0 or t1)
-  const band = (x0, sd, t0, t1, wide, st) => {
-    const N = 14, a = [], b = [];
+  // a blade on flank sd (±1) from t0 to t1 across (0 the spine, 1 the edge, negative over the spine onto the other
+  // flank), widest at `wide`; its middle line slants by `lean` units along per unit across
+  const blade = (x0, sd, t0, t1, wide, w, lean, wig) => {
+    const N = 16, a = [], b = [];
     for (let i = 0; i <= N; i++) {
       const t = t0 + ((t1 - t0) * i) / N, f = Math.abs(t - wide) / Math.abs(t1 - t0);
-      const half = (st.w / 2) * Math.max(0, 1 - f ** 1.8) * (1 + st.wig * Math.sin(t * 7 + sd));
-      const cx = x0 + st.lean * t + st.bend * Math.sin(t * Math.PI * 1.3) * sd;
+      const half = (w / 2) * Math.max(0, 1 - f ** 1.5) * (1 + wig * Math.sin(t * 6 + sd));
+      const cx = x0 + lean * (1 - t) * gap;
       a.push([cx - half, sd * t]); b.push([cx + half, sd * t]);
     }
-    return [a, b];
+    return [...a, ...b.reverse()];
   };
   const fill = (pts) => { g.beginPath(); pts.forEach(([x, v], i) => (i ? g.lineTo(X(x), Y(v)) : g.moveTo(X(x), Y(v)))); g.closePath(); g.fill(); };
+  let side = 1;
   for (let k = 0; k < STRIPES; k++) {
-    const st = {
-      x: (k + (R() - 0.5) * 0.2) * gap, // where it sits along the body, in units
-      w: gap * (0.42 + R() * 0.14), // how wide it is at its widest
-      lean: gap * (0.3 + (R() - 0.5) * 0.2), // how far back toward the tail it bends by the edge of the back
-      wig: (R() - 0.5) * 0.25, // a wobble in its sides
-      bend: (R() - 0.5) * gap * 0.15, // and in its middle line
-    };
     const kind = kinds[k];
-    const reach = [R(), R(), R(), R()];
+    const x = (k + (R() - 0.5) * 0.12) * gap; // where it sits along the body, in units
+    const w = gap * (1.05 + R() * 0.45); // how wide it is at its widest: blades from one edge sit two places apart
+    const wig = (R() - 0.5) * 0.2; // a wobble in its sides
+    const lean = 0.25 + (R() - 0.5) * 0.5; // most lean back toward the tail, by different amounts; the slant of its sides makes the zigzag
+    const reach = R();
     for (const rep of [-1, 0, 1, 2]) {
-      const x0 = st.x + rep * PERIOD;
-      if (kind === 'side' || kind === 'spine') {
-        // one band across the spine: down one flank and down the other, each side reaching its own way
-        const r = kind === 'side' ? [0.95 + reach[0] * 0.2, 0.95 + reach[1] * 0.2] : [0.3 + reach[0] * 0.2, 0.3 + reach[1] * 0.2];
-        const [a1, b1] = band(x0, -1, 0, r[0], 0, st), [a2, b2] = band(x0, 1, 0, r[1], 0, st);
-        fill([...a1.reverse(), ...a2.slice(1), ...b2.reverse(), ...b1.slice(1)]);
-      } else {
-        // up from the belly: from one edge or both, stopping short of the spine
-        const both = reach[2] < 0.6, one = reach[3] < 0.5 ? -1 : 1;
-        for (const sd of both ? [-1, 1] : [one]) {
-          const top = 0.15 + R() * 0.3; // how near the spine its point comes
-          const [a1, b1] = band(x0, sd, top, 1.1, 1.1, st);
-          fill([...a1, ...b1.reverse()]);
-        }
-      }
+      const x0 = x + rep * PERIOD;
+      if (kind === 'long') fill(blade(x0, side, -(0.6 + reach * 0.35), 1.1, 1.1, w, lean, wig));
+      else if (kind === 'short') fill(blade(x0, side, 0.1 + reach * 0.2, 1.1, 1.1, w * 0.8, lean, wig));
+      else fill(blade(x0, side, -0.55, 0.55, 0, w * 0.32, lean, wig));
     }
+    side = -side;
   }
   g.restore();
 }
@@ -129,7 +117,7 @@ function makeAtlas(skin, back, belly) {
       let col = back;
       if (skin.pat === 'bands') col = Math.floor(d / 34) % 2 ? light : back; // bands every 34 units
       col = mul(col, 1 - 0.22 * a ** 3);
-      if (v > -0.65 && v < -0.15) col = mixc(col, [255, 255, 255], 0.12); // a soft highlight along the top
+      if (skin.shine !== false && v > -0.65 && v < -0.15) col = mixc(col, [255, 255, 255], 0.12); // a soft highlight along the top
       const i = (y * AW * K + x) * 4;
       img.data[i] = col[0];
       img.data[i + 1] = col[1];
@@ -143,7 +131,11 @@ function makeAtlas(skin, back, belly) {
   g.fillStyle = css(belly);
   g.fillRect(0, ROW.belly[0], AW, 16);
   g.fillStyle = css(mixc(belly, [23, 16, 14], 0.55));
-  for (let x = 0; x < AW; x += SCALE_GAP * TPX) g.fillRect(Math.round(x), ROW.belly[0], 1.2, 16);
+  const sc = skin.scales ?? { gap: SCALE_GAP, slant: 0 }; // a Skin may space its scales further apart, and slant them
+  if (!sc.slant) for (let x = 0; x < AW; x += sc.gap * TPX) g.fillRect(Math.round(x), ROW.belly[0], 1.2, 16);
+  else for (let x = -16; x < AW + 16; x += sc.gap * TPX) {
+    g.beginPath(); g.moveTo(x, ROW.belly[0]); g.lineTo(x + 1.4, ROW.belly[0]); g.lineTo(x + 1.4 + sc.slant * 16, ROW.belly[1]); g.lineTo(x + sc.slant * 16, ROW.belly[1]); g.closePath(); g.fill();
+  }
   g.fillStyle = INK;
   g.fillRect(0, ROW.ink[0], AW, 4);
   g.fillStyle = 'rgba(0,0,0,0.4)';
@@ -451,6 +443,7 @@ export function createSnakes3D({ jawLayer }) {
       v.jawT.tint = (A.cols.belly[0] << 16) | (A.cols.belly[1] << 8) | (A.cols.belly[2] | 0);
       v.upT.tint = (A.cols.back[0] << 16) | (A.cols.back[1] << 8) | (A.cols.back[2] | 0);
       v.cols = A.cols;
+      v.shape = { out: skin.out ?? OUT, edge: skin.edge ?? EDGE, drop: skin.drop ?? DROP }; // a Skin may ink more heavily, or show more belly
     }
     // points along the drawn body, from the head back
     const r = s.r;
@@ -633,6 +626,7 @@ function upload(mesh) {
   if (g.indices !== B.IX) g.indices = B.IX; else g.indexBuffer.update();
 }
 function buildBody(v, pts, n, r, stepD, hr) {
+  const { out: OUT, edge: EDGE, drop: DROP } = v.shape;
   const last = n - 1, tail = pts[last];
   B = v.bufs[0]; B.nv = 0; B.ni = 0;
   // the shadow starts behind the head: the lower jaw is in a layer under every body, so a shadow reaching up to
