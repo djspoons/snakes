@@ -35,7 +35,11 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // a Skin may set for all of a Snake's colours); `pat` the back's pattern.
 export const SKINS = {
   plain: { pat: 'bands', colors: (c) => { const back = rgb(c); return { back, belly: mixc(back, [255, 255, 255], 0.45) }; } },
+  // Tiger, from a kid's drawing: a red back with black tiger stripes, an orange belly, orange ears and eyes. It sets
+  // all its own colours.
+  tiger: { pat: 'tiger', res: 3, ears: true, eye: [245, 150, 30], colors: () => ({ back: [214, 34, 30], belly: [242, 160, 40] }) },
 };
+function rand(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 // ---- the body's texture: the back's pattern (two repeats, along the body), the belly with its scales, solid ink
 // and the shadow
@@ -47,23 +51,72 @@ const ROW = { skin: [0, TH], belly: [TH, TH + 16], ink: [TH + 16, TH + 20], shad
 const AH = TH + 24;
 const SCALE_GAP = 6; // units between the belly's scale lines
 
+// Tiger stripes on the back, as in the drawing: black blades, thick where they start at an edge of the back and
+// tapering to a point, coming in from both edges in turn, so the points pass each other; most lean toward the tail,
+// a few fork into two points, and every one is a different length. Drawn in the back's rows of the atlas (x along the
+// body, in units × TPX; y across it), every PERIOD units the same, so the pattern wraps where the texture repeats.
+const STRIPES = 7; // stripes from each edge, every PERIOD units
+function tigerStripes(g) {
+  const R = rand(4242);
+  const shapes = [];
+  for (const edge of [-1, 1]) {
+    for (let k = 0; k < STRIPES; k++) {
+      const gap = PERIOD / STRIPES;
+      const x = (k + (edge > 0 ? 0.5 : 0)) * gap + (R() - 0.5) * gap * 0.35; // where it starts, in units along
+      const w = gap * (0.42 + R() * 0.2); // how wide it starts
+      const reach = 1.05 + R() * 0.6; // how far across the back it reaches, 0..2 is the whole width
+      const lean = gap * (0.25 + R() * 0.45) * (R() < 0.25 ? -1 : 1); // how far back (toward the tail) its point is
+      const bow = (R() - 0.5) * gap * 0.25; // how its sides curve
+      const fork = R() < 0.3; // a few fork
+      shapes.push({ edge, x, w, reach, lean, bow, fork });
+    }
+  }
+  g.save();
+  g.beginPath(); g.rect(0, 0, AW, TH); g.clip();
+  g.fillStyle = INK;
+  const X = (u) => u * TPX, Y = (v) => ((v + 1) / 2) * TH; // v from -1 (top edge of the back) to 1
+  for (const sh of shapes) {
+    for (const rep of [-1, 0, 1, 2]) {
+      const x0 = sh.x + rep * PERIOD, e = sh.edge, v0 = e * 1.05, tipV = e * (1 - sh.reach);
+      const tip = x0 + sh.lean;
+      const blade = (a, b, tx, tv) => {
+        g.beginPath();
+        g.moveTo(X(a), Y(v0));
+        // full-bodied blades: each side bulges out before curving in to the point
+        g.quadraticCurveTo(X(a + (tx - a) * 0.4 - (b - a) * 0.15 - sh.bow), Y(v0 + (tv - v0) * 0.45), X(tx), Y(tv));
+        g.quadraticCurveTo(X(b + (tx - b) * 0.4 + (b - a) * 0.15 - sh.bow), Y(v0 + (tv - v0) * 0.45), X(b), Y(v0));
+        g.closePath();
+        g.fill();
+      };
+      if (!sh.fork) blade(x0 - sh.w / 2, x0 + sh.w / 2, tip, tipV);
+      else {
+        // a fork: two points from one wide base, the second shorter and leaning further
+        blade(x0 - sh.w * 0.6, x0 + sh.w * 0.15, tip - sh.w * 0.3, tipV);
+        blade(x0 - sh.w * 0.1, x0 + sh.w * 0.6, tip + sh.w * 0.9, e * (1 - sh.reach * 0.7));
+      }
+    }
+  }
+  g.restore();
+}
+
 function makeAtlas(skin, back, belly) {
+  const K = skin.res ?? 1; // texture pixels per atlas pixel: a Skin with fine lines on its back draws it sharper
   const c = document.createElement('canvas');
-  c.width = AW;
-  c.height = AH;
+  c.width = AW * K;
+  c.height = AH * K;
   const g = c.getContext('2d');
-  const img = g.createImageData(AW, TH);
+  const img = g.createImageData(AW * K, TH * K);
   const light = mixc(back, [255, 255, 255], 0.28);
-  for (let x = 0; x < AW; x++) {
-    for (let y = 0; y < TH; y++) {
-      const d = (x / TPX) % PERIOD;
-      const v = ((y + 0.5) / TH) * 2 - 1;
+  for (let x = 0; x < AW * K; x++) {
+    for (let y = 0; y < TH * K; y++) {
+      const d = (x / K / TPX) % PERIOD;
+      const v = ((y + 0.5) / (TH * K)) * 2 - 1;
       const a = Math.abs(v);
       let col = back;
       if (skin.pat === 'bands') col = Math.floor(d / 34) % 2 ? light : back; // bands every 34 units
       col = mul(col, 1 - 0.22 * a ** 3);
       if (v > -0.65 && v < -0.15) col = mixc(col, [255, 255, 255], 0.12); // a soft highlight along the top
-      const i = (y * AW + x) * 4;
+      const i = (y * AW * K + x) * 4;
       img.data[i] = col[0];
       img.data[i + 1] = col[1];
       img.data[i + 2] = col[2];
@@ -71,6 +124,8 @@ function makeAtlas(skin, back, belly) {
     }
   }
   g.putImageData(img, 0, 0);
+  g.scale(K, K);
+  if (skin.pat === 'tiger') tigerStripes(g);
   g.fillStyle = css(belly);
   g.fillRect(0, ROW.belly[0], AW, 16);
   g.fillStyle = css(mixc(belly, [23, 16, 14], 0.55));
@@ -102,6 +157,41 @@ const PUPIL_U = 0.18, PUPIL_V = 0.76, LOOK_U = 0.1, LOOK_V = 0.13;
 // the middle of the mouth, ahead of the head's centre, × head radius
 export const MOUTH = 0.55;
 
+// Ears, as in the drawing: two rounded points standing up at the back of the upper head, orange inside, ringed in
+// the back's colour and inked. Their width and height are measured on screen, not on the head, so they never go
+// edge-on: they stand up the screen (the drawing's camera looks from the bottom of the screen), each leaning out
+// from the head's middle line. The inside shows most when the Snake faces the camera (down the screen), and not at
+// all from behind.
+function ears(ctx, U, hr, lw, ca, sa, skin, behind) {
+  const face = Math.max(0, Math.min(1, 0.35 + sa * 0.75)); // how much of the inside shows
+  const list = [-1, 1].map((sd) => ({ sd, base: U(-0.8, sd * 0.68, 0) }));
+  list.sort((a, b) => a.base[1] - b.base[1]); // the one further up the screen first, so the nearer one goes over it
+  const mid = U(-0.8, 0, 0)[1];
+  for (const { sd, base } of list) {
+    if ((base[1] < mid - hr * 0.05) !== behind) continue; // an ear further up the screen than the head's middle goes behind it
+    const side = U(-0.8, sd * 1.3, 0); // which way is out from the middle line, on screen
+    let ox = side[0] - base[0];
+    ox = Math.abs(ox) < 1e-3 ? 0 : Math.sign(ox);
+    const W = hr * 0.42, H = hr * 1.0, tilt = ox * 0.4; // half-width at the base, height, and lean outward
+    const tip = [base[0] + Math.sin(tilt) * H, base[1] - Math.cos(tilt) * H];
+    const bx = Math.cos(tilt) * W, by = Math.sin(tilt) * W;
+    const shape = (k, lift = 0) => {
+      const l = [base[0] - bx * k, base[1] - by * k - lift], r = [base[0] + bx * k, base[1] + by * k - lift];
+      const t = [base[0] + (tip[0] - base[0]) * (0.25 + 0.75 * k), base[1] + (tip[1] - base[1]) * (0.25 + 0.75 * k) - lift];
+      ctx.beginPath(); ctx.moveTo(...l);
+      ctx.quadraticCurveTo(l[0] + (t[0] - l[0]) * 0.2 - bx * 0.25 * k, l[1] + (t[1] - l[1]) * 0.6 - by * 0.25 * k, ...t);
+      ctx.quadraticCurveTo(r[0] + (t[0] - r[0]) * 0.2 + bx * 0.25 * k, r[1] + (t[1] - r[1]) * 0.6 + by * 0.25 * k, ...r);
+      ctx.closePath();
+    };
+    shape(1); ctx.fillStyle = css(skin.colors().back); ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = 2.2 * lw; ctx.strokeStyle = INK; ctx.stroke();
+    if (face > 0) {
+      ctx.save(); ctx.translate(base[0], base[1]); ctx.scale(face, 1); ctx.translate(-base[0], -base[1]);
+      shape(0.62, H * 0.04); ctx.fillStyle = css(skin.eye); ctx.fill(); ctx.lineWidth = 1.4 * lw; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
 // hr: the head's drawing radius; between() switches to the upper head's canvas and returns its context
 function drawHead(ctx, p, hr, a, open, between) {
   const s = { x: 0, y: 0, a };
@@ -129,7 +219,15 @@ function drawHead(ctx, p, hr, a, open, between) {
   if (open > 0.02) { smooth([[0.1, 0.75], [0.8, 0.5], [1.2, 0.22], [1.3, 0], [1.2, -0.22], [0.8, -0.5], [0.1, -0.75]].map(([u, v]) => U(u, v, UT))); ctx.fillStyle = '#9c1830'; ctx.fill(); }
   for (const sd of [-1, 1]) tooth(U(0.88, sd * 0.42, UT * 0.75), U(1.05, sd * 0.3, UT * 0.75), U(0.95, sd * 0.37, UT * 0.75 + hr * 0.38));
   // upper head: side wall, then the two halves of the top
-  solid(HEAD_OUTLINE, U, UT, mul(p.back, 0.82), css(p.back), null, true);
+  const tiger = p.skin.pat === 'tiger';
+  const poly = (pts, z = 0) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const q = U(u, v, z); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.closePath(); ctx.fillStyle = INK; ctx.fill(); };
+  if (p.skin.ears) ears(ctx, U, hr, lw, ca, sa, p.skin, true);
+  solid(HEAD_OUTLINE, U, UT, mul(p.back, 0.82), css(p.back), tiger ? () => {
+    // stripes down the side wall, from its top edge
+    for (const [u0, v0] of [[-0.95, 0.88], [-0.5, 0.99], [0.45, 0.8], [-0.95, -0.88], [-0.5, -0.99], [0.45, -0.8]]) {
+      ctx.beginPath(); ctx.moveTo(...U(u0 - 0.13, v0, 1)); ctx.lineTo(...U(u0 + 0.13, v0 * 0.98, 1)); ctx.lineTo(...U(u0 + 0.08, v0, UT * 0.85)); ctx.closePath(); ctx.fillStyle = INK; ctx.fill();
+    }
+  } : null, true);
   const L3 = norm([-0.35, 0.2, 0.9]);
   const shadeOf = (sd) => { const n = norm([-sa * sd * 0.55, ca * sd * 0.55, 1]), lam = Math.max(0, dot(n, L3)); return Math.min(1, 0.45 + 0.75 * lam * lam); };
   // the top: no lines on it, shaded across from one side to the other with a soft light along the ridge
@@ -139,12 +237,33 @@ function drawHead(ctx, p, hr, a, open, between) {
   g.addColorStop(0.7, css(mul(p.back, s2))); g.addColorStop(1, css(mul(p.back, s2 * 0.85)));
   ctx.beginPath(); HEAD_RING.forEach(([u, v], k) => { const qq = U(u, v); k ? ctx.lineTo(...qq) : ctx.moveTo(...qq); }); ctx.closePath();
   ctx.fillStyle = g; ctx.fill();
-  // the eyes (the pupils are drawn live over them: see draw) and the nostrils
+  if (tiger) {
+    // the drawing's face: blades coming in from the back of the head and from behind the eyes, a diamond between the
+    // eyes, and a line from each eye toward the nose
+    for (const sd of [-1, 1]) {
+      poly([[-1.22, sd * 0.12], [-1.12, sd * 0.55], [-0.2, sd * 0.22]]);
+      poly([[-1.0, sd * 0.68], [-0.7, sd * 0.95], [-0.35, sd * 0.45]]);
+      poly([[0.5, sd * 0.66], [0.62, sd * 0.48], [1.15, sd * 0.26], [0.98, sd * 0.4]]);
+    }
+    poly([[-1.15, 0.16], [-0.35, 0], [-1.15, -0.16]]);
+    poly([[0.22, 0], [0.55, 0.2], [0.9, 0], [0.55, -0.2]]);
+  }
+  // the eyes (the pupils are drawn live over them: see draw) and the nostrils; a Skin's eyes may be coloured, with
+  // white at the back
   for (const sd of [-1, 1]) {
     const f = U(0.55, sd * 0.62), b = U(-0.25, sd * 0.86), o1 = U(0.12, sd * 0.45), o2 = U(0.2, sd * 1.12);
     ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...o1, ...f); ctx.quadraticCurveTo(...o2, ...b); ctx.closePath();
-    ctx.fillStyle = '#fff6d8'; ctx.fill(); ctx.lineWidth = 2 * lw; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = '#fff6d8'; ctx.fill();
+    if (p.skin.eye) {
+      ctx.save(); ctx.clip();
+      const c = U(0.22, sd * 0.74);
+      ctx.beginPath(); ctx.ellipse(c[0], c[1], hr * 0.34, hr * 0.34, 0, 0, 7); ctx.fillStyle = css(p.skin.eye); ctx.fill();
+      ctx.restore();
+      ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...o1, ...f); ctx.quadraticCurveTo(...o2, ...b); ctx.closePath();
+    }
+    ctx.lineWidth = 2 * lw; ctx.strokeStyle = INK; ctx.stroke();
   }
+  if (p.skin.ears) ears(ctx, U, hr, lw, ca, sa, p.skin, false);
   for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
 }
 
@@ -166,8 +285,8 @@ function bakeHeads(skin) {
   atlas.height = rows * CELL;
   const ag = atlas.getContext('2d');
   const tmp = [0, 1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = c.height = CELL; return c; });
-  const white = { pat: skin.pat, back: [255, 255, 255], belly: [255, 255, 255] };
-  const black = { pat: skin.pat, back: [0, 0, 0], belly: [0, 0, 0] };
+  const white = { skin, back: [255, 255, 255], belly: [255, 255, 255] };
+  const black = { skin, back: [0, 0, 0], belly: [0, 0, 0] };
   const draw = (p, jawC, upC, a, open) => {
     for (const c of [jawC, upC]) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CELL, CELL); g.setTransform(1, 0, 0, 1, CELL / 2, CELL / 2); }
     drawHead(jawC.getContext('2d'), p, REF, a, open, () => upC.getContext('2d'));
@@ -215,12 +334,18 @@ function pupilTex() {
   return (PUPIL_TEX = Texture.from(c));
 }
 
+// The ?skin= testing aid (spec section 14): the Player's Snake wears that Skin.
+const PLAYER_SKIN = new URLSearchParams(globalThis.location?.search ?? '').get('skin');
+
 // ---- drawing Snakes. jawLayer: the layer every lower jaw goes in, under every body and under Food.
 export function createSnakes3D({ jawLayer }) {
   const atlases = new Map(); // Skin and colour → body texture and colours
   const heads = new Map(); // Skin → baked head frames
   // the Skin a Snake wears: Plain, until Snakes can wear others
-  const skinOf = (s) => (s.skin && Object.hasOwn(SKINS, s.skin) ? s.skin : 'plain');
+  const skinOf = (s) => {
+    const name = s.skin ?? (s.isPlayer ? PLAYER_SKIN : null);
+    return name && Object.hasOwn(SKINS, name) ? name : 'plain';
+  };
 
   function view() {
     const c = new Container();
