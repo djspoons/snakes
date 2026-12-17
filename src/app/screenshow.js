@@ -217,7 +217,9 @@ export const SCREENS = [
   { name: 'start-swarm', round: 4, about: 'Round start, a Swarm', show: () => {} },
   { name: 'start-feast', round: 8, about: 'Round start, a Feast', show: () => {} },
   { name: 'start-giant', round: 12, about: 'Round start, a Giant', show: () => {} },
-  { name: 'start-round-123', round: 123, about: 'Round start with a three-digit Round number (badge and big number widths)', show: () => {} },
+  // Its Power-ups are left out: the screen is for the widths, and a Power-up near the edge would make every change to
+  // how they look show up here.
+  { name: 'start-round-123', round: 123, about: 'Round start with a three-digit Round number (badge and big number widths)', show: (g) => placePowerUps(g, []) },
 
   // ---- playing (spec 8.4): a Simulated Player plays on, but the Round never ends
   { name: 'playing', round: 2, about: 'Playing an untimed Round', show: (g) => g.play(15) },
