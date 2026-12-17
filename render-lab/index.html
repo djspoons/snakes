@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Snakes render lab</title>
+<style>html,body{margin:0;height:100%;background:#111723;overflow:hidden;font-family:Arial,sans-serif}
+#menu{position:fixed;left:8px;bottom:8px;color:#cfd8ea;font-size:15px;line-height:1.9;background:rgba(7,9,13,.75);padding:6px 10px;border-radius:8px;max-width:96vw}
+#menu a{color:#ffd23f;margin-right:10px;text-decoration:none}#menu a.on{color:#fff;font-weight:bold;text-decoration:underline}</style>
+</head><body><div id="menu"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const rows = [['mode', ['mesh', 'impostor', 'bump', 'today']], ['skin', ['plain', 'tiger']], ['addon', ['none', 'ears', 'horns', 'hat']], ['n', ['1', '6', '12']]];
+const defaults = { mode: 'mesh', skin: 'plain', addon: q.get('skin') === 'tiger' ? 'ears' : 'none', n: '1' };
+document.getElementById('menu').innerHTML = rows.map(([k, vs]) => k + ': ' + vs.map((v) => { const p = new URLSearchParams(location.search); p.set(k, v); const on = (q.get(k) || defaults[k]) === v; return `<a class="${on ? 'on' : ''}" href="?${p}">${v}</a>`; }).join('')).join('<br>');
+</script>
+<script type="module" src="lab.js"></script>
+</body></html>
