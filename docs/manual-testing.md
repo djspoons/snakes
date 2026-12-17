@@ -15,7 +15,7 @@ On the iPad, Add to Home Screen works from either one: the icon keeps the addres
 
 ## Testing aids
 
-Add them to either address. None of them saves a Best Score or Charms, or sends a Count.
+Add them to either address. None of them but `?skin=` saves a Best Score or Charms, or sends a Count.
 
 | Aid | What it does | When to use it |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ Add them to either address. None of them saves a Best Score or Charms, or sends 
 | `?round=N` | Skips the title screen and starts at Round N. | Playing a later Round, a Special Round (4, 8, 12…), or how a timed Round feels. |
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
 | `?as=app` | A browser tab acts as the Home Screen app: the Best in the slot, the shelf of Charms, Paste link, the one-OK card for a friend's egg. | Trying what only the app shows, on a Preview Build or a device where you'd rather not install it. |
+| `?skin=tiger` | The Player's Snake wears the Tiger Skin. Bots stay Plain. Unlike the others, it saves and counts as usual. | Seeing a Skin in play: its stripes, head and ears in every direction, and how it looks at full size (`&round=12`). |
 
 Aids combine: `?round=8&sim=good` watches a Feast.
 
