@@ -37,7 +37,7 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: its back pattern, its belly, its head, any add-ons, and its colours. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, or take the Snake's own colour, as **Plain** does. Plain is the first Skin and, for now, the only one, worn by every Snake. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: its back pattern, its belly, its head, any add-ons, and its colours. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, or take the Snake's own colour, as **Plain** does. Plain is the first Skin, worn by every Snake. **Tiger**, from a kid's drawing, is the second: red with black tiger stripes, an orange belly, orange eyes and ears; for now only a testing aid puts it on the Player's Snake. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Food**:
