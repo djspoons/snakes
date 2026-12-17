@@ -354,7 +354,29 @@
     height: calc(var(--egg) * 1.6); pointer-events: none; text-shadow: none; }
   .t-shelf .plank { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; border-radius: 4px;
     background: linear-gradient(#6b4a2b, #3e2a17); box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
-  .t-shelf .own { position: absolute; left: 6px; bottom: 4px; width: calc(var(--egg) * 1.9); display: flex; flex-direction: column; align-items: center; }
+  .t-shelf .own { position: absolute; left: 6px; bottom: 4px; width: calc(var(--egg) * 1.9); display: flex; flex-direction: column; align-items: center;
+    padding: 0; border: 0; background: none; color: inherit; font: inherit; pointer-events: auto; touch-action: none; cursor: pointer; }
+  /* The unlock ribbon, under the Best and exactly as wide (contain: inline-size keeps it from widening the slot), so
+     its words wrap there. A gold banner with notched ends: not a round button like Play, nor plain words like the Best.
+     Sparkles round it, outside the notches, until it's first tapped. */
+  .t-slot.unlocking { display: grid; justify-items: stretch; }
+  .t-unlock { contain: inline-size; position: relative; margin-top: min(3vmin, 18px); padding: 0; border: 0; background: none;
+    font: inherit; color: #3a2200; text-shadow: none; cursor: pointer; touch-action: none; }
+  .t-unlock .rb { display: flex; align-items: center; justify-content: center; gap: min(2vmin, 12px);
+    padding: min(1.6vmin, 10px) min(6.5vmin, 40px); background: linear-gradient(#ffe27a, #f5b70f);
+    clip-path: polygon(0 0, 100% 0, calc(100% - min(3.5vmin, 22px)) 50%, 100% 100%, 0 100%, min(3.5vmin, 22px) 50%);
+    filter: drop-shadow(0 3px 0 #b07c00); }
+  .t-unlock:active .rb { transform: translateY(2px); }
+  .t-unlock .egg { flex: none; width: min(6.5vmin, 40px); height: min(7.8vmin, 48px); }
+  .t-unlock .tx { display: flex; flex-direction: column; align-items: flex-start; gap: min(0.8vmin, 5px); text-align: left; }
+  .t-unlock .t1 { font-size: min(3.6vmin, 21px); font-weight: 800; line-height: 1.1; }
+  .t-unlock .chip { font-size: min(2.8vmin, 16px); font-weight: 700; background: #3a2200; color: #ffe27a; padding: 0.15em 0.75em; border-radius: 999px; }
+  .t-unlock.sparkle::before, .t-unlock.sparkle::after { content: '✦'; position: absolute; color: #ffe08a; font-size: min(4vmin, 24px);
+    animation: sparkle 1.8s ease-in-out infinite; pointer-events: none; }
+  .t-unlock.sparkle::before { left: -6px; top: -14px; }
+  .t-unlock.sparkle::after { right: -4px; bottom: -14px; animation-delay: 0.9s; }
+  @keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .t-unlock.sparkle::before, .t-unlock.sparkle::after { animation: none; opacity: 0.8; } }
   .t-shelf .own .egg { width: calc(var(--egg) * 1.25); height: calc(var(--egg) * 1.5); }
   .t-shelf .own .nest { width: 100%; height: calc(var(--egg) * 0.53); margin-top: calc(var(--egg) * -0.27); }
   .t-shelf .eggs { position: absolute; bottom: 7px; height: calc(var(--egg) * 1.2); left: 10px; right: 10px; --gaps: 1; }
@@ -385,16 +407,39 @@
     max-width: 80vw; text-align: center; font-size: min(4vmin, 21px); background: #e8edf2; color: #10131a; padding: 8px 18px;
     border-radius: 999px; text-shadow: none; pointer-events: none; transition: opacity 0.6s; }
   .t-toast.fade { opacity: 0; }
+  /* "Link copied" after tapping your own egg sits just above it, at the left of the shelf, pointing down at it. */
+  .t-toast.at-own { left: calc(var(--sal) + 8% + 6px + var(--egg) * 0.95); bottom: calc(var(--shelf-bottom) + var(--egg) * 2.15);
+    transform: translateX(-28px); }
+  .t-toast.at-own::after { content: ''; position: absolute; left: 20px; bottom: -7px; border: 8px solid transparent;
+    border-top-color: #e8edf2; border-bottom: 0; }
   /* The cards: a friend's egg arriving (one OK in the Home Screen app; in a tab, the two ways in), and the paste box. */
-  #charm, #pastebox { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+  #charm, #pastebox, #unlock { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
     border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
-  #charm[open], #pastebox[open] { display: flex; align-items: center; justify-content: center; }
-  #charm::backdrop, #pastebox::backdrop { background: transparent; }
-  #charm .t-card { text-align: center; }
-  #charm .t-card, #pastebox .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  #charm[open], #pastebox[open], #unlock[open] { display: flex; align-items: center; justify-content: center; }
+  #charm::backdrop, #pastebox::backdrop, #unlock::backdrop { background: transparent; }
+  #charm .t-card, #unlock .t-card { text-align: center; }
+  #charm .t-card, #pastebox .t-card, #unlock .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
   #charm h2 { padding: 0 36px; }
   #charm:not(.tab) .x { display: none; }
   #charm:not(.tab) h2 { padding: 0; }
+  /* The unlock card (spec 8.11, Picking the colour): pick, then "Keep this colour?", then "Your egg!". */
+  #unlock h2 { padding: 0 36px; }
+  #unlock.done h2 { padding: 0; }
+  #unlock.done .x { display: none; }
+  #unlock:not(.pick) .u-pick, #unlock:not(.sure) .u-sure, #unlock:not(.done) .u-done { display: none; }
+  .u-strip { position: relative; height: min(12vmin, 60px); margin: 0 min(5vmin, 26px); border-radius: 999px; touch-action: none;
+    cursor: pointer; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.2);
+    background: linear-gradient(90deg, #ee2b2b, #eebc2b, #8dee2b, #2bee5c, #2beeee, #2b5cee, #8d2bee, #ee2bbc, #ee2b2b); }
+  .u-strip.u-light { margin-top: 16px; height: min(9vmin, 44px); background: linear-gradient(90deg, var(--dark, #682424), var(--mid, #ee2b2b), #fff); }
+  .u-knob { position: absolute; top: 50%; left: 0; width: min(14vmin, 70px); height: min(14vmin, 70px); box-sizing: border-box;
+    border-radius: 50%; border: 5px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none; }
+  .u-light .u-knob { width: min(10vmin, 50px); height: min(10vmin, 50px); left: 50%; }
+  .u-strip:focus { outline: none; }
+  .u-strip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .u-acts { display: flex; justify-content: center; gap: 14px; margin-top: 20px; }
+  .u-acts .c-btn:disabled { opacity: 0.4; }
+  .u-done p { margin: 0 0 4px; color: var(--muted); }
+  .u-done .u-copied { display: block; margin-top: 10px; color: #7bd389; }
   .c-egg { width: min(26vmin, 130px); height: min(31.2vmin, 156px); margin: 6px auto 16px; }
   .c-egg .egg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5)); }
   .c-ok, .c-ways { display: flex; flex-direction: column; align-items: center; gap: 14px; }
@@ -474,7 +519,7 @@
   <div class="t-btn" id="t-about"><button aria-label="About"></button><div class="word">About</div></div>
   <div class="t-shelf" hidden>
     <div class="plank"></div>
-    <div class="own" hidden></div>
+    <button class="own" aria-label="Send your egg to a friend" hidden></button>
     <div class="eggs"></div>
   </div>
   <div class="t-btn" id="t-paste" hidden><button aria-label="Paste link"></button><div class="word">Paste link</div>
@@ -487,7 +532,7 @@
     <button class="x" aria-label="Close"></button>
     <h2>A friend sent you an egg!</h2>
     <div class="c-egg"></div>
-    <p class="c-what">Collect eggs from your friends and line them up on your shelf!</p>
+    <p class="c-what">Collect eggs from your friends, and earn your own to send!</p>
     <div class="c-ok"><button class="c-btn go">OK</button></div>
     <div class="c-ways">
       <button class="c-btn go c-add"></button>
@@ -503,6 +548,27 @@
       <p class="c-get">Don’t have Snakes yet? <button class="c-btn c-back">Get Snakes</button></p>
       <p class="c-get-elsewhere">Don’t have Snakes yet? Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
         on Android, to add Snakes to your Home Screen.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="unlock" aria-label="You’ve unlocked an egg!">
+  <div class="t-card" tabindex="-1" autofocus>
+    <button class="x" aria-label="Close"></button>
+    <h2></h2>
+    <div class="c-egg"></div>
+    <div class="u-pick">
+      <div class="u-strip u-hue" role="slider" tabindex="0" aria-label="Color" aria-valuemin="0" aria-valuemax="359"><div class="u-knob"></div></div>
+      <div class="u-strip u-light" role="slider" tabindex="0" aria-label="Darker or lighter" aria-valuemin="0" aria-valuemax="100"><div class="u-knob"></div></div>
+      <div class="u-acts"><button class="c-btn go u-pickbtn">Pick</button></div>
+    </div>
+    <div class="u-sure">
+      <div class="u-acts"><button class="c-btn u-back" aria-label="Pick again">↺</button><button class="c-btn go u-keep">✓ Keep</button></div>
+    </div>
+    <div class="u-done">
+      <p>It’s on your shelf. Tap it any time to send it to a friend.</p>
+      <div class="u-acts"><button class="c-btn u-share"></button><button class="c-btn go u-ok">OK</button></div>
+      <span class="u-copied" role="status" hidden>Link copied!</span>
     </div>
   </div>
 </dialog>

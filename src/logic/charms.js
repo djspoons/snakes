@@ -145,3 +145,33 @@ export function saveCharms(storage, charms) {
     return false;
   }
 }
+
+// The colour picker (spec 8.11, Picking the colour): a strip of hues and, below it, a strip from darker through the
+// hue to lighter. hue: 0–360; light: 0 (darkest) to 1 (lightest), the hue itself at 0.5. Returns six hex digits. The
+// darkest end stops short of black, so an egg's patches still show against its dark shell.
+const PICK_DARK = [0x20, 0x20, 0x20];
+const PICK_LIGHT = [0xff, 0xff, 0xff];
+export function pickedColour(hue, light) {
+  const h = ((Number(hue) % 360) + 360) % 360;
+  const l = Math.min(1, Math.max(0, Number(light)));
+  // The hue at saturation 85%, lightness 55%.
+  const s = 0.85, v = 0.55;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(v, 1 - v);
+  const mid = [0, 8, 4].map((n) => (v - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))) * 255);
+  const [to, t] = l < 0.5 ? [PICK_DARK, (0.5 - l) * 1.3] : [PICK_LIGHT, (l - 0.5) * 2];
+  return mid.map((c, i) => Math.round(c + (to[i] - c) * t).toString(16).padStart(2, '0')).join('');
+}
+
+// Keeping the Player's own egg (spec 8.11, After Keep): colour (six hex digits) with a fresh tag, one no friend's egg
+// on the shelf has. Returns a new value; a Player who already has an egg keeps it, since its colour is fixed once kept.
+// random: a function like Math.random.
+export function keepOwn(charms, colour, random = Math.random) {
+  if (charms.own) return charms;
+  let tag;
+  do tag = newTag(random);
+  while (charms.received.some((e) => e.tag === tag));
+  const own = { colour, tag };
+  if (!isEgg(own)) throw new Error('not a colour: ' + JSON.stringify(colour));
+  return { ...charms, own };
+}
