@@ -478,6 +478,39 @@ try {
     await ctx.close();
   }
 
+  // 9b. The crossing recorder (spec 14, issue 200): in Diagnostics mode, a Round where no head crosses a body without
+  //     a Bite keeps nothing; once a crossing is kept, Share crossing shows under the frame rate, only in Diagnostics
+  //     mode, and where files can't be shared it copies the newest record.
+  {
+    const { ctx, page } = await fresh('', { permissions: ['clipboard-read', 'clipboard-write'] });
+    const button = () => page.evaluate(() => !document.getElementById('diag-crossing').hidden);
+    const kept = () => page.evaluate(() => localStorage.getItem('snakes.crossings'));
+    await page.evaluate(() => localStorage.setItem('snakes.diagnostics', '1'));
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    await pressPlay(page);
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    await waitFor(page, playing);
+    await gameTime(page, 3);
+    await page.mouse.up();
+    ok((await kept()) === null && !(await button()), 'a Round with no crossing keeps nothing, and Share crossing stays hidden');
+    const rec = { kind: 'snakes-crossing', format: 1, round: 9, seed: 7, steps: 1, catches: [] };
+    await page.evaluate((r) => localStorage.setItem('snakes.crossings', JSON.stringify([r])), rec);
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    ok(await button(), 'with a crossing kept, Share crossing shows');
+    await page.click('#diag-crossing');
+    ok(await until(page, () => document.getElementById('diag-crossing').textContent === 'Copied'), 'a tap copies it, where files can\'t be shared');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    ok(copied === JSON.stringify(rec), 'the copy is the record');
+    await page.evaluate(() => localStorage.removeItem('snakes.diagnostics'));
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    ok(!(await button()), 'with Diagnostics mode off, it never shows');
+    await ctx.close();
+  }
+
   // 10. The end of a Round ends every ability (spec 4.10): a clear, and a death that ends the Game, with every
   //     Snake given both abilities just before.
   {
