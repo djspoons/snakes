@@ -246,6 +246,9 @@ export async function createRenderer(host) {
   };
 
   const POWER_TEX = { speed: shapeTex(100, 72, drawComet), magnet: shapeTex(100, 88, drawMagnet) };
+  // How wide each kind is drawn, as a share of 2.2 × POWER_UP_R. The magnet is taller and solid, so at the comet's
+  // width it looks half as big again; at 0.85 the two cover about the same area (issue 195).
+  const POWER_SIZE = { speed: 1, magnet: 0.85 };
 
   // ---- world layers
   const world = new Container({ isRenderGroup: true });
@@ -364,8 +367,9 @@ export async function createRenderer(host) {
       if (pv.pic.texture !== tex) pv.pic.texture = tex;
       const breathe = 1 + 0.07 * Math.sin(time * 4.5 + i * 1.7);
       pv.c.position.set(p.x, p.y);
-      pv.pic.scale.set((POWER_UP_R * 2.2 * breathe) / tex.width);
-      pv.halo.scale.set((POWER_UP_R * 3.6 * breathe) / 64);
+      const size = POWER_SIZE[p.kind] * breathe;
+      pv.pic.scale.set((POWER_UP_R * 2.2 * size) / tex.width);
+      pv.halo.scale.set((POWER_UP_R * 3.6 * size) / 64);
       pv.halo.alpha = 0.3 + 0.12 * Math.sin(time * 4.5 + i * 1.7);
       // Three glints, each popping up at a new spot on the drawing every 0.9 s.
       for (let k = 0; k < pv.stars.length; k++) {
