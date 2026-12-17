@@ -7,8 +7,8 @@
 </head><body><div id="menu"></div>
 <script>
 const q = new URLSearchParams(location.search);
-const rows = [['mode', ['mesh', 'impostor', 'bump', 'today']], ['skin', ['plain', 'tiger']], ['addon', ['none', 'ears', 'horns', 'hat']], ['n', ['1', '6', '12']], ['outline', ['none', 'thin', 'ink']], ['neck', ['new', 'old']], ['layers', ['on', 'off']]];
-const defaults = { mode: 'mesh', skin: 'plain', addon: q.get('skin') === 'tiger' ? 'ears' : 'none', n: '1', outline: 'none', neck: 'new', layers: 'on' };
+const rows = [['mode', ['mesh', 'impostor', 'bump', 'today']], ['skin', ['plain', 'tiger']], ['addon', ['none', 'ears', 'horns', 'hat']], ['n', ['1', '6', '12']], ['outline', ['none', 'thin', 'ink']], ['neck', ['new', 'old']], ['shape', ['on', 'off']]];
+const defaults = { mode: 'mesh', skin: 'plain', addon: q.get('skin') === 'tiger' ? 'ears' : 'none', n: '1', outline: 'none', neck: 'new', shape: 'on' };
 document.getElementById('menu').innerHTML = rows.map(([k, vs]) => k + ': ' + vs.map((v) => { const p = new URLSearchParams(location.search); p.set(k, v); const on = (q.get(k) || defaults[k]) === v; return `<a class="${on ? 'on' : ''}" href="?${p}">${v}</a>`; }).join('')).join('<br>');
 </script>
 <script type="module" src="lab.js"></script>
