@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Variant G, the app to put on the Home Screen: does a webapp:// address open it from a browser tab, and with
+     what? Like variant C (and the game on the iPad) it links no manifest. It shows the address it was opened with
+     and keeps a log in its own storage, so a launch from webapp:// can be told apart from one from its icon. The
+     page that tries the webapp:// addresses is webapp/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Test G">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Launch test G</title>
+  <link rel="stylesheet" href="../common.css">
+</head>
+<body>
+<main>
+  <p class="muted"><a href="../">← All variants</a></p>
+  <h1>Variant G: the app a <code>webapp://</code> link should open</h1>
+
+  <section class="banner">
+    <h2>This launch</h2>
+    <p class="big" id="mode">…</p>
+    <dl>
+      <dt>Opened as</dt><dd class="mono" id="opened-as">…</dd>
+      <dt>Address now</dt><dd class="mono" id="href">…</dd>
+      <dt>Query <code>s</code></dt><dd id="query">…</dd>
+      <dt>Fragment <code>f</code></dt><dd id="fragment">…</dd>
+    </dl>
+    <p class="tab-only">You're in a browser tab. Share (□↑) → <b>Add to Home Screen</b>, keep <b>Open as Web App</b> on, tap <b>Add</b>, and open the new <b>Test G</b> icon once. Then go to <a href="../webapp/">the try page</a> in a browser tab.</p>
+    <p class="app-only">Installed. Now open <a href="../webapp/" target="_blank">the try page</a> in Safari, or in Chrome, and tap its links.</p>
+  </section>
+
+  <section>
+    <h2>Launch log</h2>
+    <p class="muted">Kept in this copy's own storage, newest first. <b>load</b> is a fresh start; <b>became visible</b> or <b>hashchange</b> means it was already open.</p>
+    <ol id="log"></ol>
+    <div class="buttons"><button id="clear-log">Clear log</button></div>
+  </section>
+
+  <section>
+    <h2>Detection</h2>
+    <dl>
+      <dt>navigator.standalone</dt><dd id="standalone">…</dd>
+      <dt>display-mode: standalone</dt><dd id="dm-standalone">…</dd>
+      <dt>Referrer</dt><dd class="mono" id="referrer">…</dd>
+      <dt>User agent</dt><dd class="mono" id="ua">…</dd>
+    </dl>
+  </section>
+</main>
+<script>
+  (function () {
+    const LOG_KEY = 'launch-url-test.G.log';
+    const $ = (id) => document.getElementById(id);
+    let openedAs = location.href;
+    try {
+      const fromCharm = sessionStorage.getItem('launch-url-test.G.charmOpenedAs');
+      if (fromCharm) { openedAs = fromCharm + ' (forwarded by charm/)'; sessionStorage.removeItem('launch-url-test.G.charmOpenedAs'); }
+    } catch (e) {}
+
+    function isApp() {
+      return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches ||
+        matchMedia('(display-mode: fullscreen)').matches;
+    }
+    function readLog() { try { return JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch (e) { return []; } }
+    function writeLog(l) { try { localStorage.setItem(LOG_KEY, JSON.stringify(l.slice(-30))); } catch (e) {} }
+    function addLog(event) {
+      const l = readLog();
+      l.push({ t: new Date().toLocaleTimeString(), event, mode: isApp() ? 'web app' : 'browser tab', href: location.href });
+      writeLog(l);
+      renderLog();
+    }
+    function renderLog() {
+      const list = $('log');
+      list.textContent = '';
+      for (const e of readLog().slice().reverse()) {
+        const li = document.createElement('li');
+        li.textContent = e.t + ' · ' + e.event + ' · ' + e.mode + ' · ' + e.href;
+        list.appendChild(li);
+      }
+    }
+    function render() {
+      const app = isApp();
+      document.body.classList.toggle('is-app', app);
+      $('mode').textContent = app ? 'Home Screen web app' : 'Browser tab';
+      $('opened-as').textContent = openedAs;
+      $('href').textContent = location.href;
+      const q = new URLSearchParams(location.search).get('s');
+      const f = new URLSearchParams(location.hash.slice(1)).get('f');
+      $('query').textContent = q ? 's=' + q : 'none';
+      $('query').className = q ? 'yes' : 'no';
+      $('fragment').textContent = f ? 'f=' + f : 'none';
+      $('fragment').className = f ? 'yes' : 'no';
+      $('standalone').textContent = String(navigator.standalone);
+      $('dm-standalone').textContent = String(matchMedia('(display-mode: standalone)').matches);
+      $('referrer').textContent = document.referrer || '(none)';
+      $('ua').textContent = navigator.userAgent;
+    }
+
+    render();
+    addLog('load · opened as ' + openedAs);
+    $('clear-log').addEventListener('click', () => { writeLog([]); renderLog(); });
+    addEventListener('hashchange', () => { render(); addLog('hashchange'); });
+    addEventListener('pageshow', (e) => { if (e.persisted) { render(); addLog('pageshow (from cache)'); } });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { render(); addLog('became visible'); }
+    });
+  })();
+</script>
+</body>
+</html>

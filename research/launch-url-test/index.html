@@ -21,6 +21,7 @@
       <li><a href="d/"><b>D</b>: dynamic <code>data:</code> URL manifest</a> (a long shot)</li>
       <li><a href="e/"><b>E</b>: launcher + version page, no manifest</a> (added 2026-12-02 for <a href="https://github.com/djspoons/snakes/issues/24">issue 24</a>)</li>
       <li><a href="f/"><b>F</b>: launcher + version page, manifest only where the browser can install</a> (added 2026-12-08 for <a href="https://github.com/djspoons/snakes/issues/143">issue 143</a>)</li>
+      <li><a href="g/"><b>G</b>: the app a <code>webapp://</code> link should open</a>, with <a href="webapp/">its try page</a> (added 2026-12-10, Test 7)</li>
     </ul>
   </section>
 
@@ -95,6 +96,16 @@
       <li><b>Android, with Test F installed:</b> does the tap open the installed app, with the fragment?</li>
       <li><b>iPad, Test F not on the Home Screen:</b> from the page the link opened, Share → Add to Home Screen → Add, then open the icon. Does <b>Launcher opened as</b> end in <code>/f/</code> plus the query and fragment?</li>
     </ol>
+  </section>
+
+  <section>
+    <h2>Test 7: from a browser tab into the Home Screen app with <code>webapp://</code></h2>
+    <p>On iPadOS 26, <code>webapp://</code> in place of <code>https://</code> is reported to open the installed Home Screen web app for that address. Apple doesn't document it. If it works and keeps the fragment, the Charm page's <b>Already have Snakes?</b> could open the app with the egg instead of asking for Paste link. Variant G is the app to install; <a href="webapp/">the try page</a> has the links and the steps.</p>
+    <ol>
+      <li>Put <a href="g/">Test G</a> on the Home Screen from Safari and open it once.</li>
+      <li>Follow <a href="webapp/">the try page</a> in Safari, then in Chrome.</li>
+    </ol>
+    <p>Passes when a link in the tab opens Test G showing the query and fragment it carried, both from a fresh start and when Test G was already open.</p>
   </section>
 
   <section>
