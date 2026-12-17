@@ -51,59 +51,63 @@ const ROW = { skin: [0, TH], belly: [TH, TH + 16], ink: [TH + 16, TH + 20], shad
 const AH = TH + 24;
 const SCALE_GAP = 6; // units between the belly's scale lines
 
-// Tiger stripes on the back, as in the drawing: black bands, each widest at the spine (the middle of the back) and
-// tapering to a point down each flank, bent back toward the tail like a chevron. No two touch. Each reaches its own
-// way down each side: some stay on the top, some run all the way down the side, and now and then one side hardly has any.
-// Starting at the spine, they look the same from either side of the Snake. Drawn in the back's rows of the atlas (x
-// along the body, in units × TPX; y across it, the spine in the middle), every PERIOD units the same, so the pattern
-// wraps where the texture repeats.
-const STRIPES = 9; // stripes every PERIOD units
-const ACROSS = 12; // units across half the back, for the stripes' shapes (the back is drawn about this wide on a mid-size Snake)
+// Tiger stripes on the back, as in the drawing: black bands that taper to a point, of three kinds, each in a place
+// of its own along the body so no two touch:
+// - down the side: widest at the spine (the middle of the back), running down each flank to a point at its edge;
+// - up from the belly: widest at an edge of the back (where the flank meets the belly), tapering up toward the spine
+//   but stopping short of it, from one edge or both;
+// - on the spine: short, widest at the spine, not reaching far down either side.
+// All bend a little back toward the tail as they go down a flank. Both edges of the back are flanks, so the pattern
+// looks the same from either side of the Snake. Drawn in the back's rows of the atlas (x along the body, in units ×
+// TPX; y across it, the spine in the middle), every PERIOD units the same, so the pattern wraps where the texture
+// repeats.
+const STRIPES = 10; // places for stripes every PERIOD units
 function tigerStripes(g) {
   const R = rand(4242);
   const gap = PERIOD / STRIPES;
-  const reachOf = () => { const t = R(); return t < 0.12 ? 0.15 : t < 0.5 ? 0.35 + R() * 0.25 : 0.9 + R() * 0.25; }; // hardly any, on top, or down the side
-  const stripes = [];
-  for (let k = 0; k < STRIPES; k++) {
-    stripes.push({
-      x: (k + (R() - 0.5) * 0.2) * gap, // where it crosses the spine, in units along
-      w: gap * (0.42 + R() * 0.14), // how wide it is at the spine
-      lean: gap * (0.3 + (R() - 0.5) * 0.2), // how far back toward the tail it bends by the edge of the back
-      wig: (R() - 0.5) * 0.25, // a wobble in its sides
-      bend: (R() - 0.5) * gap * 0.15, // and in its middle line
-      reach: [reachOf(), reachOf()], // how far down each side, as a share of half the back (over 1 reaches the edge)
-    });
-    const st = stripes[k];
-    if (st.reach[0] < 0.2 && st.reach[1] < 0.2) st.reach[R() < 0.5 ? 0 : 1] = 0.95;
-  }
+  const kinds = ['side', 'belly', 'spine', 'belly', 'side', 'spine', 'belly', 'side', 'belly', 'spine']; // mixed, never two spines running
   g.save();
   g.beginPath(); g.rect(0, 0, AW, TH); g.clip();
   g.fillStyle = INK;
   const X = (u) => u * TPX, Y = (v) => ((v + 1) / 2) * TH; // v from -1 (one edge of the back) through 0 (the spine) to 1
-  for (const st of stripes) {
+  // a band along one flank (sd ±1) from t0 to t1 across (0 the spine, 1 the edge), widest at `wide` (t0 or t1)
+  const band = (x0, sd, t0, t1, wide, st) => {
+    const N = 14, a = [], b = [];
+    for (let i = 0; i <= N; i++) {
+      const t = t0 + ((t1 - t0) * i) / N, f = Math.abs(t - wide) / Math.abs(t1 - t0);
+      const half = (st.w / 2) * Math.max(0, 1 - f ** 1.8) * (1 + st.wig * Math.sin(t * 7 + sd));
+      const cx = x0 + st.lean * t + st.bend * Math.sin(t * Math.PI * 1.3) * sd;
+      a.push([cx - half, sd * t]); b.push([cx + half, sd * t]);
+    }
+    return [a, b];
+  };
+  const fill = (pts) => { g.beginPath(); pts.forEach(([x, v], i) => (i ? g.lineTo(X(x), Y(v)) : g.moveTo(X(x), Y(v)))); g.closePath(); g.fill(); };
+  for (let k = 0; k < STRIPES; k++) {
+    const st = {
+      x: (k + (R() - 0.5) * 0.2) * gap, // where it sits along the body, in units
+      w: gap * (0.42 + R() * 0.14), // how wide it is at its widest
+      lean: gap * (0.3 + (R() - 0.5) * 0.2), // how far back toward the tail it bends by the edge of the back
+      wig: (R() - 0.5) * 0.25, // a wobble in its sides
+      bend: (R() - 0.5) * gap * 0.15, // and in its middle line
+    };
+    const kind = kinds[k];
+    const reach = [R(), R(), R(), R()];
     for (const rep of [-1, 0, 1, 2]) {
       const x0 = st.x + rep * PERIOD;
-      // one side at a time: the band's middle line runs from the spine out to its reach, bending back; its width
-      // narrows from w at the spine to a point
-      g.beginPath();
-      const N = 14, edge = [[], []];
-      for (const sd of [-1, 1]) {
-        const reach = st.reach[sd < 0 ? 0 : 1];
-        for (let i = 0; i <= N; i++) {
-          const t = (i / N) * reach, half = (st.w / 2) * Math.max(0, 1 - (t / reach) ** 1.8) * (1 + st.wig * Math.sin(t * 7 + sd));
-          const cx = x0 + st.lean * t + st.bend * Math.sin(t * Math.PI * 1.3) * sd, cv = sd * t;
-          // the band's sides are offset along the body (the middle line is mostly across it)
-          edge[0].push([cx - half, cv]);
-          edge[1].push([cx + half, cv]);
+      if (kind === 'side' || kind === 'spine') {
+        // one band across the spine: down one flank and down the other, each side reaching its own way
+        const r = kind === 'side' ? [0.95 + reach[0] * 0.2, 0.95 + reach[1] * 0.2] : [0.3 + reach[0] * 0.2, 0.3 + reach[1] * 0.2];
+        const [a1, b1] = band(x0, -1, 0, r[0], 0, st), [a2, b2] = band(x0, 1, 0, r[1], 0, st);
+        fill([...a1.reverse(), ...a2.slice(1), ...b2.reverse(), ...b1.slice(1)]);
+      } else {
+        // up from the belly: from one edge or both, stopping short of the spine
+        const both = reach[2] < 0.6, one = reach[3] < 0.5 ? -1 : 1;
+        for (const sd of both ? [-1, 1] : [one]) {
+          const top = 0.15 + R() * 0.3; // how near the spine its point comes
+          const [a1, b1] = band(x0, sd, top, 1.1, 1.1, st);
+          fill([...a1, ...b1.reverse()]);
         }
       }
-      // around: the head-side edge from one tip through the spine to the other tip, then back along the tail side
-      const head = edge[0], tail = edge[1];
-      const n1 = N + 1;
-      const pts = [...head.slice(0, n1).reverse(), ...head.slice(n1), ...tail.slice(n1).reverse(), ...tail.slice(0, n1)];
-      pts.forEach(([x, v], i) => (i ? g.lineTo(X(x), Y(v)) : g.moveTo(X(x), Y(v))));
-      g.closePath();
-      g.fill();
     }
   }
   g.restore();
@@ -179,30 +183,59 @@ function ears(ctx, U, hr, lw, ca, sa, skin) {
     return { sd, c, A, B, y: U(c[0], c[1])[1] };
   });
   list.sort((e1, e2) => e1.y - e2.y); // the one further from the camera first
-  const RA = 0.4, RB = 0.18, H = hr * 0.85, TIP = [-0.1, 0.18]; // base radii, height, and how far the point leans back and out
+  const RA = 0.42, RB = 0.3, H = hr * 0.58, TIP = [-0.1, 0.14]; // base radii, height, and how far the point leans back and out
   for (const { sd, c, A, B } of list) {
     const at = (ka, kb, h = 0, up = 0) => U(c[0] + A[0] * ka + B[0] * kb + TIP[0] * up, c[1] + A[1] * ka + B[1] * kb + TIP[1] * sd * up, -h);
-    const pts = [];
-    for (let k = 0; k < 18; k++) { const t = (k / 18) * Math.PI * 2; pts.push(at(Math.cos(t) * RA, Math.sin(t) * RB)); }
-    pts.push(at(0, 0, H, 1));
-    const hull = convexHull(pts);
+    // the outline: the base ellipse and a small round cap at the top, wrapped together; the cap rounds the tip
+    const base = [], cap = [], RC = 0.24;
+    for (let k = 0; k < 18; k++) { const t = (k / 18) * Math.PI * 2; base.push(at(Math.cos(t) * RA, Math.sin(t) * RB)); }
+    const tip = at(0, 0, H, 1);
+    // the cap is wide across the ear and thin front to back, so the top is round from the front and the ear
+    // tapers like a cat's seen side-on
+    for (let k = 0; k < 14; k++) { const t = (k / 14) * Math.PI * 2; cap.push(at(Math.cos(t) * RC, Math.sin(t) * RC * 0.35, H, 1)); }
+    const hull = convexHull([...base, ...cap]);
+    const shade = Math.min(1, 0.62 + 0.4 * Math.max(0, face(ca, sa, B)) + 0.12); // a little darker as it turns away
     ctx.beginPath(); hull.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.closePath();
-    ctx.fillStyle = css(skin.colors().back); ctx.fill();
-    ctx.lineJoin = 'round'; ctx.lineWidth = 2.2 * lw; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = css(mul(skin.colors().back, shade)); ctx.fill();
+    // inked up its sides and over its top, but not where it meets the head, so it grows out of the head; the
+    // base's own outline is left out
+    const onCap = hull.map((q) => cap.includes(q));
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 2.2 * lw; ctx.strokeStyle = INK;
+    ctx.beginPath();
+    for (let i = 0; i < hull.length; i++) {
+      const j = (i + 1) % hull.length;
+      if (onCap[i] || onCap[j]) { ctx.moveTo(...hull[i]); ctx.lineTo(...hull[j]); }
+    }
+    ctx.stroke();
     // the front face: its normal points forward (B) and tilts 35° up; it faces the camera while that normal points
     // down the screen or up out of it more than away
-    const bs = [ca * B[0] - sa * B[1], sa * B[0] + ca * B[1]];
-    const face = bs[1] * Math.cos(0.61) + Math.sin(0.61);
-    const k = Math.max(0, Math.min(1, face * 2.5));
+    const k = Math.max(0, Math.min(1, face(ca, sa, B) * 2.5));
     if (k > 0) {
-      const tri = [at(-RA * 0.62, RB * 0.9, 0, 0), at(0, RB * 0.6, H * 0.78, 0.8), at(RA * 0.62, RB * 0.9, 0, 0)];
-      const m = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3];
-      const q = tri.map(([x, y]) => [m[0] + (x - m[0]) * k, m[1] + (y - m[1]) * k]);
-      ctx.beginPath(); ctx.moveTo(...q[0]); ctx.quadraticCurveTo(...q[1], ...q[1]); ctx.lineTo(...q[2]); ctx.closePath();
+      // the same shape, smaller, on the ear's front: a flat ellipse low on the front, wrapped with a round cap
+      // under the ear's own, so its top is rounded too; it shrinks to nothing as the front turns away
+      const inner = [], ct = at(0, RB * 0.55, H * 0.72, 0.75), cb = at(0, RB * 0.75, 0, 0);
+      for (let i = 0; i < 14; i++) { const t = (i / 14) * Math.PI * 2; inner.push(at(Math.cos(t) * RA * 0.6, RB * 0.75 + Math.sin(t) * RB * 0.15)); }
+      for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; inner.push(at(Math.cos(t) * RC * 0.55, RB * 0.55 + Math.sin(t) * RC * 0.15, H * 0.72, 0.75)); }
+      const m = [(ct[0] + cb[0]) / 2, (ct[1] + cb[1]) / 2];
+      const ih = convexHull(inner.map(([x, y]) => [m[0] + (x - m[0]) * k, m[1] + (y - m[1]) * k]));
+      ctx.beginPath(); ih.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.closePath();
       ctx.fillStyle = css(skin.eye); ctx.fill(); ctx.lineWidth = 1.3 * lw; ctx.stroke();
     }
   }
 }
+// A cat's nose, as in the drawing, in place of a snake's nostrils: a rounded black pad, wide at the top and coming
+// to a soft point at the tip of the snout, and a short line from it down the front of the snout to the lip.
+function catNose(ctx, U, hr, lw, UT) {
+  const l = U(0.98, 0.26), r = U(0.98, -0.26), t = U(1.38, 0), c = U(1.08, 0);
+  ctx.beginPath(); ctx.moveTo(...l);
+  ctx.quadraticCurveTo(...c, ...r);
+  ctx.quadraticCurveTo(...U(1.26, -0.16), ...t);
+  ctx.quadraticCurveTo(...U(1.26, 0.16), ...l);
+  ctx.closePath(); ctx.fillStyle = INK; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(...t); ctx.lineTo(...U(1.4, 0, UT * 0.55)); ctx.strokeStyle = INK; ctx.lineWidth = 1.6 * lw; ctx.lineCap = 'round'; ctx.stroke();
+}
+// how much an ear's front face (normal forward along B, tilted 35° up) faces the camera at the bottom of the screen
+const face = (ca, sa, B) => (sa * B[0] + ca * B[1]) * Math.cos(0.61) + Math.sin(0.61);
 const norm2 = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
 function convexHull(pts) {
   const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -284,7 +317,8 @@ function drawHead(ctx, p, hr, a, open, between) {
     ctx.lineWidth = 2 * lw; ctx.strokeStyle = INK; ctx.stroke();
   }
   if (p.skin.ears) ears(ctx, U, hr, lw, ca, sa, p.skin);
-  for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
+  if (tiger) catNose(ctx, U, hr, lw, UT);
+  else for (const sd of [-1, 1]) { const qq = U(1.12, sd * 0.15); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(qq[0], qq[1], hr * 0.06, 0, 7); ctx.fill(); }
 }
 
 // ---- baking the heads: per Skin, one texture of DIRS × OPENS frames; each frame has four cells: the jaw's details,
