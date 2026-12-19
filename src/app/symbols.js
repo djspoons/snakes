@@ -88,12 +88,6 @@ export const SYM = {
      <rect x="46" y="17" width="30" height="18" rx="9" stroke="#ffd23f"/></g>`,
     'paste',
   ),
-  // Copy (copying a Charm link, spec 8.11): two sheets, one over the other
-  copy: svg(
-    `<rect x="10" y="26" width="52" height="64" rx="9" fill="none" stroke="currentColor" stroke-width="8"/>
-     <path d="M34 26 V18 Q34 10 42 10 H80 Q88 10 88 18 V64 Q88 72 80 72 H62" fill="none" stroke="currentColor" stroke-width="8"/>`,
-    'copy',
-  ),
   // ✕ closes a card
   close: svg(`<path d="M24 24 L76 76 M76 24 L24 76" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>`, 'close'),
   // Special Round kinds

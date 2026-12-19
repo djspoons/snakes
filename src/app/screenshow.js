@@ -14,6 +14,7 @@
 import { roundPoints, LIFE_EVERY } from '../logic/game.js';
 import { spawnFood, REMAINS } from '../logic/world.js';
 import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
+import { charmLink } from '../logic/charms.js';
 
 const best = (score, round) => ({ score, round });
 // Friends' eggs for the shelf (spec 8.11): n of them, in a spread of colours, oldest first.
@@ -182,19 +183,32 @@ export const SCREENS = [
     show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),
   },
   {
-    name: 'charm-tab', round: 1, about: 'Safari opened from a Charm link: the card offers adding Snakes to the Home Screen, or the app already there',
+    name: 'charm-tab', round: 1, about: 'Safari on an iPad opened from a Charm link: the egg and one big "Add this egg!" button, with Get Snakes below',
     show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' })),
   },
   {
-    name: 'charm-tab-have', round: 1, about: 'The same card after "Already have Snakes?": copy the link, open Snakes, tap Paste',
-    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }), g.screens.showArrivalHave()),
+    name: 'charm-tab-copied', round: 1, about: 'The same card after "Add this egg!" copied the link: Open Snakes → Tap Paste link',
+    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }), g.screens.charmLinkCopied()),
   },
   {
-    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: the Paste steps, and where Snakes can be added',
+    name: 'charm-tab-byhand', round: 1, about: 'The same card where copying failed: the link to copy by hand, then the two pictures',
+    show: (g) => (
+      g.title(null, 'ios-safari'),
+      g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }),
+      g.screens.charmLinkCopied(charmLink(friends(1)[0]))
+    ),
+  },
+  {
+    name: 'charm-tab-android', round: 1, about: 'Chrome on Android opened from a Charm link (so Snakes most likely isn\'t installed): adding Snakes first, Already have Snakes? below',
+    show: (g) => (g.title(null, 'android'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'android' })),
+  },
+  {
+    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: "Add this egg!", and where Snakes can be added',
     show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null })),
   },
   { name: 'charm-paste-box', round: 1, about: 'Paste couldn\'t read the clipboard: the box to paste a Charm link into', show: (g) => (appTitle(g, 5), g.screens.showPasteBox()) },
   { name: 'charm-bad-link', round: 1, about: 'A Charm link the game can\'t read: a short line that fades', show: (g) => (appTitle(g, 5), g.screens.charmNote('bad')) },
+  { name: 'charm-no-link', round: 1, about: 'Paste found no Charm link: a short line, fading, that says what to do', show: (g) => (appTitle(g, 0), g.screens.charmNote('none')) },
 
   // ---- Round start (spec 8.5): waiting for the first touch
   {

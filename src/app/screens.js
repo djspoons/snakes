@@ -89,7 +89,12 @@ const installHtml = (guide) =>
   `<button class="t-add">${SYM.addHome}<span>${INSTALL[guide].button}</span></button></div>`;
 
 // The short lines that fade over the title screen (spec 8.11).
-const CHARM_NOTES = { bad: 'That Charm link didn’t work', own: 'That’s your own egg!', copied: 'Link copied' };
+const CHARM_NOTES = {
+  bad: 'That Charm link didn’t work',
+  none: 'No link to paste. Go back to the message and tap it again.',
+  own: 'That’s your own egg!',
+  copied: 'Link copied',
+};
 const UNLOCK_EGG = 'e8dcc0'; // the pale egg on the unlock ribbon
 
 // The unlock ribbon (spec 8.11): a gold banner under the Best, as wide as it, with a pale egg, "You've unlocked an
@@ -208,11 +213,10 @@ export function createScreens({
   pasteBox.querySelector('.x').innerHTML = SYM.close;
   unlockCard.querySelector('.x').innerHTML = SYM.close;
   unlockCard.querySelector('.u-share').innerHTML = `${SYM.share}<span>Share</span>`;
-  const charmSteps = charmCard.querySelectorAll('.c-steps .k');
-  charmSteps[0].innerHTML = SYM.copy;
-  charmSteps[1].innerHTML = SYM.snakesIcon;
-  charmSteps[2].innerHTML = SYM.paste;
-  charmCard.querySelector('.c-copy').textContent = 'Copy this link';
+  const charmPics = charmCard.querySelectorAll('.c-then .k');
+  charmPics[0].innerHTML = SYM.snakesIcon;
+  charmPics[1].innerHTML = SYM.paste;
+  const byHand = charmCard.querySelector('.c-byhand');
   title.querySelector('.t-share button').innerHTML = SYM.share;
   title.querySelector('#t-about button').innerHTML = SYM.about;
   about.querySelector('.x').innerHTML = SYM.close;
@@ -270,7 +274,7 @@ export function createScreens({
     pasteBox.close();
     onPasteText(text);
   });
-  // A friend's egg arriving: OK (or Escape) puts it on the shelf; in a tab, the two ways in.
+  // A friend's egg arriving: OK (or Escape) puts it on the shelf; in a tab, "Add this egg!" and the way to get Snakes.
   charmCard.querySelector('.c-ok .go').addEventListener('click', () => charmCard.close());
   charmCard.addEventListener('close', () => {
     if (!charmCard.classList.contains('tab')) onArrived();
@@ -280,8 +284,12 @@ export function createScreens({
     onInstall();
   });
   charmCard.querySelector('.c-have').addEventListener('click', () => charmCard.classList.add('have'));
-  charmCard.querySelector('.c-back').addEventListener('click', () => charmCard.classList.remove('have'));
+  charmCard.querySelector('.c-back').addEventListener('click', () => {
+    charmCard.close();
+    onInstall();
+  });
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
+  byHand.querySelector('textarea').addEventListener('focus', (e) => e.target.select());
   // The unlock card: the picker, then "Keep this colour?", then "Your egg!" (spec 8.11, Picking the colour). Closing it
   // before Keep keeps nothing. The colour lives here until Keep hands it to main.js.
   // The picker opens on a random hue at its middle lightness, so the egg starts in a colour the sliders show and Pick
@@ -474,31 +482,39 @@ export function createScreens({
       if (unlockCard.open) unlockCard.querySelector('.u-copied').hidden = false;
       else this.charmNote('copied');
     },
-    // A friend's egg arriving. tab: false in the Home Screen app (one OK); in a browser tab, the two ways in, with
-    // guide (see install.js) for adding it to the Home Screen, or null where this browser can't.
-    // have: open at "Already have Snakes?" (this browser has tried adding Snakes to the Home Screen before).
-    showArrival(egg, { tab = false, guide = null, have = false } = {}) {
+    // A friend's egg arriving. tab: false in the Home Screen app (one OK). In a browser tab, "Add this egg!", with guide
+    // (see install.js) for adding Snakes to the Home Screen, or null where this browser can't. On Android, where a tab
+    // means Snakes most likely isn't installed, the card leads with adding it, and "Already have Snakes?" opens the rest.
+    showArrival(egg, { tab = false, guide = null } = {}) {
       charmCard.classList.toggle('tab', tab);
-      charmCard.classList.toggle('have', tab && (have || !guide)); // or no way to install here: straight to "Already have Snakes?"
-      charmCard.classList.toggle('noguide', !guide); // and it says where Snakes can be added instead
+      charmCard.classList.toggle('have', tab && guide !== 'android');
+      charmCard.classList.toggle('noguide', !guide); // it says where Snakes can be added instead
+      charmCard.classList.remove('copied');
+      byHand.hidden = true;
       charmCard.querySelector('.c-egg').innerHTML = wobblingEgg(egg);
-      charmCard.querySelector('.c-copied').hidden = true;
       if (guide) charmCard.querySelector('.c-add').innerHTML = `${SYM.addHome}<span>${INSTALL[guide].button}</span>`;
       if (!charmCard.open) charmCard.showModal();
     },
-    // In a tab, "Already have Snakes?" opened at once (the ?screen= testing aid).
-    showArrivalHave() {
-      charmCard.classList.add('have');
+    // "Add this egg!" copied the link: the two pictures, Open Snakes → Tap Paste link. Given the link instead, copying
+    // failed: it shows in a box to copy by hand, above the pictures.
+    charmLinkCopied(byHandLink = null) {
+      charmCard.classList.add('copied');
+      byHand.hidden = byHandLink === null;
+      if (byHandLink !== null) byHand.querySelector('textarea').value = byHandLink;
     },
-    charmLinkCopied() {
-      charmCard.querySelector('.c-copied').hidden = false;
+    // Snakes came to the front: Paste link gives a quick wiggle (none when reduced motion is asked for, in the CSS).
+    wigglePaste() {
+      const b = pasteEl.querySelector('button');
+      b.classList.remove('wiggle');
+      void b.offsetWidth; // restart the animation
+      b.classList.add('wiggle');
     },
     // Paste couldn't read the clipboard: a box to paste into by hand.
     showPasteBox() {
       pasteText.value = '';
       if (!pasteBox.open) pasteBox.showModal();
     },
-    // A short line over the title screen for a few seconds, then it fades: 'bad' or 'own'.
+    // A short line over the title screen for a few seconds, then it fades: one of CHARM_NOTES.
     charmNote(what) {
       toastTimers.forEach(clearTimeout);
       toast.textContent = CHARM_NOTES[what];

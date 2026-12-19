@@ -391,6 +391,11 @@
   #t-paste button { width: 52px; height: 52px; padding: 7px; background: #3a4556; box-shadow: 0 3px 0 #252d39; }
   #t-paste button:active { transform: translateY(2px); box-shadow: 0 1px 0 #252d39; }
   #t-paste .word { font-size: 13px; font-weight: 600; color: #c9d2dc; }
+  /* Each time Snakes comes to the front, Paste gives a quick wiggle (spec 8.11), so a kid back from the tab sees it. */
+  #t-paste button.wiggle { animation: wiggle 0.9s ease-in-out; }
+  @keyframes wiggle { 0%, 100% { transform: none; } 15% { transform: rotate(-14deg) scale(1.12); } 35% { transform: rotate(12deg) scale(1.12); }
+    55% { transform: rotate(-8deg) scale(1.08); } 75% { transform: rotate(4deg) scale(1.04); } }
+  @media (prefers-reduced-motion: reduce) { #t-paste button.wiggle { animation: none; } }
   .t-hint { position: absolute; left: calc(100% + 14px); top: 11px; white-space: nowrap; font-size: min(3.6vmin, 17px);
     background: #e8edf2; color: #10131a; padding: 7px 14px; border-radius: 999px; pointer-events: none; }
   /* The hint runs across the top, so in the app the title sits lower to leave room for it. */
@@ -451,14 +456,26 @@
   .c-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
   .c-btn.go { background: #3fa34d; box-shadow: 0 4px 0 #2a7434; font-size: 1.3em; padding: 0.45em 1.6em; }
   .c-btn.go:active { box-shadow: 0 1px 0 #2a7434; }
-  .c-steps { text-align: left; }
-  .c-steps .c-have-head { margin: 0; font-size: 1.15em; color: #fff; text-align: center; }
-  .c-steps .c-btn { font-size: 1em; padding: 0.4em 0.9em; }
-  .c-copied { margin-left: 10px; color: var(--me); }
-  /* Below the steps, the way to get Snakes first: back to adding it here, or where this browser can't, which can. */
-  .c-steps .c-get, .c-steps .c-get-elsewhere { margin: 18px 0 0; padding-top: 14px; border-top: 2px solid rgba(255,255,255,0.12); }
-  .c-steps .c-get { text-align: center; }
-  .c-steps .c-get .c-btn { margin-left: 6px; }
+  /* In a tab (spec 8.11, Receiving): "Add this egg!" copies the link; then the egg shrinks a little and two pictures take
+     the button's place, Open Snakes → Tap Paste link. Where copying fails, the link shows in a box to copy by hand. */
+  .c-get-it { display: flex; justify-content: center; margin: 4px 0; }
+  .c-get-it .c-btn.go { font-size: 1.6em; padding: 0.5em 1.8em; }
+  #charm .c-egg { transition: width 0.3s, height 0.3s; }
+  #charm.copied .c-egg { width: min(19vmin, 94px); height: min(22.6vmin, 112px); margin-bottom: 12px; }
+  #charm.copied .c-get-it, #charm:not(.copied) .c-then { display: none; }
+  .c-then { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 6px 0 0; font-size: 1.15em; }
+  .c-pic { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .c-pic .k { width: 4.2em; height: 4.2em; box-sizing: border-box; padding: 0.5em; border-radius: 18px;
+    background: rgba(255,255,255,0.1); color: #fff; }
+  .c-pic .k.app { padding: 0; background: none; }
+  .c-pic .k svg { display: block; width: 100%; height: 100%; }
+  .c-arrow { font-size: 2em; color: var(--me); }
+  .c-byhand p { margin: 0 0 6px; }
+  .c-byhand textarea { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 10px 12px; resize: none;
+    font: 15px ui-monospace, monospace; color: #fff; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: auto; }
+  .c-steps .c-get, .c-steps .c-get-elsewhere { margin: 18px 0 0; font-size: 0.95em; color: var(--muted); }
+  .c-steps .c-get .c-btn { margin-left: 6px; font-size: 1em; padding: 0.35em 0.9em; }
   #charm.noguide .c-get, #charm:not(.noguide) .c-get-elsewhere { display: none; }
   #pastebox textarea { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 16px; padding: 10px 12px; resize: none;
     font: 600 16px/1.3 ui-monospace, Menlo, monospace; color: #10131a; background: #e8edf2; border: 0; border-radius: 12px;
@@ -470,6 +487,11 @@
     box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--muted); background: rgba(10,14,20,0.55);
     font-variant-numeric: tabular-nums; pointer-events: none; }
   #diag { left: calc(var(--sal) + 16px); border-radius: 10px; padding: 3px 10px; white-space: pre; overflow: hidden; }
+  /* the Share crossing button (issue 200), under the frame rate, only once the recorder has caught one */
+  #diag-crossing { position: fixed; top: calc(var(--sat) + 124px); left: calc(var(--sal) + 16px); z-index: 6;
+    font: 600 13px/1 -apple-system, system-ui, sans-serif; color: #10131a; background: var(--muted); border: 0;
+    border-radius: 10px; padding: 8px 12px; }
+  #diag-crossing[hidden] { display: none; }
   #diag-startup { right: calc(var(--sar) + 16px); border-radius: 10px; padding: 6px 10px; white-space: pre;
     overflow: hidden; font: 600 11px/1.45 ui-monospace, Menlo, monospace; }
 
@@ -539,14 +561,18 @@
       <button class="c-btn c-have">Already have Snakes?</button>
     </div>
     <div class="c-steps">
-      <p class="c-have-head">Already have Snakes?</p>
-      <ol class="steps">
-        <li><div class="k"></div><div><button class="c-btn c-copy"></button><span class="c-copied" role="status" hidden>Copied!</span></div></li>
-        <li><div class="k app"></div><div>Open <b>Snakes</b> from your Home Screen.</div></li>
-        <li><div class="k"></div><div>Tap <b>Paste link</b> at the top left.</div></li>
-      </ol>
-      <p class="c-get">Don’t have Snakes yet? <button class="c-btn c-back">Get Snakes</button></p>
-      <p class="c-get-elsewhere">Don’t have Snakes yet? Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
+      <div class="c-get-it"><button class="c-btn go c-copy">Add this egg!</button></div>
+      <div class="c-byhand" hidden>
+        <p>Press and hold to copy</p>
+        <textarea rows="3" readonly autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Charm link"></textarea>
+      </div>
+      <div class="c-then">
+        <div class="c-pic"><div class="k app"></div><div>Open <b>Snakes</b></div></div>
+        <div class="c-arrow" aria-hidden="true">→</div>
+        <div class="c-pic"><div class="k"></div><div>Tap <b>Paste link</b></div></div>
+      </div>
+      <p class="c-get">No Snakes yet? <button class="c-btn c-back">Get Snakes</button></p>
+      <p class="c-get-elsewhere">No Snakes yet? Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
         on Android, to add Snakes to your Home Screen.</p>
     </div>
   </div>
@@ -618,6 +644,7 @@
 <div id="version"></div>
 <div id="diag" hidden></div>
 <div id="diag-startup" hidden></div>
+<button id="diag-crossing" type="button" hidden>Share crossing</button>
 
 <script type="module" src="./main.js"></script>
 </body>

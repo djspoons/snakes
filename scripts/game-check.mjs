@@ -478,6 +478,39 @@ try {
     await ctx.close();
   }
 
+  // 9b. The crossing recorder (spec 14, issue 200): in Diagnostics mode, a Round where no head crosses a body without
+  //     a Bite keeps nothing; once a crossing is kept, Share crossing shows under the frame rate, only in Diagnostics
+  //     mode, and where files can't be shared it copies the newest record.
+  {
+    const { ctx, page } = await fresh('', { permissions: ['clipboard-read', 'clipboard-write'] });
+    const button = () => page.evaluate(() => !document.getElementById('diag-crossing').hidden);
+    const kept = () => page.evaluate(() => localStorage.getItem('snakes.crossings'));
+    await page.evaluate(() => localStorage.setItem('snakes.diagnostics', '1'));
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    await pressPlay(page);
+    await page.mouse.move(...RIGHT);
+    await page.mouse.down();
+    await waitFor(page, playing);
+    await gameTime(page, 3);
+    await page.mouse.up();
+    ok((await kept()) === null && !(await button()), 'a Round with no crossing keeps nothing, and Share crossing stays hidden');
+    const rec = { kind: 'snakes-crossing', format: 1, round: 9, seed: 7, steps: 1, catches: [] };
+    await page.evaluate((r) => localStorage.setItem('snakes.crossings', JSON.stringify([r])), rec);
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    ok(await button(), 'with a crossing kept, Share crossing shows');
+    await page.click('#diag-crossing');
+    ok(await until(page, () => document.getElementById('diag-crossing').textContent === 'Copied'), 'a tap copies it, where files can\'t be shared');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    ok(copied === JSON.stringify(rec), 'the copy is the record');
+    await page.evaluate(() => localStorage.removeItem('snakes.diagnostics'));
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    ok(!(await button()), 'with Diagnostics mode off, it never shows');
+    await ctx.close();
+  }
+
   // 10. The end of a Round ends every ability (spec 4.10): a clear, and a death that ends the Game, with every
   //     Snake given both abilities just before.
   {
@@ -1042,8 +1075,8 @@ try {
   // 21. Receiving Charms (spec 8.11, issue 164). In the Home Screen app, a Charm link's new egg arrives with a card and
   //     one OK, then stands on the shelf and is kept; the same link again arrives silently, and your own egg is
   //     ignored with a fading line. A link the game can't read opens the game as usual, with that line. Past
-  //     CHARM_SHELF_MAX, the oldest goes. A browser tab saves the egg, shows its card with the ways into the app, and
-  //     never a shelf. A testing aid or a Preview Build keeps nothing. Paste reads the clipboard, or where the browser
+  //     CHARM_SHELF_MAX, the oldest goes. A browser tab saves the egg, shows its card (Add this egg!, which copies the
+  //     link, then the two pictures; on Android, adding Snakes first), and never a shelf. A testing aid or a Preview Build keeps nothing. Paste reads the clipboard, or where the browser
   //     refuses, opens a box to paste into. The Charm page forwards to the game keeping its fragment, and the marker
   //     counts charm-link-opened once and leaves the address.
   {
@@ -1102,34 +1135,56 @@ try {
       setup: () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }) };
     const tab = await fresh(hash(PINK), { title: true, ...iPad, permissions: ['clipboard-read', 'clipboard-write'] });
     await waitFor(tab.page, () => document.getElementById('charm').open);
-    ok((await visible(tab.page, '#charm .c-add')) && (await visible(tab.page, '#charm .c-have')) && !(await visible(tab.page, '#charm .c-ok')),
-      'in a browser tab, the card offers adding Snakes to the Home Screen, or Already have Snakes?');
+    ok((await visible(tab.page, '#charm .c-copy')) && (await visible(tab.page, '#charm .c-back')) && !(await visible(tab.page, '#charm .c-ways'))
+      && !(await visible(tab.page, '#charm .c-ok')) && !(await visible(tab.page, '#charm .c-then')),
+      'in Safari on an iPad, the card asks nothing: one Add this egg! button, and Get Snakes below');
     ok(!(await visible(tab.page, '#charm .c-what')), 'without the line about eggs, which is for the Home Screen app\'s card');
     ok(JSON.stringify((await kept(tab.page)).received) === JSON.stringify([PINK]) && !(await visible(tab.page, '#title .t-shelf')), 'the tab saves the egg, and shows no shelf');
-    await tab.page.click('#charm .c-have');
+    const eggHeight = () => tab.page.evaluate(() => document.querySelector('#charm .c-egg').getBoundingClientRect().height);
+    const tall = await eggHeight();
     await tab.page.click('#charm .c-copy');
-    ok(await until(tab.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink(PINK)) && (await visible(tab.page, '#charm .c-copied')),
-      'Already have Snakes? copies the egg\'s Charm link, and says so');
-    await tab.page.click('#charm .c-back');
-    ok((await visible(tab.page, '#charm .c-add')) && !(await visible(tab.page, '#charm .c-copy')), 'and Get Snakes goes back to adding it to the Home Screen');
+    ok(await until(tab.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink(PINK)),
+      'Add this egg! copies the egg\'s Charm link');
+    ok(await until(tab.page, async () => [...document.querySelectorAll('#charm .c-then .c-pic')].filter((e) => e.getClientRects().length > 0).length === 2
+      && !document.querySelector('#charm .c-copy').getClientRects().length),
+      'then two pictures take the button\'s place: Open Snakes, then Tap Paste link');
+    await tab.page.waitForTimeout(400); // the egg shrinks over 0.3 s
+    ok((await eggHeight()) < tall && !(await visible(tab.page, '#charm .c-byhand')), 'and the egg shrinks a little, with no link to copy by hand');
     await tab.page.click('#charm .x');
     await tab.page.reload();
     await waitFor(tab.page, () => window.__game?.state === 'title');
-    ok(await until(tab.page, () => document.getElementById('charm').open), 'the tab shows the card again for the same link, though it kept the egg already');
-    await tab.page.click('#charm .c-add');
-    ok(await until(tab.page, () => document.getElementById('install').open && !document.getElementById('charm').open), 'Add to Home Screen opens the install steps');
-    ok((await tab.page.evaluate(() => localStorage.getItem('snakes.triedHomeScreen'))) === '1', 'and the tab remembers that it tried adding Snakes');
-    const again = await tab.ctx.newPage();
-    await again.goto(origin + '/' + hash(BLUE));
-    await waitFor(again, () => document.getElementById('charm').open);
-    ok((await visible(again, '#charm .c-copy')) && !(await visible(again, '#charm .c-add')) && (await visible(again, '#charm .c-back')),
-      'so the next Charm link opens its card straight at Already have Snakes?, with Get Snakes still there');
+    ok(await until(tab.page, () => document.getElementById('charm').open && document.querySelector('#charm .c-copy').getClientRects().length > 0),
+      'the tab shows the card again for the same link, at Add this egg!, though it kept the egg already');
+    await tab.page.click('#charm .c-back');
+    ok(await until(tab.page, () => document.getElementById('install').open && !document.getElementById('charm').open), 'Get Snakes opens the install steps');
+    ok((await tab.page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'snakes.charms' && k.startsWith('snakes.')).join())) === '',
+      'and the tab keeps nothing else about it');
     await tab.ctx.close();
+
+    // Where the page can't write the clipboard, the link shows in a box to copy by hand, above the two pictures.
+    const noClip = await fresh(hash(PINK), { title: true, ...iPad,
+      setup: `${iPad.setup ? `(${iPad.setup})();` : ''} Object.defineProperty(Navigator.prototype, 'clipboard', { get: () => ({ writeText: () => Promise.reject(new Error('no')) }) })` });
+    await waitFor(noClip.page, () => document.getElementById('charm').open);
+    await noClip.page.click('#charm .c-copy');
+    ok(await until(noClip.page, (link) => document.querySelector('#charm .c-byhand textarea').value === link
+      && document.querySelector('#charm .c-byhand').getClientRects().length > 0 && document.querySelector('#charm .c-then').getClientRects().length > 0, charmLink(PINK)),
+      'where copying fails, the link shows in a box to copy by hand, with the two pictures');
+    await noClip.ctx.close();
+
+    // On Android a tapped link opens the installed app, so a tab means Snakes most likely isn't installed.
+    const android = { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' };
+    const droid = await fresh('v1/' + hash(PINK), { title: true, ...android });
+    await waitFor(droid.page, () => document.getElementById('charm').open);
+    ok((await visible(droid.page, '#charm .c-add')) && (await visible(droid.page, '#charm .c-have')) && !(await visible(droid.page, '#charm .c-copy')),
+      'in Chrome on Android, the card leads with adding Snakes, with Already have Snakes? below');
+    await droid.page.click('#charm .c-have');
+    ok((await visible(droid.page, '#charm .c-copy')) && !(await visible(droid.page, '#charm .c-add')), 'which opens Add this egg!');
+    await droid.ctx.close();
 
     const laptop = await fresh(hash(PINK), { title: true });
     await waitFor(laptop.page, () => document.getElementById('charm').open);
-    ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add')),
-      'in a tab that can\'t add Snakes (a laptop), the card shows the Paste steps and says where Snakes can be added');
+    ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add'))
+      && !(await visible(laptop.page, '#charm .c-back')), 'in a tab that can\'t add Snakes (a laptop), the card shows Add this egg! and says where Snakes can be added');
     await laptop.page.setViewportSize({ width: 844, height: 390 }); // a phone on its side: the card is taller than that
     ok(await until(laptop.page, () => {
       const card = document.querySelector('#charm .t-card'), box = card.getBoundingClientRect();
@@ -1139,7 +1194,6 @@ try {
 
     const asApp = await fresh('preview/?as=app' + hash(PINK), { title: true });
     await waitFor(asApp.page, () => document.getElementById('charm').open);
-    ok((await asApp.page.evaluate(() => localStorage.getItem('snakes.triedHomeScreen'))) === null, 'a testing aid acting as the Home Screen app doesn\'t mark Snakes as added');
     ok((await visible(asApp.page, '#charm .c-ok .go')) && !(await visible(asApp.page, '#charm .c-ways')), 'with ?as=app, a browser tab gets the Home Screen app\'s card, with one OK');
     await asApp.page.click('#charm .c-ok .go');
     ok((await shelfEggs(asApp.page)) === 1 && (await visible(asApp.page, '#t-paste button')) && (await kept(asApp.page)) === null,
@@ -1159,11 +1213,21 @@ try {
     await pv.ctx.close();
 
     // Paste: the clipboard where the browser lets the page read it; otherwise the box.
-    // Paste shows once the Charm is unlocked (a Best of CHARM_UNLOCK_BEST, check 21) or there's an egg on the shelf.
-    const unlocked = `localStorage.setItem('snakes.bestScore', ${JSON.stringify(JSON.stringify({ format: 1, score: CHARM_UNLOCK_BEST, round: 8 }))})`;
-    const p = await fresh('', { title: true, app: true, setup: unlocked, permissions: ['clipboard-read', 'clipboard-write'] });
-    ok((await visible(p.page, '#t-paste button')) && (await visible(p.page, '#t-paste .t-hint')) && (await shelfEggs(p.page)) === 0,
-      'unlocked with no egg on the shelf yet: the paste button, with its hint');
+    // Paste always shows in the Home Screen app, even with nothing on the shelf, since a tab's card sends every kid to it.
+    const p = await fresh('', { title: true, app: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    ok((await visible(p.page, '#t-paste button')) && (await visible(p.page, '#t-paste .t-hint')) && !(await visible(p.page, '#title .t-shelf')),
+      'with nothing on the shelf, there is no shelf: only the paste button, with its hint');
+    // Each time Snakes comes to the front, Paste gives a wiggle, so a kid back from the tab sees it.
+    // (The wiggle runs once, 0.9 s, on its class, which stays on the button until the next one.)
+    const wiggled = () => document.querySelector('#t-paste button').classList.contains('wiggle');
+    ok(await until(p.page, wiggled), 'Paste wiggles when Snakes opens');
+    await p.page.evaluate(() => {
+      document.querySelector('#t-paste button').classList.remove('wiggle');
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    ok(await until(p.page, () => document.querySelector('#t-paste button').getAnimations().some((a) => a.animationName === 'wiggle')),
+      'and again when Snakes comes back to the front');
     // Where the title, Play, the slot and Share sit, top to bottom.
     const layout = () => p.page.evaluate(() => ['.t-head', '.t-play', '.t-slot', '.t-share'].map((q) => Math.round(document.querySelector(`#title ${q}`).getBoundingClientRect().top)).join());
     const before = await layout();
@@ -1205,9 +1269,14 @@ try {
       'pasting an egg a tab kept already shows it on the shelf, with no card');
     await p.page.click('#t-paste button');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
+    await p.page.fill('#pastebox textarea', charmLink(PINK).replace(/c=.*/, 'c=xyz'));
+    await p.page.click('#pastebox .go');
+    ok(/didn.t work/.test(await toast(p.page)), 'a Charm link pasted there that the game can\'t read shows the didn\'t-work line');
+    await p.page.click('#t-paste button');
+    await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', 'hello');
     await p.page.click('#pastebox .go');
-    ok(/didn.t work/.test(await toast(p.page)), 'anything else pasted there shows the didn\'t-work line');
+    ok(/No link to paste.*message/.test(await toast(p.page)), 'text with no Charm link says to go back to the message and tap it again');
     await p.ctx.close();
 
     // The Charm page forwards to the game, fragment and all; the marker counts once and leaves the address.
@@ -1224,7 +1293,7 @@ try {
   }
 
   // 22. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
-  //     unlock ribbon under the Best, as wide as it, with Paste; below it, and in a browser tab, there's neither. The unlock
+  //     unlock ribbon under the Best, as wide as it, with Paste; below it there's no ribbon, and in a browser tab neither. The unlock
   //     card's Pick waits for a colour; closing before Keep keeps nothing; ↺ goes back to the picker; Keep keeps the
   //     egg with a fresh tag, shows "Your egg!", and puts it in its nest. Tapping it, or Share on the card, shares its
   //     Charm link (the published address) and counts charm-shared, or copies the link where there's no Share sheet.
@@ -1240,8 +1309,8 @@ try {
     };
 
     const below = await fresh('', { title: true, app: true, setup: bestOf(CHARM_UNLOCK_BEST - 1) });
-    ok(!(await visible(below.page, '#title .t-shelf')) && !(await visible(below.page, '#t-paste button')),
-      `below a Best of ${CHARM_UNLOCK_BEST}, with no eggs, there's no shelf, no unlock ribbon and no Paste`);
+    ok(!(await visible(below.page, '#title .t-shelf')) && !(await visible(below.page, '#title .t-unlock')) && (await visible(below.page, '#t-paste button')),
+      `below a Best of ${CHARM_UNLOCK_BEST}, with no eggs, there's no shelf and no unlock ribbon, only Paste`);
     await below.ctx.close();
     const tab = await fresh('', { title: true, setup: bestOf(CHARM_UNLOCK_BEST) });
     ok(!(await visible(tab.page, '#title .t-shelf')) && !(await visible(tab.page, '#t-paste button')), 'a browser tab never offers the unlock');

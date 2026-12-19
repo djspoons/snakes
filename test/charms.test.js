@@ -77,11 +77,12 @@ describe('the Charm link (spec 8.11)', () => {
     assert.deepEqual(charmInFragment('#c=' + encodeCharm(PINK)), { egg: PINK });
   });
 
-  test('Paste: a pasted Charm link gives its egg; anything else does not work', () => {
+  test('Paste: a pasted Charm link gives its egg; a broken one does not work; text with none says there is none', () => {
     assert.deepEqual(charmInText(charmLink(PINK)), { egg: PINK });
     assert.deepEqual(charmInText(`  ${charmLink(PINK)}\n`), { egg: PINK }, 'spaces around it are fine');
-    for (const text of ['', 'hello', 'https://djspoons.github.io/snakes/game/?from=share', charmLink(PINK).replace(/c=.*/, 'c=xyz'), null]) {
-      assert.deepEqual(charmInText(text), { bad: true }, String(text));
+    assert.deepEqual(charmInText(charmLink(PINK).replace(/c=.*/, 'c=xyz')), { bad: true }, 'a Charm link that does not decode');
+    for (const text of ['', 'hello', 'https://djspoons.github.io/snakes/game/?from=share', null]) {
+      assert.deepEqual(charmInText(text), { none: true }, String(text));
     }
   });
 
@@ -100,7 +101,7 @@ describe('the Charm link (spec 8.11)', () => {
     assert.deepEqual(charmInText(`${charmLink(BLUE)} ${link}`), { egg: BLUE }, 'with two, the first');
     assert.deepEqual(charmInText(`Hi! ${link.replace(/c=.*/, 'c=xyz')} bye`), { bad: true }, 'a broken one in a message');
     assert.deepEqual(charmInText(`${link.replace(/c=.*/, 'c=xyz')} ${link}`), { egg: PINK }, 'a broken one before a good one is passed over');
-    assert.deepEqual(charmInText('I sent you a Snake egg! https://djspoons.github.io/snakes/'), { bad: true }, 'no Charm in it');
+    assert.deepEqual(charmInText('I sent you a Snake egg! https://djspoons.github.io/snakes/'), { none: true }, 'no Charm in it');
   });
 
   test('a fresh tag is six characters from a–z and 0–9, and the generator\'s whole range stays in them', () => {

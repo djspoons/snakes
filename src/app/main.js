@@ -13,6 +13,7 @@ import { createRenderer } from './render.js';
 import { Input } from './input.js';
 import { createScreens } from './screens.js';
 import { createDiagnostics } from './diagnostics.js';
+import { createRecorder, keepRecord, loadRecords } from '../logic/crossings.js';
 import { initVersions, checkNow, onNextVersion, playNextVersion } from './versions.js';
 import { createWorld, step, start, roundStatus, inGrace } from '../logic/world.js';
 import { endAbilities } from '../logic/power-ups.js';
@@ -131,28 +132,6 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
-// Whether this browser has ever tried to add Snakes to the Home Screen (spec 8.11): the install button was tapped, the
-// game was installed, or the Home Screen app ran here. A tab opened from a Charm link then opens its card straight at
-// "Already have Snakes?", so a Player who has Snakes pastes the egg into it rather than adding a second copy. Like
-// Charms, a testing aid or a Preview Build never writes it.
-const TRIED_KEY = 'snakes.triedHomeScreen';
-const triedHomeScreen = () => {
-  try {
-    return storage?.getItem(TRIED_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const markTriedHomeScreen = () => {
-  if (testing) return;
-  try {
-    storage?.setItem(TRIED_KEY, '1');
-  } catch {
-    // not kept: the card opens at the install step, as for a first visit
-  }
-};
-if (homeScreenApp) markTriedHomeScreen();
-
 const R = await createRenderer(document.getElementById('game'));
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
@@ -182,11 +161,14 @@ const diagnostics = createDiagnostics({
   targets: [document.getElementById('badge'), document.querySelector('#title .t-name')],
   readout: document.getElementById('diag'),
   startup: document.getElementById('diag-startup'),
+  crossing: document.getElementById('diag-crossing'),
 });
 diagnostics.setCounting(counts.text());
+diagnostics.setCrossings(loadRecords(storage).length);
+document.getElementById('diag-crossing').addEventListener('click', () => shareCrossing());
 
 // However the game was installed (the browser's prompt, or its menu), the slot then says what's left.
-addEventListener('appinstalled', () => (markTriedHomeScreen(), screens.installed()));
+addEventListener('appinstalled', () => screens.installed());
 
 initVersions(VERSION);
 onNextVersion((n) => screens.setNextVersion(n));
@@ -198,6 +180,8 @@ let state = 'none'; // title | waiting | playing | paused | dying | frozen | ove
 let leavingTitle = false; // Play was pressed: the title screen is fading out
 let pausedFrom = null; // waiting | playing
 let bestAtStart = null;
+let seed = 0; // the Round's seed, for the crossing recorder
+let recorder = null; // the crossing recorder, in Diagnostics mode (src/logic/crossings.js; issue 200)
 let clockHeld = null; // ?screen= only: seconds left shown on the clock, whatever the time
 const frameFns = []; // ?screen= only: run every frame, before drawing (see everyFrame below)
 
@@ -233,12 +217,12 @@ const titleBest = () => (bestAid !== null ? { score: bestAid, round: Math.max(1,
 
 // ---- Charms (spec 8.11)
 // The shelf: only in the Home Screen app, since a tab never shows what it saves (spec 8.10). Once the Best unlocks the
-// Player's egg, and until a colour is kept, the unlock ribbon shows under the Best. Paste shows once the Charm is
-// unlocked or something is on the shelf.
+// Player's egg, and until a colour is kept, the unlock ribbon shows under the Best. Paste always shows,
+// even with nothing on the shelf, since a tab's Charm card sends every kid to it.
 const shelf = () => {
   if (!homeScreenApp || !charms.known) return null;
   const unlock = charms.own === null && charmUnlocked(titleBest().score);
-  return { own: charms.own, received: charms.received, unlock, paste: unlock || charms.own !== null || charms.received.length > 0 };
+  return { own: charms.own, received: charms.received, unlock, paste: true };
 };
 
 // The unlock card's Keep (spec 8.11): the Player's own egg, in colour with a fresh tag, kept for good. Another page may
@@ -285,6 +269,7 @@ async function shareCharm() {
 // offers the ways into the app, whether or not this tab saw the egg before.
 let arriving = null; // the egg on the card
 function arrive(found) {
+  if (found.none) return screens.charmNote('none');
   if (found.bad) return screens.charmNote('bad');
   // Another page may have kept eggs since this one loaded (on Android a tab and the installed app share storage), so
   // start from what's kept now. A page that keeps nothing goes on from what it holds.
@@ -300,7 +285,7 @@ function arrive(found) {
     if (keepCharms) saveCharms(storage, charms);
   }
   arriving = found.egg;
-  if (!homeScreenApp) screens.showArrival(found.egg, { tab: true, guide: installAs, have: triedHomeScreen() });
+  if (!homeScreenApp) screens.showArrival(found.egg, { tab: true, guide: installAs });
   else if (r.result === 'new') screens.showArrival(found.egg);
 }
 
@@ -319,14 +304,20 @@ async function paste() {
   if (state === 'title' && !leavingTitle) arrive(charmInText(text));
 }
 
-// "Already have Snakes?" in a tab: copy the egg's Charm link, to paste in the app.
+// Each time Snakes comes to the front (opened, or switched back to) on the title screen, Paste link gives a quick
+// wiggle (spec 8.11), so a kid back from a tab's "Add this egg!" sees it. Only where it shows: the Home Screen app.
+function wigglePaste() {
+  if (homeScreenApp && state === 'title' && !leavingTitle) screens.wigglePaste();
+}
+
+// "Add this egg!" in a tab: copy the egg's Charm link, to paste in the app.
 async function copyCharm() {
   if (!arriving) return;
   try {
     await navigator.clipboard.writeText(charmLink(arriving));
     screens.charmLinkCopied();
   } catch {
-    // no clipboard: nothing to say
+    screens.charmLinkCopied(charmLink(arriving)); // no clipboard: the link, to copy by hand
   }
 }
 
@@ -335,7 +326,6 @@ async function copyCharm() {
 async function install() {
   if (state !== 'title' || leavingTitle) return;
   if (counts.on && !countedBefore('install-opened')) counts.count('install-opened');
-  markTriedHomeScreen();
   const offered = installAs === 'android' ? installPrompt : null;
   if (!offered) return screens.showInstall(installAs);
   installPrompt = null; // the browser's prompt opens only once
@@ -391,6 +381,32 @@ async function share() {
   }
 }
 
+// Share crossing (Diagnostics mode, issue 200): the newest crossing the recorder kept, as a file through the Share
+// sheet, to save or send for replaying; where files can't be shared, copied as text.
+async function shareCrossing() {
+  const rec = loadRecords(storage)[0];
+  if (!rec) return;
+  const text = JSON.stringify(rec);
+  const name = `snakes-crossing-round-${rec.round}-${rec.seed}.json`;
+  const btn = document.getElementById('diag-crossing');
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return; // closed without sharing
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+    setTimeout(() => (btn.textContent = 'Share crossing'), 1500);
+  } catch {
+    // no clipboard either: nothing to say
+  }
+}
+
 // The Round start's drawn demos are for a mouse or trackpad (an arrow pointer, and the Space key for Boost) after a
 // press made with one, and for fingers after a finger or pen. Before any press (as with ?round=2), they go by the
 // device's main pointer (spec 8.5).
@@ -400,7 +416,9 @@ const introOpts = () => ({
 
 function beginRound() {
   cur = nextRound(game);
-  world = createWorld(cur.r, hold ? 1000 + cur.n : (Math.random() * 2 ** 31) >>> 0);
+  seed = hold ? 1000 + cur.n : (Math.random() * 2 ** 31) >>> 0;
+  world = createWorld(cur.r, seed);
+  recorder = null;
   if (simSkill) world.player.brain = makeBrain(world, simSkill, { simulatedPlayer: true });
   R.reset(world, cur.kind);
   input.reset();
@@ -417,6 +435,9 @@ function beginRound() {
 function startPlay() {
   if (state !== 'waiting') return;
   start(world);
+  // In Diagnostics mode, the Round is recorded from its first step, to catch a Snake crossing a body with nothing
+  // happening; turned on later, from the next Round's.
+  if (diagnostics.on && !hold) recorder = createRecorder({ round: cur.r, seed, n: cur.n, version: VERSION, sim: simSkill });
   state = 'playing';
   screens.hideIntro();
 }
@@ -472,6 +493,7 @@ function restart() {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause('away');
+  else wigglePaste();
 });
 matchMedia('(orientation: portrait)').addEventListener('change', () => pause('turn'));
 
@@ -564,7 +586,11 @@ function tick() {
   if (state === 'playing') {
     ctl = world.player.brain ? botControl(world, world.player, SIM_DT, inGrace(world)) : input.control(R.headScreen(world));
   }
+  if (recorder && !diagnostics.on) recorder = null; // turned off: this Round is no longer recorded
+  recorder?.before(world);
   step(world, SIM_DT, ctl);
+  const caught = recorder?.after(world, ctl);
+  if (caught) diagnostics.setCrossings(keepRecord(storage, caught).length);
   R.events(world);
   if (state !== 'playing' || hold) return;
   const st = roundStatus(world);
@@ -611,6 +637,7 @@ R.app.ticker.add((ticker) => {
 });
 
 newGame();
+wigglePaste();
 // Opened from a Charm link (spec 8.11): its egg arrives over the title screen. A testing aid that skips the title
 // screen, or sets up its own, leaves it alone.
 if (!skipTitle) {

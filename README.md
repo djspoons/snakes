@@ -72,6 +72,9 @@ and Play again starts it the same way. `?screen=<name>` holds one screen, `?as=a
 Screen app, and `?best=N` takes N as the Best on the title screen. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
 published game.
 
+**Crossings caught on the iPad** (spec section 14, Diagnostics mode): `node scripts/replay-crossing.mjs <file>` replays a
+record from Share crossing and prints each head that crossed a body without a Bite.
+
 **Charm links by hand** (spec section 8.11): `node scripts/charm-link.mjs ff5d8f` prints a Charm link for an egg of that
 colour with a fresh tag; `--preview <N>` points it at pull request N's Preview Build, which receives eggs but keeps none, and
 `--as-app` adds `?as=app`, so a tab acts as the Home Screen app (spec section 14).
