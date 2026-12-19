@@ -77,10 +77,10 @@ export function charmInFragment(hash) {
   return egg ? { egg } : { bad: true };
 }
 
-// What was pasted (spec 8.11, Paste): a Charm link, as { egg } or { bad: true }. The link may sit inside a longer
+// What was pasted (spec 8.11, Paste): a Charm link, as { egg }; { bad: true } for a Charm link the game can't read; or
+// { none: true } for text with no Charm link in it at all. The link may sit inside a longer
 // message (a whole chat message copied by mistake): the first Charm link the game can read counts, a broken one before
-// it passed over so the message still gives its egg, and whatever comes before or after it is ignored. Text with no
-// readable Charm link is { bad: true } too.
+// it passed over so the message still gives its egg, and whatever comes before or after it is ignored.
 export function charmInText(text) {
   // A link runs to the next space; punctuation a sentence puts after it isn't part of it (a code never ends in it).
   const links = String(text ?? '').match(/https?:\/\/\S+/gi) ?? [];
@@ -96,7 +96,7 @@ export function charmInText(text) {
     if (charm?.egg) return charm;
     found ??= charm;
   }
-  return found ?? { bad: true };
+  return found ?? { none: true };
 }
 
 export const noCharms = () => ({ own: null, received: [] });
