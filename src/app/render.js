@@ -12,6 +12,7 @@ import {
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
 import { createSnakes3D, MOUTH } from './snake3d.js';
+import { createMeshSnakes } from './mesh3d.js';
 import { timeToMouth } from '../logic/mouth.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
@@ -165,7 +166,7 @@ const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
-export async function createRenderer(host) {
+export async function createRenderer(host, { mesh = null } = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -173,8 +174,17 @@ export async function createRenderer(host) {
     antialias: true,
     autoDensity: true,
     resolution: Math.min(2, window.devicePixelRatio || 1),
+    ...(mesh ? { depth: true, preference: 'webgl' } : {}), // the mesh prototype sorts with the depth buffer
   });
   host.appendChild(app.canvas);
+  // how long PixiJS took to draw the last frame, in ms of JavaScript (Diagnostics mode; mesh prototype, issue 215)
+  let pixiMs = 0;
+  const render0 = app.renderer.render.bind(app.renderer);
+  app.renderer.render = (...a) => {
+    const t = performance.now();
+    render0(...a);
+    pixiMs = performance.now() - t;
+  };
 
   const TEX = {
     glow: canvasTex(64, (g, s) => {
@@ -502,7 +512,7 @@ export async function createRenderer(host) {
   // ---- Snakes
   const views = new Map();
   const spare = [];
-  const S3 = createSnakes3D({ jawLayer });
+  const S3 = mesh ? createMeshSnakes({ shadowLayer: jawLayer, skin: mesh }) : createSnakes3D({ jawLayer });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
@@ -662,12 +672,19 @@ export async function createRenderer(host) {
 
   const cam = { x: 0, y: 0, zoom: 1 };
   const seen = new Set();
+  let snakeMs = 0; // how long the Snakes took to draw, last frame, in ms of JavaScript (Diagnostics mode)
   let time = 0;
   let frameDt = 0;
 
   return {
     app,
     cam,
+    get snakeMs() {
+      return snakeMs;
+    },
+    get pixiMs() {
+      return pixiMs;
+    },
     reset(w, kind = 'regular') {
       clearFx();
       clearFlames();
@@ -747,6 +764,7 @@ export async function createRenderer(host) {
       updatePowerUps(w, view, time);
 
       seen.clear();
+      const t0 = performance.now();
       for (const s of w.snakes) {
         if (!s.alive || (s.isPlayer && opts.player === false)) continue;
         seen.add(s.id);
@@ -759,6 +777,9 @@ export async function createRenderer(host) {
         v.c.zIndex = s.isPlayer ? 1 : -1 / (1 + s.L); // the Player's Snake on top, then longer Bots over shorter
         drawSnake(v, s, time, view);
       }
+      // the mesh prototype's depth slices, back to front in the order the layer sorts them
+      if (S3.order) S3.order([...views.values()].sort((a, b) => a.c.zIndex - b.c.zIndex).map((v) => v.v3));
+      snakeMs = performance.now() - t0;
       for (const [id, v] of views) {
         if (!seen.has(id)) {
           v.c.removeFromParent();

@@ -51,6 +51,9 @@ const simSkill = !hold && ['easy', 'medium', 'good', 'expert'].includes(params.g
 // ?as=app: a browser tab acts as the Home Screen app (the slot's Best, the shelf of Charms, Paste link), for trying
 // them on a Preview Build, which can't always be installed.
 const asApp = params.get('as') === 'app';
+// ?mesh=plain|tiger (prototype, issue 215): every Snake drawn as a 3D mesh model, in Plain or a rough Tiger, to check
+// the frame rate. It changes only the look, so a Game played with it saves as usual.
+const meshSkin = ['plain', 'tiger'].includes(params.get('mesh')) ? params.get('mesh') : params.get('mesh') === '1' ? 'plain' : null;
 const aid = roundAid || simSkill !== null || hold || asApp;
 const testing = aid || PREVIEW !== null;
 // ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
@@ -127,7 +130,7 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
-const R = await createRenderer(document.getElementById('game'));
+const R = await createRenderer(document.getElementById('game'), { mesh: meshSkin });
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({
@@ -577,6 +580,7 @@ R.app.ticker.add((ticker) => {
   } else acc = 0;
   for (const fn of frameFns) fn(dt);
   R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing', player: state !== 'title' });
+  diagnostics.snakeMs(R.snakeMs, R.pixiMs);
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
   screens.setPauseButton(state === 'waiting' || state === 'playing');
   diagnostics.setStill(state === 'title' || state === 'waiting' || state === 'paused');
