@@ -75,12 +75,14 @@ const EYE = 1.35; // the default eye, × the old drawing's
 const EYE_R = [0.24 * EYE, 0.2 * EYE, 0.16 * EYE]; // its ball's radii
 const EYE_AT = (sd) => [0.32 + (EYE - 1) * 0.04, sd * 0.6, 0.36 + (EYE - 1) * 0.08]; // the same two places on every head
 const PUPIL_AT = [0.1 * EYE, 0.04 * EYE]; // the pupil on the ball, ahead and out from its middle
+const LOOK_TURN = 0.4; // how far a turning pupil turns, in radians, at most
 const LOOK = [0.06, 0.08]; // how far a pupil moves toward where the Snake wants to go, × hr (ahead, sideways)
 
 class Model {
   constructor() {
     this.P = []; this.N = []; this.C = []; this.R = []; this.KP = []; this.BU = []; this.LN = []; this.LK = []; this.PT = []; this.I = [];
     this.carry = false; // whether the Part being built carries the head pattern on up from the head under it
+    this.eye = null; // the eye's ball radii and where its pupil sits on it (ahead, out), for the pupils' look
   }
   surface(F, na, nb, { color, part = 1, anchor = null, line = null, look = 0, pat = this.carry }) {
     const base = this.P.length / 3, e = 1e-3, ps = [], ns = [];
@@ -191,6 +193,7 @@ const PARTS = {
     for (const sd of [-1, 1]) {
       const c = EYE_AT(sd), e = EYE;
       m.surface(sph((q) => [c[0] + q[0] * EYE_R[0], c[1] + q[1] * EYE_R[1], c[2] + q[2] * EYE_R[2]]), 10, 14, { color: () => 3, anchor: c[0] });
+      m.eye = { R: EYE_R, at: PUPIL_AT };
       m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.1 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.1 * e, c[2] + 0.08 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd });
       m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd });
     }
@@ -203,7 +206,7 @@ const PARTS = {
     }
   },
   // a cat's eye (Tiger): a ball a little closer in than the default's, with a round iris laid on it facing forward and
-  // up, a long narrow pupil along the head, and a highlight up and in from it; it doesn't look about
+  // up, a long narrow pupil along the head, and a highlight up and in from it
   'cat-eye'(m) {
     const R = [0.2 * EYE, 0.22 * EYE, 0.17 * EYE], IR = 0.75;
     for (const sd of [-1, 1]) {
@@ -215,9 +218,12 @@ const PARTS = {
         const dd = nrm([0, 1, 2].map((k) => d0[k] + t1[k] * (o1 + q[0] * r1) + t2[k] * (o2 + q[1] * r2)));
         return [0, 1, 2].map((k) => c[k] + dd[k] * R[k] * (lift + 0.01 * q[2]));
       });
-      m.surface(cap(IR, IR, 1.02), 12, 16, { color: () => 6, anchor: c[0] });
-      m.surface(cap(IR * 0.88, 0.17, 1.04), 8, 12, { color: () => 4, anchor: c[0] });
-      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => WHITE, anchor: c[0] });
+      // iris, pupil and highlight look where the Snake wants to go together, like the default eye's
+      // a disc this big would sink into the ball if it slid, so it turns on the ball, about the eye's middle
+      m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
+      m.surface(cap(IR, IR, 1.02), 12, 16, { color: () => 6, anchor: c[0], look: 2 * sd });
+      m.surface(cap(IR * 0.88, 0.17, 1.04), 8, 12, { color: () => 4, anchor: c[0], look: 2 * sd });
+      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => WHITE, anchor: c[0], look: 2 * sd });
     }
   },
   // a cat's nose (Tiger): a rounded pad on top of the snout near its tip, wide at the back and coming to a soft point,
@@ -255,7 +261,7 @@ function headGeometries(skin) {
     m.carry = headPattern;
     PARTS[id](m);
   }
-  const g = { upper: m.geometry(1), jaw: m.geometry(0) };
+  const g = { upper: m.geometry(1), jaw: m.geometry(0), eye: m.eye ?? { R: EYE_R, at: PUPIL_AT } };
   heads.set(skin.name, g);
   return g;
 }
@@ -373,12 +379,17 @@ void main() {
 // base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
 const HEAD_V = `
 in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat;
-uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR;
+uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR; uniform vec3 uEyeC;
 out vec3 vN; out vec3 vColor; out float vRole; out float vLine; out float vPat; out vec2 vHeadUV;
 ${PROJECT}${DEPTH}
 void main() {
   vec3 q = aPos, n = aNormal;
-  if (aLook != 0.0) q += aLook < 0.0 ? uLookL : uLookR;
+  if (abs(aLook) > 1.5) { // a pupil that turns on its ball (look ±2): about the eye's middle, by uLook's x
+    float a = (aLook < 0.0 ? uLookL : uLookR).x, c = cos(a), s = sin(a);
+    vec2 m = vec2(uEyeC.x, sign(aLook) * uEyeC.y), d = q.xy - m;
+    q.xy = m + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+    n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+  } else if (aLook != 0.0) q += aLook < 0.0 ? uLookL : uLookR; // one that slides on it (look ±1)
   float th = uHead2.x;
   if (aPart > 0.5 && th > 0.0) {
     // the upper head opens by bending ahead of the hinge: its back, and every seam on it, stays where it is
@@ -630,6 +641,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const head = new UniformGroup({
       uHead: { value: new Float32Array(4), type: 'vec4<f32>' }, uHead2: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLookL: { value: new Float32Array(3), type: 'vec3<f32>' }, uLookR: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uEyeC: { value: new Float32Array(3), type: 'vec3<f32>' },
     });
     const bodyD = depthU(), headD = depthU(), jawFarD = depthU();
     const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0) });
@@ -745,13 +757,17 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   }
 
   // a pupil's move in head space toward where the Snake wants to go, kept on its eye ball
-  function lookAt(out, rel, sd) {
-    const x0 = PUPIL_AT[0], y0 = sd * PUPIL_AT[1];
+  function lookAt(out, rel, sd, { R, at, turn }) {
+    if (turn) { // turned on the ball, as far sideways as the default pupil slides
+      out[0] = LOOK_TURN * Math.sin(rel);
+      return;
+    }
+    const x0 = at[0], y0 = sd * at[1];
     const du = LOOK[0] * (Math.cos(rel) - 1), dv = LOOK[1] * Math.sin(rel);
-    const h = (x, y) => Math.sqrt(Math.max(0, 1 - (x / EYE_R[0]) ** 2 - (y / EYE_R[1]) ** 2));
+    const h = (x, y) => Math.sqrt(Math.max(0, 1 - (x / R[0]) ** 2 - (y / R[1]) ** 2));
     out[0] = du;
     out[1] = dv;
-    out[2] = EYE_R[2] * (h(x0 + du, y0 + dv) - h(x0, y0));
+    out[2] = R[2] * (h(x0 + du, y0 + dv) - h(x0, y0));
   }
 
   const at = [0, 0];
@@ -838,8 +854,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     hu.uHead2[1] = v.HZ;
     hu.uHead2[2] = v.tip = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
     const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
-    lookAt(hu.uLookL, rel, -1);
-    lookAt(hu.uLookR, rel, 1);
+    const eye = kit(v.skin).geo.eye;
+    if (eye.turn) hu.uEyeC.set(eye.turn);
+    lookAt(hu.uLookL, rel, -1, eye);
+    lookAt(hu.uLookR, rel, 1, eye);
     const span = len + hr * 4;
     v.u.body.uniforms.uR0 = r;
     v.u.body.uniforms.uRH = RH;
