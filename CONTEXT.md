@@ -37,24 +37,20 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: the colours and patterns it wears on the shared 3D model (its back pattern, its belly pattern, its head pattern), plus the shapes it picks from the Skin library (snout, teeth, nose, eyes and any Add-ons). Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** does, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger is hidden from Players and shown only by a testing aid. A Skin never names a Seam or changes the model's shape. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** does, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger is hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
-**Skin library**:
-The shared set of shapes a Skin picks from by name: snouts, teeth, noses, eyes and Add-ons. Each shape is checked once against the rules for how parts move, so a Skin that only picks from the library needs no such check.
-_Avoid_: Parts bin, asset pack, catalogue
+**Part**:
+One piece of a Snake's model. The head (an upper head over a lower jaw) and the body are on every Snake; every other Part (a snout, eyes, teeth, a nose, ears, a hat) comes from the Parts library, and none of them changes play. A **fixed** Part keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping); eyes, teeth, a nose and ears are fixed. The head and body aren't: the mouth opens and the body bends.
+_Avoid_: Fixture, add-on, accessory, attachment, component
 
-**Fixture**:
-A rigid piece fixed on a Snake's head, such as an eye, the teeth, the nose or an Add-on. It keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping).
-_Avoid_: Attachment, accessory, decoration
-
-**Add-on**:
-A Fixture that only some Skins wear, such as ears, horns or a hat, taken from the Skin library and coloured by the Skin.
-_Avoid_: Accessory, attachment, extra, slot (where an Add-on sits is the model's business)
+**Parts library**:
+The shared set of Parts a Skin picks from by name. Each Part is checked once against the rules for how parts move, so a Skin that only picks from the library needs no such check.
+_Avoid_: Skin library (it holds Parts, not Skins), parts bin, asset pack
 
 **Seam**:
-A line where two parts of one Snake are joined, such as the head and neck, the mouth line, or an ear on the head. A **fixed** Seam never moves on either part; a **sliding** Seam may move over a part, as the head's back rim moves over the neck when the head turns. Seams belong to the model, never to a Skin.
-_Avoid_: Join, joint (a joint is what a Fixture turns on), edge (an edge is any line where colour or shading jumps)
+A line where two parts of one Snake are joined, such as the head and neck, the mouth line, or an ear on the head. A **fixed** Seam (every Seam of a fixed Part is one) never moves on either part; a **sliding** Seam may move over a part, as the head's back rim moves over the neck when the head turns. Seams belong to the model, never to a Skin.
+_Avoid_: Join, joint (a joint is what a fixed Part turns on), edge (an edge is any line where colour or shading jumps)
 
 **Seam list**:
 The record, made by checking the model in motion, of every Seam: its two parts, whether it is fixed or sliding, and for a sliding Seam the band on each part it can slide over. Skins are checked against it, so a Skin never has to guess where a Seam goes.
