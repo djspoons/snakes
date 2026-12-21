@@ -344,6 +344,9 @@ try {
     const saved = ordinary.afterClear;
     ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
+    // ?look=old changes only how Snakes are drawn (spec 14), so its Game saves as usual
+    const old = await bestScore('?look=old');
+    ok(old.afterClear?.score === old.cleared && old.afterEnd?.score === old.final && old.final > 0, '?look=old: the Game saves its Best Score as usual');
     for (const search of ['?round=1', '?round=2', '?sim=good', '?sim=expert', 'preview/']) {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);

@@ -13,7 +13,7 @@
 
 import { roundPoints, LIFE_EVERY } from '../logic/game.js';
 import { spawnFood, REMAINS } from '../logic/world.js';
-import { SP, BITE_DEATH, SIZE_FROM, radiusFor, bodyLength } from '../logic/rules.js';
+import { SP, BITE_DEATH, SIZE_FROM, FOOD_R, radiusFor, bodyLength, headRadius } from '../logic/rules.js';
 import { charmLink } from '../logic/charms.js';
 
 const best = (score, round) => ({ score, round });
@@ -83,6 +83,48 @@ function shortSnakes(g) {
     s.px += dx;
     s.py += dy;
   });
+  g.freeze();
+}
+
+// A Snake crossing itself (spec 8.2): the Player's trail laid as a loop, so the stretch near its tail passes under
+// its neck, past the collar, where the crossing bump lifts the neck over it. Then the world holds still.
+function crossingSelf(g) {
+  const p = g.world.player, t = p.trail;
+  p.L = 120;
+  p.r = radiusFor(p.L);
+  const len = bodyLength(p.L), rho = len / 9.5, S = 2 * rho, turn = 1.5 * Math.PI * rho;
+  const bx = -Math.cos(p.angle), by = -Math.sin(p.angle), nx = by, ny = -bx;
+  const cx = p.x + bx * S + nx * rho, cy = p.y + by * S + ny * rho;
+  // straight back from the head, three quarters of a circle, then straight across the first stretch
+  const at = (d) => {
+    if (d < S) return [p.x + bx * d, p.y + by * d];
+    if (d < S + turn) {
+      const th = (d - S) / rho;
+      return [cx + rho * (-nx * Math.cos(th) + bx * Math.sin(th)), cy + rho * (-ny * Math.cos(th) + by * Math.sin(th))];
+    }
+    const e = d - S - turn;
+    return [cx - bx * rho - nx * e, cy - by * rho - ny * e];
+  };
+  const n = Math.ceil(len / SP) + 2;
+  t.n = 0;
+  for (let i = n - 1; i >= 0; i--) t.push(...at((i + 1) * SP));
+  p.px = p.x;
+  p.py = p.y;
+  g.freeze();
+}
+
+// Food going into an open mouth (spec 8.2): the Player with Super Magnet, a short run of Food ahead of it, some
+// already pulled in and bending toward the middle of the mouth. Then the world holds still.
+function eatingFood(g) {
+  const w = g.world, p = w.player, hr = headRadius(p), ca = Math.cos(p.angle), sa = Math.sin(p.angle);
+  holdAbilities(g, (s) => s.isPlayer && { magnet: true });
+  p.abilities.magnet = 7;
+  for (const [ahead, side] of [[hr + FOOD_R + 6, 3], [hr + 30, -8], [hr + 55, 6], [hr + 85, -4], [hr + 120, 10]]) {
+    spawnFood(w, { x: p.x + ca * ahead - sa * side, y: p.y + sa * ahead + ca * side }, 1);
+  }
+  // into the grid the mouth looks in, as the next step would put them
+  w.foodGrid.clear();
+  w.food.forEach((f, i) => f.alive && w.foodGrid.insert(i, f.x, f.y));
   g.freeze();
 }
 
@@ -240,6 +282,8 @@ export const SCREENS = [
     name: 'playing-short', round: 1, about: 'Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet',
     show: (g) => (g.play(8), shortSnakes(g)),
   },
+  { name: 'playing-crossing', round: 6, about: 'The Player\'s Snake crossing itself: the stretch nearer the head rises over the other in a bump', show: (g) => (g.play(4), crossingSelf(g)) },
+  { name: 'playing-eating', round: 5, settle: 0.5, about: 'Food going into an open mouth, pulled in by Super Magnet: over the lower jaw, under the upper head', show: (g) => (g.play(6), eatingFood(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },
