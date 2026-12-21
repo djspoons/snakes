@@ -20,6 +20,12 @@ path = "assets/**"
 SPDX-FileCopyrightText = "2026 The Snakes contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
+# Skins: their pictures and data (spec 8.2)
+[[annotations]]
+path = "skins/**"
+SPDX-FileCopyrightText = "2026 The Snakes contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
 # Third-party assets under a different license: add an annotation BELOW this
 # line (or a `<file>.license` sidecar next to the file), e.g.
 #

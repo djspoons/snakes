@@ -1,0 +1,14 @@
+{
+  "name": "plain",
+  "colors": {
+    "back": { "own": [] },
+    "backPattern": { "own": [["white", 0.28]] },
+    "belly": { "own": [["white", 0.45]] },
+    "bellyPattern": { "own": [["white", 0.45], ["ink", 0.55]] },
+    "eye": { "fixed": "#fff6d8" },
+    "iris": { "fixed": "ink" },
+    "pupil": { "fixed": "ink" },
+    "nose": { "fixed": "ink" }
+  },
+  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "eye" }, { "id": "nostrils" }]
+}
