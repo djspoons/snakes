@@ -64,5 +64,6 @@ export const INSTALL = {
 
 // What installing gives the Player, said with the button (for now, keeping the Best Score).
 export const INSTALL_WHY = 'Keep your Best Score!';
+export const INSTALL_WHY_EGG = 'Save this egg and keep your Best Score!'; // the install steps from the egg page (spec 8.11)
 // Once the browser's own prompt has installed the game: the last step.
 export const INSTALL_DONE = 'Now open <b>Snakes</b> from your Home Screen!';
