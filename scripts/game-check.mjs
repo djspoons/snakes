@@ -1087,7 +1087,10 @@ try {
     const BLUE = { colour: '4cc9f0', tag: 'b1u3e0' };
     const hash = (egg) => charmLink(egg).slice(charmLink(egg).indexOf('#'));
     const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.charms')));
-    const visible = (page, sel) => page.evaluate((q) => document.querySelector(q)?.getClientRects().length > 0, sel);
+    const visible = (page, sel) => page.evaluate((q) => {
+      const el = document.querySelector(q);
+      return el?.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+    }, sel);
     const cardOpen = (page) => page.evaluate(() => document.getElementById('charm').open);
     const shelfEggs = (page) => page.evaluate(() => document.querySelectorAll('#title .t-shelf .eggs .egg').length);
     const toast = (page) => page.evaluate(() => { const t = document.querySelector('#title .t-toast'); return t.hidden ? '' : t.textContent; });
@@ -1138,30 +1141,46 @@ try {
       setup: () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }) };
     const tab = await fresh(hash(PINK), { title: true, ...iPad, permissions: ['clipboard-read', 'clipboard-write'] });
     await waitFor(tab.page, () => document.getElementById('charm').open);
-    ok((await visible(tab.page, '#charm .c-copy')) && (await visible(tab.page, '#charm .c-back')) && !(await visible(tab.page, '#charm .c-ways'))
+    ok((await visible(tab.page, '#charm .c-copy')) && !(await visible(tab.page, '#charm .c-back')) && !(await visible(tab.page, '#charm .c-ways'))
       && !(await visible(tab.page, '#charm .c-ok')) && !(await visible(tab.page, '#charm .c-then')),
-      'in Safari on an iPad, the card asks nothing: one Add this egg! button, and Get Snakes below');
+      'in Safari on an iPad, the egg page asks nothing: one Add this egg! button, and nothing else');
+    ok(!(await visible(tab.page, '#title')) && !(await visible(tab.page, '#game')) && !(await visible(tab.page, '#charm .x')),
+      'with no title screen or Arena behind it, and no ✕');
     ok(!(await visible(tab.page, '#charm .c-what')), 'without the line about eggs, which is for the Home Screen app\'s card');
-    ok(JSON.stringify((await kept(tab.page)).received) === JSON.stringify([PINK]) && !(await visible(tab.page, '#title .t-shelf')), 'the tab saves the egg, and shows no shelf');
-    const eggHeight = () => tab.page.evaluate(() => document.querySelector('#charm .c-egg').getBoundingClientRect().height);
-    const tall = await eggHeight();
+    ok(JSON.stringify((await kept(tab.page)).received) === JSON.stringify([PINK]) && JSON.stringify((await kept(tab.page)).unseen) === JSON.stringify([PINK.tag]),
+      'the tab saves the egg, marked unseen for the app');
+    await tab.page.keyboard.press('Escape');
+    await tab.page.mouse.click(5, 5);
+    await tab.page.keyboard.press('Space');
+    await settle();
+    ok((await cardOpen(tab.page)) && (await state(tab.page)) === 'title', 'Escape, a tap beside it, or Space neither closes the egg page nor starts a Game');
+    const eggBox = () => tab.page.evaluate(() => { const r = document.querySelector('#charm .c-egg').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); });
+    const eggAt = await eggBox();
     await tab.page.click('#charm .c-copy');
     ok(await until(tab.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink(PINK)),
       'Add this egg! copies the egg\'s Charm link');
-    ok(await until(tab.page, async () => [...document.querySelectorAll('#charm .c-then .c-pic')].filter((e) => e.getClientRects().length > 0).length === 2
+    ok(await until(tab.page, () => [...document.querySelectorAll('#charm .c-then .c-pic')].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible').length === 2
       && !document.querySelector('#charm .c-copy').getClientRects().length),
-      'then two pictures take the button\'s place: Open Snakes, then Tap Paste link');
-    await tab.page.waitForTimeout(400); // the egg shrinks over 0.3 s
-    ok((await eggHeight()) < tall && !(await visible(tab.page, '#charm .c-byhand')), 'and the egg shrinks a little, with no link to copy by hand');
-    await tab.page.click('#charm .x');
+      'then two pictures take the button\'s place: Open the Snakes app, then Tap Paste link');
+    ok((await visible(tab.page, '#charm .c-back')) && /No Snakes app/.test(await tab.page.evaluate(() => document.querySelector('#charm .c-get').textContent)),
+      'with No Snakes app? Get Snakes below them');
+    ok((await eggBox()) === eggAt && !(await visible(tab.page, '#charm .c-byhand')), `and the egg stays just where it was (${eggAt})`);
+    await tab.page.click('#charm .c-back');
+    ok(await until(tab.page, () => document.getElementById('install').open && document.getElementById('charm').open), 'Get Snakes opens the install steps over the egg page');
+    ok(/Save this egg/.test(await tab.page.evaluate(() => document.querySelector('#install .why').textContent)), 'saying they save the egg');
+    await tab.page.click('#install .x');
+    ok(await until(tab.page, () => !document.getElementById('install').open && document.getElementById('charm').open), 'and closing them comes back to the egg page');
     await tab.page.reload();
     await waitFor(tab.page, () => window.__game?.state === 'title');
     ok(await until(tab.page, () => document.getElementById('charm').open && document.querySelector('#charm .c-copy').getClientRects().length > 0),
-      'the tab shows the card again for the same link, at Add this egg!, though it kept the egg already');
-    await tab.page.click('#charm .c-back');
-    ok(await until(tab.page, () => document.getElementById('install').open && !document.getElementById('charm').open), 'Get Snakes opens the install steps');
+      'a reload shows the egg page again, at Add this egg!, though the tab kept the egg already');
     ok((await tab.page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'snakes.charms' && k.startsWith('snakes.')).join())) === '',
       'and the tab keeps nothing else about it');
+    await tab.page.goto(origin + '/?from=share');
+    await waitFor(tab.page, () => window.__game?.state === 'title');
+    ok(!(await cardOpen(tab.page)) && (await visible(tab.page, '#title .t-play button')), 'the same tab opened from a Share link shows the title screen, to play');
+    await tab.page.click('.t-play button');
+    ok(await until(tab.page, () => window.__game.state === 'waiting'), 'and plays');
     await tab.ctx.close();
 
     // Where the page can't write the clipboard, the link shows in a box to copy by hand, above the two pictures.
@@ -1174,14 +1193,28 @@ try {
       'where copying fails, the link shows in a box to copy by hand, with the two pictures');
     await noClip.ctx.close();
 
-    // On Android a tapped link opens the installed app, so a tab means Snakes most likely isn't installed.
+    // On Android a tapped link opens the installed app, so a tab means Snakes most likely isn't installed. The tab and
+    // the app share storage, so the egg the tab saved is waiting in the app, which shows its card once.
     const android = { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' };
     const droid = await fresh('v1/' + hash(PINK), { title: true, ...android });
     await waitFor(droid.page, () => document.getElementById('charm').open);
-    ok((await visible(droid.page, '#charm .c-add')) && (await visible(droid.page, '#charm .c-have')) && !(await visible(droid.page, '#charm .c-copy')),
-      'in Chrome on Android, the card leads with adding Snakes, with Already have Snakes? below');
-    await droid.page.click('#charm .c-have');
-    ok((await visible(droid.page, '#charm .c-copy')) && !(await visible(droid.page, '#charm .c-add')), 'which opens Add this egg!');
+    ok((await visible(droid.page, '#charm .c-add')) && (await visible(droid.page, '#charm .c-wait')) && !(await visible(droid.page, '#charm .c-copy'))
+      && !(await visible(droid.page, '#title')) && !(await visible(droid.page, '#charm .x')),
+      'in Chrome on Android, the egg page leads with adding Snakes, and says the egg is waiting in the app');
+    await droid.page.close(); // the tab goes; its storage stays with the browser
+    const droidApp = await droid.ctx.newPage();
+    await droidApp.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    await droidApp.goto(origin + '/v1/');
+    await waitFor(droidApp, () => window.__game?.state === 'title');
+    ok(await until(droidApp, () => document.getElementById('charm').open && /friend sent you an egg/.test(document.querySelector('#charm h2').textContent)),
+      'the app, sharing the tab\'s storage, shows the card for the egg the tab saved');
+    await droidApp.click('#charm .c-ok .go');
+    ok((await droidApp.evaluate(() => JSON.parse(localStorage.getItem('snakes.charms')).unseen)) === undefined && (await shelfEggs(droidApp)) === 1,
+      'and after OK, it stands on the shelf, seen');
+    await droidApp.reload();
+    await waitFor(droidApp, () => window.__game?.state === 'title');
+    await settle();
+    ok(!(await cardOpen(droidApp)), 'so the next launch shows no card');
     await droid.ctx.close();
 
     const laptop = await fresh(hash(PINK), { title: true });
@@ -1193,6 +1226,10 @@ try {
       const card = document.querySelector('#charm .t-card'), box = card.getBoundingClientRect();
       return box.top >= 0 && box.bottom <= innerHeight && card.scrollHeight > card.clientHeight && getComputedStyle(card).overflowY === 'auto';
     }), 'on a screen too short for it, the Charm card fits and scrolls, so its ✕ and its last steps can be reached');
+    await laptop.page.setViewportSize({ width: W, height: H });
+    await laptop.page.click('#charm .x');
+    await laptop.page.click('.t-play button');
+    ok(await until(laptop.page, () => window.__game.state === 'waiting'), 'and with no app to go to, ✕ closes it and the game plays');
     await laptop.ctx.close();
 
     const asApp = await fresh('preview/?as=app' + hash(PINK), { title: true });
