@@ -396,7 +396,8 @@ function collide(w) {
 }
 
 // A head that isn't longer than the body it hit is pushed back out on the side it came from, and its
-// heading is mirrored off the body if it was moving in. No immunity: steering back in bounces again.
+// heading loses its part into the body, so it slides along it like the wall. No immunity: steering back
+// in bounces again.
 function bounce(w, A, B, i, m) {
   const t = B.trail;
   const px = t.x(i);
@@ -438,17 +439,82 @@ function bounce(w, A, B, i, m) {
     }
   }
   const push = (headRadius(A) + B.r) * m + 1;
+  const ox = A.x;
+  const oy = A.y;
   A.x = px + nx * push;
   A.y = py + ny * push;
+  // Squeezed between two bodies, the push out of one can carry the head across the other: then the head
+  // stays where it began the step instead (spec 12, never pass through).
+  if (pushCrosses(w, A, B, ox, oy)) {
+    A.x = A.px;
+    A.y = A.py;
+  }
+  // Like the soft wall: only the part of the heading into the body is taken away, so the head turns to
+  // slide along it, never more than 90°. "Into the body" is across the body's line there; past the end of
+  // the tail, where the head isn't beside the body, it is toward the point that was hit.
+  let ux = nx;
+  let uy = ny;
+  let beside = false;
+  if (ql > 1e-6) {
+    const side = nx * qx + ny * qy;
+    if (Math.abs(side) > 0.5) {
+      ux = Math.sign(side) * qx;
+      uy = Math.sign(side) * qy;
+      beside = true;
+    }
+  }
   let hx = Math.cos(A.angle);
   let hy = Math.sin(A.angle);
-  const dot = hx * nx + hy * ny;
+  const dot = hx * ux + hy * uy;
   if (dot < 0) {
-    hx -= 2 * dot * nx;
-    hy -= 2 * dot * ny;
+    hx -= dot * ux;
+    hy -= dot * uy;
+    if (Math.hypot(hx, hy) < 1e-3) {
+      // Head-on: nothing is left. Beside the body, slide along it toward its tail; onto the end of the tail,
+      // turn a quarter, like the wall.
+      hx = beside ? t.x(j) - t.x(k) : 0;
+      hy = beside ? t.y(j) - t.y(k) : 0;
+      if (Math.hypot(hx, hy) < 1e-6) {
+        hx = -uy;
+        hy = ux;
+      }
+    }
     A.angle = Math.atan2(hy, hx);
   }
   w.events.push({ type: 'bounce', snake: A, by: B, x: A.x, y: A.y });
+}
+
+// Whether moving A's head from (ox, oy) to where it is now crosses the centre line of the body of another
+// Snake, past its neck, that A can't Bite (other than B, which it was pushed off).
+function pushCrosses(w, A, B, ox, oy) {
+  const S = w.gridSnakes;
+  const mx = (ox + A.x) / 2;
+  const my = (oy + A.y) / 2;
+  const reach = Math.hypot(A.x - ox, A.y - oy) / 2 + 2 * SP;
+  let crosses = false;
+  w.bodyGrid.query(mx, my, reach, (item) => {
+    if (crosses) return;
+    const C = S[item >> 16];
+    if (C === A || C === B || !C.alive || canBite(A, C)) return;
+    const t = C.trail;
+    const i0 = Math.ceil((headRadius(C) * NECK) / SP);
+    const c = item & 0xffff;
+    for (let i = Math.max(i0, c - 2); i < Math.min(t.n - 1, c + 2); i++) {
+      if (segmentsCross(ox, oy, A.x, A.y, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) {
+        crosses = true;
+        return;
+      }
+    }
+  });
+  return crosses;
+}
+
+function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
+  const d1 = (q2x - q1x) * (p1y - q1y) - (q2y - q1y) * (p1x - q1x);
+  const d2 = (q2x - q1x) * (p2y - q1y) - (q2y - q1y) * (p2x - q1x);
+  const d3 = (p2x - p1x) * (q1y - p1y) - (p2y - p1y) * (q1x - p1x);
+  const d4 = (p2x - p1x) * (q2y - p1y) - (p2y - p1y) * (q2x - p1x);
+  return d1 * d2 < 0 && d3 * d4 <= 0; // through a body point counts: the head went across
 }
 
 // Remains for lostL Length, spread along the body from arc length fromD to toD (spec 4.5).
