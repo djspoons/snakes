@@ -361,5 +361,9 @@ export function mountPicker(current) {
   bar.append(btn('◀', i - 1), list, btn('▶', i + 1));
   // Keep the page's own touch handling (no scrolling or zooming) from swallowing taps on the picker.
   for (const ev of ['pointerdown', 'touchstart']) bar.addEventListener(ev, (e) => e.stopPropagation());
-  document.body.appendChild(bar);
+  // A screen with a card open (a modal dialog) leaves the rest of the page inert and under it, so there the picker goes
+  // inside the card's dialog: the last one opened, when one opens over another.
+  const open = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal'));
+  const top = open.find((d) => d.id === 'install') ?? open.at(-1);
+  (top ?? document.body).appendChild(bar);
 }
