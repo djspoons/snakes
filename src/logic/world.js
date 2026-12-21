@@ -454,11 +454,13 @@ function bounce(w, A, B, i, m) {
   // the tail, where the head isn't beside the body, it is toward the point that was hit.
   let ux = nx;
   let uy = ny;
+  let beside = false;
   if (ql > 1e-6) {
     const side = nx * qx + ny * qy;
     if (Math.abs(side) > 0.5) {
       ux = Math.sign(side) * qx;
       uy = Math.sign(side) * qy;
+      beside = true;
     }
   }
   let hx = Math.cos(A.angle);
@@ -468,9 +470,10 @@ function bounce(w, A, B, i, m) {
     hx -= dot * ux;
     hy -= dot * uy;
     if (Math.hypot(hx, hy) < 1e-3) {
-      // Head-on: nothing is left, so slide along the body toward its tail.
-      hx = t.x(j) - t.x(k);
-      hy = t.y(j) - t.y(k);
+      // Head-on: nothing is left. Beside the body, slide along it toward its tail; onto the end of the tail,
+      // turn a quarter, like the wall.
+      hx = beside ? t.x(j) - t.x(k) : 0;
+      hy = beside ? t.y(j) - t.y(k) : 0;
       if (Math.hypot(hx, hy) < 1e-6) {
         hx = -uy;
         hy = ux;
@@ -511,7 +514,7 @@ function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
   const d2 = (q2x - q1x) * (p2y - q1y) - (q2y - q1y) * (p2x - q1x);
   const d3 = (p2x - p1x) * (q1y - p1y) - (p2y - p1y) * (q1x - p1x);
   const d4 = (p2x - p1x) * (q2y - p1y) - (p2y - p1y) * (q2x - p1x);
-  return d1 * d2 < 0 && d3 * d4 < 0;
+  return d1 * d2 < 0 && d3 * d4 <= 0; // through a body point counts: the head went across
 }
 
 // Remains for lostL Length, spread along the body from arc length fromD to toD (spec 4.5).

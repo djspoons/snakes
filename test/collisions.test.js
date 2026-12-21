@@ -478,6 +478,19 @@ describe('Bite immunity (spec 4.6)', () => {
     assert.ok(bounces >= 1, `${bounces} Bounces`);
   });
 
+  test('a head driving straight onto the end of a tail turns a quarter turn, not round', () => {
+    // B heads +x; A comes up behind its tail end, heading +x, straight at it.
+    const w = scene();
+    const B = bots(w)[0];
+    place(B, { x: 400, y: 0, angle: 0, L: 40 });
+    const tail = (B.trail.n - 1) & ~1; // the last point on the collision grid (every second point)
+    const hd = (hr(10) + radiusFor(40)) * HIT_SCALE;
+    place(w.player, { x: B.trail.x(tail) - hd + SP, y: 0, angle: 0, L: 10 }); // inside: the tail end moves on by up to a trail point in the step
+    step(w, DT, NONE);
+    assert.equal(events(w, 'bounce').length, 1);
+    assert.ok(Math.abs(Math.cos(w.player.angle)) < 1e-6, `turned a quarter (angle ${w.player.angle.toFixed(3)})`);
+  });
+
   for (const a of [30, 60, 80, 100, 120, 150]) {
     test(`a Bounce at ${a}° keeps the heading's part along the body and turns at most 90°, like the wall`, () => {
       // B's body lies along y = 0, heading +x; A comes in from below at angle `a` to the body.
