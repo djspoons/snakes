@@ -541,9 +541,6 @@ function ribbonTemplate() {
   return { V: new Float32Array(V), I: new Uint32Array(I) };
 }
 
-// How long a head-on Bounce lifts the head (spec 8.2, Bends): held while it swings round, then eased down.
-const SWING_HOLD = 0.1, SWING_EASE = 0.25;
-const HEAD_ON = 1.6; // a heading change of more than this (radians) in one go is a head-on Bounce
 
 export function createMeshSnakes({ shadowLayer, jawLayer }) {
   const tex = plainTextures();
@@ -633,7 +630,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     };
     return {
       c, jaw: under, meshes: { body, upper, jaw, jawDepth, shadow }, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU },
-      inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, swing: Infinity, n: 0, stepD: 1, HZ: 0, hr: 1,
+      inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
   }
@@ -654,7 +651,6 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     v.near = 0;
     v.open = 0;
     v.ha = null;
-    v.swing = Infinity;
     v.jaw.visible = false;
   }
 
@@ -713,12 +709,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
       Rr[n] = r * taperAt(s, d);
       n++;
     }
-    // The head swings round to a sudden new heading (a Bounce) over about 0.05 s; ordinary steering it follows
-    // exactly. A head-on Bounce lifts the head over its own neck while it swings, so it never passes through it.
+    // The head swings round to a sudden new heading (a Bounce turns it by up to 90°) over about 0.05 s; ordinary
+    // steering it follows exactly.
     if (v.ha == null) v.ha = s.angle;
     const turn = Math.atan2(Math.sin(s.angle - v.ha), Math.cos(s.angle - v.ha));
-    if (Math.abs(turn) > HEAD_ON) v.swing = 0;
-    else v.swing += dt;
     const ease = Math.max(0, Math.min(1, (Math.abs(turn) - 0.1) / 0.4));
     v.ha = ease > 0 ? v.ha + turn * Math.min(1, dt / (0.05 * ease)) : s.angle;
     // The neck follows the head's drawn heading: while the head swings round, the neck behind it turns with it
@@ -745,7 +739,6 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
     let headLift = L[0];
     for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
-    if (v.swing < SWING_HOLD + SWING_EASE) headLift = Math.max(headLift, 1 - smooth((v.swing - SWING_HOLD) / SWING_EASE));
     for (let i = 0; i < n && D[i] < hr * 3; i++) {
       const k = 1 - smooth((D[i] - hr * 1.2) / (hr * 1.8));
       L[i] = Math.max(L[i], headLift * k);
