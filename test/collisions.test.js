@@ -135,8 +135,9 @@ describe('body hits: size decides (spec 4.6)', () => {
       assert.ok(A.y < 0, 'still on its own side');
       const d = Math.hypot(A.x - 0, A.y - 0);
       assert.ok(d >= hd - 1e-6 && d <= hd + 2, `pushed to ${d.toFixed(2)} from the body point, hit distance ${hd.toFixed(2)}`);
-      // It was moving into the body, so its direction is mirrored off it.
-      assert.ok(Math.sin(A.angle) < 0, `heading away from the body after the Bounce (angle ${A.angle.toFixed(2)})`);
+      // It hit straight on, so nothing of its heading is left but along the body: it slides toward the tail.
+      assert.ok(Math.abs(Math.sin(A.angle)) < 1e-9, `sliding along the body after the Bounce (angle ${A.angle.toFixed(2)})`);
+      assert.ok(Math.cos(A.angle) < 0, 'toward the tail');
     });
   }
 
@@ -458,6 +459,56 @@ describe('Bite immunity (spec 4.6)', () => {
     assert.ok(Math.abs(w.player.x) > 20, 'it slid along the body');
     assert.equal(B.L, 150);
   });
+
+  test('squeezed between two longer bodies, a Bounce off one never pushes the head across the other', () => {
+    // Two Length 150 bodies side by side along y = 0 and y = -gap (heads far apart, going opposite ways),
+    // closer than the push out of a Bounce.
+    const w = scene({ bots: [{ skill: 'passive', count: 2, length: [40, 40] }] });
+    const [B, C] = bots(w);
+    const hd = (hr(10) + radiusFor(150)) * HIT_SCALE;
+    const gap = hd * 0.8;
+    place(B, { x: 700, y: 0, angle: 0, L: 150 });
+    place(C, { x: -700, y: -gap, angle: Math.PI, L: 150 });
+    place(w.player, { x: 0, y: -gap * 0.4, angle: deg(80), L: 10 });
+    let bounces = 0;
+    run(w, 30, { angle: deg(80), boost: true }, (ww) => {
+      bounces += events(ww, 'bounce').length;
+      assert.ok(ww.player.y < 0 && ww.player.y > -gap, `between the bodies (y = ${ww.player.y.toFixed(2)})`);
+    });
+    assert.ok(bounces >= 1, `${bounces} Bounces`);
+  });
+
+  test('a head driving straight onto the end of a tail turns a quarter turn, not round', () => {
+    // B heads +x; A comes up behind its tail end, heading +x, straight at it.
+    const w = scene();
+    const B = bots(w)[0];
+    place(B, { x: 400, y: 0, angle: 0, L: 40 });
+    const tail = (B.trail.n - 1) & ~1; // the last point on the collision grid (every second point)
+    const hd = (hr(10) + radiusFor(40)) * HIT_SCALE;
+    place(w.player, { x: B.trail.x(tail) - hd + SP, y: 0, angle: 0, L: 10 }); // inside: the tail end moves on by up to a trail point in the step
+    step(w, DT, NONE);
+    assert.equal(events(w, 'bounce').length, 1);
+    assert.ok(Math.abs(Math.cos(w.player.angle)) < 1e-6, `turned a quarter (angle ${w.player.angle.toFixed(3)})`);
+  });
+
+  for (const a of [30, 60, 80, 100, 120, 150]) {
+    test(`a Bounce at ${a}° keeps the heading's part along the body and turns at most 90°, like the wall`, () => {
+      // B's body lies along y = 0, heading +x; A comes in from below at angle `a` to the body.
+      const w = scene();
+      const B = bots(w)[0];
+      place(B, { x: 400, y: 0, angle: 0, L: 150 });
+      const hd = (hr(10) + radiusFor(150)) * HIT_SCALE;
+      place(w.player, { x: 0, y: -(hd + 0.4 * STEP), angle: deg(a), L: 10 });
+      const before = w.player.angle;
+      step(w, DT, NONE);
+      assert.equal(events(w, 'bounce').length, 1);
+      const after = w.player.angle;
+      assert.ok(Math.abs(Math.sin(after)) < 1e-9, `sliding along the body (angle ${after.toFixed(3)})`);
+      assert.equal(Math.sign(Math.cos(after)), Math.sign(Math.cos(before)), 'the way it was already going');
+      const turn = Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before)));
+      assert.ok(turn <= Math.PI / 2 + 1e-9, `turned ${((turn * 180) / Math.PI).toFixed(1)}°`);
+    });
+  }
 });
 
 describe('Bounce side (spec 4.6)', () => {
@@ -481,10 +532,10 @@ describe('Bounce side (spec 4.6)', () => {
         step(w, DT, { angle: null, boost: c.boost });
         assert.equal(events(w, 'bounce').length, 1);
         assert.ok(w.player.y < 0, `ended at y=${w.player.y.toFixed(2)}, across the body`);
-        // Straight across, the mirror sends it back out. (At an angle, the code mirrors off the nearest
-        // body point it checks, which can leave the head still angled in: it then Bounces again next
-        // step. The spec's "mirrored off the body" doesn't settle which, so only the side is checked.)
-        if (c.angle === deg(90)) assert.ok(Math.sin(w.player.angle) <= 1e-9, 'no longer heading into the body');
+        // Straight across, it turns to slide along the body. (At an angle, the code slides along the
+        // nearest body point it checks, which can leave the head still angled in a little: it then Bounces
+        // again next step. So only the side is checked.)
+        if (c.angle === deg(90)) assert.ok(Math.abs(Math.sin(w.player.angle)) <= 1e-9, 'sliding along the body');
       });
     }
   }

@@ -13,6 +13,7 @@
 
 export const CHANGES = [
   'Score 500 to get your own egg: pick its color and send it to friends', // #173
+  'Bumping a Snake you can\'t bite slides you along it, like the wall', // #233
   'Power-ups are bigger, so they are easier to see and to eat', // #195
   'Snakes open their mouths wide just before they eat or bite', // #193
   'Snakes look 3D now, with a belly, a shadow and a real snake head', // #192
