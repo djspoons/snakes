@@ -465,10 +465,11 @@ function cellsAround(x, y, fn, span = 1) {
 // from the head's centre to its tip, for the body (well behind the neck) under it, and lifts the head a level above
 // the highest it finds, as crossingLift does, starting as the tip reaches the body's edge. Uses crossingLift's grid.
 export function snoutLift(X, Y, L, D, n, x, y, angle, r, hr) {
-  const reach = r * 1.1 + hr * 0.8, c = Math.cos(angle), sn = Math.sin(angle), far = hr * 4;
+  const c = Math.cos(angle), sn = Math.sin(angle), far = hr * 4;
   let best = 0;
   for (let u = 0; u <= 1.5; u += 0.25) {
-    const px = x + c * u * hr, py = y + sn * u * hr;
+    // the body's radius plus the snout's half width here, narrowing toward the tip
+    const px = x + c * u * hr, py = y + sn * u * hr, reach = r + hr * (0.95 - 0.3 * u);
     cellsAround(px, py, (j) => {
       if (D[j] < far) return;
       const dd = Math.hypot(px - X[j], py - Y[j]);
