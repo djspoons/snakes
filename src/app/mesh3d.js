@@ -33,13 +33,14 @@ const M = 16; // the tube's sides
 const PERIOD = 136; // units along the body per repeat of the body pattern
 const BELLY_HALF = 0.28; // the belly spans v = 0.5 ± this, round the tube
 const FRONT_PAD = 40; // the front map holds -FRONT_PAD .. PERIOD + FRONT_PAD units
-const COLLAR = 1.7; // the collar's length, × hr
+const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
+const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
 const HINGE = -0.55; // where the upper head opens, × hr along the head
 const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
 const TIP_MAX = (20 * Math.PI) / 180; // how far the head tips with its neck
 const TIP_PIVOT = -1.2; // the head tips about its back, × hr
 const BEND_R = 1.5; // no bend drawn tighter than this × the body's radius
-const LIFT = 1.9; // how high a crossing lifts the body, × its radius
+const LIFT = 1.7; // how high a crossing lifts the body, × its radius, for each stretch under it
 const TALL = 0.78; // how tall the tube is, × its width
 const SLICES = 64; // depth slices: more Snakes than this share the frontmost and backmost
 const INK = [23, 16, 14];
@@ -272,12 +273,13 @@ vec3 lit(vec3 col, vec3 n) {
   return col * sh;
 }`;
 
-// the body: an instance per stretch; aA/aAd the point at its head end, aB/aBd at its tail end. Per point:
-// (x, y, height of the tube's middle, radius) and (distance from the head, unit tangent x, y, crossing lift).
+// the body: an instance per stretch; aA/aAd/aAs the point at its head end, aB/aBd/aBs at its tail end. Per point:
+// (x, y, height of the tube's middle, radius), (distance from the head, unit tangent x, y, crossing lift) and
+// (how much of a crossing stretch's shadow falls on it, unused × 3).
 const BODY_V = `
-in vec2 aRing; in vec4 aA; in vec4 aAd; in vec4 aB; in vec4 aBd;
+in vec2 aRing; in vec4 aA; in vec4 aAd; in vec4 aB; in vec4 aBd; in vec4 aAs; in vec4 aBs;
 uniform float uR0; uniform float uRH;
-out vec3 vN; out vec2 vUV; out float vD;
+out vec3 vN; out vec2 vUV; out float vD; out float vShade;
 ${PROJECT}${DEPTH}
 void main() {
   vec4 P = aRing.y < 0.5 ? aA : aB; vec4 Q = aRing.y < 0.5 ? aAd : aBd;
@@ -287,11 +289,12 @@ void main() {
   vec3 p = vec3(P.xy + side * sn * rw, P.z + cs * rh);
   vN = normalize(vec3(side * sn / rw, cs / rh));
   vUV = vec2(Q.x / ${PERIOD.toFixed(1)}, aRing.x); vD = Q.x;
+  vShade = aRing.y < 0.5 ? aAs.x : aBs.x;
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
 }`;
 const BODY_F = `
 precision highp float;
-in vec3 vN; in vec2 vUV; in float vD;
+in vec3 vN; in vec2 vUV; in float vD; in float vShade;
 uniform sampler2D uTex; uniform sampler2D uFront;
 uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uBellyPat; uniform vec3 uInk; uniform float uCollar;
 out vec4 finalColor;
@@ -306,20 +309,22 @@ void main() {
   if (fr < 0.997 && floor(vUV.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = 0.0;
   vec3 col = belly ? mix(uBelly, uBellyPat, on) : mix(uBack, uBackPat, on);
   if (abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line
-  finalColor = vec4(lit(col, normalize(vN)), 1.0);
+  vec3 n = normalize(vN);
+  // the shadow of a stretch crossing over it, on its top
+  col *= 1.0 - 0.45 * vShade * smoothstep(-0.3, 0.5, n.z);
+  finalColor = vec4(lit(col, n), 1.0);
 }`;
 
-// the shadow: a soft ribbon on the floor under the body, further off where the body is lifted; it starts just
-// behind the head, so it never falls on the Snake's own jaw
+// the shadow: a soft ribbon on the floor under the body, further off where the body is lifted. Where it runs under
+// the head, the jaw (nearer in depth) covers it, so it never falls on the Snake's own jaw.
 const SHADOW_V = `
-in vec2 aRing; in vec4 aA; in vec4 aAd; in vec4 aB; in vec4 aBd;
-uniform float uStart;
+in vec2 aRing; in vec4 aA; in vec4 aAd; in vec4 aB; in vec4 aBd; in vec4 aAs; in vec4 aBs;
 out float vX;
 ${PROJECT}
 void main() {
   vec4 P = aRing.y < 0.5 ? aA : aB; vec4 Q = aRing.y < 0.5 ? aAd : aBd;
-  float o = 0.3 + Q.w * 1.3;
-  float w = Q.x < uStart ? 0.0 : P.w * 1.15;
+  float o = 0.3 + Q.w * ${(1.3 * LIFT / 1.9).toFixed(3)};
+  float w = P.w * 1.15;
   vec2 at = P.xy + vec2(P.w * o * 0.5, P.w * (0.55 + o)) + vec2(-Q.z, Q.y) * (aRing.x * 2.0 - 1.0) * w;
   vX = aRing.x * 2.0 - 1.0;
   gl_Position = vec4(screenOf(vec3(at, 0.0)), 0.98, 1.0);
@@ -329,6 +334,24 @@ precision highp float;
 in float vX;
 out vec4 finalColor;
 void main() { float a = 0.3 * (1.0 - smoothstep(0.35, 1.0, abs(vX))); finalColor = vec4(0.0, 0.0, 0.0, a); }`;
+
+// the head's shadow: a soft oval on the floor under the head, further off the higher the head is
+const HEAD_SHADOW_V = `
+in vec2 aCorner;
+uniform vec4 uAt; // where its middle is, the head's heading, hr
+out vec2 vC;
+${PROJECT}
+void main() {
+  float c = cos(uAt.z), s = sin(uAt.z);
+  vec2 q = aCorner * vec2(1.25, 0.95) * uAt.w;
+  vC = aCorner;
+  gl_Position = vec4(screenOf(vec3(uAt.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y), 0.0)), 0.98, 1.0);
+}`;
+const HEAD_SHADOW_F = `
+precision highp float;
+in vec2 vC;
+out vec4 finalColor;
+void main() { float a = 0.3 * (1.0 - smoothstep(0.45, 1.0, length(vC))); finalColor = vec4(0.0, 0.0, 0.0, a); }`;
 
 // the head: uHead (x, y, the angle it's drawn at, hr); uHead2 (how far the upper head opens, the height of its
 // base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
@@ -401,11 +424,21 @@ export function bendLimit(X, Y, n, r, pin = 1, rounds = 60) {
   }
 }
 
-// How high each point is lifted where the body crosses itself (0..1, × the lift height): a point is lifted over any
-// point at least 6 radii farther back within its reach. A grid of reach-wide cells: each point looks only in the
-// 3 × 3 cells around it. Then smoothed along the body into a gentle bump.
-const G = { head: new Int32Array(0), next: new Int32Array(0), tmp: new Float32Array(0) };
-export function crossingLift(X, Y, n, r, stepD, out) {
+// How high each point is lifted where the body crosses itself, in levels (× the lift height): the part nearer the
+// head rises over the part farther back, one level above whatever is under it, so a stretch crossing the same place
+// twice goes over both. A point counts as over another at least 6 radii farther back within its reach. A grid of
+// reach-wide cells: each point looks only in the 3 × 3 cells around it. Each level is then smoothed along the body
+// into a gentle bump. The grid is kept for crossingShade.
+const G = { head: new Int32Array(0), next: new Int32Array(0), tmp: new Float32Array(0), raw: new Float32Array(0), x0: 0, y0: 0, cols: 0, rows: 0, reach: 1 };
+function cellsAround(x, y, fn) {
+  const cx = Math.floor((x - G.x0) / G.reach), cy = Math.floor((y - G.y0) / G.reach);
+  for (let gy = Math.max(0, cy - 1); gy <= Math.min(G.rows - 1, cy + 1); gy++) {
+    for (let gx = Math.max(0, cx - 1); gx <= Math.min(G.cols - 1, cx + 1); gx++) {
+      for (let j = G.head[gy * G.cols + gx]; j !== -1; j = G.next[j]) fn(j);
+    }
+  }
+}
+export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
   const reach = r * 2.1, gap = Math.ceil((r * 6) / stepD);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < n; i++) {
@@ -416,40 +449,64 @@ export function crossingLift(X, Y, n, r, stepD, out) {
   }
   const cols = Math.floor((x1 - x0) / reach) + 1, rows = Math.floor((y1 - y0) / reach) + 1, cells = cols * rows;
   if (G.head.length < cells) G.head = new Int32Array(cells * 2);
-  if (G.next.length < n) { G.next = new Int32Array(n * 2); G.tmp = new Float32Array(n * 2); }
-  const head = G.head, next = G.next;
+  if (G.next.length < n) { G.next = new Int32Array(n * 2); G.tmp = new Float32Array(n * 2); G.raw = new Float32Array(n * 2); }
+  Object.assign(G, { x0, y0, cols, rows, reach });
+  const head = G.head, next = G.next, t = G.tmp, raw = G.raw;
   head.fill(-1, 0, cells);
   for (let i = n - 1; i >= 0; i--) {
     const c = Math.floor((Y[i] - y0) / reach) * cols + Math.floor((X[i] - x0) / reach);
     next[i] = head[c];
     head[c] = i;
   }
-  for (let i = 0; i < n; i++) {
-    let best = 0;
-    const cx = Math.floor((X[i] - x0) / reach), cy = Math.floor((Y[i] - y0) / reach);
-    for (let gy = Math.max(0, cy - 1); gy <= Math.min(rows - 1, cy + 1); gy++) {
-      for (let gx = Math.max(0, cx - 1); gx <= Math.min(cols - 1, cx + 1); gx++) {
-        for (let j = head[gy * cols + gx]; j !== -1; j = next[j]) {
-          if (j < i + gap) continue;
-          const dd = Math.hypot(X[i] - X[j], Y[i] - Y[j]);
-          if (dd < reach) best = Math.max(best, 1 - dd / reach);
-        }
-      }
+  out.fill(0, 0, n);
+  // level by level: each pass lifts a point one level above the highest it is over, as the last pass left them
+  for (let pass = 0; pass < levels; pass++) {
+    let stacked = false;
+    for (let i = 0; i < n; i++) {
+      let best = 0;
+      cellsAround(X[i], Y[i], (j) => {
+        if (j < i + gap) return;
+        const dd = Math.hypot(X[i] - X[j], Y[i] - Y[j]);
+        if (dd >= reach) return;
+        const k = Math.min(1, (1 - dd / reach) * 1.6);
+        if (out[j] > 0.5 && k > 0.5) stacked = true;
+        best = Math.max(best, out[j] + k);
+      });
+      raw[i] = best;
     }
-    out[i] = Math.min(1, best * 1.6);
+    // smoothed along the body: each bump spread out (a max filter), then blurred, a level at a time
+    const W = Math.ceil(gap * 0.7);
+    for (let i = 0; i < n; i++) {
+      let m = 0;
+      for (let k = Math.max(0, i - W); k <= Math.min(n - 1, i + W); k++) m = Math.max(m, raw[k] * (1 - Math.abs(k - i) / (W + 1)));
+      t[i] = m;
+    }
+    for (let it = 0; it < 3; it++) {
+      for (let i = 0; i < n; i++) raw[i] = t[i];
+      for (let i = 1; i < n - 1; i++) t[i] = (raw[i - 1] + 2 * raw[i] + raw[i + 1]) / 4;
+    }
+    for (let i = 0; i < n; i++) { const f = Math.floor(t[i]); out[i] = f + smooth(t[i] - f); }
+    if (!stacked) break;
   }
-  const W = Math.ceil(gap * 0.7), t = G.tmp;
-  for (let i = 0; i < n; i++) t[i] = out[i];
+}
+
+// Where a lifted stretch's shadow falls on the body under it: for each point, how much shadow (0..1). The light is
+// the floor shadow's, so the shadow moves off down and to the right the higher the stretch is above the body.
+export function crossingShade(X, Y, Z, L, Rr, n, r, stepD, out) {
+  out.fill(0, 0, n);
+  const gap = Math.ceil((r * 6) / stepD), RH = r * TALL;
   for (let i = 0; i < n; i++) {
-    let m = 0;
-    for (let k = Math.max(0, i - W); k <= Math.min(n - 1, i + W); k++) m = Math.max(m, t[k] * (1 - Math.abs(k - i) / (W + 1)));
-    out[i] = m;
+    if (L[i] < 0.05) continue;
+    cellsAround(X[i], Y[i], (j) => {
+      if (j < i + gap) return;
+      const above = Z[i] - RH * (Rr[i] / r) - (Z[j] + RH * (Rr[j] / r)); // from its underside to the other's top
+      if (above <= 0) return;
+      const k = above / (LIFT * r);
+      const sx = X[i] + r * k * 0.65, sy = Y[i] + r * k * 1.3;
+      const dd = Math.hypot(sx - X[j], sy - Y[j]) / (Rr[i] * 1.2);
+      if (dd < 1) out[j] = Math.max(out[j], 1 - smooth(dd));
+    });
   }
-  for (let it = 0; it < 3; it++) {
-    for (let i = 0; i < n; i++) t[i] = out[i];
-    for (let i = 1; i < n - 1; i++) out[i] = (t[i - 1] + 2 * t[i] + t[i + 1]) / 4;
-  }
-  for (let i = 0; i < n; i++) out[i] = out[i] * out[i] * (3 - 2 * out[i]);
 }
 
 // ---- shared geometry: the ring every body instance uses, and the shadow's ribbon
@@ -478,6 +535,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
   const ringIdx = new Buffer({ data: ring.I, usage: BufferUsage.INDEX });
   const ribBuf = new Buffer({ data: rib.V, usage: BufferUsage.VERTEX });
   const ribIdx = new Buffer({ data: rib.I, usage: BufferUsage.INDEX });
+  const quadGeo = new Geometry({
+    attributes: { aCorner: { buffer: new Buffer({ data: new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), usage: BufferUsage.VERTEX }), format: 'float32x2' } },
+    indexBuffer: new Buffer({ data: new Uint32Array([0, 1, 2, 1, 3, 2]), usage: BufferUsage.INDEX }),
+  });
   const solid = () => {
     const s = State.for2d();
     s.depthTest = true;
@@ -501,16 +562,18 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
   // instance attributes, read twice from one buffer: the point at the stretch's head end, and the next one
   const instAttrs = (buf, tmpl) => ({
     aRing: { buffer: tmpl, format: 'float32x2' },
-    aA: { buffer: buf, format: 'float32x4', stride: 32, offset: 0, instance: true },
-    aAd: { buffer: buf, format: 'float32x4', stride: 32, offset: 16, instance: true },
-    aB: { buffer: buf, format: 'float32x4', stride: 32, offset: 32, instance: true },
-    aBd: { buffer: buf, format: 'float32x4', stride: 32, offset: 48, instance: true },
+    aA: { buffer: buf, format: 'float32x4', stride: 48, offset: 0, instance: true },
+    aAd: { buffer: buf, format: 'float32x4', stride: 48, offset: 16, instance: true },
+    aAs: { buffer: buf, format: 'float32x4', stride: 48, offset: 32, instance: true },
+    aB: { buffer: buf, format: 'float32x4', stride: 48, offset: 48, instance: true },
+    aBd: { buffer: buf, format: 'float32x4', stride: 48, offset: 64, instance: true },
+    aBs: { buffer: buf, format: 'float32x4', stride: 48, offset: 80, instance: true },
   });
 
   function view() {
     const c = new Container();
     const cap = 256;
-    const inst = new Buffer({ data: new Float32Array(cap * 8), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+    const inst = new Buffer({ data: new Float32Array(cap * 12), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const bodyGeo = new Geometry({ attributes: instAttrs(inst, ringBuf), indexBuffer: ringIdx, instanceCount: 1 });
     const shadowGeo = new Geometry({ attributes: instAttrs(inst, ribBuf), indexBuffer: ribIdx, instanceCount: 1 });
     const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: v3([0, 0, 0]), uBelly: v3([0, 0, 0]), uBellyPat: v3([0, 0, 0]), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK) });
@@ -530,7 +593,11 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     const upper = new Mesh({ geometry: geo.upper, shader: headShader(headD, 0) });
     const jawDepth = new Mesh({ geometry: geo.jaw, shader: headShader(headD, 1) }); // in the Snake's own slice, depth only
     const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in colour, under Food and every Snake
-    const shadow = new Mesh({ geometry: shadowGeo, shader: Shader.from({ gl: { vertex: SHADOW_V, fragment: SHADOW_F }, resources: { s: new UniformGroup({ uStart: f32(0) }) } }) });
+    const headShadowU = new UniformGroup({ uAt: { value: new Float32Array(4), type: 'vec4<f32>' } });
+    const headShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: HEAD_SHADOW_V, fragment: HEAD_SHADOW_F }, resources: { s: headShadowU } }) });
+    headShadow.state = shadowState;
+    headShadow.cullable = false;
+    const shadow = new Mesh({ geometry: shadowGeo, shader: Shader.from({ gl: { vertex: SHADOW_V, fragment: SHADOW_F }, resources: {} }) });
     body.state = solid();
     upper.state = solid();
     jaw.state = solid();
@@ -539,25 +606,25 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     for (const m of [body, upper, jaw, jawDepth, shadow]) m.cullable = false;
     c.addChild(jawDepth, body, upper);
     jawLayer.addChild(jaw);
-    shadowLayer.addChild(shadow);
-    jaw.visible = shadow.visible = false;
+    shadowLayer.addChild(shadow, headShadow);
+    jaw.visible = shadow.visible = headShadow.visible = false;
     // what render.js hides when the Snake is off screen: the pieces that live outside its container
     const under = {
-      set visible(on) { jaw.visible = shadow.visible = on; },
+      set visible(on) { jaw.visible = shadow.visible = headShadow.visible = on; },
       get visible() { return jaw.visible; },
     };
     return {
-      c, jaw: under, meshes: { body, upper, jaw, jawDepth, shadow }, u: { colors, head, bodyD, headD, jawFarD },
+      c, jaw: under, meshes: { body, upper, jaw, jawDepth, shadow }, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU },
       inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, swing: Infinity, n: 0, stepD: 1, HZ: 0, hr: 1,
-      X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap),
+      X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
   }
   function grow(v, n) {
     if (n <= v.cap) return;
     const cap = Math.ceil(n * 1.5);
     v.cap = cap;
-    v.inst.data = new Float32Array(cap * 8);
-    for (const k of ['X', 'Y', 'D', 'Rr', 'L', 'Z']) v[k] = new Float32Array(cap);
+    v.inst.data = new Float32Array(cap * 12);
+    for (const k of ['X', 'Y', 'D', 'Rr', 'L', 'Z', 'SH']) v[k] = new Float32Array(cap);
   }
 
   // The chomp (spec 8.2): opens over MOUTH_OPEN seconds while `want`, shuts over MOUTH_SHUT.
@@ -636,15 +703,21 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     else v.swing += dt;
     const ease = Math.max(0, Math.min(1, (Math.abs(turn) - 0.1) / 0.4));
     v.ha = ease > 0 ? v.ha + turn * Math.min(1, dt / (0.05 * ease)) : s.angle;
-    // The collar goes straight back from the head as it's drawn, easing into the body behind it, so a head swinging
-    // round takes its collar with it instead of turning into its own neck.
-    const ca = Math.cos(v.ha), sa = Math.sin(v.ha), C0 = hr * COLLAR, C1 = C0 + hr * 2.5;
+    // The neck follows the head's drawn heading: while the head swings round, the neck behind it turns with it
+    // about the head, all of it under the collar and less and less behind, so the head never turns into its own
+    // neck. In ordinary steering the head points along the trail, so the neck curves with it, untouched.
+    const k0 = Math.min(n - 1, Math.max(1, Math.round((hr * 0.5) / stepD)));
+    const along = Math.atan2(Y[0] - Y[k0], X[0] - X[k0]);
+    const delta = Math.atan2(Math.sin(v.ha - along), Math.cos(v.ha - along));
+    const C0 = hr * COLLAR, C1 = C0 + hr * NECK_TURN;
     let pin = 1;
     for (let i = 0; i < n && D[i] < C1; i++) {
-      const k = 1 - smooth((D[i] - C0) / (C1 - C0));
-      X[i] += (s.x - ca * D[i] - X[i]) * k;
-      Y[i] += (s.y - sa * D[i] - Y[i]) * k;
       if (D[i] < C0) pin = i + 1;
+      if (Math.abs(delta) < 1e-3) continue;
+      const a = delta * (1 - smooth((D[i] - C0) / (C1 - C0))), c = Math.cos(a), sn = Math.sin(a);
+      const dx = X[i] - s.x, dy = Y[i] - s.y;
+      X[i] = s.x + dx * c - dy * sn;
+      Y[i] = s.y + dx * sn + dy * c;
     }
     bendLimit(X, Y, n, r, Math.min(pin, n - 1));
     crossingLift(X, Y, n, r, stepD, L);
@@ -653,26 +726,28 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     const slope = ((L[0] - L[back]) * LIFT * r) / Math.max(1, D[back]);
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
     let headLift = L[0];
-    for (let i = 0; i < n && D[i] < hr * COLLAR; i++) headLift = Math.max(headLift, L[i]);
+    for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
     if (v.swing < SWING_HOLD + SWING_EASE) headLift = Math.max(headLift, 1 - smooth((v.swing - SWING_HOLD) / SWING_EASE));
     for (let i = 0; i < n && D[i] < hr * 3; i++) {
       const k = 1 - smooth((D[i] - hr * 1.2) / (hr * 1.8));
       L[i] = Math.max(L[i], headLift * k);
     }
     const RH = r * TALL, LIFTH = r * LIFT;
-    const F = v.inst.data;
+    for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
+    crossingShade(X, Y, Z, L, Rr, n, r, stepD, v.SH);
+    const F = v.inst.data, SH = v.SH;
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
       let tx = X[a] - X[b], ty = Y[a] - Y[b];
       const tl = Math.hypot(tx, ty) || 1;
       tx /= tl;
       ty /= tl;
-      const tip = i === n - 1 ? 0.05 : 1, o = i * 8;
-      Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
+      const tip = i === n - 1 ? 0.05 : 1, o = i * 12;
       F[o] = X[i]; F[o + 1] = Y[i]; F[o + 2] = Z[i]; F[o + 3] = Rr[i] * tip;
       F[o + 4] = D[i]; F[o + 5] = tx; F[o + 6] = ty; F[o + 7] = L[i];
+      F[o + 8] = SH[i];
     }
-    v.inst.update(n * 32);
+    v.inst.update(n * 48);
     v.bodyGeo.instanceCount = v.shadowGeo.instanceCount = Math.max(1, n - 1);
     v.n = n;
     v.stepD = stepD;
@@ -692,7 +767,9 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     v.meshes.body.shader.resources.b.uniforms.uR0 = r;
     v.meshes.body.shader.resources.b.uniforms.uRH = RH;
     v.meshes.body.shader.resources.b.uniforms.uCollar = hr * COLLAR;
-    v.meshes.shadow.shader.resources.s.uniforms.uStart = hr * 1.4;
+    // the head's shadow, off down and to the right as the body's is, further the higher the head
+    const ho = 0.3 + headLift * 1.3 * (LIFT / 1.9), hs = v.u.headShadow.uniforms.uAt;
+    hs[0] = s.x + r * ho * 0.5; hs[1] = s.y + r * (0.55 + ho); hs[2] = v.ha; hs[3] = hr;
     for (const d of [v.u.bodyD, v.u.headD]) { d.uniforms.uRefY = s.y; d.uniforms.uSpan = span; }
     v.u.jawFarD.uniforms.uRefY = s.y;
     v.u.jawFarD.uniforms.uSpan = hr * 4;
