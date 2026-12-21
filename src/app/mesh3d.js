@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Snakes drawn as solid 3D models (spec 8.2, 11): every Snake is the same model, wearing the Plain Skin in its own
-// colour. The floor stays flat, seen from straight above; a point at a height h above it is drawn K × h up the screen.
+// Snakes drawn as solid 3D models (spec 8.2, 11): every Snake is the same model, wearing the Plain Skin (from its
+// folder, skins/plain/, by way of skin-folders.js) in its own colour. The floor stays flat, seen from straight
+// above; a point at a height h above it is drawn K × h up the screen.
 //
 // - The body is a tube built on the GPU by instancing: one instance per stretch between two points along the drawn
 //   body. The CPU writes 8 numbers per point: where, how high, how wide, how far from the head, which way, how lifted.
@@ -25,14 +26,12 @@
 import { Container, Geometry, Mesh, Shader, Buffer, BufferUsage, State, Texture, UniformGroup } from 'pixi.js';
 import { slitherPoint, taperAt } from './slither.js';
 import { bodyLength, headRadius, MOUTH_OPEN, MOUTH_SHUT } from '../logic/rules.js';
+import { skinColors, INK, PERIOD, BELLY_HALF, FRONT_PAD, PATTERN_U, PATTERN_V } from './skins.js';
 
 export const K = 0.65; // how far up the screen a unit of height is drawn
 export const HEAD_DRAWN = 1.3; // the head is drawn this × its hit radius (hr below is the drawn one)
 const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's centre
 const M = 16; // the tube's sides
-const PERIOD = 136; // units along the body per repeat of the body pattern
-const BELLY_HALF = 0.28; // the belly spans v = 0.5 ± this, round the tube
-const FRONT_PAD = 40; // the front map holds -FRONT_PAD .. PERIOD + FRONT_PAD units
 const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
 const HINGE = -0.55; // where the upper head opens, × hr along the head
@@ -44,70 +43,22 @@ const BEND_R = 1.5; // no bend drawn tighter than this × the body's radius
 const LIFT = 1.7; // how high a crossing lifts the body, × its radius, for each stretch under it
 const TALL = 0.78; // how tall the tube is, × its width
 const SLICES = 64; // depth slices: more Snakes than this share the frontmost and backmost
-const INK = [23, 16, 14];
-const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const f3 = (c) => new Float32Array(c.map((x) => x / 255));
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-// ---- Plain (spec 8.2), written inline for now: the colours, from the Snake's own, and its body pattern
-export function plainColors(color) {
-  const back = rgb(color), belly = mix(back, [255, 255, 255], 0.45);
-  return { back, backPat: mix(back, [255, 255, 255], 0.28), belly, bellyPat: mix(belly, INK, 0.55), eye: [255, 246, 216], iris: INK, pupil: INK, nose: INK };
-}
-
-// The body pattern, 512 × 256 for one repeat: along the body across it, round the tube down it (0 the spine, 0.5
-// the middle of the belly). Red: where the back takes its pattern colour; green: the belly. And its front map:
-// each pattern piece filled with where it begins along the body (its edge nearest the head), with a 3-texel margin,
-// so the collar can hide a piece whole.
-const TW = 512, TH = 256, U = TW / PERIOD;
-let plainTex = null;
-function plainTextures() {
-  if (plainTex) return plainTex;
-  const c = document.createElement('canvas');
-  c.width = TW;
-  c.height = TH;
-  const g = c.getContext('2d');
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, TW, TH);
-  const fc = document.createElement('canvas');
-  fc.width = TW;
-  fc.height = TH;
-  const f = fc.getContext('2d');
-  f.fillStyle = '#fff';
-  f.fillRect(0, 0, TW, TH);
-  const front = (x) => {
-    const e = Math.round(Math.max(0, Math.min(1, (x + FRONT_PAD) / (PERIOD + 2 * FRONT_PAD))) * 254);
-    return `rgb(${e},${e},${e})`;
+// ---- a Skin's pictures as textures (spec 8.2): the body pattern (repeating), its front map (nearest: each texel is
+// one piece's start) and the head pattern. `pics` is what loadSkins gives for the Skin.
+function skinTextures(pics) {
+  if (pics.tex) return pics.tex;
+  const tex = (canvas, nearest = false, repeat = true) => {
+    const t = Texture.from(canvas);
+    if (repeat) t.source.style.addressMode = 'repeat';
+    if (nearest) t.source.style.scaleMode = 'nearest';
+    t.source.style.update?.();
+    return t;
   };
-  const b0 = (0.5 - BELLY_HALF) * TH, b1 = (0.5 + BELLY_HALF) * TH;
-  // the back: bands every 34 units, the second and fourth of each repeat lighter
-  g.fillStyle = '#f00';
-  for (const x of [34, 102]) {
-    g.fillRect(x * U, 0, 34 * U, b0);
-    g.fillRect(x * U, b1, 34 * U, TH - b1);
-    f.fillStyle = front(x);
-    f.fillRect(x * U - 3, 0, 34 * U + 6, b0);
-    f.fillRect(x * U - 3, b1, 34 * U + 6, TH - b1);
-  }
-  // the belly: thin scales across it, evenly spaced, 23 to a repeat
-  g.fillStyle = '#0f0';
-  const gap = PERIOD / 23;
-  for (let k = 0; k < 23; k++) {
-    const x = (k + 0.5) * gap;
-    g.fillRect(x * U - 1, b0, 2, b1 - b0);
-    f.fillStyle = front(x - 1 / U);
-    f.fillRect(x * U - 4, b0, 8, b1 - b0);
-  }
-  const t = Texture.from(c);
-  t.source.style.addressMode = 'repeat';
-  t.source.style.update?.();
-  const ft = Texture.from(fc);
-  ft.source.style.addressMode = 'repeat';
-  ft.source.style.scaleMode = 'nearest';
-  ft.source.style.update?.();
-  plainTex = { pattern: t, front: ft };
-  return plainTex;
+  pics.tex = { pattern: tex(pics.body), front: tex(pics.front, true), head: tex(pics.head, false, false) };
+  return pics.tex;
 }
 
 // ---- the head model and the Parts library, in head space (units of hr): u forward, v to the side, w up. Every
@@ -128,9 +79,10 @@ const LOOK = [0.06, 0.08]; // how far a pupil moves toward where the Snake wants
 
 class Model {
   constructor() {
-    this.P = []; this.N = []; this.C = []; this.R = []; this.KP = []; this.BU = []; this.LN = []; this.LK = []; this.I = [];
+    this.P = []; this.N = []; this.C = []; this.R = []; this.KP = []; this.BU = []; this.LN = []; this.LK = []; this.PT = []; this.I = [];
+    this.carry = false; // whether the Part being built carries the head pattern on up from the head under it
   }
-  surface(F, na, nb, { color, part = 1, anchor = null, line = null, look = 0 }) {
+  surface(F, na, nb, { color, part = 1, anchor = null, line = null, look = 0, pat = this.carry }) {
     const base = this.P.length / 3, e = 1e-3, ps = [], ns = [];
     for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) {
       const a = Math.min(1 - e, Math.max(e, i / na)), b = j / nb;
@@ -150,6 +102,7 @@ class Model {
       this.BU.push(anchor ?? p[0]);
       this.LN.push(line ? line(p, n) : 99);
       this.LK.push(look);
+      this.PT.push(pat ? 1 : 0);
     });
     for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) {
       const q = base + i * (nb + 1) + j, r = q + nb + 1;
@@ -183,6 +136,7 @@ class Model {
         aBU: { buffer: vb(pick(this.BU, 1)), format: 'float32' },
         aLine: { buffer: vb(pick(this.LN, 1)), format: 'float32' },
         aLook: { buffer: vb(pick(this.LK, 1)), format: 'float32' },
+        aPat: { buffer: vb(pick(this.PT, 1)), format: 'float32' },
       },
       indexBuffer: new Buffer({ data: new Uint32Array(keep), usage: BufferUsage.INDEX }),
     });
@@ -202,8 +156,8 @@ const lathe = (profile, o, ax, sd) => (a, b) => {
   return [0, 1, 2].map((k) => o[k] + up[k] * h + s1[k] * c1 + s2[k] * c2);
 };
 
-// The Parts library: the head's own pieces and the fixed Parts a Skin picks (spec 8.2). Plain picks the default
-// snout, teeth, eye and nostrils; part 2 of map 214 (issue 226) moves the picks into a Skin's folder.
+// The Parts library: the head's own pieces and the fixed Parts a Skin picks by id in its skin.json (spec 8.2). The
+// upper head carries the head pattern; a Part picked with "headPattern": true carries it on up from the head too.
 const PARTS = {
   // the default snout: the upper head as a rounded wedge, wide at the back, narrow at the snout, a soft ridge down
   // the middle, the mouth's roof under it; and the lower jaw following the same outline, its flat top the inside of
@@ -213,7 +167,7 @@ const PARTS = {
       const u = q[0] * 1.3 + 0.1, f = Math.max(0, u) / 1.4;
       const w = q[2] > 0 ? q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2] : q[2] * 0.14;
       return [u, q[1] * (0.98 - 0.42 * f), w + 0.12];
-    }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1) });
+    }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1), pat: true });
     m.surface(sph((q) => {
       const u = q[0] * 1.15 + 0.12, f = Math.max(0, u) / 1.27;
       return [u, q[1] * (0.82 - 0.3 * f), q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36];
@@ -245,13 +199,18 @@ const PARTS = {
   },
 };
 
-let heads = null;
-function headGeometries() {
-  if (heads) return heads;
+const heads = new Map();
+function headGeometries(skin) {
+  if (heads.has(skin.name)) return heads.get(skin.name);
   const m = new Model();
-  for (const p of ['snout', 'teeth', 'eye', 'nostrils']) PARTS[p](m);
-  heads = { upper: m.geometry(1), jaw: m.geometry(0) };
-  return heads;
+  for (const { id, headPattern = false } of skin.parts) {
+    if (!PARTS[id]) throw new Error(`Skin ${skin.name}: no Part "${id}" in the Parts library`);
+    m.carry = headPattern;
+    PARTS[id](m);
+  }
+  const g = { upper: m.geometry(1), jaw: m.geometry(0) };
+  heads.set(skin.name, g);
+  return g;
 }
 
 // ---- shaders. Depth: each Snake's slice is uSlice ± uHalf; inside it, nearer the camera is lower on the screen or
@@ -303,8 +262,7 @@ ${LIGHT}
 void main() {
   float b = abs(vUV.y - 0.5);
   bool belly = b < ${BELLY_HALF.toFixed(3)};
-  vec4 pat = texture(uTex, vUV);
-  float on = belly ? pat.g : pat.r;
+  float on = texture(uTex, vUV).r; // the body pattern: the back takes it in its pattern colour, the belly in its own
   // the collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge
   float fr = texture(uFront, vUV).r;
   if (fr < 0.997 && floor(vUV.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = 0.0;
@@ -367,9 +325,9 @@ void main() {
 // the head: uHead (x, y, the angle it's drawn at, hr); uHead2 (how far the upper head opens, the height of its
 // base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
 const HEAD_V = `
-in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook;
+in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat;
 uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR;
-out vec3 vN; out vec3 vColor; out float vRole; out float vLine;
+out vec3 vN; out vec3 vColor; out float vRole; out float vLine; out float vPat; out vec2 vHeadUV;
 ${PROJECT}${DEPTH}
 void main() {
   vec3 q = aPos, n = aNormal;
@@ -392,19 +350,23 @@ void main() {
   float ca = cos(uHead.z), sa = sin(uHead.z), hr = uHead.w;
   vec3 p = vec3(uHead.x + (ca * q.x - sa * q.y) * hr, uHead.y + (sa * q.x + ca * q.y) * hr, uHead2.y + q.z * hr);
   vN = vec3(ca * n.x - sa * n.y, sa * n.x + ca * n.y, n.z);
-  vColor = aColor; vRole = aRole; vLine = aLine;
+  vColor = aColor; vRole = aRole; vLine = aLine; vPat = aPat;
+  // where it is on the head pattern: the head seen flat from above, before it opens or tips
+  vHeadUV = vec2((aPos.x - (${PATTERN_U[0].toFixed(2)})) / ${(PATTERN_U[1] - PATTERN_U[0]).toFixed(2)}, (aPos.y - (${PATTERN_V[0].toFixed(2)})) / ${(PATTERN_V[1] - PATTERN_V[0]).toFixed(2)});
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
 }`;
 const HEAD_F = `
 precision highp float;
-in vec3 vN; in vec3 vColor; in float vRole; in float vLine;
-uniform vec3 uBack; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uInk;
+in vec3 vN; in vec3 vColor; in float vRole; in float vLine; in float vPat; in vec2 vHeadUV;
+uniform sampler2D uHeadTex;
+uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uInk;
 uniform float uDepthOnly;
 out vec4 finalColor;
 ${LIGHT}
 void main() {
   if (uDepthOnly > 0.5) { finalColor = vec4(0.0); return; } // blended to nothing: depth only
   vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
+  if (vPat > 0.5 && vRole > 0.5 && vRole < 1.5) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
   if (abs(vLine) < 0.02) col = uInk; // the jaw line, where the mouth's red inside meets the jaw
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
 }`;
@@ -542,9 +504,11 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer }) {
-  const tex = plainTextures();
-  const geo = headGeometries();
+export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
+  // every Snake wears Plain (spec 8.2); `skins` is what loadSkins gives
+  const plain = skins.plain, skin = plain.skin;
+  const tex = skinTextures(plain);
+  const geo = headGeometries(skin);
   const ring = ringTemplate(), rib = ribbonTemplate();
   const ringBuf = new Buffer({ data: ring.V, usage: BufferUsage.VERTEX });
   const ringIdx = new Buffer({ data: ring.I, usage: BufferUsage.INDEX });
@@ -604,7 +568,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
         resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uFront: tex.front.source, uFrontSampler: tex.front.source.style, c: colors, d: bodyD, b: new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0) }) },
       }),
     });
-    const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: HEAD_F }, resources: { c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }) } });
+    const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }) } });
     const upper = new Mesh({ geometry: geo.upper, shader: headShader(headD, 0) });
     const jawDepth = new Mesh({ geometry: geo.jaw, shader: headShader(headD, 1) }); // in the Snake's own slice, depth only
     const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in colour, under Food and every Snake
@@ -670,11 +634,11 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
   }
 
   function setColors(v, color) {
-    const k = plainColors(color), u = v.u.colors.uniforms;
+    const k = skinColors(skin, color), u = v.u.colors.uniforms;
     u.uBack.set(f3(k.back));
-    u.uBackPat.set(f3(k.backPat));
+    u.uBackPat.set(f3(k.backPattern));
     u.uBelly.set(f3(k.belly));
-    u.uBellyPat.set(f3(k.bellyPat));
+    u.uBellyPat.set(f3(k.bellyPattern));
     u.uEye.set(f3(k.eye));
     u.uPupil.set(f3(k.pupil));
     u.uNose.set(f3(k.nose));

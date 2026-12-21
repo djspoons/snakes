@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Skins (spec 8.2): each is a folder, skins/<name>/, with skin.json and two pictures, body.png and head.png. The
+// build folds them into main.js (the pictures as data URLs), so offline play is as before.
+//
+// - skinColors: a Skin's colours for a Snake of a given colour. Each is fixed ("#rrggbb", or "ink", "white",
+//   "black"), or the Snake's own colour mixed toward those in turn, each by a set amount.
+// - frontMap: from the body pattern, where each of its pieces begins along the body, so the collar can hide a
+//   piece whole (rule 15). Worked out here, at load; a Skin never supplies it.
+//
+// Pure, so the tests run it in Node. skin-folders.js holds the Skins themselves and loads their pictures.
+
+export const INK = [23, 16, 14];
+export const PERIOD = 136; // units along the body per repeat of the body pattern
+export const BELLY_HALF = 0.28; // the belly spans v = 0.5 ± this, round the tube
+export const FRONT_PAD = 40; // the front map holds -FRONT_PAD .. PERIOD + FRONT_PAD units
+export const BODY_W = 512, BODY_H = 256, HEAD_N = 256;
+// the head pattern's layout: the head seen flat from above, u (forward, × hr) across the picture, v (to the side) down
+export const PATTERN_U = [-1.3, 1.5], PATTERN_V = [-1.1, 1.1];
+export const FRONT_MARGIN = 3; // pixels on each side of a piece (1 leaves a ghost edge)
+export const NO_PIECE = 255; // the front map's value where no piece is
+
+const NAMED = { ink: INK, white: [255, 255, 255], black: [0, 0, 0] };
+const hex = (s) => NAMED[s] ?? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+
+// The Skin's colours, 0..255, for a Snake whose own colour is `color` (0xrrggbb).
+export function skinColors(skin, color) {
+  const own = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  const out = {};
+  for (const [name, c] of Object.entries(skin.colors)) {
+    out[name] = c.fixed ? hex(c.fixed) : c.own.reduce((col, [toward, k]) => mix(col, hex(toward), k), own);
+  }
+  return out;
+}
+
+// The front map of a body pattern (grey, BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined patch of
+// on pixels in one region (the back or the belly, by the row's middle), filled with where it begins along the
+// body, its edge nearest the head, as a byte: 0..254 over -FRONT_PAD .. PERIOD + FRONT_PAD units. A piece that runs
+// over the repeat's end begins before it (a negative start). Each piece reaches FRONT_MARGIN pixels further along
+// the body on both sides, so its blurred edge goes with it; where two meet, the earlier start wins. NO_PIECE elsewhere.
+export function frontMap(grey, W = BODY_W, H = BODY_H) {
+  const U = W / PERIOD;
+  const region = (y) => (Math.abs((y + 0.5) / H - 0.5) < BELLY_HALF ? 1 : 0);
+  const label = new Int32Array(W * H).fill(-1);
+  const starts = [];
+  const stack = [];
+  for (let s = 0; s < W * H; s++) {
+    if (!grey[s] || label[s] >= 0) continue;
+    const id = starts.length, rg = region(Math.floor(s / W));
+    let lo = W, hiR = W, left = false, right = false;
+    label[s] = id;
+    stack.push(s);
+    const members = [];
+    while (stack.length) {
+      const p = stack.pop(), x = p % W, y = (p - x) / W;
+      members.push(p);
+      if (x === 0) left = true;
+      if (x === W - 1) right = true;
+      if (x < lo) lo = x;
+      if (x >= W / 2 && x < hiR) hiR = x;
+      for (const [nx, ny] of [[(x + 1) % W, y], [(x + W - 1) % W, y], [x, y + 1], [x, y - 1]]) {
+        if (ny < 0 || ny >= H || region(ny) !== rg) continue;
+        const q = ny * W + nx;
+        if (grey[q] && label[q] < 0) { label[q] = id; stack.push(q); }
+      }
+    }
+    // across the repeat's end: the part on the left begins where the part on the right does, a repeat earlier
+    starts.push(left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
+    for (const p of members) label[p] = id;
+  }
+  const byte = (px) => Math.round(Math.max(0, Math.min(1, (px / U + FRONT_PAD) / (PERIOD + 2 * FRONT_PAD))) * 254);
+  const startOf = (id, x) => { const s = starts[id]; return s.wrap ? (x >= W / 2 ? s.right : s.left) : s.at; };
+  const out = new Uint8Array(W * H).fill(NO_PIECE);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const id = label[y * W + x];
+      if (id < 0) continue;
+      const e = byte(startOf(id, x));
+      for (let d = -FRONT_MARGIN; d <= FRONT_MARGIN; d++) {
+        const q = y * W + ((x + d + W) % W);
+        if (e < out[q]) out[q] = e;
+      }
+    }
+  }
+  return out;
+}

@@ -13,6 +13,7 @@ import {
 import { has } from '../logic/power-ups.js';
 import { createSnakes3D, MOUTH } from './snake3d.js';
 import { createMeshSnakes, K } from './mesh3d.js';
+import { loadSkins } from './skin-folders.js';
 import { timeToMouth } from '../logic/mouth.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
@@ -514,7 +515,7 @@ export async function createRenderer(host, { oldLook = false } = {}) {
   const views = new Map();
   const spare = [];
   // The 3D model (mesh3d.js), or with ?look=old the old drawing (snake3d.js), which goes a week after the model is live.
-  const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer });
+  const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins() });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
