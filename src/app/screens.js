@@ -8,7 +8,7 @@
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
 import { pickedColour } from '../logic/charms.js';
-import { INSTALL, INSTALL_WHY, INSTALL_DONE } from './install.js';
+import { INSTALL, INSTALL_WHY, INSTALL_WHY_EGG, INSTALL_DONE } from './install.js';
 import { eggSvg, nestSvg } from './egg.js';
 import { WHATS_NEW } from './changes.js';
 
@@ -251,8 +251,9 @@ export function createScreens({
   for (const card of [about, install, charmCard, pasteBox, unlockCard]) {
     card.addEventListener('pointerdown', (e) => e.stopPropagation());
     card.addEventListener('click', (e) => {
-      // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK.
-      if (card === charmCard && !card.classList.contains('tab')) return;
+      // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK, and the egg
+      // page in a tab never closes.
+      if (card === charmCard && (!card.classList.contains('tab') || card.classList.contains('page'))) return;
       // "Your egg!" closes by its OK, so the egg's wobble and Share aren't lost to a stray tap.
       if (card === unlockCard && card.classList.contains('done')) return;
       if (e.target === card || e.target.closest('.x')) card.close();
@@ -279,15 +280,16 @@ export function createScreens({
   charmCard.addEventListener('close', () => {
     if (!charmCard.classList.contains('tab')) onArrived();
   });
-  charmCard.querySelector('.c-add').addEventListener('click', () => {
-    charmCard.close();
-    onInstall();
+  // The egg page stays put under the install steps; a closable card makes way for them.
+  charmCard.addEventListener('cancel', (e) => {
+    if (charmCard.classList.contains('page')) e.preventDefault(); // Escape doesn't close the egg page
   });
-  charmCard.querySelector('.c-have').addEventListener('click', () => charmCard.classList.add('have'));
-  charmCard.querySelector('.c-back').addEventListener('click', () => {
-    charmCard.close();
+  const getSnakes = () => {
+    if (!charmCard.classList.contains('page')) charmCard.close();
     onInstall();
-  });
+  };
+  charmCard.querySelector('.c-add').addEventListener('click', getSnakes);
+  charmCard.querySelector('.c-back').addEventListener('click', getSnakes);
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
   byHand.querySelector('textarea').addEventListener('focus', (e) => e.target.select());
   // The unlock card: the picker, then "Keep this colour?", then "Your egg!" (spec 8.11, Picking the colour). Closing it
@@ -415,6 +417,7 @@ export function createScreens({
       drawShelf(shelf);
       note.hidden = true;
       closeAbout();
+      document.body.classList.remove('egg-page');
       strip.hidden = true;
       title.classList.remove('out');
       title.inert = false;
@@ -436,11 +439,12 @@ export function createScreens({
       if (!about.open) about.showModal();
     },
     // The install steps card for a guide (see install.js), over the title screen.
-    showInstall(guide) {
+    // egg: from the egg page, so installing also saves the egg.
+    showInstall(guide, { egg = false } = {}) {
       const g = INSTALL[guide];
       install.setAttribute('aria-label', g.title);
       install.querySelector('h2').textContent = g.title;
-      install.querySelector('.why').textContent = INSTALL_WHY;
+      install.querySelector('.why').textContent = egg ? INSTALL_WHY_EGG : INSTALL_WHY;
       install.querySelector('.steps').innerHTML = g.steps
         .map((s) =>
           s.sym
@@ -483,10 +487,14 @@ export function createScreens({
       else this.charmNote('copied');
     },
     // A friend's egg arriving. tab: false in the Home Screen app (one OK). In a browser tab, "Add this egg!", with guide
-    // (see install.js) for adding Snakes to the Home Screen, or null where this browser can't. On Android, where a tab
-    // means Snakes most likely isn't installed, the card leads with adding it, and "Already have Snakes?" opens the rest.
-    showArrival(egg, { tab = false, guide = null } = {}) {
+    // (see install.js) for adding Snakes to the Home Screen, or null where this browser can't. page: the egg page, where
+    // this browser can install Snakes: the whole screen, with no title screen behind it and no ✕. On Android, where a tab
+    // means Snakes most likely isn't installed and the tab has already saved the egg for the app, it leads with adding
+    // Snakes, and says the egg is waiting in the app.
+    showArrival(egg, { tab = false, guide = null, page = false } = {}) {
       charmCard.classList.toggle('tab', tab);
+      charmCard.classList.toggle('page', tab && page);
+      document.body.classList.toggle('egg-page', tab && page);
       charmCard.classList.toggle('have', tab && guide !== 'android');
       charmCard.classList.toggle('noguide', !guide); // it says where Snakes can be added instead
       charmCard.classList.remove('copied');

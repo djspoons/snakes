@@ -11,8 +11,9 @@
 // The Charm link's code is the text `1.egg.<colour>.<tag>` written as base64url with no padding: `1` is the format,
 // `egg` the kind. It's obfuscated so a kid can't read or edit it, not secure.
 //
-// What's kept, as JSON under one localStorage key: { format: 1, own: egg or null, received: [egg, …] }, received
-// oldest first. A value this version can't read is left untouched: shown as no Charms and never overwritten, as for
+// What's kept, as JSON under one localStorage key: { format: 1, own: egg or null, received: [egg, …], unseen: [tag, …] },
+// received oldest first. unseen (left out when empty) holds the tags of eggs a browser tab saved that the Home Screen
+// app hasn't shown its card for yet (on Android they share storage); a version that doesn't know it reads the rest. A value this version can't read is left untouched: shown as no Charms and never overwritten, as for
 // the Best Score (src/logic/best.js).
 
 export const CHARM_UNLOCK_BEST = 500; // a Best Score at least this unlocks the Player's snake egg (about clearing Round 7)
@@ -99,7 +100,7 @@ export function charmInText(text) {
   return found ?? { none: true };
 }
 
-export const noCharms = () => ({ own: null, received: [] });
+export const noCharms = () => ({ own: null, received: [], unseen: [] });
 
 // An egg arriving (spec 8.11, Receiving). Returns { charms, result }, charms being a new value (the one passed in is
 // left alone):
@@ -113,7 +114,7 @@ export function receiveCharm(charms, egg) {
   return { charms: { ...charms, received }, result: 'new' };
 }
 
-// { own, received, known }. known is false when there is a value this version mustn't overwrite, or storage can't be
+// { own, received, unseen, known }. known is false when there is a value this version mustn't overwrite, or storage can't be
 // read at all: then there are no Charms to show.
 export function loadCharms(storage) {
   let raw;
@@ -127,7 +128,9 @@ export function loadCharms(storage) {
     const v = JSON.parse(raw);
     if (v && v.format === CHARMS_FORMAT && (v.own === null || isEgg(v.own)) && Array.isArray(v.received) && v.received.every(isEgg)) {
       const egg = (e) => ({ colour: e.colour, tag: e.tag });
-      return { own: v.own && egg(v.own), received: v.received.map(egg), known: true };
+      const tags = new Set(v.received.map((e) => e.tag));
+      const unseen = Array.isArray(v.unseen) ? v.unseen.filter((t) => tags.has(t)) : [];
+      return { own: v.own && egg(v.own), received: v.received.map(egg), unseen, known: true };
     }
   } catch {
     // not JSON: fall through
@@ -139,7 +142,10 @@ export function loadCharms(storage) {
 export function saveCharms(storage, charms) {
   if (!loadCharms(storage).known) return false;
   try {
-    storage.setItem(CHARMS_KEY, JSON.stringify({ format: CHARMS_FORMAT, own: charms.own, received: charms.received }));
+    const tags = new Set(charms.received.map((e) => e.tag));
+    const unseen = (charms.unseen ?? []).filter((t) => tags.has(t));
+    const v = { format: CHARMS_FORMAT, own: charms.own, received: charms.received };
+    storage.setItem(CHARMS_KEY, JSON.stringify(unseen.length ? { ...v, unseen } : v));
     return true;
   } catch {
     return false;

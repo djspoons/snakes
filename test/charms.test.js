@@ -221,13 +221,24 @@ describe('what\'s kept (spec 8.11)', () => {
   test('saved under snakes.charms as {"format": 1, "own", "received"} and read back', () => {
     assert.equal(CHARMS_KEY, 'snakes.charms');
     const s = store();
-    assert.deepEqual(loadCharms(s), { own: null, received: [], known: true });
+    assert.deepEqual(loadCharms(s), { own: null, received: [], unseen: [], known: true });
     const charms = { own: null, received: [PINK, friend(1)] };
     assert.equal(saveCharms(s, charms), true);
     assert.deepEqual(JSON.parse(s.m.get('snakes.charms')), { format: 1, own: null, received: [PINK, friend(1)] });
-    assert.deepEqual(loadCharms(s), { ...charms, known: true });
+    assert.deepEqual(loadCharms(s), { ...charms, unseen: [], known: true });
     assert.equal(saveCharms(s, { own: friend(9), received: [] }), true);
-    assert.deepEqual(loadCharms(s), { own: friend(9), received: [], known: true });
+    assert.deepEqual(loadCharms(s), { own: friend(9), received: [], unseen: [], known: true });
+  });
+
+  test('eggs a tab saved that the app hasn\'t shown yet are kept as unseen, by tag, and only while on the shelf', () => {
+    const s = store();
+    assert.equal(saveCharms(s, { own: null, received: [PINK, friend(1)], unseen: [PINK.tag, 'gone00'] }), true);
+    assert.deepEqual(JSON.parse(s.m.get(CHARMS_KEY)), { format: 1, own: null, received: [PINK, friend(1)], unseen: [PINK.tag] }, 'a tag not on the shelf is dropped');
+    assert.deepEqual(loadCharms(s).unseen, [PINK.tag]);
+    saveCharms(s, { ...loadCharms(s), unseen: [] });
+    assert.deepEqual(JSON.parse(s.m.get(CHARMS_KEY)), { format: 1, own: null, received: [PINK, friend(1)] }, 'with none unseen, it is left out');
+    const older = store(JSON.stringify({ format: 1, own: null, received: [PINK], unseen: 'x' }));
+    assert.deepEqual(loadCharms(older), { own: null, received: [PINK], unseen: [], known: true }, 'an unseen that isn\'t a list reads as none');
   });
 
   const UNREADABLE = {
@@ -243,7 +254,7 @@ describe('what\'s kept (spec 8.11)', () => {
   for (const [what, raw] of Object.entries(UNREADABLE)) {
     test(`an unreadable value (${what}) shows as no Charms and is left untouched`, () => {
       const s = store(raw);
-      assert.deepEqual(loadCharms(s), { own: null, received: [], known: false });
+      assert.deepEqual(loadCharms(s), { own: null, received: [], unseen: [], known: false });
       assert.equal(saveCharms(s, { own: null, received: [PINK] }), false);
       assert.equal(s.writes, 0);
       assert.equal(s.m.get(CHARMS_KEY), raw);
@@ -252,7 +263,7 @@ describe('what\'s kept (spec 8.11)', () => {
 
   test('storage that throws: no Charms, nothing saved, no error', () => {
     const reads = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('no'); } };
-    assert.deepEqual(loadCharms(reads), { own: null, received: [], known: false });
+    assert.deepEqual(loadCharms(reads), { own: null, received: [], unseen: [], known: false });
     assert.equal(saveCharms(reads, { own: null, received: [PINK] }), false);
     const writes = { getItem: () => null, setItem() { throw new Error('QuotaExceededError'); } };
     assert.equal(saveCharms(writes, { own: null, received: [PINK] }), false);

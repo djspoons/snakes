@@ -148,7 +148,7 @@ const screens = createScreens({
   onPaste: () => paste(),
   onPasteText: (text) => arrive(charmInText(text)),
   onCopyCharm: () => copyCharm(),
-  onArrived: () => screens.setShelf(shelf()),
+  onArrived: () => arrived(),
   onUnlock: () => screens.showUnlock(),
   onKeepColour: (colour) => keepColour(colour),
   onShareCharm: () => shareCharm(),
@@ -265,9 +265,11 @@ async function shareCharm() {
 }
 
 // An egg arriving from the address or by Paste: found is { egg } or { bad: true } (src/logic/charms.js). In the Home
-// Screen app a new egg gets its card, and one already on the shelf arrives silently. A tab saves it, and its card
-// offers the ways into the app, whether or not this tab saw the egg before.
+// Screen app a new egg gets its card, and so does one a tab saved that the app hasn't shown yet; one it has shown
+// arrives silently. A tab saves it, marked unseen for the app (on Android they share storage), and shows the egg page
+// where this browser can install Snakes, or else its closable card, whether or not this tab saw the egg before.
 let arriving = null; // the egg on the card
+let eggPage = false; // a tab shows the egg page: no title screen and no play (spec 8.11, Receiving)
 function arrive(found) {
   if (found.none) return screens.charmNote('none');
   if (found.bad) return screens.charmNote('bad');
@@ -281,12 +283,32 @@ function arrive(found) {
   const r = receiveCharm(charms, found.egg);
   if (r.result === 'own') return screens.charmNote('own');
   if (r.result === 'new') {
-    charms = { ...r.charms, known: charms.known };
+    charms = { ...r.charms, unseen: homeScreenApp ? charms.unseen : [...charms.unseen, found.egg.tag], known: charms.known };
     if (keepCharms) saveCharms(storage, charms);
   }
   arriving = found.egg;
-  if (!homeScreenApp) screens.showArrival(found.egg, { tab: true, guide: installAs });
-  else if (r.result === 'new') screens.showArrival(found.egg);
+  if (!homeScreenApp) {
+    eggPage = installAs !== null;
+    screens.showArrival(found.egg, { tab: true, guide: installAs, page: eggPage });
+  } else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
+}
+
+// The Home Screen app's card closed (OK): the egg is on the shelf, and every egg a tab saved counts as seen.
+function arrived() {
+  if (keepCharms) charms = loadCharms(storage);
+  if (charms.unseen.length) {
+    charms = { ...charms, unseen: [] };
+    if (keepCharms) saveCharms(storage, charms);
+  }
+  screens.setShelf(shelf());
+}
+
+// Opened in the Home Screen app, with eggs a tab saved that it hasn't shown yet: the card for the newest of them.
+function arriveUnseen() {
+  if (!homeScreenApp || !charms.unseen.length) return;
+  const tag = charms.unseen.at(-1);
+  arriving = charms.received.find((e) => e.tag === tag);
+  screens.showArrival(arriving);
 }
 
 // The paste button: the clipboard, if the browser lets the page read it; if not (Chrome on Android refuses
@@ -327,19 +349,19 @@ async function install() {
   if (state !== 'title' || leavingTitle) return;
   if (counts.on && !countedBefore('install-opened')) counts.count('install-opened');
   const offered = installAs === 'android' ? installPrompt : null;
-  if (!offered) return screens.showInstall(installAs);
+  if (!offered) return screens.showInstall(installAs, { egg: eggPage });
   installPrompt = null; // the browser's prompt opens only once
   try {
     await offered.prompt();
     if ((await offered.userChoice).outcome === 'accepted') screens.installed();
   } catch {
-    screens.showInstall(installAs); // the prompt wouldn't open: the steps instead
+    screens.showInstall(installAs, { egg: eggPage }); // the prompt wouldn't open: the steps instead
   }
 }
 
 // Play: the title screen fades out over 0.32 s, into the first Round waiting for its first touch.
 function play() {
-  if (hold || state !== 'title' || leavingTitle) return;
+  if (hold || eggPage || state !== 'title' || leavingTitle) return;
   leavingTitle = true;
   counts.count('game-started');
   screens.hideTitle();
@@ -643,6 +665,7 @@ wigglePaste();
 if (!skipTitle) {
   const found = charmInFragment(location.hash);
   if (found) arrive(found);
+  else arriveUnseen();
 }
 // After the renderer's own listener, so the frame has been drawn.
 R.app.ticker.addOnce(

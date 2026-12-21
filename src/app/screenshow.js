@@ -183,24 +183,33 @@ export const SCREENS = [
     show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),
   },
   {
-    name: 'charm-tab', round: 1, about: 'Safari on an iPad opened from a Charm link: the egg and one big "Add this egg!" button, with Get Snakes below',
-    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' })),
+    name: 'charm-tab', round: 1, about: 'Safari on an iPad opened from a Charm link: the egg page, with no title screen behind it, and one big "Add this egg!" button',
+    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari', page: true })),
   },
   {
-    name: 'charm-tab-copied', round: 1, about: 'The same card after "Add this egg!" copied the link: Open Snakes → Tap Paste link',
-    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }), g.screens.charmLinkCopied()),
+    name: 'charm-tab-copied', round: 1, about: 'The egg page after "Add this egg!" copied the link: Open the Snakes app → Tap Paste link, and No Snakes app? Get Snakes',
+    show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari', page: true }), g.screens.charmLinkCopied()),
   },
   {
-    name: 'charm-tab-byhand', round: 1, about: 'The same card where copying failed: the link to copy by hand, then the two pictures',
+    name: 'charm-tab-byhand', round: 1, about: 'The egg page where copying failed: the link to copy by hand, then the two pictures',
     show: (g) => (
       g.title(null, 'ios-safari'),
-      g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari' }),
+      g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari', page: true }),
       g.screens.charmLinkCopied(charmLink(friends(1)[0]))
     ),
   },
   {
-    name: 'charm-tab-android', round: 1, about: 'Chrome on Android opened from a Charm link (so Snakes most likely isn\'t installed): adding Snakes first, Already have Snakes? below',
-    show: (g) => (g.title(null, 'android'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'android' })),
+    name: 'charm-tab-install', round: 1, about: 'The egg page after "No Snakes app? Get Snakes": the install steps over it, saying they save the egg',
+    show: (g) => (
+      g.title(null, 'ios-safari'),
+      g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari', page: true }),
+      g.screens.charmLinkCopied(),
+      g.screens.showInstall('ios-safari', { egg: true })
+    ),
+  },
+  {
+    name: 'charm-tab-android', round: 1, about: 'Chrome on Android opened from a Charm link (so Snakes most likely isn\'t installed): the egg page leads with adding Snakes, and says the egg is waiting in the app',
+    show: (g) => (g.title(null, 'android'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'android', page: true })),
   },
   {
     name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: "Add this egg!", and where Snakes can be added',

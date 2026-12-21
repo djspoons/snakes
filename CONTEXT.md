@@ -37,8 +37,24 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: its back pattern, its belly, its head, any add-ons, and its colours. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, or take the Snake's own colour, as **Plain** does. Plain is the first Skin and, for now, the only one, worn by every Snake. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** does, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger is hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
+
+**Part**:
+One piece of a Snake's model. The head (an upper head over a lower jaw) and the body are on every Snake; every other Part (a snout, eyes, teeth, a nose, ears, a hat) comes from the Parts library, and none of them changes play. A **fixed** Part keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping); eyes, teeth, a nose and ears are fixed. The head and body aren't: the mouth opens and the body bends.
+_Avoid_: Fixture, add-on, accessory, attachment, component
+
+**Parts library**:
+The shared set of Parts a Skin picks from by name. Each Part is checked once against the rules for how parts move, so a Skin that only picks from the library needs no such check.
+_Avoid_: Skin library (it holds Parts, not Skins), parts bin, asset pack
+
+**Seam**:
+A line where two parts of one Snake are joined, such as the head and neck, the mouth line, or an ear on the head. A **fixed** Seam (every Seam of a fixed Part is one) never moves on either part; a **sliding** Seam may move over a part, as the head's back rim moves over the neck when the head turns. Seams belong to the model, never to a Skin.
+_Avoid_: Join, joint (a joint is what a fixed Part turns on), edge (an edge is any line where colour or shading jumps)
+
+**Seam list**:
+The record, made by checking the model in motion, of every Seam: its two parts, whether it is fixed or sliding, and for a sliding Seam the band on each part it can slide over. Skins are checked against it, so a Skin never has to guess where a Seam goes.
+_Avoid_: Seam map, joint list
 
 **Food**:
 Pieces in the Arena that a Snake eats to gain Length.
