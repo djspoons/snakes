@@ -412,7 +412,9 @@ out vec4 finalColor;
 ${LIGHT}
 void main() {
   if (uDepthOnly > 0.5) { finalColor = vec4(0.0); return; } // blended to nothing: depth only
-  vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : vRole < 5.5 ? uNose : vRole < 6.5 ? uIris : uEar;
+  vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
+  // the iris and the ear only near their own roles: at a Part's very edge the role can stray past the last one
+  if (abs(vRole - 6.0) < 0.25) col = uIris; else if (abs(vRole - 7.0) < 0.25) col = uEar;
   if (vPat > 0.5 && vRole > 0.5 && vRole < 1.5) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
   if (abs(vLine) < 0.02) col = uInk; // the jaw line, where the mouth's red inside meets the jaw
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
@@ -652,23 +654,28 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       set visible(yes) { shown = yes; shadow.visible = headShadow.visible = yes; if (on) on.jaw.visible = yes; },
       get visible() { return shown; },
     };
-    // put on a Skin: its meshes in place of the last one's
+    // put on a Skin: its meshes in place of the last one's, in the same places among the layers' children
     const wear = (v, name) => {
       if (v.skin === name) return;
-      if (on) { c.removeChild(on.jawDepth, on.body, on.upper); jawLayer.removeChild(on.jaw); }
+      let at = jawLayer.children.length;
+      if (on) { at = jawLayer.getChildIndex(on.jaw); c.removeChild(on.jawDepth, on.body, on.upper); jawLayer.removeChild(on.jaw); }
       on = dress(name);
-      c.addChild(on.jawDepth, on.body, on.upper);
-      jawLayer.addChild(on.jaw);
+      c.addChildAt(on.jawDepth, 0);
+      c.addChildAt(on.body, 1);
+      c.addChildAt(on.upper, 2);
+      jawLayer.addChildAt(on.jaw, at);
       on.jaw.visible = shown;
       v.skin = name;
       v.meshes = on;
       v.look = -1;
     };
-    return {
+    const v = {
       c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU },
       inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
+    wear(v, 'plain'); // until it's drawn
+    return v;
   }
   function grow(v, n) {
     if (n <= v.cap) return;
