@@ -35,6 +35,10 @@ export function createDiagnostics({ storage, targets, readout, startup = null, c
   let still = false; // waiting for the first touch, or paused
   let counting = ''; // the Counts line, from src/app/counts.js
   let crossings = 0; // crossings the recorder caught and the device keeps (src/logic/crossings.js)
+  // How long the Snakes took to place, in ms of JavaScript (spec 14), and PixiJS to draw: this second's sum, count and
+  // worst, and the last whole second's line.
+  let msSum = 0, msN = 0, msMax = 0, pxSum = 0, pxMax = 0;
+  let drawing = '';
 
   function show() {
     readout.hidden = !on;
@@ -42,13 +46,15 @@ export function createDiagnostics({ storage, targets, readout, startup = null, c
     if (crossing) crossing.hidden = !(on && crossings > 0);
     if (!on) return;
     const rate = fps === null ? '… fps' : lowest === null ? `${fps} fps now` : `${fps} fps now · ${lowest} lowest this Round`;
-    readout.textContent = counting ? `${rate}\n${counting}` : rate;
+    readout.textContent = [rate, drawing, counting].filter(Boolean).join('\n');
   }
   function restartWindow() {
     start = last = null;
     frames = 0;
   }
   function record(rate) {
+    if (msN) drawing = `Snakes ${(msSum / msN).toFixed(1)} ms (${msMax.toFixed(1)} worst) · PixiJS ${(pxSum / msN).toFixed(1)} ms (${pxMax.toFixed(1)} worst)`;
+    msSum = msN = msMax = pxSum = pxMax = 0;
     fps = rate;
     lowest = lowest === null ? rate : Math.min(lowest, rate);
     show();
@@ -137,6 +143,15 @@ export function createDiagnostics({ storage, targets, readout, startup = null, c
       record(Math.round((frames * 1000) / (now - start)));
       start = now;
       frames = 0;
+    },
+    // How long, in ms of JavaScript, the Snakes took to place this frame, and PixiJS to draw the frame before.
+    snakeMs(ms, pixi = 0) {
+      if (!on) return;
+      msSum += ms;
+      msN++;
+      msMax = Math.max(msMax, ms);
+      pxSum += pixi;
+      pxMax = Math.max(pxMax, pixi);
     },
     // A new Round: the lowest starts again, from the Round's first whole second.
     newRound() {

@@ -12,6 +12,7 @@
 // merging main into it), its own line goes above them, since it merges after them.
 
 export const CHANGES = [
+  'Snakes are real 3D models now, with bigger eyes, that lift over themselves where they cross', // #225
   'Power-ups are bigger, so they are easier to see and to eat', // #195
   'Snakes open their mouths wide just before they eat or bite', // #193
   'Snakes look 3D now, with a belly, a shadow and a real snake head', // #192

@@ -12,6 +12,7 @@ import {
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
 import { createSnakes3D, MOUTH } from './snake3d.js';
+import { createMeshSnakes, K } from './mesh3d.js';
 import { timeToMouth } from '../logic/mouth.js';
 
 // Arena floor per Round kind: regular, then each Special Round's tint.
@@ -165,7 +166,7 @@ const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
-export async function createRenderer(host) {
+export async function createRenderer(host, { oldLook = false } = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -173,8 +174,17 @@ export async function createRenderer(host) {
     antialias: true,
     autoDensity: true,
     resolution: Math.min(2, window.devicePixelRatio || 1),
+    ...(oldLook ? {} : { depth: true, preference: 'webgl' }), // the 3D model sorts its Parts and Snakes with the depth buffer
   });
   host.appendChild(app.canvas);
+  // how long PixiJS took to draw the last frame, in ms of JavaScript (Diagnostics mode)
+  let pixiMs = 0;
+  const render0 = app.renderer.render.bind(app.renderer);
+  app.renderer.render = (...a) => {
+    const t = performance.now();
+    render0(...a);
+    pixiMs = performance.now() - t;
+  };
 
   const TEX = {
     glow: canvasTex(64, (g, s) => {
@@ -260,12 +270,13 @@ export async function createRenderer(host) {
   const powerLayer = new Container(); // Power-ups in the Arena
   const abilityLayer = new Container(); // under the Snakes: Super Magnet fields
   const flameLayer = new Container(); // over the Snakes: Super Speed flames
+  const shadowLayer = new Container(); // every Snake's shadow on the floor
   const jawLayer = new Container(); // every Snake's lower jaw, under every body and under Food, so Food goes into the mouth
   const snakeLayer = new Container({ sortableChildren: true });
   const fxLayer = new Container();
   const labelLayer = new Container(); // Length numbers, above every body
   const wallLayer = new Container();
-  world.addChild(arenaLayer, jawLayer, foodLayer, remainsLayer, fxUnderLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
+  world.addChild(arenaLayer, shadowLayer, jawLayer, foodLayer, remainsLayer, fxUnderLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
   BitmapFont.install({
     name: 'LengthFont',
@@ -483,7 +494,7 @@ export async function createRenderer(host) {
       abilityLayer.addChild(v.ring);
     }
     const R = magnetReach(s);
-    v.ring.position.set(s.x, s.y);
+    v.ring.position.set(s.x, s.y - K * S3.headZ(v.v3)); // centred on the drawn (raised) head
     const [glow, ...ripples] = v.ring.children;
     glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
     for (let k = 0; k < RIPPLES; k++) {
@@ -502,26 +513,29 @@ export async function createRenderer(host) {
   // ---- Snakes
   const views = new Map();
   const spare = [];
-  const S3 = createSnakes3D({ jawLayer });
+  // The 3D model (mesh3d.js), or with ?look=old the old drawing (snake3d.js), which goes a week after the model is live.
+  const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
-  let pullW = null, pullS = null;
+  let pullW = null, pullS = null, pullV = null;
+  const mouth = [0, 0];
   const bendIntoMouth = (i, k) => {
     const f = pullW.food[i];
     const sp = foodSprites[i];
     if (!sp) return;
-    const s = pullS, hr = headRadius(s), t = k * k;
-    const mx = s.x + Math.cos(s.angle) * hr * MOUTH, my = s.y + Math.sin(s.angle) * hr * MOUTH;
+    const t = k * k;
+    const [mx, my] = S3.mouthAt(pullV, pullS, mouth);
     sp.position.set(f.x + (mx - f.x) * t, f.y + (my - f.y) * t);
     sp.visible = true; // it's by a head on screen, wherever the game has it
     sp._ver = -1; // back where the game has it next frame, unless still pulled
   };
   function makeView() {
     const c = new Container();
-    const glow = new Container(); // Boost's glow, under the body
+    const glow = new Container(); // Boost's glow: over the model's body, under the old drawing's
     const v3 = S3.view();
-    c.addChild(glow, v3.c);
+    if (S3.mesh) c.addChild(v3.c, glow);
+    else c.addChild(glow, v3.c);
     const label = new BitmapText({ text: '0', style: { fontFamily: 'LengthFont', fontSize: 40 } });
     label.anchor.set(0.5, 1);
     labelLayer.addChild(label);
@@ -542,6 +556,7 @@ export async function createRenderer(host) {
     // the chomp: the mouth opens once anything it could close on is within MOUTH_LEAD seconds of the lips
     pullW = curWorld;
     pullS = s;
+    pullV = v.v3;
     S3.step(v.v3, shown && timeToMouth(curWorld, s, MOUTH_LEAD, bendIntoMouth) < MOUTH_LEAD, frameDt);
     if (shown) S3.draw(v.v3, s, frameDt);
     else v.v3.jaw.visible = false;
@@ -561,12 +576,13 @@ export async function createRenderer(host) {
         g.visible = false;
         continue;
       }
-      slitherPoint(s, k * gap, at);
+      S3.bodyAt(v.v3, s, k * gap, at);
       g.visible = at[0] > view.x0 - pad && at[0] < view.x1 + pad && at[1] > view.y0 - pad && at[1] < view.y1 + pad;
       g.position.set(at[0], at[1]);
       g.scale.set((r * 5 * taperAt(s, k * gap)) / 64);
       g.tint = s.color;
-      g.alpha = 0.55 + 0.3 * Math.sin(time * 18 - k * 0.6);
+      // over the model, centred on its drawn body, about half as strong as the old glow under it (spec 8.2)
+      g.alpha = (0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * (S3.mesh ? 0.5 : 1);
     }
     // Length as a number above the head, so size decides can be read at a glance. Same size on screen
     // at any zoom, a little bigger for a wider Snake.
@@ -662,12 +678,19 @@ export async function createRenderer(host) {
 
   const cam = { x: 0, y: 0, zoom: 1 };
   const seen = new Set();
+  let snakeMs = 0; // how long the Snakes took to place, last frame, in ms of JavaScript (Diagnostics mode)
   let time = 0;
   let frameDt = 0;
 
   return {
     app,
     cam,
+    get snakeMs() {
+      return snakeMs;
+    },
+    get pixiMs() {
+      return pixiMs;
+    },
     reset(w, kind = 'regular') {
       clearFx();
       clearFlames();
@@ -696,8 +719,9 @@ export async function createRenderer(host) {
       for (const e of w.events) {
         if (e.type === 'eat' && e.snake.isPlayer) {
           // at the mouth, under the Snakes, so it doesn't show over the head
-          const s = e.snake, hr = headRadius(s);
-          addFx(s.x + Math.cos(s.angle) * hr * MOUTH, s.y + Math.sin(s.angle) * hr * MOUTH, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25, true, 0, 0, fxUnderLayer);
+          const s = e.snake, v = views.get(s.id);
+          const [mx, my] = v ? S3.mouthAt(v.v3, s, mouth) : [s.x, s.y];
+          addFx(mx, my, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25, true, 0, 0, fxUnderLayer);
         }
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
         if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
@@ -747,6 +771,7 @@ export async function createRenderer(host) {
       updatePowerUps(w, view, time);
 
       seen.clear();
+      const t0 = performance.now();
       for (const s of w.snakes) {
         if (!s.alive || (s.isPlayer && opts.player === false)) continue;
         seen.add(s.id);
@@ -759,6 +784,9 @@ export async function createRenderer(host) {
         v.c.zIndex = s.isPlayer ? 1 : -1 / (1 + s.L); // the Player's Snake on top, then longer Bots over shorter
         drawSnake(v, s, time, view);
       }
+      // the model's depth slices, back to front in the order the layer sorts them (spec 8.2, What's on top)
+      if (S3.order) S3.order([...views.values()].sort((a, b) => a.c.zIndex - b.c.zIndex).map((v) => v.v3));
+      snakeMs = performance.now() - t0;
       for (const [id, v] of views) {
         if (!seen.has(id)) {
           v.c.removeFromParent();
@@ -798,5 +826,21 @@ export async function createRenderer(host) {
       }
       drawHud(input, p.alive && p.boosting, !!opts.hands);
     },
+  };
+}
+
+// The old drawing (snake3d.js), for ?look=old, with the model's helpers for where the effects go: flat on the floor,
+// as before the model.
+function oldSnakes(S) {
+  return {
+    ...S,
+    mouthAt(v, s, out) {
+      const hr = headRadius(s);
+      out[0] = s.x + Math.cos(s.angle) * hr * MOUTH;
+      out[1] = s.y + Math.sin(s.angle) * hr * MOUTH;
+      return out;
+    },
+    headZ: () => 0,
+    bodyAt: (v, s, d, out) => slitherPoint(s, d, out),
   };
 }

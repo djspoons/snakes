@@ -15,19 +15,20 @@ On the iPad, Add to Home Screen works from either one: the icon keeps the addres
 
 ## Testing aids
 
-Add them to either address. None of them saves a Best Score or Charms, or sends a Count.
+Add them to either address. None of them but `?look=old` saves a Best Score or Charms, or sends a Count.
 
 | Aid | What it does | When to use it |
 | --- | --- | --- |
 | `?screen=<name>` | Opens one screen and holds it, with a picker in the corner (◀ ▶) to step through the rest. `&bar=0` hides the picker. Names are in `src/app/screenshow.js`. | Checking how a screen looks, on each iPad size and both ways round, without playing to it. The Preview comment links the changed ones. |
 | `?round=N` | Skips the title screen and starts at Round N. | Playing a later Round, a Special Round (4, 8, 12…), or how a timed Round feels. |
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
+| `?look=old` | Draws every Snake the old way, as before the 3D model. Unlike the aids above, it changes only the look: the Game saves its Best Score and Charms and sends its Counts as usual. Goes away a week after the model is live. | Comparing the 3D model with the old drawing, on the same Round. |
 | `?as=app` | A browser tab acts as the Home Screen app: the Best in the slot, the shelf of Charms, Paste link, the one-OK card for a friend's egg. | Trying what only the app shows, on a Preview Build or a device where you'd rather not install it. |
 
 Aids combine: `?round=8&sim=good` watches a Feast.
 
 **Diagnostics mode** isn't an address: a triple tap on "Snakes" on the title screen, or on the Round badge, shows
-the frame rate and the start-up times. Use it for the 60 fps check, with Low Power Mode off.
+the frame rate, how long the Snakes take to place and draw, and the start-up times. Use it for the 60 fps check, with Low Power Mode off.
 
 ## Charm links
 
