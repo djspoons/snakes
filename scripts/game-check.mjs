@@ -1165,6 +1165,13 @@ try {
     ok((await visible(tab.page, '#charm .c-back')) && /No Snakes app/.test(await tab.page.evaluate(() => document.querySelector('#charm .c-get').textContent)),
       'with No Snakes app? Get Snakes below them');
     ok((await eggBox()) === eggAt && !(await visible(tab.page, '#charm .c-byhand')), `and the egg stays just where it was (${eggAt})`);
+    // Safari in landscape on an iPad mini, toolbars and all: the whole page fits, with nothing to scroll to.
+    await tab.page.setViewportSize({ width: 1133, height: 620 });
+    ok(await until(tab.page, () => {
+      const card = document.querySelector('#charm .t-card');
+      return card.scrollHeight <= card.clientHeight + 1 && document.querySelector('#charm .c-get').getBoundingClientRect().bottom <= innerHeight;
+    }), 'in Safari in landscape on an iPad mini, the whole egg page fits, No Snakes app? included, with no scrolling');
+    await tab.page.setViewportSize({ width: W, height: H });
     await tab.page.click('#charm .c-back');
     ok(await until(tab.page, () => document.getElementById('install').open && document.getElementById('charm').open), 'Get Snakes opens the install steps over the egg page');
     ok(/Save this egg/.test(await tab.page.evaluate(() => document.querySelector('#install .why').textContent)), 'saying they save the egg');
@@ -1176,6 +1183,12 @@ try {
       'a reload shows the egg page again, at Add this egg!, though the tab kept the egg already');
     ok((await tab.page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'snakes.charms' && k.startsWith('snakes.')).join())) === '',
       'and the tab keeps nothing else about it');
+    // ?screen= holds the egg page with its picker on top, still working, though the page covers everything else.
+    await tab.page.goto(origin + '/?screen=charm-tab');
+    await waitFor(tab.page, () => document.getElementById('charm').open && document.getElementById('screenpick'));
+    const next = await tab.page.locator('#screenpick button').last().boundingBox();
+    ok((await tab.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, [next.x + next.width / 2, next.y + next.height / 2])) === '▶',
+      'with ?screen=, the screens picker shows over the egg page, and can be tapped');
     await tab.page.goto(origin + '/?from=share');
     await waitFor(tab.page, () => window.__game?.state === 'title');
     ok(!(await cardOpen(tab.page)) && (await visible(tab.page, '#title .t-play button')), 'the same tab opened from a Share link shows the title screen, to play');
