@@ -460,6 +460,24 @@ function cellsAround(x, y, fn, span = 1) {
     }
   }
 }
+// How high the head must rise so its snout goes over its own body rather than into it: the trail lifts a stretch only
+// where its own points cross, but the snout reaches 1.5 hr ahead of the head's centre. So it looks along the snout,
+// from the head's centre to its tip, for the body (well behind the neck) under it, and lifts the head a level above
+// the highest it finds, as crossingLift does, starting as the tip reaches the body's edge. Uses crossingLift's grid.
+export function snoutLift(X, Y, L, D, n, x, y, angle, r, hr) {
+  const reach = r * 1.1 + hr * 0.8, c = Math.cos(angle), sn = Math.sin(angle), far = hr * 4;
+  let best = 0;
+  for (let u = 0; u <= 1.5; u += 0.25) {
+    const px = x + c * u * hr, py = y + sn * u * hr;
+    cellsAround(px, py, (j) => {
+      if (D[j] < far) return;
+      const dd = Math.hypot(px - X[j], py - Y[j]);
+      if (dd < reach) best = Math.max(best, L[j] + Math.min(1, (1 - dd / reach) * 1.6));
+    }, Math.ceil(reach / G.reach));
+  }
+  const f = Math.floor(best);
+  return f + smooth(best - f);
+}
 export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
   const reach = r * 2.1, gap = Math.ceil((r * 6) / stepD);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -785,6 +803,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
     let headLift = L[0];
     for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
+    headLift = Math.max(headLift, snoutLift(X, Y, L, D, n, s.x, s.y, v.ha, r, hr));
     for (let i = 0; i < n && D[i] < hr * 3; i++) {
       const k = 1 - smooth((D[i] - hr * 1.2) / (hr * 1.8));
       L[i] = Math.max(L[i], headLift * k);
