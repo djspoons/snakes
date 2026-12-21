@@ -461,7 +461,7 @@ export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
   out.fill(0, 0, n);
   // level by level: each pass lifts a point one level above the highest it is over, as the last pass left them
   for (let pass = 0; pass < levels; pass++) {
-    let stacked = false;
+    let stacked = pass === 0; // the first pass finds the crossings; later ones only matter where they stack
     for (let i = 0; i < n; i++) {
       let best = 0;
       cellsAround(X[i], Y[i], (j) => {
@@ -469,7 +469,7 @@ export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
         const dd = Math.hypot(X[i] - X[j], Y[i] - Y[j]);
         if (dd >= reach) return;
         const k = Math.min(1, (1 - dd / reach) * 1.6);
-        if (out[j] > 0.5 && k > 0.5) stacked = true;
+        if (pass > 0 && out[j] > 0.5 && k > 0.5) stacked = true;
         best = Math.max(best, out[j] + k);
       });
       raw[i] = best;
@@ -485,8 +485,13 @@ export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
       for (let i = 0; i < n; i++) raw[i] = t[i];
       for (let i = 1; i < n - 1; i++) t[i] = (raw[i - 1] + 2 * raw[i] + raw[i + 1]) / 4;
     }
-    for (let i = 0; i < n; i++) { const f = Math.floor(t[i]); out[i] = f + smooth(t[i] - f); }
-    if (!stacked) break;
+    let grew = false;
+    for (let i = 0; i < n; i++) {
+      const f = Math.floor(t[i]), v = f + smooth(t[i] - f);
+      if (v > out[i] + 0.01) grew = true;
+      out[i] = v;
+    }
+    if (!stacked || !grew) break;
   }
 }
 
