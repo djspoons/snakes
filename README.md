@@ -31,7 +31,8 @@ In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's 
 Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game,
 its Score and its Lives; `best.js` the Best Score; `charms.js` Charms: the Charm link's code, receiving and what's
 kept. In `src/app/`, `main.js` runs a Game; `render.js` draws with
-PixiJS; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
+PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2), and `snake3d.js` the old drawing, for
+`?look=old`; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
 sends the Counts to GoatCounter (spec section 16); `install.js` picks the title screen's install steps for the browser
@@ -69,7 +70,7 @@ runs the logic tests.
 **Testing aids** (spec section 14): `?round=N` starts at Round N, with the Lives a Game would have earned by then, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
 and Play again starts it the same way. `?screen=<name>` holds one screen, `?as=app` makes a tab act as the Home
-Screen app, and `?best=N` takes N as the Best on the title screen. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
+Screen app, and `?best=N` takes N as the Best on the title screen. `?look=old` draws Snakes the old way, as before the 3D model, and saves as usual. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
 published game.
 
 **Crossings caught on the iPad** (spec section 14, Diagnostics mode): `node scripts/replay-crossing.mjs <file>` replays a
