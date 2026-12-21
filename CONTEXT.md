@@ -89,7 +89,7 @@ A longer Snake's head cutting through a shorter Snake's body; everything behind 
 _Avoid_: Cut, chomp, eat (when you mean a Snake)
 
 **Bounce**:
-A Snake's head glancing off the body of a Snake that isn't shorter than it (a longer one, or one of exactly the same Length). Nobody is hurt: the head is pushed back out and its direction is reflected.
+A Snake's head glancing off the body of a Snake that isn't shorter than it (a longer one, or one of exactly the same Length). Nobody is hurt: the head is pushed back out and turns to slide along the body, as at the wall.
 _Avoid_: Crash, collision (too broad), knock-back
 
 **Head-on**:
