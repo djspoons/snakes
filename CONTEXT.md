@@ -56,10 +56,6 @@ _Avoid_: Join, joint (a joint is what a fixed Part turns on), edge (an edge is a
 The record, made by checking the model in motion, of every Seam: its two parts, whether it is fixed or sliding, and for a sliding Seam the band on each part it can slide over. Skins are checked against it, so a Skin never has to guess where a Seam goes.
 _Avoid_: Seam map, joint list
 
-**Front map**:
-A picture the build works out from a Skin's body pattern, giving where each piece of the pattern begins along the body, so that the collar behind the head shows each piece whole or hides it whole, never cut. A Skin never supplies it.
-_Avoid_: Start map, offset texture
-
 **Food**:
 Pieces in the Arena that a Snake eats to gain Length.
 _Avoid_: Pellets, orbs, dots
