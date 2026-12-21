@@ -520,6 +520,9 @@ export async function createRenderer(host, { oldLook = false } = {}) {
   // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
   let pullW = null, pullS = null, pullV = null;
   const mouth = [0, 0];
+  // the pieces being pulled, kept while the mouth is worked out and bent once the head is drawn this frame
+  const pulled = [];
+  const bendLater = (i, k) => pulled.push(i, k);
   const bendIntoMouth = (i, k) => {
     const f = pullW.food[i];
     const sp = foodSprites[i];
@@ -557,9 +560,11 @@ export async function createRenderer(host, { oldLook = false } = {}) {
     pullW = curWorld;
     pullS = s;
     pullV = v.v3;
-    S3.step(v.v3, shown && timeToMouth(curWorld, s, MOUTH_LEAD, bendIntoMouth) < MOUTH_LEAD, frameDt);
+    pulled.length = 0;
+    S3.step(v.v3, shown && timeToMouth(curWorld, s, MOUTH_LEAD, bendLater) < MOUTH_LEAD, frameDt);
     if (shown) S3.draw(v.v3, s, frameDt);
     else v.v3.jaw.visible = false;
+    for (let q = 0; q < pulled.length; q += 2) bendIntoMouth(pulled[q], pulled[q + 1]);
     // Boost glow: a pulsing glow along the body, every third of the points the discs were once drawn at
     const gap = Math.max(3, r * 0.42) * 3;
     const gm = shown && s.boosting ? Math.floor(len / gap) + 1 : 0;

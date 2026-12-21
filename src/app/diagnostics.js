@@ -51,6 +51,7 @@ export function createDiagnostics({ storage, targets, readout, startup = null, c
   function restartWindow() {
     start = last = null;
     frames = 0;
+    msSum = msN = msMax = pxSum = pxMax = 0;
   }
   function record(rate) {
     if (msN) drawing = `Snakes ${(msSum / msN).toFixed(1)} ms (${msMax.toFixed(1)} worst) · PixiJS ${(pxSum / msN).toFixed(1)} ms (${pxMax.toFixed(1)} worst)`;

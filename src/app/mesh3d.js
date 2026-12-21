@@ -39,6 +39,7 @@ const HINGE = -0.55; // where the upper head opens, × hr along the head
 const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
 const TIP_MAX = (20 * Math.PI) / 180; // how far the head tips with its neck
 const TIP_PIVOT = -1.2; // the head tips about its back, × hr
+const SHADOW_DEPTH = 0.99; // shadows' window depth (z 0.98 on the clip side), behind every far jaw
 const BEND_R = 1.5; // no bend drawn tighter than this × the body's radius
 const LIFT = 1.7; // how high a crossing lifts the body, × its radius, for each stretch under it
 const TALL = 0.78; // how tall the tube is, × its width
@@ -330,10 +331,15 @@ void main() {
   gl_Position = vec4(screenOf(vec3(at, 0.0)), 0.98, 1.0);
 }`;
 const SHADOW_F = `
+#version 300 es
 precision highp float;
 in float vX;
 out vec4 finalColor;
-void main() { float a = 0.3 * (1.0 - smoothstep(0.35, 1.0, abs(vX))); finalColor = vec4(0.0, 0.0, 0.0, a); }`;
+void main() {
+  float a = 0.3 * (1.0 - smoothstep(0.35, 1.0, abs(vX)));
+  finalColor = vec4(0.0, 0.0, 0.0, a);
+  gl_FragDepth = ${SHADOW_DEPTH.toFixed(3)} + (0.3 - a) * 0.03; // the darker, the nearer: a faint edge never hides a darker shadow
+}`;
 
 // the head's shadow: a soft oval on the floor under the head, further off the higher the head is
 const HEAD_SHADOW_V = `
@@ -348,10 +354,15 @@ void main() {
   gl_Position = vec4(screenOf(vec3(uAt.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y), 0.0)), 0.98, 1.0);
 }`;
 const HEAD_SHADOW_F = `
+#version 300 es
 precision highp float;
 in vec2 vC;
 out vec4 finalColor;
-void main() { float a = 0.3 * (1.0 - smoothstep(0.45, 1.0, length(vC))); finalColor = vec4(0.0, 0.0, 0.0, a); }`;
+void main() {
+  float a = 0.3 * (1.0 - smoothstep(0.45, 1.0, length(vC)));
+  finalColor = vec4(0.0, 0.0, 0.0, a);
+  gl_FragDepth = ${SHADOW_DEPTH.toFixed(3)} + (0.3 - a) * 0.03;
+}`;
 
 // the head: uHead (x, y, the angle it's drawn at, hr); uHead2 (how far the upper head opens, the height of its
 // base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
@@ -430,10 +441,10 @@ export function bendLimit(X, Y, n, r, pin = 1, rounds = 60) {
 // reach-wide cells: each point looks only in the 3 × 3 cells around it. Each level is then smoothed along the body
 // into a gentle bump. The grid is kept for crossingShade.
 const G = { head: new Int32Array(0), next: new Int32Array(0), tmp: new Float32Array(0), raw: new Float32Array(0), x0: 0, y0: 0, cols: 0, rows: 0, reach: 1 };
-function cellsAround(x, y, fn) {
+function cellsAround(x, y, fn, span = 1) {
   const cx = Math.floor((x - G.x0) / G.reach), cy = Math.floor((y - G.y0) / G.reach);
-  for (let gy = Math.max(0, cy - 1); gy <= Math.min(G.rows - 1, cy + 1); gy++) {
-    for (let gx = Math.max(0, cx - 1); gx <= Math.min(G.cols - 1, cx + 1); gx++) {
+  for (let gy = Math.max(0, cy - span); gy <= Math.min(G.rows - 1, cy + span); gy++) {
+    for (let gx = Math.max(0, cx - span); gx <= Math.min(G.cols - 1, cx + span); gx++) {
       for (let j = G.head[gy * G.cols + gx]; j !== -1; j = G.next[j]) fn(j);
     }
   }
@@ -502,6 +513,8 @@ export function crossingShade(X, Y, Z, L, Rr, n, r, stepD, out) {
   const gap = Math.ceil((r * 6) / stepD), RH = r * TALL;
   for (let i = 0; i < n; i++) {
     if (L[i] < 0.05) continue;
+    // the shadow falls up to about 1.45 r per level away, and spreads 1.2 r round that: look that far
+    const span = Math.ceil((1.45 * r * Math.ceil(L[i]) + 1.2 * r) / G.reach);
     cellsAround(X[i], Y[i], (j) => {
       if (j < i + gap) return;
       const above = Z[i] - RH * (Rr[i] / r) - (Z[j] + RH * (Rr[j] / r)); // from its underside to the other's top
@@ -510,7 +523,7 @@ export function crossingShade(X, Y, Z, L, Rr, n, r, stepD, out) {
       const sx = X[i] + r * k * 0.65, sy = Y[i] + r * k * 1.3;
       const dd = Math.hypot(sx - X[j], sy - Y[j]) / (Rr[i] * 1.2);
       if (dd < 1) out[j] = Math.max(out[j], 1 - smooth(dd));
-    });
+    }, span);
   }
 }
 
@@ -764,7 +777,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
     hu.uHead[0] = s.x; hu.uHead[1] = s.y; hu.uHead[2] = v.ha; hu.uHead[3] = hr;
     hu.uHead2[0] = v.open * MOUTH_ANGLE;
     hu.uHead2[1] = v.HZ;
-    hu.uHead2[2] = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
+    hu.uHead2[2] = v.tip = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
     const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
     lookAt(hu.uLookL, rel, -1);
     lookAt(hu.uLookR, rel, 1);
@@ -784,9 +797,12 @@ export function createMeshSnakes({ shadowLayer, jawLayer }) {
   // world's x, and y with the height drawn up the screen); how high the head's base is; a point along the drawn
   // body, raised to the top of the tube.
   function mouthAt(v, s, out) {
-    const ha = v.ha ?? s.angle;
-    out[0] = s.x + Math.cos(ha) * v.hr * MOUTH_U;
-    out[1] = s.y + Math.sin(ha) * v.hr * MOUTH_U - K * (v.HZ + 0.1 * v.hr);
+    const ha = v.ha ?? s.angle, hr = v.hr ?? headRadius(s), tp = v.tip ?? 0;
+    // tipped up with the head about its back, as the head is drawn
+    const c = Math.cos(tp), sn = Math.sin(tp), du = MOUTH_U - TIP_PIVOT;
+    const mu = TIP_PIVOT + du * c - 0.1 * sn, mz = du * sn + 0.1 * c;
+    out[0] = s.x + Math.cos(ha) * hr * mu;
+    out[1] = s.y + Math.sin(ha) * hr * mu - K * ((v.HZ ?? 0.42 * hr) + mz * hr);
     return out;
   }
   const headZ = (v) => v.HZ;
