@@ -43,7 +43,10 @@ for (const skin of skins) {
   const r = await page.evaluate((o) => window.__check(o), { skin, every: +opt('--every', 2), scenes: opt('--scenes', null)?.split(',') ?? null });
   results.push({ skin, ...r });
   console.log(`${skin}: ${r.frames} frames in ${r.secs} s · bands ${JSON.stringify(r.bands)}`);
-  for (const ru of r.rules) console.log(`  ${ru.frames ? 'FAIL' : 'pass'} ${ru.id} ${ru.name}: ${ru.frames}/${ru.checked} frames${ru.frames ? ' · ' + JSON.stringify(ru.scenes) + ' · ' + ru.notes.slice(0, 2).join(' | ') : ''}`);
+  for (const ru of r.rules) {
+    console.log(`  ${ru.frames ? 'FAIL' : 'pass'} ${ru.id} ${ru.name}: ${ru.frames}/${ru.checked} frames`);
+    for (const [k, e] of Object.entries(ru.kinds)) console.log(`     ${e.frames} × ${k} ${JSON.stringify(e.scenes)}`);
+  }
 }
 await browser.close();
 server.close();
@@ -67,7 +70,7 @@ let html = `<!doctype html><meta charset="utf-8"><title>Parts-and-motion checker
 for (const r of results) {
   html += `<h2>${esc(r.skin)}'s shapes</h2><p>${r.frames} frames checked in ${r.secs} s. Bands measured: the head–neck seam to ${r.bands.neckD.toFixed(2)} hr down the neck (seam list ${r.seams.neckD}) and to u = ${r.bands.headU.toFixed(2)} hr on the head (seam list ${r.seams.headU}); the mouth line within ${r.bands.jawBand.toFixed(2)} hr (seam list ${r.seams.jawBand}).</p><table><tr><th>Rule</th><th>Result</th><th>What it found</th><th>Fix hint</th><th>First failing frames</th></tr>`;
   for (const ru of r.rules) {
-    html += `<tr><td>${ru.id}. ${esc(ru.name)}</td><td class="${ru.frames ? 'f' : 'p'}">${ru.frames ? `fails in ${ru.frames} of ${ru.checked} frames` : 'passes'}</td><td>${ru.frames ? Object.entries(ru.scenes).map(([s, n]) => `${esc(s)}: ${n}`).join(', ') + '<br>' : ''}${ru.notes.map(esc).join('<br>')}</td><td>${ru.frames ? esc(HINT[ru.id]) : ''}</td><td>${ru.examples.map((e) => `<figure style="display:inline-block;margin:2px"><img src="${e.image}" width="726"><figcaption>${esc(e.scene)} at ${e.t} s: ${esc(e.note)}${e.count > 1 ? ` (+${e.count - 1} more)` : ''}</figcaption></figure>`).join('')}</td></tr>`;
+    html += `<tr><td>${ru.id}. ${esc(ru.name)}</td><td class="${ru.frames ? 'f' : 'p'}">${ru.frames ? `fails in ${ru.frames} of ${ru.checked} frames` : 'passes'}</td><td>${Object.entries(ru.kinds).sort((a, b) => b[1].frames - a[1].frames).map(([k, e]) => `<b>${esc(k.replace(/#/g, '…'))}</b>: ${e.frames} frames (${Object.entries(e.scenes).map(([s, n]) => `${esc(s)} ${n}`).join(', ')})`).join('<br>')}</td><td>${ru.frames ? esc(HINT[ru.id]) : ''}</td><td>${ru.examples.map((e) => `<figure style="display:inline-block;margin:2px"><img src="${e.image}" width="726"><figcaption>${esc(e.scene)} at ${e.t} s: ${esc(e.note)}${e.count > 1 ? ` (+${e.count - 1} more)` : ''}</figcaption></figure>`).join('')}</td></tr>`;
   }
   html += '</table>';
 }

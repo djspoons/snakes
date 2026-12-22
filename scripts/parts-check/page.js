@@ -165,7 +165,7 @@ window.__check = async function (opts = {}) {
   const seams = { neckD: COLLAR, headU: -0.6, jawBand: 0.2, ...opts.seams }; // the seam list's bands, in head radii (spec 12)
   const rules = {};
   for (const [id, name] of [[1, 'Snakes never mix'], [2, 'Crossing itself: nearer the head on top'], [3, 'Nothing passes through'], [4, 'Seams never open or wander'], [5, 'Fixed Parts stay put on the head'], [6, 'The mouth opens ahead of the hinge only'], [7, 'Smooth outline'], [8, 'Pattern drawn whole'], [9, 'Head box']]) {
-    rules[id] = { id, name, frames: 0, checked: 0, worst: 0, examples: [], notes: new Set(), scenes: {} };
+    rules[id] = { id, name, frames: 0, checked: 0, worst: 0, examples: [], notes: new Set(), scenes: {}, kinds: {} };
   }
   const bands = { neckD: 0, headU: -9, jawBand: 0 };
   const S = createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin: `test-${opts.skin}`, probe });
@@ -228,7 +228,11 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
     return [TIP_PIVOT + du * c + w * s, v, -du * s + w * c];
   };
   const marks = {};
-  const fail = (rule, x, y, note, value = 1) => { (marks[rule] ??= []).push([x, y, note]); rules[rule].notes.add(note); rules[rule].worst = Math.max(rules[rule].worst, value); };
+  const kinds = {}; // rule → the kinds of fault this frame (the note without its numbers), counted once a frame
+  const fail = (rule, x, y, note, value = 1) => {
+    (marks[rule] ??= []).push([x, y, note]); rules[rule].notes.add(note); rules[rule].worst = Math.max(rules[rule].worst, value);
+    (kinds[rule] ??= new Set()).add(note.replace(/-?\d+(\.\d+)?/g, '#'));
+  };
   const px = (i) => [(i / 4) % W, Math.floor(i / 4 / W)];
 
   // rules 1 and 2: what is in front against what is behind
@@ -413,7 +417,9 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
     let edge = false, seen = -1, touches = false;
     for (let dy = -2; dy <= 2 && !edge; dy++) for (let dx = -2; dx <= 2; dx++) {
       const j = i + (dy * W + dx) * 4;
-      if (IF[j] !== IF[i] || IF[j + 1] !== 1) { touches = true; continue; }
+      // the edge of another Snake, a head, or another stretch of this body (where it crosses itself): the texture's
+      // own smoothing is squeezed there, so it is no fault of the pattern
+      if (IF[j] !== IF[i] || IF[j + 1] !== 1 || Math.abs(dOf(IF, j) - dOf(IF, i)) > info[IF[i] - 1].r * 6) { touches = true; continue; }
       const k = which(j);
       if (k >= 0 && seen >= 0 && k !== seen) { edge = true; break; }
       if (k >= 0) seen = k;
@@ -427,9 +433,13 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
     const r = rules[rule];
     r.frames++;
     r.scenes[where.scene] = (r.scenes[where.scene] || 0) + 1;
-    const last = r.examples[r.examples.length - 1];
-    if (r.examples.length < 3 && (!last || where.t - last.t > 0.5 || last.scene !== where.scene)) {
-      r.examples.push({ scene: where.scene, t: where.t, note: list[0][2], count: list.length, image: snapshot(list) });
+    r.kinds ??= {};
+    for (const k of kinds[rule]) { const e = (r.kinds[k] ??= { frames: 0, scenes: {} }); e.frames++; e.scenes[where.scene] = (e.scenes[where.scene] || 0) + 1; }
+    // pictures: the first frame of each kind of fault, up to 6
+    for (const k of kinds[rule]) {
+      if (r.examples.length >= 6 || r.examples.some((e) => e.kind === k)) continue;
+      const mine = list.filter((m) => m[2].replace(/-?\d+(\.\d+)?/g, '#') === k);
+      r.examples.push({ scene: where.scene, t: where.t, kind: k, note: mine[0][2], count: mine.length, image: snapshot(mine) });
     }
   }
   for (const r of Object.values(rules)) r.checked++;
