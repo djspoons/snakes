@@ -63,7 +63,8 @@ function skinTextures(pics) {
 
 // ---- the head model and the Parts library, in head space (units of hr): u forward, v to the side, w up. Every
 // Part is a grid surface F(a, b) for a, b in 0..1. Each vertex: position, normal, a fixed colour or a colour role
-// (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 ear), the piece it is on (0 the lower jaw, 1 the upper head, which
+// (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 inside an ear, 8 an ear's outside, in the back colour), the
+// piece it is on (0 the lower jaw, 1 the upper head, which
 // opens), where it bends as the mouth opens (its own u, or a fixed Part's anchor), how far it is from the jaw
 // line, and which pupil it moves with (-1, 1, or 0 none).
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -248,7 +249,7 @@ const PARTS = {
         const d = sub(p, o), a = Math.min(1, Math.max(0, dot(d, up) / H));
         return dot(n, fw) > 0.25 && Math.abs(dot(d, side) / (prof(a)[0] || 1e-3)) < 0.6 && a < 0.8;
       };
-      m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 1), anchor: o[0] });
+      m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 8), anchor: o[0] });
     }
   },
 };
@@ -428,8 +429,11 @@ void main() {
   if (uDepthOnly > 0.5) { finalColor = vec4(0.0); return; } // blended to nothing: depth only
   vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
   // the iris and the ear only near their own roles: at a Part's very edge the role can stray past the last one
-  if (abs(vRole - 6.0) < 0.25) col = uIris; else if (abs(vRole - 7.0) < 0.25) col = uEar;
-  if (vPat > 0.5 && vRole > 0.5 && vRole < 1.5) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
+  if (abs(vRole - 6.0) < 0.25) col = uIris;
+  // an ear is the ear colour inside (7) and the back colour outside (8): next to each other, so that between the two
+  // the role passes no other Part's
+  else if (vRole > 6.75) col = vRole < 7.5 ? uEar : uBack;
+  if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
   if (abs(vLine) < 0.02) col = uInk; // the jaw line, where the mouth's red inside meets the jaw
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
 }`;
@@ -490,7 +494,8 @@ export function headOverBody(X, Y, L, D, Rr, n, x, y, angle, hr) {
       // a full level by the time they touch, starting half as far again away: the head is wide and flat, so it must
       // be up before its edge meets the body's, not part way in as two stretches of body are
       const touch = w + Rr[j], dd = Math.hypot(px - X[j], py - Y[j]);
-      if (dd < touch * 1.5) best = Math.max(best, L[j] + Math.min(1, (touch * 1.5 - dd) / (touch * 0.5)));
+      // from nothing at that distance, however high the body there is itself lifted, so the head never jumps
+      if (dd < touch * 1.5) best = Math.max(best, (L[j] + 1) * Math.min(1, (touch * 1.5 - dd) / (touch * 0.5)));
     }, Math.ceil((hr * 0.95 + G.reach) * 1.5 / G.reach));
   }
   const f = Math.floor(best);
