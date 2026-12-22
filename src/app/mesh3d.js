@@ -212,7 +212,10 @@ const PARTS = {
     for (const sd of [-1, 1]) {
       const c = [0.32 + (EYE - 1) * 0.04, sd * 0.5, 0.36 + (EYE - 1) * 0.08];
       m.surface(sph((q) => [c[0] + q[0] * R[0], c[1] + q[1] * R[1], c[2] + q[2] * R[2]]), 10, 14, { color: () => 3, anchor: c[0] });
-      const d0 = nrm([0.65, sd * 0.04, 1]), t1 = nrm(sub([1, 0, 0], d0.map((x) => x * d0[0]))), t2 = cross(d0, t1);
+      // The head hides the inner side of each ball, so eyes facing the same way would show white only on the outside
+      // and look crossed. Each faces a little outward, which puts the iris in the middle of the white that shows; the
+      // pupils still run straight along the head (t1), parallel to each other.
+      const d0 = nrm([0.65, sd * 0.3, 1]), t1 = nrm([1, 0, -0.65]), t2 = cross(d0, t1);
       // a cap laid on the ball round d0: r1 along the head, r2 across it, its middle moved by o1, o2
       const cap = (r1, r2, lift, o1 = 0, o2 = 0) => sph((q) => {
         const dd = nrm([0, 1, 2].map((k) => d0[k] + t1[k] * (o1 + q[0] * r1) + t2[k] * (o2 + q[1] * r2)));
