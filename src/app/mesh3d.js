@@ -33,7 +33,6 @@ export const HEAD_DRAWN = 1.3; // the head is drawn this × its hit radius (hr b
 const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's centre
 const M = 16; // the tube's sides
 const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
-const STRAIGHT = 1.6; // behind the collar, how far the neck eases from the collar's straight line onto its own, × hr
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
 const HINGE = -0.55; // where the upper head opens, × hr along the head
 const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
@@ -815,15 +814,6 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       const dx = X[i] - s.x, dy = Y[i] - s.y;
       X[i] = s.x + dx * c - dy * sn;
       Y[i] = s.y + dx * sn + dy * c;
-    }
-    // The collar runs straight back from the head, along its drawn heading, and the neck eases from that line back
-    // onto its own over STRAIGHT hr behind it: in a tight turn, or while the head swings after a Bounce, a neck that
-    // curved under the head would come out at its side, under an ear.
-    const ux = Math.cos(v.ha), uy = Math.sin(v.ha), C2 = C0 + hr * STRAIGHT;
-    for (let i = 1; i < n && D[i] < C2; i++) {
-      const w = D[i] < C0 ? 1 : 1 - smooth((D[i] - C0) / (C2 - C0));
-      X[i] += (s.x - ux * D[i] - X[i]) * w;
-      Y[i] += (s.y - uy * D[i] - Y[i]) * w;
     }
     bendLimit(X, Y, n, r, Math.min(pin, n - 1));
     crossingLift(X, Y, n, r, stepD, L);
