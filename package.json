@@ -9,7 +9,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --test \"test/*.test.js\"",
     "round-sim": "node scripts/round-sim.js",
-    "screens": "node scripts/screens.mjs"
+    "screens": "node scripts/screens.mjs",
+    "parts-check": "node scripts/parts-check/run.mjs"
   },
   "dependencies": {
     "esbuild": "0.25.10",

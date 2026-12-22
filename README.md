@@ -122,6 +122,18 @@ in CI and is expected to report differences; use it to see how far a change move
 ends, and when a Best Score is saved.
 `node scripts/icons.mjs` renders `assets/icons/icon.svg` to the PNG icons.
 
+**After changing the Snake model, a motion or a Part in the Parts library,** run the parts-and-motion checker
+(spec 12, rules 1 to 9):
+
+```bash
+npm run parts-check
+```
+
+It plays the motion set on the model with the test Skin, once with Plain's head shapes and once with Tiger's, and
+writes `parts-check-report/index.html` (a row per rule, with pictures of failing frames) and `results.json`. It takes
+several minutes per Skin on 4 cores (`--skins tiger`, `--scenes turn,curl`, `--every 6` for a quick look). It exits
+with 1 if any rule fails.
+
 ## Publishing a version
 
 Publishing is automatic. The Publish workflow (`.github/workflows/publish.yml`) runs when a merge to

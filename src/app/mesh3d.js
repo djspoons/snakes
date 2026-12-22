@@ -32,12 +32,12 @@ export const K = 0.65; // how far up the screen a unit of height is drawn
 export const HEAD_DRAWN = 1.3; // the head is drawn this × its hit radius (hr below is the drawn one)
 const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's centre
 const M = 16; // the tube's sides
-const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
+export const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
-const HINGE = -0.55; // where the upper head opens, × hr along the head
-const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
+export const HINGE = -0.55; // where the upper head opens, × hr along the head
+export const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
 const TIP_MAX = (20 * Math.PI) / 180; // how far the head tips with its neck
-const TIP_PIVOT = -1.2; // the head tips about its back, × hr
+export const TIP_PIVOT = -1.2; // the head tips about its back, × hr
 const SHADOW_DEPTH = 0.99; // shadows' window depth (z 0.98 on the clip side), behind every far jaw
 const BEND_R = 1.5; // no bend drawn tighter than this × the body's radius
 const LIFT = 1.7; // how high a crossing lifts the body, × its radius, for each stretch under it
@@ -80,11 +80,14 @@ const LOOK = [0.06, 0.08]; // how far a pupil moves toward where the Snake wants
 
 class Model {
   constructor() {
-    this.P = []; this.N = []; this.C = []; this.R = []; this.KP = []; this.BU = []; this.LN = []; this.LK = []; this.PT = []; this.I = [];
+    this.P = []; this.N = []; this.C = []; this.R = []; this.KP = []; this.BU = []; this.LN = []; this.LK = []; this.PT = []; this.ID = []; this.I = [];
+    this.groups = []; // each surface's vertices, for the parts-and-motion checker: { from, to, part, fixed, id }
+    this.fixed = false; // whether the Part being built is a fixed Part (not the snout itself)
     this.carry = false; // whether the Part being built carries the head pattern on up from the head under it
     this.eye = null; // the eye's ball radii and where its pupil sits on it (ahead, out), for the pupils' look
   }
-  surface(F, na, nb, { color, part = 1, anchor = null, line = null, look = 0, pat = this.carry }) {
+  // id: which part each vertex is on, for the checker's pictures (PART_NAMES), a number or a function of (p, n)
+  surface(F, na, nb, { color, part = 1, anchor = null, line = null, look = 0, pat = this.carry, id = part ? 2 : 4 }) {
     const base = this.P.length / 3, e = 1e-3, ps = [], ns = [];
     for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) {
       const a = Math.min(1 - e, Math.max(e, i / na)), b = j / nb;
@@ -105,7 +108,9 @@ class Model {
       this.LN.push(line ? line(p, n) : 99);
       this.LK.push(look);
       this.PT.push(pat ? 1 : 0);
+      this.ID.push(typeof id === 'function' ? id(p, n) : id);
     });
+    this.groups.push({ from: base, to: this.P.length / 3, part, fixed: this.fixed, id: typeof id === 'function' ? null : id });
     for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) {
       const q = base + i * (nb + 1) + j, r = q + nb + 1;
       this.I.push(q, r, q + 1, q + 1, r, r + 1);
@@ -139,6 +144,7 @@ class Model {
         aLine: { buffer: vb(pick(this.LN, 1)), format: 'float32' },
         aLook: { buffer: vb(pick(this.LK, 1)), format: 'float32' },
         aPat: { buffer: vb(pick(this.PT, 1)), format: 'float32' },
+        aId: { buffer: vb(pick(this.ID, 1)), format: 'float32' },
       },
       indexBuffer: new Buffer({ data: new Uint32Array(keep), usage: BufferUsage.INDEX }),
     });
@@ -164,11 +170,11 @@ function snout(m, long, narrow, jawLong, jawNarrow) {
     const u = q[0] * long + 0.1, f = Math.max(0, u) / 1.4;
     const w = q[2] > 0 ? q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2] : q[2] * 0.14;
     return [u, q[1] * (0.98 - narrow * f), w + 0.12];
-  }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1), pat: true });
+  }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1), pat: true, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
   m.surface(sph((q) => {
     const u = q[0] * jawLong + 0.12, f = Math.max(0, u) / 1.27;
     return [u, q[1] * (0.82 - jawNarrow * f), q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36];
-  }, 0.8), 16, 30, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : 2), part: 0, line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+  }, 0.8), 16, 30, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
 }
 
 // The Parts library: the head's own pieces and the fixed Parts a Skin picks by id in its skin.json (spec 8.2). The
@@ -183,8 +189,8 @@ const PARTS = {
   // fangs down from the upper head, small teeth up from the jaw, in the same colour for every Skin
   teeth(m) {
     for (const sd of [-1, 1]) {
-      m.surface(lathe((a) => [0.07 * (1 - a), -0.32 * a], [0.95, sd * 0.36, 0.13], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, anchor: 0.95 });
-      m.surface(lathe((a) => [0.05 * (1 - a), 0.2 * a], [0.95, sd * 0.42, 0.1], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, part: 0 });
+      m.surface(lathe((a) => [0.07 * (1 - a), -0.32 * a], [0.95, sd * 0.36, 0.13], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, anchor: 0.95, id: 6 });
+      m.surface(lathe((a) => [0.05 * (1 - a), 0.2 * a], [0.95, sd * 0.42, 0.1], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, part: 0, id: 7 });
     }
   },
   // the default eye: a pale ball on a joint, a round dark pupil and a small white highlight, which move together to
@@ -192,17 +198,17 @@ const PARTS = {
   eye(m) {
     for (const sd of [-1, 1]) {
       const c = EYE_AT(sd), e = EYE;
-      m.surface(sph((q) => [c[0] + q[0] * EYE_R[0], c[1] + q[1] * EYE_R[1], c[2] + q[2] * EYE_R[2]]), 10, 14, { color: () => 3, anchor: c[0] });
+      m.surface(sph((q) => [c[0] + q[0] * EYE_R[0], c[1] + q[1] * EYE_R[1], c[2] + q[2] * EYE_R[2]]), 10, 14, { color: () => 3, anchor: c[0], id: 8 });
       m.eye = { R: EYE_R, at: PUPIL_AT };
-      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.1 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.1 * e, c[2] + 0.08 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd });
-      m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd });
+      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.1 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.1 * e, c[2] + 0.08 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd, id: 10 });
+      m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd, id: 10 });
     }
   },
   // the default nose: two small oval nostrils near the snout tip, out toward the sides, angled a little outward
   nostrils(m) {
     for (const sd of [-1, 1]) {
       const na = 0.45, ca = Math.cos(na), sa = Math.sin(na), L = 0.055, W = 0.038, c = [1.17, sd * 0.25, 0.34];
-      m.surface(sph((q) => [c[0] + q[0] * L * ca - q[1] * W * sd * sa, c[1] + q[0] * L * sd * sa + q[1] * W * ca, c[2] + q[2] * 0.04]), 8, 12, { color: () => 5 });
+      m.surface(sph((q) => [c[0] + q[0] * L * ca - q[1] * W * sd * sa, c[1] + q[0] * L * sd * sa + q[1] * W * ca, c[2] + q[2] * 0.04]), 8, 12, { color: () => 5, id: 11 });
     }
   },
   // a cat's eye (Tiger): a ball a little closer in than the default's, with a round iris laid on it facing forward and
@@ -211,7 +217,7 @@ const PARTS = {
     const R = [0.2 * EYE, 0.22 * EYE, 0.17 * EYE], IR = 0.75;
     for (const sd of [-1, 1]) {
       const c = [0.32 + (EYE - 1) * 0.04, sd * 0.5, 0.36 + (EYE - 1) * 0.08];
-      m.surface(sph((q) => [c[0] + q[0] * R[0], c[1] + q[1] * R[1], c[2] + q[2] * R[2]]), 10, 14, { color: () => 3, anchor: c[0] });
+      m.surface(sph((q) => [c[0] + q[0] * R[0], c[1] + q[1] * R[1], c[2] + q[2] * R[2]]), 10, 14, { color: () => 3, anchor: c[0], id: 8 });
       const d0 = nrm([0.65, sd * 0.04, 1]), t1 = nrm(sub([1, 0, 0], d0.map((x) => x * d0[0]))), t2 = cross(d0, t1);
       // a cap laid on the ball round d0: r1 along the head, r2 across it, its middle moved by o1, o2
       const cap = (r1, r2, lift, o1 = 0, o2 = 0) => sph((q) => {
@@ -221,17 +227,17 @@ const PARTS = {
       // iris, pupil and highlight look where the Snake wants to go together, like the default eye's
       // a disc this big would sink into the ball if it slid, so it turns on the ball, about the eye's middle
       m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
-      m.surface(cap(IR, IR, 1.02), 12, 16, { color: () => 6, anchor: c[0], look: 2 * sd });
-      m.surface(cap(IR * 0.88, 0.17, 1.04), 8, 12, { color: () => 4, anchor: c[0], look: 2 * sd });
-      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => WHITE, anchor: c[0], look: 2 * sd });
+      m.surface(cap(IR, IR, 1.02), 12, 16, { color: () => 6, anchor: c[0], look: 2 * sd, id: 9 });
+      m.surface(cap(IR * 0.88, 0.17, 1.04), 8, 12, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
+      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => WHITE, anchor: c[0], look: 2 * sd, id: 10 });
     }
   },
   // a cat's nose (Tiger): a rounded pad on top of the snout near its tip, wide at the back and coming to a soft point,
   // and a short line from it over the snout's front edge
   'cat-nose'(m) {
     const U = 1.24, Z = 0.38, S = 1.3;
-    m.surface(sph((q) => { const t = (q[0] + 1) / 2; return [U + q[0] * 0.14 * S, q[1] * 0.2 * S * (1 - 0.55 * t), Z + q[2] * 0.04 - 0.07 * t]; }), 10, 14, { color: () => 5 });
-    m.surface(sph((q) => [U + 0.2 + q[0] * 0.09, q[1] * 0.02, Z - 0.105 + q[2] * 0.03 - q[0] * 0.08]), 6, 8, { color: () => 5 });
+    m.surface(sph((q) => { const t = (q[0] + 1) / 2; return [U + q[0] * 0.14 * S, q[1] * 0.2 * S * (1 - 0.55 * t), Z + q[2] * 0.04 - 0.07 * t]; }), 10, 14, { color: () => 5, id: 11 });
+    m.surface(sph((q) => [U + 0.2 + q[0] * 0.09, q[1] * 0.02, Z - 0.105 + q[2] * 0.03 - q[0] * 0.08]), 6, 8, { color: () => 5, id: 11 });
   },
   // rounded ears (Tiger): a thin flattened cone, rounded at the top like a cat's, at the back of the head, tipped out
   // and back; its front is the ear colour inside a rim of the back colour. Its base sits between the hinge and the
@@ -245,12 +251,17 @@ const PARTS = {
         const d = sub(p, o), a = Math.min(1, Math.max(0, dot(d, up) / H));
         return dot(n, fw) > 0.25 && Math.abs(dot(d, side) / (prof(a)[0] || 1e-3)) < 0.6 && a < 0.8;
       };
-      m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 1), anchor: o[0] });
+      m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 1), anchor: o[0], id: 12 });
     }
   },
 };
 
 export const PART_IDS = Object.keys(PARTS); // what a Skin may pick (tests check every Skin's picks)
+// what each vertex's id means in the checker's pictures (0 the floor, 1 the body)
+export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear'];
+const SNOUTS = ['snout', 'pointed-snout'];
+// a Skin's head model as built, in head space (the checker poses it as HEAD_V does)
+export const headModel = (skin) => headGeometries(skin).model;
 
 const heads = new Map();
 function headGeometries(skin) {
@@ -259,9 +270,10 @@ function headGeometries(skin) {
   for (const { id, headPattern = false } of skin.parts) {
     if (!PARTS[id]) throw new Error(`Skin ${skin.name}: no Part "${id}" in the Parts library`);
     m.carry = headPattern;
+    m.fixed = !SNOUTS.includes(id);
     PARTS[id](m);
   }
-  const g = { upper: m.geometry(1), jaw: m.geometry(0), eye: m.eye ?? { R: EYE_R, at: PUPIL_AT } };
+  const g = { upper: m.geometry(1), jaw: m.geometry(0), eye: m.eye ?? { R: EYE_R, at: PUPIL_AT }, model: m };
   heads.set(skin.name, g);
   return g;
 }
@@ -292,7 +304,7 @@ vec3 lit(vec3 col, vec3 n) {
 const BODY_V = `
 in vec2 aRing; in vec4 aA; in vec4 aAd; in vec4 aB; in vec4 aBd; in vec4 aAs; in vec4 aBs;
 uniform float uR0; uniform float uRH;
-out vec3 vN; out vec2 vUV; out float vD; out float vShade;
+out vec3 vN; out vec2 vUV; out float vD; out float vShade; out float vView;
 ${PROJECT}${DEPTH}
 void main() {
   vec4 P = aRing.y < 0.5 ? aA : aB; vec4 Q = aRing.y < 0.5 ? aAd : aBd;
@@ -303,22 +315,29 @@ void main() {
   vN = normalize(vec3(side * sn / rw, cs / rh));
   vUV = vec2(Q.x / ${PERIOD.toFixed(1)}, aRing.x); vD = Q.x;
   vShade = aRing.y < 0.5 ? aAs.x : aBs.x;
+  vView = p.y * ${KS} + p.z; // how near the camera, for the checker's depth picture
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
+}`;
+// how much of the body pattern is on here (0..1): the back takes it in its pattern colour, the belly in its own. The
+// collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
+export const BODY_PATTERN = `
+uniform sampler2D uTex; uniform sampler2D uFront; uniform float uCollar;
+float patternOn(vec2 uv) {
+  float on = texture(uTex, uv).r;
+  float fr = texture(uFront, uv).r;
+  if (fr < 0.997 && floor(uv.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = 0.0;
+  return on;
 }`;
 const BODY_F = `
 precision highp float;
 in vec3 vN; in vec2 vUV; in float vD; in float vShade;
-uniform sampler2D uTex; uniform sampler2D uFront;
-uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uBellyPat; uniform vec3 uInk; uniform float uCollar;
+uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uBellyPat; uniform vec3 uInk;
 out vec4 finalColor;
-${LIGHT}
+${LIGHT}${BODY_PATTERN}
 void main() {
   float b = abs(vUV.y - 0.5);
   bool belly = b < ${BELLY_HALF.toFixed(3)};
-  float on = texture(uTex, vUV).r; // the body pattern: the back takes it in its pattern colour, the belly in its own
-  // the collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge
-  float fr = texture(uFront, vUV).r;
-  if (fr < 0.997 && floor(vUV.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = 0.0;
+  float on = patternOn(vUV);
   vec3 col = belly ? mix(uBelly, uBellyPat, on) : mix(uBack, uBackPat, on);
   if (abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line
   vec3 n = normalize(vN);
@@ -378,9 +397,9 @@ void main() {
 // the head: uHead (x, y, the angle it's drawn at, hr); uHead2 (how far the upper head opens, the height of its
 // base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
 const HEAD_V = `
-in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat;
+in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat; in float aId;
 uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR; uniform vec3 uEyeC;
-out vec3 vN; out vec3 vColor; out float vRole; out float vLine; out float vPat; out vec2 vHeadUV;
+out vec3 vN; out vec3 vColor; out float vRole; out float vLine; out float vPat; out vec2 vHeadUV; out float vId; out float vView;
 ${PROJECT}${DEPTH}
 void main() {
   vec3 q = aPos, n = aNormal;
@@ -408,7 +427,7 @@ void main() {
   float ca = cos(uHead.z), sa = sin(uHead.z), hr = uHead.w;
   vec3 p = vec3(uHead.x + (ca * q.x - sa * q.y) * hr, uHead.y + (sa * q.x + ca * q.y) * hr, uHead2.y + q.z * hr);
   vN = vec3(ca * n.x - sa * n.y, sa * n.x + ca * n.y, n.z);
-  vColor = aColor; vRole = aRole; vLine = aLine; vPat = aPat;
+  vColor = aColor; vRole = aRole; vLine = aLine; vPat = aPat; vId = aId; vView = p.y * ${KS} + p.z;
   // where it is on the head pattern: the head seen flat from above, before it opens or tips
   vHeadUV = vec2((aPos.x - (${PATTERN_U[0].toFixed(2)})) / ${(PATTERN_U[1] - PATTERN_U[0]).toFixed(2)}, (aPos.y - (${PATTERN_V[0].toFixed(2)})) / ${(PATTERN_V[1] - PATTERN_V[0]).toFixed(2)});
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
@@ -586,9 +605,11 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain' }) {
+export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null }) {
   // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14); `skins` is what
   // loadSkins gives. A Skin's textures and head model are made once, when a Snake first wears it.
+  // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
+  // with each view's own uniforms `probe` (uMode, uSnake) as resource p.
   const kits = new Map();
   const kit = (name) => {
     if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin) });
@@ -648,6 +669,8 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     });
     const bodyD = depthU(), headD = depthU(), jawFarD = depthU();
     const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0) });
+    const probeU = probe ? new UniformGroup({ uMode: f32(0), uSnake: f32(1) }) : null;
+    const probeRes = probe ? { p: probeU } : {};
     // a Skin's meshes for this Snake, made the first time it wears that Skin
     const dressed = new Map();
     const dress = (name) => {
@@ -656,11 +679,11 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       const body = new Mesh({
         geometry: bodyGeo,
         shader: Shader.from({
-          gl: { vertex: BODY_V, fragment: BODY_F },
-          resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uFront: tex.front.source, uFrontSampler: tex.front.source.style, c: colors, d: bodyD, b: bodyU },
+          gl: { vertex: BODY_V, fragment: probe ? probe.body : BODY_F },
+          resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uFront: tex.front.source, uFrontSampler: tex.front.source.style, c: colors, d: bodyD, b: bodyU, ...probeRes },
         }),
       });
-      const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }) } });
+      const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: probe ? probe.head : HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }), ...probeRes } });
       const upper = new Mesh({ geometry: geo.upper, shader: headShader(headD, 0) });
       const jawDepth = new Mesh({ geometry: geo.jaw, shader: headShader(headD, 1) }); // in the Snake's own slice, depth only
       const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in colour, under Food and every Snake
@@ -704,7 +727,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       v.look = -1;
     };
     const v = {
-      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU },
+      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU },
       inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
