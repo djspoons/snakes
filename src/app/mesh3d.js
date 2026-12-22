@@ -817,17 +817,17 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     }
     bendLimit(X, Y, n, r, Math.min(pin, n - 1));
     crossingLift(X, Y, n, r, stepD, L);
-    // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck
+    // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck. Only ever up
+    // (going up onto its own body): coming down off it the head stays level, lifted, since tipped nose down it would
+    // sink its back, and the ears on it, into the raised neck behind it.
     const back = Math.min(n - 1, Math.round((hr * 2.5) / stepD));
-    const slope = ((L[0] - L[back]) * LIFT * r) / Math.max(1, D[back]);
+    const slope = (Math.max(0, L[0] - L[back]) * LIFT * r) / Math.max(1, D[back]);
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
+    const neckEase = (d) => 1 - smooth((d - hr * 1.2) / (hr * 1.8));
     let headLift = L[0];
     for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
     headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
-    for (let i = 0; i < n && D[i] < hr * 3; i++) {
-      const k = 1 - smooth((D[i] - hr * 1.2) / (hr * 1.8));
-      L[i] = Math.max(L[i], headLift * k);
-    }
+    for (let i = 0; i < n && D[i] < hr * 3; i++) L[i] = Math.max(L[i], headLift * neckEase(D[i]));
     const RH = r * TALL, LIFTH = r * LIFT;
     for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
     crossingShade(X, Y, Z, L, Rr, n, r, stepD, v.SH);
