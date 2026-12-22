@@ -471,21 +471,24 @@ function cellsAround(x, y, fn, span = 1) {
     }
   }
 }
-// How high the head must rise so its snout goes over its own body rather than into it: the trail lifts a stretch only
-// where its own points cross, but the snout reaches 1.5 hr ahead of the head's centre. So it looks along the snout,
-// from the head's centre to its tip, for the body (well behind the neck) under it, and lifts the head a level above
-// the highest it finds, as crossingLift does, starting as the tip reaches the body's edge. Uses crossingLift's grid.
-export function snoutLift(X, Y, L, D, n, x, y, angle, r, hr) {
+// How high the head must rise to go over its own body rather than into it: the trail lifts a stretch only where its
+// own points cross, but the head is wider than the body and its snout reaches 1.5 hr ahead of its centre. So it looks
+// along the whole head, from its back rim to its tip, for the body (well behind the neck) under it, by each place's
+// half width and the body's own radius there, and lifts the head a level above the highest it finds, as crossingLift
+// does. Uses crossingLift's grid.
+export function headOverBody(X, Y, L, D, Rr, n, x, y, angle, hr) {
   const c = Math.cos(angle), sn = Math.sin(angle), far = hr * 4;
   let best = 0;
-  for (let u = 0; u <= 1.5; u += 0.25) {
-    // the body's radius plus the snout's half width here, narrowing toward the tip
-    const px = x + c * u * hr, py = y + sn * u * hr, reach = r + hr * (0.95 - 0.3 * u);
+  for (let u = -1.2; u <= 1.5; u += 0.25) {
+    // the head's half width here: about as wide as it is round its middle and back, narrowing toward the tip
+    const px = x + c * u * hr, py = y + sn * u * hr, w = hr * (u < 0 ? 0.95 : 0.95 - 0.3 * u);
     cellsAround(px, py, (j) => {
       if (D[j] < far) return;
-      const dd = Math.hypot(px - X[j], py - Y[j]);
-      if (dd < reach) best = Math.max(best, L[j] + Math.min(1, (1 - dd / reach) * 1.6));
-    }, Math.ceil(reach / G.reach));
+      // a full level by the time they touch, starting half as far again away: the head is wide and flat, so it must
+      // be up before its edge meets the body's, not part way in as two stretches of body are
+      const touch = w + Rr[j], dd = Math.hypot(px - X[j], py - Y[j]);
+      if (dd < touch * 1.5) best = Math.max(best, L[j] + Math.min(1, (touch * 1.5 - dd) / (touch * 0.5)));
+    }, Math.ceil((hr * 0.95 + G.reach) * 1.5 / G.reach));
   }
   const f = Math.floor(best);
   return f + smooth(best - f);
@@ -820,7 +823,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
     let headLift = L[0];
     for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
-    headLift = Math.max(headLift, snoutLift(X, Y, L, D, n, s.x, s.y, v.ha, r, hr));
+    headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
     for (let i = 0; i < n && D[i] < hr * 3; i++) {
       const k = 1 - smooth((D[i] - hr * 1.2) / (hr * 1.8));
       L[i] = Math.max(L[i], headLift * k);
