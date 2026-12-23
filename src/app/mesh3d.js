@@ -40,7 +40,7 @@ const TIP_MAX = (20 * Math.PI) / 180; // how far the head tips with its neck
 export const TIP_PIVOT = -1.2; // the head tips about its back, × hr
 const SHADOW_DEPTH = 0.99; // shadows' window depth (z 0.98 on the clip side), behind every far jaw
 const BEND_R = 1.5; // no bend drawn tighter than this × the body's radius
-const LIFT = 1.7; // how high a crossing lifts the body, × its radius, for each stretch under it
+const LIFT = 1.4; // how high a crossing lifts the body, × its radius, for each stretch under it
 const TALL = 0.78; // how tall the tube is, × its width
 const SLICES = 64; // depth slices: more Snakes than this share the frontmost and backmost
 const f3 = (c) => new Float32Array(c.map((x) => x / 255));
@@ -533,6 +533,12 @@ export function headOverBody(X, Y, L, D, Rr, n, x, y, angle, hr) {
   const f = Math.floor(best);
   return f + smooth(best - f);
 }
+// The neck rises with a lifted head: all the way under the head's back, then easing down to the body's own height.
+// The ease is long, because height is drawn up the screen: a short one shows as a crook just behind the head.
+export function neckUp(L, D, n, headLift, hr) {
+  const from = hr * 1.2, over = hr * 5;
+  for (let i = 0; i < n && D[i] < from + over; i++) L[i] = Math.max(L[i], headLift * (1 - smooth((D[i] - from) / over)));
+}
 export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
   const reach = r * 2.1, gap = Math.ceil((r * 6) / stepD);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -868,13 +874,12 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     // sink its back, and the ears on it, into the raised neck behind it.
     const back = Math.min(n - 1, Math.round((hr * 2.5) / stepD));
     const slope = (Math.max(0, L[0] - L[back]) * LIFT * r) / Math.max(1, D[back]);
-    // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
-    const neckEase = (d) => 1 - smooth((d - hr * 1.2) / (hr * 1.8));
+    // the head is never lower than its neck
     let headLift = L[0];
     if (!breaks.shape) {
       for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
       headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
-      for (let i = 0; i < n && D[i] < hr * 3; i++) L[i] = Math.max(L[i], headLift * neckEase(D[i]));
+      neckUp(L, D, n, headLift, hr);
     }
     const RH = r * TALL, LIFTH = breaks.bump ? 0 : r * LIFT;
     for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
