@@ -1083,7 +1083,7 @@ try {
   // 21. Receiving Charms (spec 8.11, issue 164). In the Home Screen app, a Charm link's new egg arrives with a card and
   //     one OK, then stands on the shelf and is kept; the same link again arrives silently, and your own egg is
   //     ignored with a fading line. A link the game can't read opens the game as usual, with that line. Past
-  //     CHARM_SHELF_MAX, the oldest goes. A browser tab saves the egg, shows its card (Add this egg!, which copies the
+  //     CHARM_SHELF_MAX, the oldest goes. A browser tab saves the egg, shows its card (Copy egg link, which copies the
   //     link, then the two pictures; on Android, adding Snakes first), and never a shelf. A testing aid or a Preview Build keeps nothing. Paste reads the clipboard, or where the browser
   //     refuses, opens a box to paste into. The Charm page forwards to the game keeping its fragment, and the marker
   //     counts charm-link-opened once and leaves the address.
@@ -1148,7 +1148,7 @@ try {
     await waitFor(tab.page, () => document.getElementById('charm').open);
     ok((await visible(tab.page, '#charm .c-copy')) && !(await visible(tab.page, '#charm .c-back')) && !(await visible(tab.page, '#charm .c-ways'))
       && !(await visible(tab.page, '#charm .c-ok')) && !(await visible(tab.page, '#charm .c-then')),
-      'in Safari on an iPad, the egg page asks nothing: one Add this egg! button, and nothing else');
+      'in Safari on an iPad, the egg page asks nothing: one Copy egg link button, and nothing else');
     ok(!(await visible(tab.page, '#title')) && !(await visible(tab.page, '#game')) && !(await visible(tab.page, '#charm .x')),
       'with no title screen or Arena behind it, and no ✕');
     ok(!(await visible(tab.page, '#charm .c-what')), 'without the line about eggs, which is for the Home Screen app\'s card');
@@ -1163,7 +1163,7 @@ try {
     const eggAt = await eggBox();
     await tab.page.click('#charm .c-copy');
     ok(await until(tab.page, async (link) => (await navigator.clipboard.readText()) === link, charmLink(PINK)),
-      'Add this egg! copies the egg\'s Charm link');
+      'Copy egg link copies the egg\'s Charm link');
     ok(await until(tab.page, () => [...document.querySelectorAll('#charm .c-then .c-pic')].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible').length === 2
       && !document.querySelector('#charm .c-copy').getClientRects().length),
       'then two pictures take the button\'s place: Open the Snakes app, then Tap Paste link');
@@ -1185,7 +1185,7 @@ try {
     await tab.page.reload();
     await waitFor(tab.page, () => window.__game?.state === 'title');
     ok(await until(tab.page, () => document.getElementById('charm').open && document.querySelector('#charm .c-copy').getClientRects().length > 0),
-      'a reload shows the egg page again, at Add this egg!, though the tab kept the egg already');
+      'a reload shows the egg page again, at Copy egg link, though the tab kept the egg already');
     ok((await tab.page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'snakes.charms' && k.startsWith('snakes.')).join())) === '',
       'and the tab keeps nothing else about it');
     // ?screen= holds the egg page with its picker on top, still working, though the page covers everything else.
@@ -1238,7 +1238,12 @@ try {
     const laptop = await fresh(hash(PINK), { title: true });
     await waitFor(laptop.page, () => document.getElementById('charm').open);
     ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add'))
-      && !(await visible(laptop.page, '#charm .c-back')), 'in a tab that can\'t add Snakes (a laptop), the card shows Add this egg! and says where Snakes can be added');
+      && !(await visible(laptop.page, '#charm .c-back')), 'in a tab that can\'t add Snakes (a laptop), the card shows Copy egg link and says where Snakes can be added');
+    await laptop.page.click('#charm .c-copy');
+    ok(await until(laptop.page, () => document.getElementById('charm').classList.contains('copied')), 'Copy egg link on a laptop copies the link');
+    ok((await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-then'))
+      && (await laptop.page.evaluate(() => !document.querySelector('#charm .c-byhand').hidden || document.querySelector('#charm .c-copy').textContent === 'Copied!')),
+      'and with no Snakes app to open there, no pictures: the button stays, saying Copied! (or the box to copy by hand)');
     await laptop.page.setViewportSize({ width: 844, height: 390 }); // a phone on its side: the card is taller than that
     ok(await until(laptop.page, () => {
       const card = document.querySelector('#charm .t-card'), box = card.getBoundingClientRect();
