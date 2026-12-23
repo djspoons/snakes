@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Skin checker (spec 12): the real Skins pass every rule, and for each rule a Skin that breaks it fails that rule
+// and no other. Each broken Skin is a real one with one thing wrong, made here so that it never ships.
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { checkSkin } from '../scripts/skin-check/check.js';
+import { readSkin, readSeams } from '../scripts/skin-check/read.js';
+import { BODY_W, BODY_H, HEAD_N, PATTERN_U } from '../src/app/skins.js';
+import { ARENA_TINT } from '../src/logic/rules.js';
+
+const folder = fileURLToPath(new URL('../skins/', import.meta.url));
+const read = (name) => readSkin(folder + name);
+const seams = readSeams();
+const fails = (it, list = seams) => checkSkin(it, list).filter((r) => !r.pass).map((r) => r.rule);
+
+// A real Skin with some of its colours, Parts or pictures changed. `paint(x, y, was)` gives a pixel's new grey.
+function changed(name, { colors, parts, body, head }) {
+  const it = read(name);
+  const paint = (grey, w, f) => (f ? grey.map((was, i) => f(i % w, Math.floor(i / w), was)) : grey);
+  return {
+    skin: { ...it.skin, colors: { ...it.skin.colors, ...colors }, parts: parts ? parts(it.skin.parts) : it.skin.parts },
+    body: paint(it.body, BODY_W, body), head: paint(it.head, HEAD_N, head),
+  };
+}
+const fixed = (c) => ({ fixed: '#' + c.toString(16).padStart(6, '0') });
+const headX = (u) => ((u - PATTERN_U[0]) / (PATTERN_U[1] - PATTERN_U[0])) * HEAD_N;
+
+describe('the real Skins pass (spec 12)', () => {
+  for (const name of readdirSync(folder)) test(name, () => assert.deepEqual(checkSkin(read(name), seams).filter((r) => !r.pass), []));
+});
+
+describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
+  test('rule 10: head stripes that reach back into the head-neck band', () => {
+    const it = changed('tiger', { head: (x, y, was) => (x < headX(-0.55) && x > headX(-0.9) && y > 110 && y < 146 ? 255 : was) });
+    assert.deepEqual(fails(it), [10]);
+  });
+
+  test('rule 11: ears of another colour, on a seam that isn\'t fixed', () => {
+    const sliding = { ...seams, fixed: seams.fixed.filter((id) => id !== 'round-ears') };
+    assert.deepEqual(fails(read('tiger'), sliding), [11]);
+  });
+
+  test('rule 12: belly scales that come unevenly where the pattern repeats', () => {
+    // a scale every 60 pixels: the last is 32 from the first of the next repeat
+    const belly = (y) => y >= 80 && y < 176;
+    assert.deepEqual(fails(changed('plain', { body: (x, y, was) => (belly(y) ? (x % 60 < 3 ? 255 : 0) : was) })), [12]);
+  });
+  test('rule 12: slanted stripes cut off at the picture\'s end, not drawn on from its start', () => {
+    // four stripes a repeat, slanting back from the spine; the last runs off the end
+    const stripes = (x, y, was) => {
+      const fromSpine = Math.min(y, BODY_H - 1 - y);
+      if (fromSpine >= 56) return was;
+      return [60, 188, 316, 444].some((at) => x >= at + fromSpine && x < at + fromSpine + 30) ? 255 : 0;
+    };
+    assert.deepEqual(fails(changed('plain', { body: stripes })), [12]);
+  });
+
+  test('rule 13: a back nearly as dark as the floors', () => {
+    assert.deepEqual(fails(changed('tiger', { colors: { back: fixed(ARENA_TINT.giant + 0x202020) } })), [13]);
+  });
+
+  test('rule 14: a Part that isn\'t in the Parts library', () => {
+    assert.deepEqual(fails(changed('tiger', { parts: (p) => [...p, { id: 'wings' }] })), [14]);
+  });
+
+  test('rule 15: a stripe that never ends, so the collar has to cut it', () => {
+    assert.deepEqual(fails(changed('plain', { body: (x, y, was) => (y < 6 || y >= BODY_H - 6 ? 255 : was) })), [15]);
+  });
+});

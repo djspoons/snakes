@@ -5,3 +5,5 @@ src/main.js
 src/main.js.map
 # written by npm run screens
 screens/
+# written by npm run skin-check
+skin-check-report/

@@ -1,0 +1,8 @@
+{
+  "about": "The seam list (spec 12): where a Snake's parts meet, whether each seam is fixed or slides, and the band a sliding one moves over, in drawn head radii: on the neck, behind the head's centre; on the head, forward of it. 'fixed' holds the Parts, by their Parts library ids, whose seam with the head never moves; a snout is a piece of the head, with no seam. The parts-and-motion checker (#229) measures it, and the Skin checker (scripts/skin-check) reads it.",
+  "sliding": {
+    "head-neck": { "neck": 1.2, "headBackRimTo": -0.6 },
+    "mouth-line": { "band": 0.2 }
+  },
+  "fixed": ["teeth", "eye", "nostrils", "cat-eye", "cat-nose", "round-ears"]
+}

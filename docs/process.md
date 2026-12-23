@@ -59,6 +59,7 @@ Every test you add or change meets the criteria in [`testing.md`](testing.md).
 | anything | `npm test` passes |
 | `src/logic/` | add or extend a test in `test/` |
 | tuned numbers, Bots, the Round table or the Score (`rules.js`, `bots.js`, `rounds.js`, `rounds.json`, `game.js`) | `npm run round-sim`; commit the new `targetTime` values and the report |
+| a Skin, or a Part in the Parts library | `npm run skin-check` passes |
 | what the game page decides (pausing, input, Best Score, testing aids) | extend `scripts/game-check.mjs` |
 | the service worker, launcher, or `versions.js` | `node scripts/offline-check.mjs` and `--stub` |
 | what's on screen | `npm run screens` and look at the contact sheet; list the screens it means to change under **Screens** in the pull request; ask the owner to check close calls on an iPad |
