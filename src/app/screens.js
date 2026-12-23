@@ -249,7 +249,7 @@ export function createScreens({
     pasteBox.close();
     onPasteText(text);
   });
-  // A friend's egg arriving: OK (or Escape) puts it on the shelf; in a tab, "Add this egg!" and the way to get Snakes.
+  // A friend's egg arriving: OK (or Escape) puts it on the shelf; in a tab, "Copy egg link" and the way to get Snakes.
   charmCard.querySelector('.c-ok .go').addEventListener('click', () => charmCard.close());
   charmCard.addEventListener('close', () => {
     if (!charmCard.classList.contains('tab')) onArrived();
@@ -357,7 +357,7 @@ export function createScreens({
     setShelf(shelf) {
       drawShelf(shelf);
     },
-    // A friend's egg arriving. tab: false in the Home Screen app (one OK). In a browser tab, "Add this egg!", with guide
+    // A friend's egg arriving. tab: false in the Home Screen app (one OK). In a browser tab, "Copy egg link", with guide
     // (see install.js) for adding Snakes to the Home Screen, or null where this browser can't. page: the egg page, where
     // this browser can install Snakes: the whole screen, with no title screen behind it and no ✕. On Android, where a tab
     // means Snakes most likely isn't installed and the tab has already saved the egg for the app, it leads with adding
@@ -374,8 +374,8 @@ export function createScreens({
       if (guide) charmCard.querySelector('.c-add').innerHTML = `${SYM.addHome}<span>${INSTALL[guide].button}</span>`;
       if (!charmCard.open) charmCard.showModal();
     },
-    // "Add this egg!" copied the link: the two pictures, Open Snakes → Tap Paste link. Given the link instead, copying
-    // failed: it shows in a box to copy by hand, above the pictures.
+    // "Copy egg link" copied the link: the two pictures, Open Snakes → Tap Paste link (on a laptop, with no Snakes app,
+    // where to open the link instead). Given the link instead, copying failed: it shows in a box to copy by hand.
     charmLinkCopied(byHandLink = null) {
       charmCard.classList.add('copied');
       byHand.hidden = byHandLink === null;

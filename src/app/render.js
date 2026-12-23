@@ -8,16 +8,13 @@ import { Application, Container, Sprite, Texture, Graphics, TilingSprite, Bitmap
 import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
 import {
-  MOUTH_LEAD, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R,
+  MOUTH_LEAD, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R, ARENA_TINT,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
 import { createSnakes3D, MOUTH } from './snake3d.js';
 import { createMeshSnakes, K } from './mesh3d.js';
 import { loadSkins } from './skin-folders.js';
 import { timeToMouth } from '../logic/mouth.js';
-
-// Arena floor per Round kind: regular, then each Special Round's tint.
-const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
 
 function canvasTex(size, draw) {
   const c = document.createElement('canvas');

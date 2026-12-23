@@ -12,9 +12,14 @@
 #                                    add <screens>, a folder scripts/screens-compare.mjs wrote, to Preview Build v<K>
 #                                    of pull request N at preview/pr<N>/screens/v<K>/, and wait for the Pages deploy.
 #                                    The Preview workflow publishes the build first, so it can be played while the
-#                                    screens are still being taken, then adds them in a second commit
+#                                    screens are still being taken, then adds them in a second commit. Only the newest
+#                                    screens stay: the older screens/v<J>/ folders go in the same commit, so a pull
+#                                    request pushed many times doesn't fill the site (issue 250)
 #   scripts/preview.sh sweep         delete preview/pr<N>/ for every pull request N that has closed, in one commit,
 #                                    after saying so in each one's comment (scripts/preview-comment.sh)
+#   scripts/preview.sh squash        fold gh-pages history into one commit holding what it holds now, so clones
+#                                    stop carrying every Preview Build ever published (issue 250); the daily
+#                                    Preview Cleanup run does it after its sweep
 # A preview folder holds the launcher page, latest.json, the version folders and the Charm page, and no service worker
 # (scripts/build.mjs --preview): the launcher then opens what latest.json names, and the real game's caches,
 # which every page on the origin shares, are never touched. One commit is enough: with nothing cached, the new
@@ -30,11 +35,12 @@ action=${1:-}
 pr=${2:-}
 k=${3:-}
 screens=${4:-}
-if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$ && -z $k) && $action != sweep &&
+if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$ && -z $k) && $action != sweep && $action != squash &&
   ! ($action == screens && $pr =~ ^[1-9][0-9]*$ && $k =~ ^[1-9][0-9]*$ && -d $screens) ]]; then
   echo "Usage: scripts/preview.sh publish <pull request number>" >&2
   echo "       scripts/preview.sh screens <pull request number> <version> <screens folder>" >&2
   echo "       scripts/preview.sh sweep" >&2
+  echo "       scripts/preview.sh squash" >&2
   exit 1
 fi
 if [ -n "$screens" ]; then screens=$(cd "$screens" && pwd); fi
@@ -47,6 +53,11 @@ folder="preview/pr$pr"
 owner=${repo%%/*}
 url="https://$owner.github.io/${repo#*/}/$folder/"
 from=$(git rev-parse --short HEAD)
+
+if [ "$action" = squash ]; then
+  squash_gh_pages "$site"
+  exit 0
+fi
 
 if [ "$action" = sweep ]; then
   closed=()
@@ -85,6 +96,8 @@ still_open() {
 if [ "$action" = screens ]; then
   echo "Publishing the screens of the Preview Build of pull request $pr v$k"
   still_open || exit 0
+  if [ -d "$site/$folder/screens" ]; then git -C "$site" rm --quiet -r "$folder/screens"; fi
+  rm -rf "$site/$folder/screens"
   mkdir -p "$site/$folder/screens/v$k"
   cp -R "$screens/." "$site/$folder/screens/v$k/"
   git -C "$site" add "$folder"

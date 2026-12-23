@@ -19,6 +19,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Skin checker (every Skin, rules 10 to 15)
+        id: skins
+        if: ${{ !cancelled() }} # npm test fails too when a Skin does: the report still has to be written
+        run: npm run skin-check
+      - name: Keep the Skin checker's report
+        if: failure() && steps.skins.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skin-check-report
+          path: skin-check-report/
       - name: Build
         run: npm run build -- 1
 

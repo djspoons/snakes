@@ -7,9 +7,12 @@
 //   node scripts/screens-compare.mjs compare --before <dir> --after <dir> --out <dir>
 //        [--body <file>] [--before-label <text>] [--after-label <text>]
 //     Writes, to --out: index.html, the before/after page; a before, an after and a difference image (the changed
-//     pixels on clear) for each view that changed (and the after images of a new screen, the before images of one that's gone); summary.json.
+//     pixels on clear, a PNG) for each view that changed (and the after images of a new screen, the before images of one that's gone); summary.json.
 //     --body is the pull request's description: the screen names in backticks in its **Screens** section are the
 //     screens it means to change, and any other screen that changed is flagged.
+//     The before and after images are the WebPs screens.mjs writes beside its PNGs, when both runs have them
+//     (screens.json's `shown`), so the site holds a sixth as much (issue 250); else the PNGs. Pixels are compared on
+//     the PNGs either way.
 //   node scripts/screens-compare.mjs comment --summary <summary.json> --page <url> --play <url>
 //     Prints the Markdown for the Preview comment: up to INLINE changed screens inline, before and after, one view
 //     each, then a link for each to the before/after page (--page, where --out is published) and to the Preview Build
@@ -64,7 +67,9 @@ function compare() {
   const afterNames = new Set(a.screens.map((s) => s.name));
   const all = [...a.screens, ...b.screens.filter((s) => !afterNames.has(s.name))];
   const views = a.views;
-  const file = (name, view, kind) => `${name}--${view}.${kind}.png`;
+  const shown = a.shown === 'webp' && b.shown === 'webp' ? 'webp' : 'png';
+  const file = (name, view, kind) => `${name}--${view}.${kind}.${kind === 'diff' ? 'png' : shown}`;
+  const shot = (dir, name, view) => join(dir, `${name}--${view}.${shown}`);
   const screens = all.map(({ name, about }) => {
     const status = !beforeNames.has(name) ? 'added' : !afterNames.has(name) ? 'removed' : 'same';
     const s = { name, about, status, listed: listed?.has(name) ?? false, views: [] };
@@ -72,11 +77,11 @@ function compare() {
       const bp = join(before, `${name}--${v.id}.png`);
       const ap = join(after, `${name}--${v.id}.png`);
       if (status === 'added') {
-        copyFileSync(ap, join(out, file(name, v.id, 'after')));
+        copyFileSync(shot(after, name, v.id), join(out, file(name, v.id, 'after')));
         s.views.push({ ...v, pixels: null });
       } else if (status === 'removed') {
         if (!existsSync(bp)) continue;
-        copyFileSync(bp, join(out, file(name, v.id, 'before')));
+        copyFileSync(shot(before, name, v.id), join(out, file(name, v.id, 'before')));
         s.views.push({ ...v, pixels: null });
       } else {
         const x = PNG.sync.read(readFileSync(bp));
@@ -89,8 +94,8 @@ function compare() {
           pixels = pixelmatch(x.data, y.data, diff.data, x.width, x.height, { threshold: 0.1, diffMask: true });
         }
         if (!pixels) continue;
-        copyFileSync(bp, join(out, file(name, v.id, 'before')));
-        copyFileSync(ap, join(out, file(name, v.id, 'after')));
+        copyFileSync(shot(before, name, v.id), join(out, file(name, v.id, 'before')));
+        copyFileSync(shot(after, name, v.id), join(out, file(name, v.id, 'after')));
         if (diff) writeFileSync(join(out, file(name, v.id, 'diff')), PNG.sync.write(diff));
         // A view whose size changed has no difference image: every pixel counts as changed.
         s.views.push({ ...v, pixels, diff: Boolean(diff) });
@@ -105,6 +110,7 @@ function compare() {
     after: option('--after-label', after),
     listed: listed ? [...listed].filter((n) => beforeNames.has(n) || afterNames.has(n)) : null,
     views: views.length,
+    shown,
     screens,
   };
   writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 2));
@@ -112,6 +118,9 @@ function compare() {
   const n = (st) => screens.filter((s) => s.status === st).length;
   console.log(`${n('changed')} changed, ${n('added')} new, ${n('removed')} gone, ${n('same')} unchanged; ${unlisted(summary).length} not listed`);
 }
+
+// The file name of a view's before, after or difference image, as compare() wrote it.
+const picture = (summary, name, view, kind) => `${name}--${view}.${kind}.${kind === 'diff' ? 'png' : (summary.shown ?? 'png')}`;
 
 // The screens that changed, came or went without being in the **Screens** list.
 const touched = (summary) => summary.screens.filter((s) => s.status !== 'same');
@@ -130,7 +139,7 @@ function page(summary) {
     const flag = s.listed ? '' : ' <span class="flag">changed but not listed</span>';
     const word = { changed: '', added: ' <span class="tag">new</span>', removed: ' <span class="tag">gone</span>' }[s.status];
     const rows = s.views.map((v) => {
-      const f = (kind) => `${s.name}--${v.id}.${kind}.png`;
+      const f = (kind) => picture(summary, s.name, v.id, kind);
       const shots =
         s.status === 'added' ? figure(f('after'), 'after', v)
         : s.status === 'removed' ? figure(f('before'), 'before', v)
@@ -152,7 +161,7 @@ h2{margin:32px 0 2px;font-size:19px}h3{margin:14px 0 6px;font-size:14px;color:#9
 figcaption{font-size:12px;color:#9aa6b2;margin-top:4px}.flag{color:#ffb454;font-weight:600}.tag{font-size:13px;color:#8cc8ff;margin-left:6px}
 h2 .flag{font-size:13px;margin-left:8px}.over{position:relative;display:block}.over img+img{position:absolute;top:0;left:0;border-color:transparent}details{margin-top:32px}summary{cursor:pointer;color:#9aa6b2}</style>
 <h1>Snakes screens: before and after</h1>
-<p>Before: ${esc(summary.before)} &middot; after: ${esc(summary.after)} &middot; Chromium, so for layout: check anything close on a real iPad. Tap a shot for full size.</p>
+<p>Before: ${esc(summary.before)} &middot; after: ${esc(summary.after)} &middot; Chromium, so for layout: check anything close on a real iPad or phone. Tap a shot for full size.</p>
 ${warn}${quiet}${sections.length ? sections.join('\n') : '<p>No screen changed.</p>'}
 <details><summary>${same.length} unchanged</summary><p>${same.map((s) => `<code>${esc(s.name)}</code>`).join(', ')}</p></details>
 `;
@@ -184,7 +193,7 @@ function comment() {
   const shown = [...notListed, ...changed.filter((s) => s.listed)].slice(0, INLINE);
   const img = (s, v, kind) => {
     const width = v.h > v.w ? 200 : 280;
-    return `<a href="${pageUrl}#${s.name}"><img src="${pageUrl}${s.name}--${v.id}.${kind}.png" width="${width}" alt="${s.name}, ${kind}"></a>`;
+    return `<a href="${pageUrl}#${s.name}"><img src="${pageUrl}${picture(summary, s.name, v.id, kind)}" width="${width}" alt="${s.name}, ${kind}"></a>`;
   };
   lines.push('', '| Screen | Before | After |', '| --- | --- | --- |');
   for (const s of shown) {
