@@ -29,6 +29,12 @@ const models = [...opt('--models', 'plain,tiger').split(','), ...(args.includes(
 const every = +opt('--every', 2), workers = +opt('--workers', 4), outDir = opt('--out', join(root, 'parts-check-report'));
 const scenes = opt('--scenes', null)?.split(',') ?? SCENES.map((s) => s.name);
 const knownFile = join(here, 'known-faults.json'), seamFile = join(root, 'scripts/seam-list.json');
+// a whole run: every scene, every 2nd frame, the run the known faults and the seam list are measured on
+const whole = !opt('--scenes', null) && every === 2;
+if (!whole && (args.includes('--update-known') || args.includes('--write-seams'))) {
+  console.error('--update-known and --write-seams need a whole run: every scene, --every 2');
+  process.exit(2);
+}
 mkdirSync(outDir, { recursive: true });
 
 const bundle = await build({ entryPoints: [join(here, 'page.js')], bundle: true, format: 'esm', write: false, logLevel: 'warning', loader: { '.png': 'dataurl' } });
@@ -92,14 +98,14 @@ server.close();
 
 // the verdict. Plain and Tiger: no fault beyond the known ones, kind by kind and scene by scene (a fault the model is
 // yet to be rid of is listed there, so CI still catches a new one). A rule-breaking model: it fails its rule.
-const whole = !opt('--scenes', null) && every === 2;
 const known = existsSync(knownFile) ? JSON.parse(readFileSync(knownFile, 'utf8')) : {};
 const problems = [];
 for (const r of results) {
   if (r.rule) {
     const ru = r.rules.find((x) => x.id === r.rule);
-    r.verdict = ru.frames ? `fails rule ${r.rule}, as it must` : `does not fail rule ${r.rule}`;
-    if (!ru.frames) problems.push(`${r.model}: ${r.verdict}`);
+    // a part of the motion set may hold no scene that breaks the rule, so only a whole run can say it isn't caught
+    r.verdict = ru.frames ? `fails rule ${r.rule}, as it must` : whole ? `does not fail rule ${r.rule}` : `did not fail rule ${r.rule} in this part of the motion set`;
+    if (!ru.frames && whole) problems.push(`${r.model}: ${r.verdict}`);
     continue;
   }
   const extra = [];
