@@ -35,7 +35,7 @@ action=${1:-}
 pr=${2:-}
 k=${3:-}
 screens=${4:-}
-if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$ && -z $k) && $action != sweep &&
+if [[ ! ($action == publish && $pr =~ ^[1-9][0-9]*$ && -z $k) && $action != sweep && $action != squash &&
   ! ($action == screens && $pr =~ ^[1-9][0-9]*$ && $k =~ ^[1-9][0-9]*$ && -d $screens) ]]; then
   echo "Usage: scripts/preview.sh publish <pull request number>" >&2
   echo "       scripts/preview.sh screens <pull request number> <version> <screens folder>" >&2
