@@ -264,8 +264,7 @@ export function createScreens({
   };
   charmCard.querySelector('.c-add').addEventListener('click', getSnakes);
   charmCard.querySelector('.c-back').addEventListener('click', getSnakes);
-  const copyButton = charmCard.querySelector('.c-copy'), COPY_LINK = copyButton.textContent;
-  copyButton.addEventListener('click', () => onCopyCharm());
+  charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
   byHand.querySelector('textarea').addEventListener('focus', (e) => e.target.select());
   // shelf: null for none (a browser tab, spec 8.10), or { own, received, paste }. The shelf shows only with something
   // on it; paste shows the paste button, with its hint while the shelf is empty.
@@ -370,17 +369,15 @@ export function createScreens({
       charmCard.classList.toggle('have', tab && guide !== 'android');
       charmCard.classList.toggle('noguide', !guide); // it says where Snakes can be added instead
       charmCard.classList.remove('copied');
-      copyButton.textContent = COPY_LINK;
       byHand.hidden = true;
       charmCard.querySelector('.c-egg').innerHTML = wobblingEgg(egg);
       if (guide) charmCard.querySelector('.c-add').innerHTML = `${SYM.addHome}<span>${INSTALL[guide].button}</span>`;
       if (!charmCard.open) charmCard.showModal();
     },
     // "Copy egg link" copied the link: the two pictures, Open Snakes → Tap Paste link (on a laptop, with no Snakes app,
-    // the button just says Copied!). Given the link instead, copying failed: it shows in a box to copy by hand.
+    // where to open the link instead). Given the link instead, copying failed: it shows in a box to copy by hand.
     charmLinkCopied(byHandLink = null) {
       charmCard.classList.add('copied');
-      if (byHandLink === null) copyButton.textContent = 'Copied!';
       byHand.hidden = byHandLink === null;
       if (byHandLink !== null) byHand.querySelector('textarea').value = byHandLink;
     },

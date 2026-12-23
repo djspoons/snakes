@@ -1237,13 +1237,12 @@ try {
 
     const laptop = await fresh(hash(PINK), { title: true });
     await waitFor(laptop.page, () => document.getElementById('charm').open);
-    ok((await visible(laptop.page, '#charm .c-copy')) && (await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add'))
-      && !(await visible(laptop.page, '#charm .c-back')), 'in a tab that can\'t add Snakes (a laptop), the card shows Copy egg link and says where Snakes can be added');
+    ok((await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add'))
+      && !(await visible(laptop.page, '#charm .c-back')), 'in a tab that can\'t add Snakes (a laptop), the card shows only Copy egg link');
     await laptop.page.click('#charm .c-copy');
     ok(await until(laptop.page, () => document.getElementById('charm').classList.contains('copied')), 'Copy egg link on a laptop copies the link');
-    ok((await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-then'))
-      && (await laptop.page.evaluate(() => !document.querySelector('#charm .c-byhand').hidden || document.querySelector('#charm .c-copy').textContent === 'Copied!')),
-      'and with no Snakes app to open there, no pictures: the button stays, saying Copied! (or the box to copy by hand)');
+    ok(!(await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-then')) && (await visible(laptop.page, '#charm .c-get-elsewhere')),
+      'and with no Snakes app to open there, no pictures: in the button\'s place, where to open the link to add Snakes');
     await laptop.page.setViewportSize({ width: 844, height: 390 }); // a phone on its side: the card is taller than that
     ok(await until(laptop.page, () => {
       const card = document.querySelector('#charm .t-card'), box = card.getBoundingClientRect();

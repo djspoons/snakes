@@ -240,11 +240,11 @@ export const SCREENS = [
     show: (g) => (g.title(null, 'android'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'android', page: true })),
   },
   {
-    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: "Copy egg link", and where Snakes can be added',
+    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: only "Copy egg link"',
     show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null })),
   },
   {
-    name: 'charm-tab-elsewhere-copied', round: 1, about: 'The laptop\'s card after "Copy egg link": the button says Copied!, with no pictures, since there is no Snakes app to open',
+    name: 'charm-tab-elsewhere-copied', round: 1, about: 'The laptop\'s card after "Copy egg link": in the button\'s place, where to open the link to add Snakes (no pictures: no Snakes app to open)',
     show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null }), g.screens.charmLinkCopied()),
   },
   { name: 'charm-paste-box', round: 1, about: 'Paste couldn\'t read the clipboard: the box to paste a Charm link into', show: (g) => (appTitle(g, 5), g.screens.showPasteBox()) },
