@@ -15,8 +15,11 @@
   }
  },
  "fixed": [
-  "every fixed Part on its piece of the head",
-  "the upper head and the lower jaw behind the hinge",
-  "the body along its length"
+  "teeth",
+  "eye",
+  "nostrils",
+  "cat-eye",
+  "cat-nose",
+  "round-ears"
  ]
 }

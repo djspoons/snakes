@@ -268,7 +268,10 @@ window.__check = async function (opts = {}) {
   }
   shadowLayer.removeChildren();
   const secs = (performance.now() - t0) / 1000;
-  return { model: opts.model, label: M.label, rule: M.rule ?? null, frames, secs: +secs.toFixed(1), bands, seams, rules: Object.values(rules).map((r) => ({ ...r, notes: [...r.notes].slice(0, 6), worst: +r.worst.toFixed(3) })) };
+  // the Parts library's fixed Parts (each meets its piece of the head at a fixed seam): every Part but the snouts,
+  // which are the head itself, and the checker's own test Parts
+  const fixedParts = Object.keys(PARTS_LIBRARY).filter((id) => !['snout', 'pointed-snout'].includes(id) && !id.startsWith('test-'));
+  return { model: opts.model, label: M.label, fixedParts, rule: M.rule ?? null, frames, secs: +secs.toFixed(1), bands, seams, rules: Object.values(rules).map((r) => ({ ...r, notes: [...r.notes].slice(0, 6), worst: +r.worst.toFixed(3) })) };
 };
 
 // ---- the checks on one frame

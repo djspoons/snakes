@@ -130,7 +130,7 @@ if (args.includes('--write-seams')) {
       // (measured only where the two lips meet with no step in depth between them: null when none was seen)
       'mouth-line': { band: s.jawBand, measured: m('jawBand') ? +m('jawBand').toFixed(2) : null },
     },
-    fixed: ['every fixed Part on its piece of the head', 'the upper head and the lower jaw behind the hinge', 'the body along its length'],
+    fixed: results[0].fixedParts, // the Parts library ids of every Part with a fixed seam
   }, null, 1) + '\n');
   console.log(`seam list written to ${seamFile}`);
 }
