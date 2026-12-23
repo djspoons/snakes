@@ -31,6 +31,14 @@ describe('the real Skins pass (spec 12)', () => {
   for (const name of skinNames()) test(name, () => assert.deepEqual(checkSkin(read(name), seams).filter((r) => !r.pass), []));
 });
 
+test('rule 10 judges only the pixels drawn on the head (spec 12)', () => {
+  // white behind the head's back edge, and beside it where the head has rounded off; Tiger's snout makes a longer head
+  for (const [name, back] of [['plain', -1.21], ['tiger', -1.27]]) {
+    const off = (x, y) => x < headX(back) || (x < headX(back + 0.1) && Math.abs(y + 0.5 - HEAD_N / 2) > 0.32 * HEAD_N);
+    assert.deepEqual(fails(changed(name, { head: (x, y, was) => (off(x, y) ? 255 : was) })), [], name);
+  }
+});
+
 describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
   test('rule 10: head stripes that reach back into the head-neck band', () => {
     const it = changed('tiger', { head: (x, y, was) => (x < headX(-0.55) && x > headX(-0.9) && y > 110 && y < 146 ? 255 : was) });

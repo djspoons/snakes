@@ -6,7 +6,7 @@
 // run.mjs reads the folders and writes the report, and test/skin-check.test.js proves each rule on a Skin that breaks it.
 
 import { skinColors, frontMap, BELLY_HALF, BODY_W as W, BODY_H as H, HEAD_N as N, PERIOD, FRONT_PAD, NO_PIECE, PATTERN_U, PATTERN_V } from '../../src/app/skins.js';
-import { COLLAR, HEAD_DRAWN, PART_IDS } from '../../src/app/mesh3d.js';
+import { COLLAR, HEAD_DRAWN, PART_IDS, upperHead } from '../../src/app/mesh3d.js';
 import { ARENA_TINT, BOT_COLORS, PLAYER_COLOR, MIN_R, MAX_R, headRadius } from '../../src/logic/rules.js';
 
 export const RULES = {
@@ -146,9 +146,29 @@ function wholeAtCollar(body) {
 
 // ---- rules 10, 11 and 13 judge colours, so each Snake colour in turn
 
+const headU = (x) => PATTERN_U[0] + ((x + 0.5) / N) * (PATTERN_U[1] - PATTERN_U[0]);
+const headV = (y) => PATTERN_V[0] + ((y + 0.5) / N) * (PATTERN_V[1] - PATTERN_V[0]);
+
+// Which pixels of head.png are drawn on the head: 1 where the pixel's middle is on the upper head, seen from above.
+function onHead(parts) {
+  const drawn = new Uint8Array(N * N);
+  const px = (u) => ((u - PATTERN_U[0]) / (PATTERN_U[1] - PATTERN_U[0])) * N - 0.5, py = (v) => ((v - PATTERN_V[0]) / (PATTERN_V[1] - PATTERN_V[0])) * N - 0.5;
+  for (const tri of upperHead(parts)) {
+    const [a, b, c] = tri.map(([u, v]) => [px(u), py(v)]);
+    const side = (p, q, x, y) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+    const range = (k) => [Math.max(0, Math.ceil(Math.min(a[k], b[k], c[k]))), Math.min(N - 1, Math.floor(Math.max(a[k], b[k], c[k])))];
+    const [x0, x1] = range(0), [y0, y1] = range(1);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const s = [side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)];
+      if (s.every((d) => d >= 0) || s.every((d) => d <= 0)) drawn[y * N + x] = 1;
+    }
+  }
+  return drawn;
+}
+
 // Both sides of the head–neck seam, over the band it slides across: the neck as drawn, at the smallest and the largest
 // size, and the head's back rim. The neck's belly meets the jaw, which is plain belly colour.
-function bandsMatch(k, { body, head }, front, { sliding }) {
+function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
   const band = sliding['head-neck'], marks = [];
   const neck = { back: 0, backPattern: 0, belly: 0, bellyPattern: 0 };
   let backs = 0, bellies = 0;
@@ -163,14 +183,14 @@ function bandsMatch(k, { body, head }, front, { sliding }) {
   }
   const rim = { back: 0, backPattern: 0 };
   for (let y = 0; y < N; y++) {
-    const v = PATTERN_V[0] + ((y + 0.5) / N) * (PATTERN_V[1] - PATTERN_V[0]);
-    if (Math.abs(v) > 1) continue; // off the head
-    for (let x = 0; PATTERN_U[0] + ((x + 0.5) / N) * (PATTERN_U[1] - PATTERN_U[0]) <= band.headBackRimTo; x++) {
+    for (let x = 0; headU(x) <= band.headBackRimTo; x++) {
+      if (!drawn[y * N + x]) continue; // off the head, so never seen
       const lit = on(head, y * N + x);
       rim[lit ? 'backPattern' : 'back']++;
       if (lit) marks.push([x, y]);
     }
   }
+  if (!rim.back && !rim.backPattern) return { pass: false, detail: 'its Parts include no snout, so it has no head to judge' };
   const shows = (counts, names, total) => names.filter((n) => counts[n] >= total * T.share);
   const lonely = (a, b) => a.filter((n) => !b.some((m) => same(k[n], k[m])));
   const neckBack = shows(neck, ['back', 'backPattern'], backs), neckBelly = shows(neck, ['belly', 'bellyPattern'], bellies);
@@ -220,7 +240,7 @@ function easyToSee(k, body) {
 // per rule: { rule, pass, detail }, with the picture its faults are in and where, if they are in one. A colour rule
 // that fails for some Snake colours says which, with the first one's detail.
 export function checkSkin(it, seams) {
-  const colours = [PLAYER_COLOR, ...BOT_COLORS], front = frontMap(it.body);
+  const colours = [PLAYER_COLOR, ...BOT_COLORS], front = frontMap(it.body), drawn = onHead(it.skin.parts);
   const everyColour = (judge) => {
     const all = colours.map((c) => ({ c, ...judge(skinColors(it.skin, c)) })), failed = all.filter((r) => !r.pass);
     if (!failed.length) return all[0];
@@ -228,7 +248,7 @@ export function checkSkin(it, seams) {
     return { ...failed[0], detail: which + failed[0].detail };
   };
   const results = {
-    10: everyColour((k) => bandsMatch(k, it, front, seams)),
+    10: everyColour((k) => bandsMatch(k, it, front, drawn, seams)),
     11: everyColour((k) => contrastFixed(k, it.skin, seams)),
     12: tiles(it.body),
     13: everyColour((k) => easyToSee(k, it.body)),
