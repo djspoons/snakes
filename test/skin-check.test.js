@@ -45,6 +45,14 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
     assert.deepEqual(fails(it), [10]);
   });
 
+  test('rule 10: head stripes that match the neck\'s at the largest size alone', () => {
+    // with a longer band, the large neck reaches the first body stripe and the small one doesn't
+    const longer = { ...seams, sliding: { ...seams.sliding, 'head-neck': { ...seams.sliding['head-neck'], neck: 2 } } };
+    const first = (x, y) => (y >= 4 && y < 56 && x >= 180 && x < 240 ? 255 : 0);
+    const it = changed('plain', { body: first, head: (x, y, was) => (x < headX(-0.55) && y > 110 && y < 146 ? 255 : was) });
+    assert.deepEqual(fails(it, longer), [10]);
+  });
+
   test('rule 11: ears of another colour, on a seam that isn\'t fixed', () => {
     const sliding = { ...seams, fixed: seams.fixed.filter((id) => id !== 'round-ears') };
     assert.deepEqual(fails(read('tiger'), sliding), [11]);
@@ -76,6 +84,15 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
 
   test('rule 13: a back nearly as dark as the floors', () => {
     assert.deepEqual(fails(changed('tiger', { colors: { back: fixed(ARENA_TINT.giant + 0x202020) } })), [13]);
+  });
+
+  // most of one half of the Snake in the pattern colour, nearly as dark as the floors; it starts clear of the collar
+  const darkBlock = (from, to) => (x, y) => (y >= from && y < to && x >= 150 && x < 480 ? 255 : 0);
+  test('rule 13: one dark side, with the other bright', () => {
+    assert.deepEqual(fails(changed('plain', { colors: { bellyPattern: fixed(ARENA_TINT.giant + 0x202020) }, body: darkBlock(BODY_H / 2, 200) })), [13]);
+  });
+  test('rule 13: one dark half of the back, with the other bright', () => {
+    assert.deepEqual(fails(changed('plain', { colors: { backPattern: fixed(ARENA_TINT.giant + 0x202020) }, body: darkBlock(4, 56) })), [13]);
   });
 
   test('rule 14: a Part that isn\'t in the Parts library', () => {

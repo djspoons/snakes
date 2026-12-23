@@ -170,9 +170,10 @@ function onHead(parts) {
 // size, and the head's back rim. The neck's belly meets the jaw, which is plain belly colour.
 function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
   const band = sliding['head-neck'], marks = [];
-  const neck = { back: 0, backPattern: 0, belly: 0, bellyPattern: 0 };
-  let backs = 0, bellies = 0;
-  for (const collar of collars) {
+  const shows = (counts, names, total) => names.filter((n) => counts[n] >= total * T.share);
+  const necks = collars.map((collar) => {
+    const neck = { back: 0, backPattern: 0, belly: 0, bellyPattern: 0 };
+    let backs = 0, bellies = 0;
     const length = (collar / COLLAR) * band.neck;
     for (const y of ROWS) {
       for (let x = 0; x < length * UNIT; x++) {
@@ -180,7 +181,8 @@ function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
         if (isBelly(y)) { bellies++; neck[shown ? 'bellyPattern' : 'belly']++; } else { backs++; neck[shown ? 'backPattern' : 'back']++; }
       }
     }
-  }
+    return { back: shows(neck, ['back', 'backPattern'], backs), belly: shows(neck, ['belly', 'bellyPattern'], bellies) };
+  });
   const rim = { back: 0, backPattern: 0 };
   for (let y = 0; y < N; y++) {
     for (let x = 0; headU(x) <= band.headBackRimTo; x++) {
@@ -191,16 +193,15 @@ function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
     }
   }
   if (!rim.back && !rim.backPattern) return { pass: false, detail: 'its Parts include no snout, so it has no head to judge' };
-  const shows = (counts, names, total) => names.filter((n) => counts[n] >= total * T.share);
   const lonely = (a, b) => a.filter((n) => !b.some((m) => same(k[n], k[m])));
-  const neckBack = shows(neck, ['back', 'backPattern'], backs), neckBelly = shows(neck, ['belly', 'bellyPattern'], bellies);
   const headRim = shows(rim, ['back', 'backPattern'], rim.back + rim.backPattern);
-  const wrong = [
-    ...lonely(headRim, neckBack).map((n) => `the head's back rim shows ${css(k[n])} (${((100 * rim[n]) / (rim.back + rim.backPattern)).toFixed(1)}% of it), and the neck never does`),
+  // each size by itself, so that a colour the neck shows at one size can't stand for the other; each fault told once
+  const wrong = [...new Set(necks.flatMap(({ back: neckBack, belly: neckBelly }) => [
+    ...lonely(headRim, neckBack).map((n) => `the head's back rim shows ${css(k[n])} (${((100 * rim[n]) / (rim.back + rim.backPattern)).toFixed(1)}% of it), and the neck doesn't`),
     ...lonely(neckBack, headRim).map((n) => `the neck shows ${css(k[n])}, and the head's back rim never does`),
     ...lonely(neckBelly, ['belly']).map((n) => `the neck's belly shows ${css(k[n])}, and the jaw never does`),
-  ];
-  return { pass: !wrong.length, detail: wrong.join('; ') || `the neck and the head's back rim both show ${neckBack.map((n) => css(k[n])).join(' and ')}, and the neck's belly and the jaw ${css(k.belly)}`, picture: 'head', marks };
+  ]))];
+  return { pass: !wrong.length, detail: wrong.join('; ') || `the neck and the head's back rim both show ${headRim.map((n) => css(k[n])).join(' and ')}, and the neck's belly and the jaw ${css(k.belly)}`, picture: 'head', marks };
 }
 
 // The colours each Part shows where it meets the head: names from skin.json, or a fixed colour. A snout is a piece of
@@ -227,12 +228,16 @@ function contrastFixed(k, skin, seams) {
   return { pass: !wrong.length, detail: wrong.join('; ') || `contrast only where it may be: ${fine.join('; ')}` };
 }
 
+// The back and the sides, each half of the Snake by itself, so that a bright one can't hide a dark one.
 function easyToSee(k, body) {
-  const back = k[mainOn(body, BACK_ROWS) ? 'backPattern' : 'back'], sides = k[mainOn(body, SIDE_ROWS) ? 'bellyPattern' : 'belly'];
-  const floors = Object.entries(ARENA_TINT).map(([name, tint]) => ({ name, back: contrast(back, rgb(tint)), sides: contrast(sides, rgb(tint)) }));
+  const colours = (halves, pattern, plain) => [...new Set(halves.map((rows) => (mainOn(body, rows) ? pattern : plain)))].map((n) => k[n]);
+  const backs = colours([BACK_ROWS.filter((y) => y < H / 2), BACK_ROWS.filter((y) => y >= H / 2)], 'backPattern', 'back');
+  const sides = colours(SIDE_ROWS.map((y) => [y]), 'bellyPattern', 'belly');
+  const worst = (of, tint) => Math.min(...of.map((c) => contrast(c, rgb(tint))));
+  const floors = Object.entries(ARENA_TINT).map(([name, tint]) => ({ name, back: worst(backs, tint), sides: worst(sides, tint) }));
   return {
     pass: floors.every((f) => f.back >= T.back && f.sides >= T.sides),
-    detail: `contrast of the back ${css(back)} (at least ${T.back}) and the sides ${css(sides)} (at least ${T.sides}): ${floors.map((f) => `${f.name} ${f.back.toFixed(2)} and ${f.sides.toFixed(2)}`).join(', ')}`,
+    detail: `contrast of the back ${backs.map(css).join(' and ')} (at least ${T.back}) and the sides ${sides.map(css).join(' and ')} (at least ${T.sides}): ${floors.map((f) => `${f.name} ${f.back.toFixed(2)} and ${f.sides.toFixed(2)}`).join(', ')}`,
   };
 }
 
