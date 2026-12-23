@@ -10,6 +10,7 @@
     "test": "node --test \"test/*.test.js\"",
     "round-sim": "node scripts/round-sim.js",
     "screens": "node scripts/screens.mjs",
+    "skin-check": "node scripts/skin-check/run.mjs",
     "parts-check": "node scripts/parts-check/run.mjs"
   },
   "dependencies": {

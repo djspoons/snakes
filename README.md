@@ -104,6 +104,18 @@ air,pixel`, `--scale 2`, `--no-insets`). Each shot is a PNG, with a WebP of it b
 screens. It runs each screen on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's
 for layout; check anything close on a real iPad or phone.
 
+**After changing a Skin,** or what its colours and pictures have to match (the floors, the Snake colours, the collar), run
+the Skin checker:
+
+```bash
+npm run skin-check
+```
+
+It checks every Skin in `skins/` against rules 10 to 15 (spec section 12) in a second or two, prints what fails and how to
+fix it, and writes a report with the faults marked to `skin-check-report/report.html`. CI runs it on every pull request and
+keeps the report when it fails. A new Part's colours go in `SHOWS` in `scripts/skin-check/check.js`; where Parts meet is in
+`scripts/seam-list.json`.
+
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
 and the report shows the points per Round:
 
@@ -141,7 +153,7 @@ runs it on pull requests that change the model.
 ## Publishing a version
 
 Publishing is automatic. The Publish workflow (`.github/workflows/publish.yml`) runs when a merge to
-`main` changes what the build reads: `src/`, `assets/icons/`, `docs/spec/rounds.json`,
+`main` changes what the build reads: `src/`, `skins/`, `assets/icons/`, `docs/spec/rounds.json`,
 `scripts/build.mjs` or the npm package files. A spec-only or docs-only merge publishes nothing. To
 publish anyway, run it by hand: Actions → Publish → Run workflow.
 

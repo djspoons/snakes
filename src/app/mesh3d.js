@@ -268,6 +268,18 @@ const SNOUTS = ['snout', 'pointed-snout'];
 // a Skin's head model as built, in head space (the checker poses it as HEAD_V does)
 export const headModel = (skin) => headGeometries(skin).model;
 
+// The upper head's own surface as seen from above, for the Skin checker: its triangles, each three (u, v) points. Only
+// these places of the head pattern are ever drawn on the head.
+export function upperHead(parts) {
+  const m = new Model(), out = [];
+  for (const { id } of parts) PARTS[id]?.(m);
+  for (let t = 0; t < m.I.length; t += 3) {
+    const at = [m.I[t], m.I[t + 1], m.I[t + 2]];
+    if (at.every((i) => m.R[i] === 1 && m.KP[i] === 1)) out.push(at.map((i) => [m.P[i * 3], m.P[i * 3 + 1]]));
+  }
+  return out;
+}
+
 const heads = new Map();
 function headGeometries(skin) {
   if (heads.has(skin.name)) return heads.get(skin.name);
