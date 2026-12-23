@@ -1,0 +1,41 @@
+# The parts-and-motion checker (spec 12): only on a pull request that changes the model, a motion or a Part in the
+# Parts library, since it takes several minutes; and by hand from the Actions tab. The report is the run's artifact.
+name: Parts check
+
+on:
+  pull_request:
+    paths:
+      - src/app/mesh3d.js
+      - src/app/skins.js
+      - src/app/skin-folders.js
+      - src/app/slither.js
+      - src/logic/rules.js
+      - skins/*/skin.json
+      - scripts/parts-check/**
+      - .github/workflows/parts-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parts-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Plain, Tiger and the rule-breaking models
+        run: npm run parts-check -- --proof
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parts-check-report
+          path: parts-check-report/

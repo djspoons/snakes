@@ -104,6 +104,8 @@ export const PLAYER_COLOR = 0xffd23f; // the Player's Snake, always
 export const BOT_COLORS = [0x4cc9f0, 0xf72585, 0x7bd389, 0xff8c42, 0xb388ff, 0x2ec4b6, 0xff5d73, 0x9ad1ff, 0xe0aaff, 0x80ffdb];
 // Each piece of Food takes one at random.
 export const FOOD_COLORS = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0x95e06c, 0xc77dff, 0x5ab0ff, 0xff9f1c];
+// The Arena's floor per Round kind: regular, then each Special Round's tint.
+export const ARENA_TINT = { regular: 0x111723, swarm: 0x0d2a24, feast: 0x2e2210, giant: 0x241536 };
 
 // ---- the Slither (spec 8.2): drawn only, collisions use the trail
 export const SLITHER_BEND = 0.35; // the Slither's bends are this × as sharp as the Snake's tightest turn (without Boost)

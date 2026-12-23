@@ -141,6 +141,11 @@ describe('the front map (spec 8.2, rule 15)', () => {
     assert.ok(Math.abs(units(at(f, 250, 2)) - 200 / U) < HALF_STEP, 'the band begins where it does');
   });
 
+  test('a piece that runs over the spine, where the first and last rows meet, begins in one place on both sides of it', () => {
+    const f = frontMap(pattern([[100, 140, 0, 20], [110, 150, BODY_H - 20, BODY_H]]));
+    for (const y of [5, BODY_H - 5]) assert.ok(Math.abs(units(at(f, 130, y)) - 100 / U) < HALF_STEP, `at row ${y}`);
+  });
+
   test('Plain: each back band begins at 34 or 102 units', () => {
     const f = frontMap(grey(picture('plain', 'body.png')));
     for (const [x, want] of [[50, 34], [120, 102]]) assert.ok(Math.abs(units(at(f, Math.floor(x * U), 5)) - want) < HALF_STEP, `band at ${x}`);

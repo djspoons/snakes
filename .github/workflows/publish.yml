@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'skins/**'
       - 'assets/icons/**'
       - 'docs/spec/rounds.json' # the game imports the Round table
       - 'scripts/build.mjs'

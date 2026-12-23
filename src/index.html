@@ -456,13 +456,16 @@
   .c-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
   .c-btn.go { background: #3fa34d; box-shadow: 0 4px 0 #2a7434; font-size: 1.3em; padding: 0.45em 1.6em; }
   .c-btn.go:active { box-shadow: 0 1px 0 #2a7434; }
-  /* In a tab (spec 8.11, Receiving): "Add this egg!" copies the link; then the egg shrinks a little and two pictures take
-     the button's place, Open Snakes → Tap Paste link. Where copying fails, the link shows in a box to copy by hand. */
+  /* In a tab (spec 8.11, Receiving): "Copy egg link" copies the link; then the egg shrinks a little and two pictures take
+     the button's place, Open Snakes → Tap Paste link. Where copying fails, the link shows in a box to copy by hand.
+     A tab that can't add Snakes (a laptop) has no Snakes app to open: in the pictures' place, bigger, where to open the
+     link to add Snakes, and the egg keeps its size. */
   .c-get-it { display: flex; justify-content: center; margin: 4px 0; }
   .c-get-it .c-btn.go { font-size: 1.6em; padding: 0.5em 1.8em; }
   #charm .c-egg { transition: width 0.3s, height 0.3s; }
   #charm.copied .c-egg { width: min(19vmin, 94px); height: min(22.6vmin, 112px); margin-bottom: 12px; }
-  #charm.copied .c-get-it, #charm:not(.copied) .c-then { display: none; }
+  #charm.copied .c-get-it, #charm:not(.copied) .c-then, #charm.noguide .c-then { display: none; }
+  #charm.noguide.copied .c-egg { width: min(26vmin, 130px); height: min(31.2vmin, 156px); margin-bottom: 16px; }
   .c-then { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 6px 0 0; font-size: 1.15em; }
   .c-pic { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .c-pic .k { width: 4.2em; height: 4.2em; box-sizing: border-box; padding: 0.5em; border-radius: 18px;
@@ -476,12 +479,13 @@
     border-radius: 12px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: auto; }
   .c-steps .c-get, .c-steps .c-get-elsewhere { margin: 18px 0 0; font-size: 0.95em; color: var(--muted); }
   .c-steps .c-get .c-btn { margin-left: 6px; font-size: 1em; padding: 0.35em 0.9em; }
-  #charm.noguide .c-get, #charm:not(.noguide) .c-get-elsewhere { display: none; }
+  #charm.noguide .c-get, #charm:not(.noguide) .c-get-elsewhere, #charm:not(.copied) .c-get-elsewhere { display: none; }
+  #charm.noguide.copied .c-steps .c-get-elsewhere { margin: 6px 0 0; font-size: 1.15em; color: #fff; }
   #charm .c-wait { margin: 1.6em 0 0; font-size: 0.8em; color: var(--muted); }
   .c-wait b { color: #fff; }
   /* The egg page (spec 8.11, Receiving): a tab opened from a Charm link, where this browser can install Snakes, shows
      only the egg, on a plain page with no ✕, and no title screen or Arena behind it. The egg stays where it is from
-     step to step: "Add this egg!" and the two pictures share one place, and "No Snakes app?" keeps its room until the
+     step to step: "Copy egg link" and the two pictures share one place, and "No Snakes app?" keeps its room until the
      pictures show. */
   body.egg-page #game, body.egg-page #title { visibility: hidden; }
   #charm.page { background: #07090d; }
@@ -584,7 +588,7 @@
       <p class="c-wait">Already have Snakes? Your egg is waiting:<br>open the <b>Snakes</b> app.</p>
     </div>
     <div class="c-steps">
-      <div class="c-get-it"><button class="c-btn go c-copy">Add this egg!</button></div>
+      <div class="c-get-it"><button class="c-btn go c-copy">Copy egg link</button></div>
       <div class="c-byhand" hidden>
         <p>Press and hold to copy</p>
         <textarea rows="3" readonly autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Charm link"></textarea>
@@ -595,7 +599,7 @@
         <div class="c-pic"><div class="k"></div><div>Tap <b>Paste link</b></div></div>
       </div>
       <p class="c-get">No Snakes app? <button class="c-btn c-back">Get Snakes</button></p>
-      <p class="c-get-elsewhere">No Snakes yet? Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
+      <p class="c-get-elsewhere">Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
         on Android, to add Snakes to your Home Screen.</p>
     </div>
   </div>

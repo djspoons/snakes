@@ -98,10 +98,23 @@ from an iPad on the same Wi-Fi, use the computer's address, e.g. `http://192.168
 npm run screens
 ```
 
-screenshots every screen on three iPad sizes in both orientations, in Chromium, and writes a contact sheet to
-`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). It runs each screen
-on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's for layout; check anything
-close on a real iPad.
+screenshots every screen on the two devices the game is mostly played on, an iPad Air (5th gen) and a Pixel 10 Pro,
+in both orientations, in Chromium, and writes a contact sheet to `screens/index.html` (`--only <names>`, `--devices
+air,pixel`, `--scale 2`, `--no-insets`). Each shot is a PNG, with a WebP of it beside it for the Preview Build's
+screens. It runs each screen on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's
+for layout; check anything close on a real iPad or phone.
+
+**After changing a Skin,** or what its colours and pictures have to match (the floors, the Snake colours, the collar), run
+the Skin checker:
+
+```bash
+npm run skin-check
+```
+
+It checks every Skin in `skins/` against rules 10 to 15 (spec section 12) in a second or two, prints what fails and how to
+fix it, and writes a report with the faults marked to `skin-check-report/report.html`. CI runs it on every pull request and
+keeps the report when it fails. A new Part's colours go in `SHOWS` in `scripts/skin-check/check.js`; where Parts meet is in
+`scripts/seam-list.json`.
 
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
 and the report shows the points per Round:
@@ -122,10 +135,25 @@ in CI and is expected to report differences; use it to see how far a change move
 ends, and when a Best Score is saved.
 `node scripts/icons.mjs` renders `assets/icons/icon.svg` to the PNG icons.
 
+**After changing the Snake model, a motion or a Part in the Parts library,** run the parts-and-motion checker
+(spec 12, rules 1 to 9):
+
+```bash
+npm run parts-check -- --proof
+```
+
+It plays the motion set on the model with the test Skin, once with Plain's head shapes and once with Tiger's (and,
+with `--proof`, the rule-breaking models), in four browsers at once, and writes `parts-check-report/index.html` (a
+row per rule, with pictures of failing frames) and `results.json`. It exits with 1 on a fault that
+`scripts/parts-check/known-faults.json` doesn't list, or a rule-breaking model that doesn't fail its rule. When a
+fix removes faults, `--update-known` writes the shorter list; `--write-seams` writes the seam list,
+`scripts/seam-list.json`. For a quick look: `--models tiger`, `--scenes turn,curl`, `--every 6`. The Parts check workflow
+runs it on pull requests that change the model.
+
 ## Publishing a version
 
 Publishing is automatic. The Publish workflow (`.github/workflows/publish.yml`) runs when a merge to
-`main` changes what the build reads: `src/`, `assets/icons/`, `docs/spec/rounds.json`,
+`main` changes what the build reads: `src/`, `skins/`, `assets/icons/`, `docs/spec/rounds.json`,
 `scripts/build.mjs` or the npm package files. A spec-only or docs-only merge publishes nothing. To
 publish anyway, run it by hand: Actions → Publish → Run workflow.
 
@@ -165,13 +193,16 @@ screens`: at the pull request's merge base with `main` (`--root`, a second check
 takes minutes, so the build comes first, and the comment says the screens are on their way.
 `scripts/screens-compare.mjs` compares them with pixelmatch, and `scripts/preview.sh screens <N> <K> <folder>` adds
 what changed to `preview/pr<N>/screens/v<K>/` in a second commit: a page with each changed view before, after and
-their difference. The comment then lists the changed screens, up to four inline, flagging any not in the pull
+their difference. The before and after pictures are WebPs and only the newest `screens/v<K>/` is kept, removing the
+older ones in the same commit, so the site stays well under GitHub Pages' 1 GB. The comment then lists the changed screens, up to four inline, flagging any not in the pull
 request's **Screens** section ([`docs/process.md`](docs/process.md)). If taking, comparing or publishing them fails,
 the comment says so.
 
 Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
 race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later
-deploy that holds the commit. `DRY_RUN=1 scripts/preview.sh publish <N>` builds and commits without pushing.
+deploy that holds the commit. Every day, after its sweep, Preview Cleanup also folds `gh-pages` history into one
+commit of the same files (`scripts/preview.sh squash`), so a clone doesn't carry every Preview Build ever published:
+history there is only a record of deploys. A push that read the old tip is refused and rebases onto the new one. `DRY_RUN=1 scripts/preview.sh publish <N>` builds and commits without pushing.
 
 ## License
 

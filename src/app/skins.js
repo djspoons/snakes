@@ -36,7 +36,8 @@ export function skinColors(skin, color) {
 }
 
 // The front map of a body pattern (grey, BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined patch of
-// on pixels in one region (the back or the belly, by the row's middle), filled with where it begins along the
+// on pixels in one region (the back or the belly, by the row's middle; the picture's first and last rows meet on the
+// spine, so a piece can run over it), filled with where it begins along the
 // body, its edge nearest the head, as a byte: 0..254 over -FRONT_PAD .. PERIOD + FRONT_PAD units. A piece that runs
 // over the repeat's end begins before it (a negative start). Each piece reaches FRONT_MARGIN pixels further along
 // the body on both sides, so its blurred edge goes with it; where two meet, the earlier start wins. NO_PIECE elsewhere.
@@ -60,8 +61,8 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
       if (x === W - 1) right = true;
       if (x < lo) lo = x;
       if (x >= W / 2 && x < hiR) hiR = x;
-      for (const [nx, ny] of [[(x + 1) % W, y], [(x + W - 1) % W, y], [x, y + 1], [x, y - 1]]) {
-        if (ny < 0 || ny >= H || region(ny) !== rg) continue;
+      for (const [nx, ny] of [[(x + 1) % W, y], [(x + W - 1) % W, y], [x, (y + 1) % H], [x, (y + H - 1) % H]]) {
+        if (region(ny) !== rg) continue;
         const q = ny * W + nx;
         if (grey[q] && label[q] < 0) { label[q] = id; stack.push(q); }
       }
