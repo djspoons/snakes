@@ -3,9 +3,15 @@
 
 // What the Skin checker reads: a Skin's folder, and the seam list.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
+
+export const SKINS = fileURLToPath(new URL('../../skins/', import.meta.url));
+
+// Every Skin's name: the folders in skins/, whatever stray files sit beside them.
+export const skinNames = () => readdirSync(SKINS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
 
 // { skin, body, head }: skin.json, and the two pictures as grey bytes, row by row.
 export function readSkin(folder) {

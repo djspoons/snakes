@@ -6,15 +6,12 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { checkSkin } from '../scripts/skin-check/check.js';
-import { readSkin, readSeams } from '../scripts/skin-check/read.js';
+import { readSkin, readSeams, skinNames, SKINS } from '../scripts/skin-check/read.js';
 import { BODY_W, BODY_H, HEAD_N, PATTERN_U } from '../src/app/skins.js';
 import { ARENA_TINT } from '../src/logic/rules.js';
 
-const folder = fileURLToPath(new URL('../skins/', import.meta.url));
-const read = (name) => readSkin(folder + name);
+const read = (name) => readSkin(SKINS + name);
 const seams = readSeams();
 const fails = (it, list = seams) => checkSkin(it, list).filter((r) => !r.pass).map((r) => r.rule);
 
@@ -31,7 +28,7 @@ const fixed = (c) => ({ fixed: '#' + c.toString(16).padStart(6, '0') });
 const headX = (u) => ((u - PATTERN_U[0]) / (PATTERN_U[1] - PATTERN_U[0])) * HEAD_N;
 
 describe('the real Skins pass (spec 12)', () => {
-  for (const name of readdirSync(folder)) test(name, () => assert.deepEqual(checkSkin(read(name), seams).filter((r) => !r.pass), []));
+  for (const name of skinNames()) test(name, () => assert.deepEqual(checkSkin(read(name), seams).filter((r) => !r.pass), []));
 });
 
 describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
@@ -58,6 +55,15 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
       return [60, 188, 316, 444].some((at) => x >= at + fromSpine && x < at + fromSpine + 30) ? 255 : 0;
     };
     assert.deepEqual(fails(changed('plain', { body: stripes })), [12]);
+  });
+
+  test('rule 12: a slanted belly scale cut off at the picture\'s end', () => {
+    // two scales a repeat, so there is no even spacing to judge; the second runs off the end
+    const scales = (x, y, was) => {
+      if (y < 80 || y >= 176) return was;
+      return [200, 480].some((at) => x >= at + (y - 80) / 2 && x < at + (y - 80) / 2 + 12) ? 255 : 0;
+    };
+    assert.deepEqual(fails(changed('tiger', { body: scales })), [12]);
   });
 
   test('rule 13: a back nearly as dark as the floors', () => {

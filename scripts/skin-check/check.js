@@ -58,7 +58,8 @@ const mainOn = (body, rows) => {
   return n > (rows.length * W) / 2;
 };
 const ROWS = [...Array(H).keys()];
-const BACK_ROWS = ROWS.filter((y) => !isBelly(y)), SIDE_ROWS = [Math.round(H * 0.25), Math.round(H * 0.75)]; // the sides: the outline seen from above
+const BACK_ROWS = ROWS.filter((y) => !isBelly(y)), BELLY_ROWS = ROWS.filter(isBelly);
+const SIDE_ROWS = [Math.round(H * 0.25), Math.round(H * 0.75)]; // the sides: the outline seen from above
 
 // ---- rules 12, 14 and 15 judge the pictures and the Parts, whatever the Snake's colour
 
@@ -76,23 +77,24 @@ function tiles(body) {
     if (hi > lo * 1.15 + 1) continue; // not an even pattern: only its joins are judged
     if (across > hi * (1 + T.spacing) + 1 || across < lo * (1 - T.spacing) - 1) { changed++; marks.push([at[0], y], [at.at(-1), y]); }
   }
-  // and its pieces join: the last column jumps to the first (the back's rows), and the last row to the first (the two
+  // and its pieces join: the last column jumps to the first (on the back and on the
+  // belly, each by itself, so one can't hide the other), and the last row to the first (the two
   // sides of the spine), hardly more often than neighbours inside the pattern do
   const jumps = (pairs) => pairs.filter(([a, b]) => on(body, a) !== on(body, b));
-  const columns = (x) => BACK_ROWS.map((y) => [y * W + x, y * W + ((x + 1) % W)]);
+  const columns = (side) => (x) => side.map((y) => [y * W + x, y * W + ((x + 1) % W)]);
   const rows = (y) => [...Array(W).keys()].map((x) => [y * W + x, ((y + 1) % H) * W + x]);
   const judge = (lines, last) => {
-    const worst = Math.max(...[...Array(last).keys()].filter((k) => lines === columns || isBelly(k) === isBelly(k + 1)).map((k) => jumps(lines(k)).length / lines(k).length));
+    const worst = Math.max(...[...Array(last).keys()].filter((k) => lines !== rows || isBelly(k) === isBelly(k + 1)).map((k) => jumps(lines(k)).length / lines(k).length));
     const join = jumps(lines(last)), share = join.length / lines(last).length;
     const ok = share <= worst * 1.5 + T.jump;
     if (!ok) for (const [a, b] of join) marks.push([a % W, Math.floor(a / W)], [b % W, Math.floor(b / W)]);
     return { ok, share, worst };
   };
-  const along = judge(columns, W - 1), round = judge(rows, H - 1), pc = (v) => `${(100 * v).toFixed(1)}%`;
+  const back = judge(columns(BACK_ROWS), W - 1), belly = judge(columns(BELLY_ROWS), W - 1), round = judge(rows, H - 1), pc = (v) => `${(100 * v).toFixed(1)}%`;
   const even = changed / H <= T.rows;
   return {
-    pass: even && along.ok && round.ok,
-    detail: `an even spacing changes at the repeat in ${pc(changed / H)} of rows (${pc(T.rows)} may); ${pc(along.share)} of the join along the body jumps (inside, up to ${pc(along.worst)}), and ${pc(round.share)} of the join on the spine (inside, up to ${pc(round.worst)})`,
+    pass: even && back.ok && belly.ok && round.ok,
+    detail: `an even spacing changes at the repeat in ${pc(changed / H)} of rows (${pc(T.rows)} may); where the repeats join, ${pc(back.share)} of the back jumps (inside, up to ${pc(back.worst)}) and ${pc(belly.share)} of the belly (inside, up to ${pc(belly.worst)}); ${pc(round.share)} of the join on the spine (inside, up to ${pc(round.worst)})`,
     picture: 'body', marks: even ? marks.slice(changed * 2) : marks,
   };
 }

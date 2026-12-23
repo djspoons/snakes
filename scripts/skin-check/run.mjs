@@ -5,16 +5,14 @@
 // to 15, prints what fails, and writes report.html (default folder: skin-check-report/). Exits 1 if any Skin fails.
 // It takes a few seconds, and CI runs it on every pull request.
 
-import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { checkSkin, RULES } from './check.js';
-import { readSkin, readSeams } from './read.js';
+import { readSkin, readSeams, skinNames, SKINS } from './read.js';
 
 const args = process.argv.slice(2);
 const out = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'skin-check-report';
-const skins = fileURLToPath(new URL('../../skins/', import.meta.url));
 const seams = readSeams();
 
 // The pattern, faded, with the pixels that fail in magenta.
@@ -30,8 +28,8 @@ function marked(grey, w, marks) {
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 let html = '<!doctype html><meta charset="utf-8"><title>Skin checker report</title><style>body{font:15px system-ui;margin:24px;max-width:1100px}td,th{border:1px solid #ccc;padding:6px 8px;vertical-align:top;text-align:left}table{border-collapse:collapse}.fail{color:#b00;font-weight:bold}.pass{color:#070}img{max-width:512px;border:1px solid #888}</style><h1>Skin checker report</h1><p>Every Skin against rules 10 to 15 (spec, section 12). Magenta marks the pixels that fail.</p>';
 let failed = false;
-for (const name of readdirSync(skins).sort()) {
-  const it = readSkin(join(skins, name)), results = checkSkin(it, seams);
+for (const name of skinNames()) {
+  const it = readSkin(join(SKINS, name)), results = checkSkin(it, seams);
   const bad = results.filter((r) => !r.pass);
   failed ||= bad.length > 0;
   console.log(`${name}: ${bad.length ? 'FAILS' : 'passes'}`);
