@@ -211,11 +211,11 @@ export const SCREENS = [
     show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),
   },
   {
-    name: 'charm-tab', round: 1, about: 'Safari on an iPad opened from a Charm link: the egg page, with no title screen behind it, and one big "Add this egg!" button',
+    name: 'charm-tab', round: 1, about: 'Safari on an iPad opened from a Charm link: the egg page, with no title screen behind it, and one big "Copy egg link" button',
     show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari', page: true })),
   },
   {
-    name: 'charm-tab-copied', round: 1, about: 'The egg page after "Add this egg!" copied the link: Open the Snakes app → Tap Paste link, and No Snakes app? Get Snakes',
+    name: 'charm-tab-copied', round: 1, about: 'The egg page after "Copy egg link" copied the link: Open the Snakes app → Tap Paste link, and No Snakes app? Get Snakes',
     show: (g) => (g.title(null, 'ios-safari'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'ios-safari', page: true }), g.screens.charmLinkCopied()),
   },
   {
@@ -240,8 +240,12 @@ export const SCREENS = [
     show: (g) => (g.title(null, 'android'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'android', page: true })),
   },
   {
-    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: "Add this egg!", and where Snakes can be added',
+    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: only "Copy egg link"',
     show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null })),
+  },
+  {
+    name: 'charm-tab-elsewhere-copied', round: 1, about: 'The laptop\'s card after "Copy egg link": in the button\'s place, where to open the link to add Snakes (no pictures: no Snakes app to open)',
+    show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null }), g.screens.charmLinkCopied()),
   },
   { name: 'charm-paste-box', round: 1, about: 'Paste couldn\'t read the clipboard: the box to paste a Charm link into', show: (g) => (appTitle(g, 5), g.screens.showPasteBox()) },
   { name: 'charm-bad-link', round: 1, about: 'A Charm link the game can\'t read: a short line that fades', show: (g) => (appTitle(g, 5), g.screens.charmNote('bad')) },

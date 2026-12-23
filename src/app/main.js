@@ -278,12 +278,12 @@ async function paste() {
 }
 
 // Each time Snakes comes to the front (opened, or switched back to) on the title screen, Paste link gives a quick
-// wiggle (spec 8.11), so a kid back from a tab's "Add this egg!" sees it. Only where it shows: the Home Screen app.
+// wiggle (spec 8.11), so a kid back from a tab's "Copy egg link" sees it. Only where it shows: the Home Screen app.
 function wigglePaste() {
   if (homeScreenApp && state === 'title' && !leavingTitle) screens.wigglePaste();
 }
 
-// "Add this egg!" in a tab: copy the egg's Charm link, to paste in the app.
+// "Copy egg link" in a tab: copy the egg's Charm link, to paste in the app.
 async function copyCharm() {
   if (!arriving) return;
   try {
