@@ -8,8 +8,14 @@ import { frontMap, BODY_W, BODY_H, HEAD_N } from './skins.js';
 import plainSkin from '../../skins/plain/skin.json';
 import plainBody from '../../skins/plain/body.png';
 import plainHead from '../../skins/plain/head.png';
+import tigerSkin from '../../skins/tiger/skin.json';
+import tigerBody from '../../skins/tiger/body.png';
+import tigerHead from '../../skins/tiger/head.png';
 
-export const SKINS = { plain: { ...plainSkin, pictures: { body: plainBody, head: plainHead } } };
+export const SKINS = {
+  plain: { ...plainSkin, pictures: { body: plainBody, head: plainHead } },
+  tiger: { ...tigerSkin, pictures: { body: tigerBody, head: tigerHead } }, // hidden: only ?skin=tiger puts it on (spec 14)
+};
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.
 let loaded = null;

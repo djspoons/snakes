@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Snakes drawn as solid 3D models (spec 8.2, 11): every Snake is the same model, wearing the Plain Skin (from its
-// folder, skins/plain/, by way of skin-folders.js) in its own colour. The floor stays flat, seen from straight
+// folder, skins/plain/, by way of skin-folders.js) in its own colour; with ?skin=tiger the Player's wears Tiger. The floor stays flat, seen from straight
 // above; a point at a height h above it is drawn K × h up the screen.
 //
 // - The body is a tube built on the GPU by instancing: one instance per stretch between two points along the drawn
@@ -63,7 +63,8 @@ function skinTextures(pics) {
 
 // ---- the head model and the Parts library, in head space (units of hr): u forward, v to the side, w up. Every
 // Part is a grid surface F(a, b) for a, b in 0..1. Each vertex: position, normal, a fixed colour or a colour role
-// (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose), the piece it is on (0 the lower jaw, 1 the upper head, which
+// (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 inside an ear, 8 an ear's outside, in the back colour), the
+// piece it is on (0 the lower jaw, 1 the upper head, which
 // opens), where it bends as the mouth opens (its own u, or a fixed Part's anchor), how far it is from the jaw
 // line, and which pupil it moves with (-1, 1, or 0 none).
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -75,12 +76,14 @@ const EYE = 1.35; // the default eye, × the old drawing's
 const EYE_R = [0.24 * EYE, 0.2 * EYE, 0.16 * EYE]; // its ball's radii
 const EYE_AT = (sd) => [0.32 + (EYE - 1) * 0.04, sd * 0.6, 0.36 + (EYE - 1) * 0.08]; // the same two places on every head
 const PUPIL_AT = [0.1 * EYE, 0.04 * EYE]; // the pupil on the ball, ahead and out from its middle
+const LOOK_TURN = 0.4; // how far a turning pupil turns, in radians, at most
 const LOOK = [0.06, 0.08]; // how far a pupil moves toward where the Snake wants to go, × hr (ahead, sideways)
 
 class Model {
   constructor() {
     this.P = []; this.N = []; this.C = []; this.R = []; this.KP = []; this.BU = []; this.LN = []; this.LK = []; this.PT = []; this.I = [];
     this.carry = false; // whether the Part being built carries the head pattern on up from the head under it
+    this.eye = null; // the eye's ball radii and where its pupil sits on it (ahead, out), for the pupils' look
   }
   surface(F, na, nb, { color, part = 1, anchor = null, line = null, look = 0, pat = this.carry }) {
     const base = this.P.length / 3, e = 1e-3, ps = [], ns = [];
@@ -148,13 +151,26 @@ const sph = (map, ex = 1) => (a, b) => {
   const th = a * Math.PI, ph = b * Math.PI * 2;
   return map([sgnpow(Math.sin(th) * Math.cos(ph), ex), sgnpow(Math.sin(th) * Math.sin(ph), ex), sgnpow(Math.cos(th), ex)]);
 };
-// round an axis: profile(a) gives [radius, height]; the frame: origin, axis, a side, and a squash across
-const lathe = (profile, o, ax, sd) => (a, b) => {
+// round an axis: profile(a) gives [radius, height]; the frame: origin, axis, a side, and a squash along that side
+const lathe = (profile, o, ax, sd, squash = 1) => (a, b) => {
   const [rad, h] = profile(a), ph = b * Math.PI * 2;
   const up = nrm(ax), s1 = nrm(sd), s2 = cross(up, s1);
-  const c1 = Math.cos(ph) * rad, c2 = Math.sin(ph) * rad;
+  const c1 = Math.cos(ph) * rad * squash, c2 = Math.sin(ph) * rad;
   return [0, 1, 2].map((k) => o[k] + up[k] * h + s1[k] * c1 + s2[k] * c2);
 };
+
+// a snout: the upper head reaching `long` × hr from its middle and narrowing by `narrow` toward the tip; the jaw likewise
+function snout(m, long, narrow, jawLong, jawNarrow) {
+  m.surface(sph((q) => {
+    const u = q[0] * long + 0.1, f = Math.max(0, u) / 1.4;
+    const w = q[2] > 0 ? q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2] : q[2] * 0.14;
+    return [u, q[1] * (0.98 - narrow * f), w + 0.12];
+  }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1), pat: true });
+  m.surface(sph((q) => {
+    const u = q[0] * jawLong + 0.12, f = Math.max(0, u) / 1.27;
+    return [u, q[1] * (0.82 - jawNarrow * f), q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36];
+  }, 0.8), 16, 30, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : 2), part: 0, line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+}
 
 // The Parts library: the head's own pieces and the fixed Parts a Skin picks by id in its skin.json (spec 8.2). The
 // upper head carries the head pattern; a Part picked with "headPattern": true carries it on up from the head too.
@@ -162,17 +178,9 @@ const PARTS = {
   // the default snout: the upper head as a rounded wedge, wide at the back, narrow at the snout, a soft ridge down
   // the middle, the mouth's roof under it; and the lower jaw following the same outline, its flat top the inside of
   // the mouth, with the jaw line where that red inside meets the jaw
-  snout(m) {
-    m.surface(sph((q) => {
-      const u = q[0] * 1.3 + 0.1, f = Math.max(0, u) / 1.4;
-      const w = q[2] > 0 ? q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2] : q[2] * 0.14;
-      return [u, q[1] * (0.98 - 0.42 * f), w + 0.12];
-    }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1), pat: true });
-    m.surface(sph((q) => {
-      const u = q[0] * 1.15 + 0.12, f = Math.max(0, u) / 1.27;
-      return [u, q[1] * (0.82 - 0.3 * f), q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36];
-    }, 0.8), 16, 30, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : 2), part: 0, line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
-  },
+  snout: (m) => snout(m, 1.3, 0.42, 1.15, 0.3),
+  // the pointier snout (Tiger): a little longer, and narrower toward the tip
+  'pointed-snout': (m) => snout(m, 1.36, 0.5, 1.2, 0.37),
   // fangs down from the upper head, small teeth up from the jaw, in the same colour for every Skin
   teeth(m) {
     for (const sd of [-1, 1]) {
@@ -186,6 +194,7 @@ const PARTS = {
     for (const sd of [-1, 1]) {
       const c = EYE_AT(sd), e = EYE;
       m.surface(sph((q) => [c[0] + q[0] * EYE_R[0], c[1] + q[1] * EYE_R[1], c[2] + q[2] * EYE_R[2]]), 10, 14, { color: () => 3, anchor: c[0] });
+      m.eye = { R: EYE_R, at: PUPIL_AT };
       m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.1 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.1 * e, c[2] + 0.08 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd });
       m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd });
     }
@@ -197,7 +206,55 @@ const PARTS = {
       m.surface(sph((q) => [c[0] + q[0] * L * ca - q[1] * W * sd * sa, c[1] + q[0] * L * sd * sa + q[1] * W * ca, c[2] + q[2] * 0.04]), 8, 12, { color: () => 5 });
     }
   },
+  // a cat's eye (Tiger): a ball a little closer in than the default's, with a round iris laid on it facing forward and
+  // up, a long narrow pupil along the head, and a highlight up and in from it
+  'cat-eye'(m) {
+    const R = [0.2 * EYE, 0.22 * EYE, 0.17 * EYE], IR = 0.75;
+    for (const sd of [-1, 1]) {
+      const c = [0.32 + (EYE - 1) * 0.04, sd * 0.5, 0.36 + (EYE - 1) * 0.08];
+      m.surface(sph((q) => [c[0] + q[0] * R[0], c[1] + q[1] * R[1], c[2] + q[2] * R[2]]), 10, 14, { color: () => 3, anchor: c[0] });
+      // The head hides the inner side of each ball, so eyes facing the same way would show white only on the outside
+      // and look crossed. Each faces a little outward, which puts the iris in the middle of the white that shows; the
+      // pupils still run straight along the head (t1), parallel to each other.
+      const d0 = nrm([0.65, sd * 0.3, 1]), t1 = nrm([1, 0, -0.65]), t2 = cross(d0, t1);
+      // a cap laid on the ball round d0: r1 along the head, r2 across it, its middle moved by o1, o2
+      const cap = (r1, r2, lift, o1 = 0, o2 = 0) => sph((q) => {
+        const dd = nrm([0, 1, 2].map((k) => d0[k] + t1[k] * (o1 + q[0] * r1) + t2[k] * (o2 + q[1] * r2)));
+        return [0, 1, 2].map((k) => c[k] + dd[k] * R[k] * (lift + 0.01 * q[2]));
+      });
+      // iris, pupil and highlight look where the Snake wants to go together, like the default eye's
+      // a disc this big would sink into the ball if it slid, so it turns on the ball, about the eye's middle
+      m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
+      m.surface(cap(IR, IR, 1.02), 12, 16, { color: () => 6, anchor: c[0], look: 2 * sd });
+      m.surface(cap(IR * 0.88, 0.17, 1.04), 8, 12, { color: () => 4, anchor: c[0], look: 2 * sd });
+      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => WHITE, anchor: c[0], look: 2 * sd });
+    }
+  },
+  // a cat's nose (Tiger): a rounded pad on top of the snout near its tip, wide at the back and coming to a soft point,
+  // and a short line from it over the snout's front edge
+  'cat-nose'(m) {
+    const U = 1.24, Z = 0.38, S = 1.3;
+    m.surface(sph((q) => { const t = (q[0] + 1) / 2; return [U + q[0] * 0.14 * S, q[1] * 0.2 * S * (1 - 0.55 * t), Z + q[2] * 0.04 - 0.07 * t]; }), 10, 14, { color: () => 5 });
+    m.surface(sph((q) => [U + 0.2 + q[0] * 0.09, q[1] * 0.02, Z - 0.105 + q[2] * 0.03 - q[0] * 0.08]), 6, 8, { color: () => 5 });
+  },
+  // rounded ears (Tiger): a thin flattened cone, rounded at the top like a cat's, at the back of the head, tipped out
+  // and back; its front is the ear colour inside a rim of the back colour. Its base sits between the hinge and the
+  // collar, so it stays put as the mouth opens.
+  'round-ears'(m) {
+    const R0 = 0.32, H = 0.62, prof = (a) => [R0 * Math.sqrt(Math.max(0, 1 - a ** 2.2)), H * a];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for (const sd of [-1, 1]) {
+      const o = [-0.62, sd * 0.5, 0.42], up = nrm([-0.3, sd * 0.5, 1]), fw = nrm([1, 0, 0.3]), side = cross(up, fw);
+      const inside = (p, n) => {
+        const d = sub(p, o), a = Math.min(1, Math.max(0, dot(d, up) / H));
+        return dot(n, fw) > 0.25 && Math.abs(dot(d, side) / (prof(a)[0] || 1e-3)) < 0.6 && a < 0.8;
+      };
+      m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 8), anchor: o[0] });
+    }
+  },
 };
+
+export const PART_IDS = Object.keys(PARTS); // what a Skin may pick (tests check every Skin's picks)
 
 const heads = new Map();
 function headGeometries(skin) {
@@ -208,7 +265,7 @@ function headGeometries(skin) {
     m.carry = headPattern;
     PARTS[id](m);
   }
-  const g = { upper: m.geometry(1), jaw: m.geometry(0) };
+  const g = { upper: m.geometry(1), jaw: m.geometry(0), eye: m.eye ?? { R: EYE_R, at: PUPIL_AT } };
   heads.set(skin.name, g);
   return g;
 }
@@ -326,12 +383,17 @@ void main() {
 // base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
 const HEAD_V = `
 in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat;
-uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR;
+uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR; uniform vec3 uEyeC;
 out vec3 vN; out vec3 vColor; out float vRole; out float vLine; out float vPat; out vec2 vHeadUV;
 ${PROJECT}${DEPTH}
 void main() {
   vec3 q = aPos, n = aNormal;
-  if (aLook != 0.0) q += aLook < 0.0 ? uLookL : uLookR;
+  if (abs(aLook) > 1.5) { // a pupil that turns on its ball (look ±2): about the eye's middle, by uLook's x
+    float a = (aLook < 0.0 ? uLookL : uLookR).x, c = cos(a), s = sin(a);
+    vec2 m = vec2(uEyeC.x, sign(aLook) * uEyeC.y), d = q.xy - m;
+    q.xy = m + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+    n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+  } else if (aLook != 0.0) q += aLook < 0.0 ? uLookL : uLookR; // one that slides on it (look ±1)
   float th = uHead2.x;
   if (aPart > 0.5 && th > 0.0) {
     // the upper head opens by bending ahead of the hinge: its back, and every seam on it, stays where it is
@@ -359,14 +421,19 @@ const HEAD_F = `
 precision highp float;
 in vec3 vN; in vec3 vColor; in float vRole; in float vLine; in float vPat; in vec2 vHeadUV;
 uniform sampler2D uHeadTex;
-uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uInk;
+uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uIris; uniform vec3 uEar; uniform vec3 uInk;
 uniform float uDepthOnly;
 out vec4 finalColor;
 ${LIGHT}
 void main() {
   if (uDepthOnly > 0.5) { finalColor = vec4(0.0); return; } // blended to nothing: depth only
   vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
-  if (vPat > 0.5 && vRole > 0.5 && vRole < 1.5) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
+  // the iris and the ear only near their own roles: at a Part's very edge the role can stray past the last one
+  if (abs(vRole - 6.0) < 0.25) col = uIris;
+  // an ear is the ear colour inside (7) and the back colour outside (8): next to each other, so that between the two
+  // the role passes no other Part's
+  else if (vRole > 6.75) col = vRole < 7.5 ? uEar : uBack;
+  if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
   if (abs(vLine) < 0.02) col = uInk; // the jaw line, where the mouth's red inside meets the jaw
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
 }`;
@@ -410,6 +477,29 @@ function cellsAround(x, y, fn, span = 1) {
       for (let j = G.head[gy * G.cols + gx]; j !== -1; j = G.next[j]) fn(j);
     }
   }
+}
+// How high the head must rise to go over its own body rather than into it: the trail lifts a stretch only where its
+// own points cross, but the head is wider than the body and its snout reaches 1.5 hr ahead of its centre. So it looks
+// along the whole head, from its back rim to its tip, for the body (well behind the neck) under it, by each place's
+// half width and the body's own radius there, and lifts the head a level above the highest it finds, as crossingLift
+// does. Uses crossingLift's grid.
+export function headOverBody(X, Y, L, D, Rr, n, x, y, angle, hr) {
+  const c = Math.cos(angle), sn = Math.sin(angle), far = hr * 4;
+  let best = 0;
+  for (let u = -1.2; u <= 1.5; u += 0.25) {
+    // the head's half width here: about as wide as it is round its middle and back, narrowing toward the tip
+    const px = x + c * u * hr, py = y + sn * u * hr, w = hr * (u < 0 ? 0.95 : 0.95 - 0.3 * u);
+    cellsAround(px, py, (j) => {
+      if (D[j] < far) return;
+      // a full level by the time they touch, starting half as far again away: the head is wide and flat, so it must
+      // be up before its edge meets the body's, not part way in as two stretches of body are
+      const touch = w + Rr[j], dd = Math.hypot(px - X[j], py - Y[j]);
+      // from nothing at that distance, however high the body there is itself lifted, so the head never jumps
+      if (dd < touch * 1.5) best = Math.max(best, (L[j] + 1) * Math.min(1, (touch * 1.5 - dd) / (touch * 0.5)));
+    }, Math.ceil((hr * 0.95 + G.reach) * 1.5 / G.reach));
+  }
+  const f = Math.floor(best);
+  return f + smooth(best - f);
 }
 export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
   const reach = r * 2.1, gap = Math.ceil((r * 6) / stepD);
@@ -504,11 +594,14 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
-  // every Snake wears Plain (spec 8.2); `skins` is what loadSkins gives
-  const plain = skins.plain, skin = plain.skin;
-  const tex = skinTextures(plain);
-  const geo = headGeometries(skin);
+export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain' }) {
+  // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14); `skins` is what
+  // loadSkins gives. A Skin's textures and head model are made once, when a Snake first wears it.
+  const kits = new Map();
+  const kit = (name) => {
+    if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin) });
+    return kits.get(name);
+  };
   const ring = ringTemplate(), rib = ribbonTemplate();
   const ringBuf = new Buffer({ data: ring.V, usage: BufferUsage.VERTEX });
   const ringIdx = new Buffer({ data: ring.I, usage: BufferUsage.INDEX });
@@ -555,48 +648,76 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
     const inst = new Buffer({ data: new Float32Array(cap * 12), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const bodyGeo = new Geometry({ attributes: instAttrs(inst, ringBuf), indexBuffer: ringIdx, instanceCount: 1 });
     const shadowGeo = new Geometry({ attributes: instAttrs(inst, ribBuf), indexBuffer: ribIdx, instanceCount: 1 });
-    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: v3([0, 0, 0]), uBelly: v3([0, 0, 0]), uBellyPat: v3([0, 0, 0]), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK) });
+    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: v3([0, 0, 0]), uBelly: v3([0, 0, 0]), uBellyPat: v3([0, 0, 0]), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
     const head = new UniformGroup({
       uHead: { value: new Float32Array(4), type: 'vec4<f32>' }, uHead2: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLookL: { value: new Float32Array(3), type: 'vec3<f32>' }, uLookR: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uEyeC: { value: new Float32Array(3), type: 'vec3<f32>' },
     });
     const bodyD = depthU(), headD = depthU(), jawFarD = depthU();
-    const body = new Mesh({
-      geometry: bodyGeo,
-      shader: Shader.from({
-        gl: { vertex: BODY_V, fragment: BODY_F },
-        resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uFront: tex.front.source, uFrontSampler: tex.front.source.style, c: colors, d: bodyD, b: new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0) }) },
-      }),
-    });
-    const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }) } });
-    const upper = new Mesh({ geometry: geo.upper, shader: headShader(headD, 0) });
-    const jawDepth = new Mesh({ geometry: geo.jaw, shader: headShader(headD, 1) }); // in the Snake's own slice, depth only
-    const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in colour, under Food and every Snake
+    const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0) });
+    // a Skin's meshes for this Snake, made the first time it wears that Skin
+    const dressed = new Map();
+    const dress = (name) => {
+      if (dressed.has(name)) return dressed.get(name);
+      const { tex, geo } = kit(name);
+      const body = new Mesh({
+        geometry: bodyGeo,
+        shader: Shader.from({
+          gl: { vertex: BODY_V, fragment: BODY_F },
+          resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uFront: tex.front.source, uFrontSampler: tex.front.source.style, c: colors, d: bodyD, b: bodyU },
+        }),
+      });
+      const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }) } });
+      const upper = new Mesh({ geometry: geo.upper, shader: headShader(headD, 0) });
+      const jawDepth = new Mesh({ geometry: geo.jaw, shader: headShader(headD, 1) }); // in the Snake's own slice, depth only
+      const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in colour, under Food and every Snake
+      body.state = solid();
+      upper.state = solid();
+      jaw.state = solid();
+      jawDepth.state = depthOnly;
+      for (const m of [body, upper, jaw, jawDepth]) m.cullable = false;
+      const set = { body, upper, jaw, jawDepth };
+      dressed.set(name, set);
+      return set;
+    };
     const headShadowU = new UniformGroup({ uAt: { value: new Float32Array(4), type: 'vec4<f32>' } });
     const headShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: HEAD_SHADOW_V, fragment: HEAD_SHADOW_F }, resources: { s: headShadowU } }) });
     headShadow.state = shadowState;
     headShadow.cullable = false;
     const shadow = new Mesh({ geometry: shadowGeo, shader: Shader.from({ gl: { vertex: SHADOW_V, fragment: SHADOW_F }, resources: {} }) });
-    body.state = solid();
-    upper.state = solid();
-    jaw.state = solid();
-    jawDepth.state = depthOnly;
     shadow.state = shadowState;
-    for (const m of [body, upper, jaw, jawDepth, shadow]) m.cullable = false;
-    c.addChild(jawDepth, body, upper);
-    jawLayer.addChild(jaw);
+    shadow.cullable = false;
     shadowLayer.addChild(shadow, headShadow);
-    jaw.visible = shadow.visible = headShadow.visible = false;
+    shadow.visible = headShadow.visible = false;
+    let on = null, shown = false; // the Skin it wears now; whether its pieces outside its container show
     // what render.js hides when the Snake is off screen: the pieces that live outside its container
     const under = {
-      set visible(on) { jaw.visible = shadow.visible = headShadow.visible = on; },
-      get visible() { return jaw.visible; },
+      set visible(yes) { shown = yes; shadow.visible = headShadow.visible = yes; if (on) on.jaw.visible = yes; },
+      get visible() { return shown; },
     };
-    return {
-      c, jaw: under, meshes: { body, upper, jaw, jawDepth, shadow }, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU },
+    // put on a Skin: its meshes in place of the last one's, in the same places among the layers' children
+    const wear = (v, name) => {
+      if (v.skin === name) return;
+      let at = jawLayer.children.length;
+      if (on) { at = jawLayer.getChildIndex(on.jaw); c.removeChild(on.jawDepth, on.body, on.upper); jawLayer.removeChild(on.jaw); }
+      on = dress(name);
+      c.addChildAt(on.jawDepth, 0);
+      c.addChildAt(on.body, 1);
+      c.addChildAt(on.upper, 2);
+      jawLayer.addChildAt(on.jaw, at);
+      on.jaw.visible = shown;
+      v.skin = name;
+      v.meshes = on;
+      v.look = -1;
+    };
+    const v = {
+      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU },
       inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
+    wear(v, 'plain'); // until it's drawn
+    return v;
   }
   function grow(v, n) {
     if (n <= v.cap) return;
@@ -634,7 +755,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
   }
 
   function setColors(v, color) {
-    const k = skinColors(skin, color), u = v.u.colors.uniforms;
+    const k = skinColors(kit(v.skin).skin, color), u = v.u.colors.uniforms;
     u.uBack.set(f3(k.back));
     u.uBackPat.set(f3(k.backPattern));
     u.uBelly.set(f3(k.belly));
@@ -642,20 +763,27 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
     u.uEye.set(f3(k.eye));
     u.uPupil.set(f3(k.pupil));
     u.uNose.set(f3(k.nose));
+    u.uIris.set(f3(k.iris ?? k.pupil));
+    u.uEar.set(f3(k.ear ?? k.back));
   }
 
   // a pupil's move in head space toward where the Snake wants to go, kept on its eye ball
-  function lookAt(out, rel, sd) {
-    const x0 = PUPIL_AT[0], y0 = sd * PUPIL_AT[1];
+  function lookAt(out, rel, sd, { R, at, turn }) {
+    if (turn) { // turned on the ball, as far sideways as the default pupil slides
+      out[0] = LOOK_TURN * Math.sin(rel);
+      return;
+    }
+    const x0 = at[0], y0 = sd * at[1];
     const du = LOOK[0] * (Math.cos(rel) - 1), dv = LOOK[1] * Math.sin(rel);
-    const h = (x, y) => Math.sqrt(Math.max(0, 1 - (x / EYE_R[0]) ** 2 - (y / EYE_R[1]) ** 2));
+    const h = (x, y) => Math.sqrt(Math.max(0, 1 - (x / R[0]) ** 2 - (y / R[1]) ** 2));
     out[0] = du;
     out[1] = dv;
-    out[2] = EYE_R[2] * (h(x0 + du, y0 + dv) - h(x0, y0));
+    out[2] = R[2] * (h(x0 + du, y0 + dv) - h(x0, y0));
   }
 
   const at = [0, 0];
   function draw(v, s, dt) {
+    v.wear(v, s.isPlayer ? playerSkin : 'plain');
     if (v.look !== s.color) {
       v.look = s.color;
       setColors(v, s.color);
@@ -697,16 +825,17 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
     }
     bendLimit(X, Y, n, r, Math.min(pin, n - 1));
     crossingLift(X, Y, n, r, stepD, L);
-    // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck
+    // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck. Only ever up
+    // (going up onto its own body): coming down off it the head stays level, lifted, since tipped nose down it would
+    // sink its back, and the ears on it, into the raised neck behind it.
     const back = Math.min(n - 1, Math.round((hr * 2.5) / stepD));
-    const slope = ((L[0] - L[back]) * LIFT * r) / Math.max(1, D[back]);
+    const slope = (Math.max(0, L[0] - L[back]) * LIFT * r) / Math.max(1, D[back]);
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
+    const neckEase = (d) => 1 - smooth((d - hr * 1.2) / (hr * 1.8));
     let headLift = L[0];
     for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
-    for (let i = 0; i < n && D[i] < hr * 3; i++) {
-      const k = 1 - smooth((D[i] - hr * 1.2) / (hr * 1.8));
-      L[i] = Math.max(L[i], headLift * k);
-    }
+    headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
+    for (let i = 0; i < n && D[i] < hr * 3; i++) L[i] = Math.max(L[i], headLift * neckEase(D[i]));
     const RH = r * TALL, LIFTH = r * LIFT;
     for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
     crossingShade(X, Y, Z, L, Rr, n, r, stepD, v.SH);
@@ -736,12 +865,14 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins }) {
     hu.uHead2[1] = v.HZ;
     hu.uHead2[2] = v.tip = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
     const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
-    lookAt(hu.uLookL, rel, -1);
-    lookAt(hu.uLookR, rel, 1);
+    const eye = kit(v.skin).geo.eye;
+    if (eye.turn) hu.uEyeC.set(eye.turn);
+    lookAt(hu.uLookL, rel, -1, eye);
+    lookAt(hu.uLookR, rel, 1, eye);
     const span = len + hr * 4;
-    v.meshes.body.shader.resources.b.uniforms.uR0 = r;
-    v.meshes.body.shader.resources.b.uniforms.uRH = RH;
-    v.meshes.body.shader.resources.b.uniforms.uCollar = hr * COLLAR;
+    v.u.body.uniforms.uR0 = r;
+    v.u.body.uniforms.uRH = RH;
+    v.u.body.uniforms.uCollar = hr * COLLAR;
     // the head's shadow, off down and to the right as the body's is, further the higher the head
     const ho = 0.3 + headLift * 1.3 * (LIFT / 1.9), hs = v.u.headShadow.uniforms.uAt;
     hs[0] = s.x + r * ho * 0.5; hs[1] = s.y + r * (0.55 + ho); hs[2] = v.ha; hs[3] = hr;

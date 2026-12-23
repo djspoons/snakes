@@ -7,6 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
+import { PART_IDS } from '../src/app/mesh3d.js';
 import { skinColors, frontMap, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
@@ -23,6 +24,7 @@ describe('Skin folders (spec 8.2)', () => {
       assert.equal(skin.name, name);
       for (const c of ['back', 'backPattern', 'belly', 'bellyPattern', 'eye', 'iris', 'pupil', 'nose']) assert.ok(skin.colors[c], `colour ${c}`);
       assert.ok(skin.parts.length > 0);
+      for (const { id } of skin.parts) assert.ok(PART_IDS.includes(id), `Part ${id} is in the Parts library`);
       for (const [file, w, h] of [['body.png', BODY_W, BODY_H], ['head.png', HEAD_N, HEAD_N]]) {
         const png = picture(name, file);
         assert.equal(png.width, w, file);
@@ -64,6 +66,35 @@ describe('Plain (spec 8.2)', () => {
   });
 });
 
+describe('Tiger (spec 8.2)', () => {
+  const tiger = json('tiger');
+  test('its colours are fixed, whatever the Snake\'s colour', () => {
+    const c = skinColors(tiger, 0x3a7bd5);
+    assert.deepEqual(skinColors(tiger, 0xffcc33), c);
+    assert.deepEqual(c.back, [0xd6, 0x22, 0x1e]); // red
+    assert.deepEqual(c.belly, [0xf2, 0xa0, 0x28]); // orange
+    assert.deepEqual(c.backPattern, INK); // ink-black stripes
+    assert.deepEqual(c.iris, [0xf5, 0x96, 0x1e]); // orange
+  });
+
+  test('its body pattern: 10 belly scales to a repeat, and 8 back stripes up from each flank (with 2 more on the spine alone, 18 in all)', () => {
+    const g = grey(picture('tiger', 'body.png'));
+    const runs = (y) => { let n = 0; for (let x = 0; x < BODY_W; x++) if (g[y * BODY_W + x] > 127 && !(g[y * BODY_W + ((x + BODY_W - 1) % BODY_W)] > 127)) n++; return n; };
+    assert.equal(runs(BODY_H / 2), 10);
+    // a flank's stripes start at its belly edge: just above and just below the belly, taking turns
+    const edge = Math.floor((0.5 - BELLY_HALF) * BODY_H) - 2;
+    assert.equal(runs(edge), 8);
+    assert.equal(runs(BODY_H - 1 - edge), 8);
+  });
+
+  test('its head pattern is blank behind the head-neck band (u < -0.55)', () => {
+    const g = grey(picture('tiger', 'head.png'));
+    const x0 = Math.floor(((-0.55 - -1.3) / 2.8) * HEAD_N) - 1;
+    for (let y = 0; y < HEAD_N; y++) for (let x = 0; x < x0; x++) assert.equal(g[y * HEAD_N + x], 0, `(${x}, ${y})`);
+    assert.ok(g.some((v) => v > 127), 'and has a pattern');
+  });
+});
+
 describe('the front map (spec 8.2, rule 15)', () => {
   const U = BODY_W / PERIOD;
   const units = (b) => (b / 254) * (PERIOD + 2 * FRONT_PAD) - FRONT_PAD;
@@ -89,6 +120,17 @@ describe('the front map (spec 8.2, rule 15)', () => {
     const f = frontMap(pattern([[BODY_W - 20, BODY_W + 20, 0, 20]]));
     const start = (BODY_W - 20) / U - PERIOD;
     for (const x of [BODY_W - 10, 10]) assert.ok(Math.abs(units(at(f, x, 5)) - (x > BODY_W / 2 ? start + PERIOD : start)) < HALF_STEP, `at ${x}`);
+  });
+
+  test('a margin that runs over the repeat\'s end keeps where the piece begins, a repeat over', () => {
+    // a piece ending 1 pixel before the end: its margin wraps to x 0..1, the next repeat's copy
+    const f = frontMap(pattern([[BODY_W - 21, BODY_W - 1, 0, 20]]));
+    const start = (BODY_W - 21) / U;
+    for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(f, x, 5)) - start) < HALF_STEP, `at ${x}`);
+    for (const x of [0, 1]) assert.ok(Math.abs(units(at(f, x, 5)) - (start - PERIOD)) < HALF_STEP, `at ${x}, past the end`);
+    // and a piece starting 1 pixel after the start: its margin wraps back to the last repeat's end
+    const g = frontMap(pattern([[1, 21, 0, 20]]));
+    for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(g, x, 5)) - (1 / U + PERIOD)) < HALF_STEP, `at ${x}, before the start`);
   });
 
   test('the back and the belly are separate pieces, even where they touch', () => {

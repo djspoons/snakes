@@ -77,9 +77,12 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
     for (let x = 0; x < W; x++) {
       const id = label[y * W + x];
       if (id < 0) continue;
-      const e = byte(startOf(id, x));
+      const start = startOf(id, x);
       for (let d = -FRONT_MARGIN; d <= FRONT_MARGIN; d++) {
-        const q = y * W + ((x + d + W) % W);
+        // a margin pixel past the repeat's end belongs to the next (or last) repeat's copy of the piece
+        const raw = x + d, shift = raw < 0 ? W : raw >= W ? -W : 0;
+        const e = byte(start + shift);
+        const q = y * W + raw + shift;
         if (e < out[q]) out[q] = e;
       }
     }

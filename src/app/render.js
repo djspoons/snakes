@@ -167,7 +167,7 @@ const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
-export async function createRenderer(host, { oldLook = false } = {}) {
+export async function createRenderer(host, { oldLook = false, playerSkin = 'plain' } = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -515,7 +515,7 @@ export async function createRenderer(host, { oldLook = false } = {}) {
   const views = new Map();
   const spare = [];
   // The 3D model (mesh3d.js), or with ?look=old the old drawing (snake3d.js), which goes a week after the model is live.
-  const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins() });
+  const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
