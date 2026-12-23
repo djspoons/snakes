@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2026 The Snakes contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Skins (spec 8.2): each Skin's folder, its colours, and the front map the build works out from its body pattern.
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { PNG } from 'pngjs';
+import { PART_IDS } from '../src/app/mesh3d.js';
+import { skinColors, frontMap, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
+
+const root = new URL('../skins/', import.meta.url);
+const names = readdirSync(root);
+const json = (name) => JSON.parse(readFileSync(new URL(`${name}/skin.json`, root), 'utf8'));
+const picture = (name, file) => PNG.sync.read(readFileSync(new URL(`${name}/${file}`, root)));
+const grey = (png) => Uint8Array.from({ length: png.width * png.height }, (_, i) => png.data[i * 4]);
+
+describe('Skin folders (spec 8.2)', () => {
+  test('there is a Plain Skin', () => assert.ok(names.includes('plain')));
+  for (const name of names) {
+    test(`${name}: skin.json, a 512 × 256 body pattern and a 256 × 256 head pattern, black and white`, () => {
+      const skin = json(name);
+      assert.equal(skin.name, name);
+      for (const c of ['back', 'backPattern', 'belly', 'bellyPattern', 'eye', 'iris', 'pupil', 'nose']) assert.ok(skin.colors[c], `colour ${c}`);
+      assert.ok(skin.parts.length > 0);
+      for (const { id } of skin.parts) assert.ok(PART_IDS.includes(id), `Part ${id} is in the Parts library`);
+      for (const [file, w, h] of [['body.png', BODY_W, BODY_H], ['head.png', HEAD_N, HEAD_N]]) {
+        const png = picture(name, file);
+        assert.equal(png.width, w, file);
+        assert.equal(png.height, h, file);
+        for (let i = 0; i < w * h; i++) {
+          const [r, g, b] = png.data.subarray(i * 4, i * 4 + 3);
+          assert.ok(r === g && g === b, `${file}: grey only (pixel ${i})`);
+        }
+      }
+    });
+  }
+});
+
+describe('Plain (spec 8.2)', () => {
+  const plain = json('plain');
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  for (const color of [0xffcc33, 0x3a7bd5, 0x000000]) {
+    test(`its colours from the Snake's own (#${color.toString(16).padStart(6, '0')})`, () => {
+      const own = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+      const c = skinColors(plain, color);
+      const white = [255, 255, 255];
+      assert.deepEqual(c.back, own);
+      assert.deepEqual(c.backPattern, mix(own, white, 0.28)); // banded with the colour mixed 28% with white
+      assert.deepEqual(c.belly, mix(own, white, 0.45)); // the colour mixed 45% with white
+      assert.deepEqual(c.bellyPattern, mix(mix(own, white, 0.45), INK, 0.55)); // thin ink scales
+      assert.deepEqual(c.pupil, INK);
+    });
+  }
+
+  test('its body pattern: back bands every 34 units, 23 belly scales to a repeat', () => {
+    const g = grey(picture('plain', 'body.png'));
+    const U = BODY_W / PERIOD;
+    const backRow = 10, bellyRow = BODY_H / 2;
+    const on = (x, y) => g[y * BODY_W + Math.floor(x * U)] > 127;
+    for (const x of [10, 40, 80, 120]) assert.equal(on(x, backRow), Math.floor(x / 34) % 2 === 1, `back at ${x}`);
+    let scales = 0;
+    for (let px = 0; px < BODY_W; px++) if (g[bellyRow * BODY_W + px] > 127 && !(g[bellyRow * BODY_W + px - 1] > 127)) scales++;
+    assert.equal(scales, 23);
+  });
+});
+
+describe('Tiger (spec 8.2)', () => {
+  const tiger = json('tiger');
+  test('its colours are fixed, whatever the Snake\'s colour', () => {
+    const c = skinColors(tiger, 0x3a7bd5);
+    assert.deepEqual(skinColors(tiger, 0xffcc33), c);
+    assert.deepEqual(c.back, [0xd6, 0x22, 0x1e]); // red
+    assert.deepEqual(c.belly, [0xf2, 0xa0, 0x28]); // orange
+    assert.deepEqual(c.backPattern, INK); // ink-black stripes
+    assert.deepEqual(c.iris, [0xf5, 0x96, 0x1e]); // orange
+  });
+
+  test('its body pattern: 10 belly scales to a repeat, and 8 back stripes up from each flank (with 2 more on the spine alone, 18 in all)', () => {
+    const g = grey(picture('tiger', 'body.png'));
+    const runs = (y) => { let n = 0; for (let x = 0; x < BODY_W; x++) if (g[y * BODY_W + x] > 127 && !(g[y * BODY_W + ((x + BODY_W - 1) % BODY_W)] > 127)) n++; return n; };
+    assert.equal(runs(BODY_H / 2), 10);
+    // a flank's stripes start at its belly edge: just above and just below the belly, taking turns
+    const edge = Math.floor((0.5 - BELLY_HALF) * BODY_H) - 2;
+    assert.equal(runs(edge), 8);
+    assert.equal(runs(BODY_H - 1 - edge), 8);
+  });
+
+  test('its head pattern is blank behind the head-neck band (u < -0.55)', () => {
+    const g = grey(picture('tiger', 'head.png'));
+    const x0 = Math.floor(((-0.55 - -1.3) / 2.8) * HEAD_N) - 1;
+    for (let y = 0; y < HEAD_N; y++) for (let x = 0; x < x0; x++) assert.equal(g[y * HEAD_N + x], 0, `(${x}, ${y})`);
+    assert.ok(g.some((v) => v > 127), 'and has a pattern');
+  });
+});
+
+describe('the front map (spec 8.2, rule 15)', () => {
+  const U = BODY_W / PERIOD;
+  const units = (b) => (b / 254) * (PERIOD + 2 * FRONT_PAD) - FRONT_PAD;
+  const HALF_STEP = (PERIOD + 2 * FRONT_PAD) / 254 / 2 + 1e-9; // a byte's step, halved: how near a start can be stored
+  // a body pattern with one rectangle on: x0..x1 in pixels, rows y0..y1
+  const pattern = (pieces) => {
+    const g = new Uint8Array(BODY_W * BODY_H);
+    for (const [x0, x1, y0, y1] of pieces) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g[y * BODY_W + ((x + BODY_W) % BODY_W)] = 255;
+    return g;
+  };
+  const at = (f, x, y) => f[y * BODY_W + ((x + BODY_W) % BODY_W)];
+
+  test('a piece is filled with where it begins along the body, and reaches 3 pixels past each side', () => {
+    const f = frontMap(pattern([[100, 140, 0, 20]]));
+    const start = units(at(f, 120, 5));
+    assert.ok(Math.abs(start - 100 / U) < HALF_STEP, `begins at ${start.toFixed(2)} units`);
+    for (const x of [100 - FRONT_MARGIN, 139 + FRONT_MARGIN]) assert.equal(at(f, x, 5), at(f, 120, 5), `margin at ${x}`);
+    for (const x of [100 - FRONT_MARGIN - 1, 140 + FRONT_MARGIN]) assert.equal(at(f, x, 5), NO_PIECE, `nothing at ${x}`);
+    assert.equal(at(f, 120, 30), NO_PIECE, 'nor above or below it');
+  });
+
+  test('a piece that runs over the repeat\'s end begins before the repeat, on both sides of the end', () => {
+    const f = frontMap(pattern([[BODY_W - 20, BODY_W + 20, 0, 20]]));
+    const start = (BODY_W - 20) / U - PERIOD;
+    for (const x of [BODY_W - 10, 10]) assert.ok(Math.abs(units(at(f, x, 5)) - (x > BODY_W / 2 ? start + PERIOD : start)) < HALF_STEP, `at ${x}`);
+  });
+
+  test('a margin that runs over the repeat\'s end keeps where the piece begins, a repeat over', () => {
+    // a piece ending 1 pixel before the end: its margin wraps to x 0..1, the next repeat's copy
+    const f = frontMap(pattern([[BODY_W - 21, BODY_W - 1, 0, 20]]));
+    const start = (BODY_W - 21) / U;
+    for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(f, x, 5)) - start) < HALF_STEP, `at ${x}`);
+    for (const x of [0, 1]) assert.ok(Math.abs(units(at(f, x, 5)) - (start - PERIOD)) < HALF_STEP, `at ${x}, past the end`);
+    // and a piece starting 1 pixel after the start: its margin wraps back to the last repeat's end
+    const g = frontMap(pattern([[1, 21, 0, 20]]));
+    for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(g, x, 5)) - (1 / U + PERIOD)) < HALF_STEP, `at ${x}, before the start`);
+  });
+
+  test('the back and the belly are separate pieces, even where they touch', () => {
+    const edge = Math.round((0.5 - BELLY_HALF) * BODY_H);
+    // a back band from x 200, and a belly scale from x 220 touching it
+    const f = frontMap(pattern([[200, 300, 0, edge], [220, 224, edge, BODY_H / 2]]));
+    assert.ok(Math.abs(units(at(f, 222, BODY_H / 2 - 2)) - 220 / U) < HALF_STEP, 'the scale begins where it does');
+    assert.ok(Math.abs(units(at(f, 250, 2)) - 200 / U) < HALF_STEP, 'the band begins where it does');
+  });
+
+  test('Plain: each back band begins at 34 or 102 units', () => {
+    const f = frontMap(grey(picture('plain', 'body.png')));
+    for (const [x, want] of [[50, 34], [120, 102]]) assert.ok(Math.abs(units(at(f, Math.floor(x * U), 5)) - want) < HALF_STEP, `band at ${x}`);
+  });
+});

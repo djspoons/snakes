@@ -1,0 +1,15 @@
+{
+  "name": "tiger",
+  "colors": {
+    "back": { "fixed": "#d6221e" },
+    "backPattern": { "fixed": "ink" },
+    "belly": { "fixed": "#f2a028" },
+    "bellyPattern": { "fixed": "#7a511a" },
+    "eye": { "fixed": "#fffaeb" },
+    "iris": { "fixed": "#f5961e" },
+    "pupil": { "fixed": "ink" },
+    "nose": { "fixed": "ink" },
+    "ear": { "fixed": "#f2a028" }
+  },
+  "parts": [{ "id": "pointed-snout" }, { "id": "teeth" }, { "id": "cat-eye" }, { "id": "cat-nose" }, { "id": "round-ears" }]
+}

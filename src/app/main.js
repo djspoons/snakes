@@ -59,6 +59,9 @@ const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >
 // ?look=old: every Snake drawn the old way, as before the 3D model, to compare during the switch (spec 14). It changes
 // only the look, so a Game played with it saves as usual. It goes, with the old drawing, a week after the model is live.
 const oldLook = params.get('look') === 'old';
+// ?skin=tiger: the Player's Snake wears the hidden Tiger Skin; Bots keep Plain (spec 14). It changes only the look,
+// so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it on too.
+const playerSkin = (params.get('skin') ?? shown?.skin) === 'tiger' ? 'tiger' : 'plain';
 const aid = roundAid || simSkill !== null || hold || asApp || bestAid !== null;
 const testing = aid || PREVIEW !== null;
 // ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
@@ -135,7 +138,7 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
-const R = await createRenderer(document.getElementById('game'), { oldLook });
+const R = await createRenderer(document.getElementById('game'), { oldLook, playerSkin });
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({

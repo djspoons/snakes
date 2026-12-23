@@ -36,6 +36,7 @@ await build({
   target: 'safari16',
   outfile: join(site, 'main.js'),
   define: { __VERSION__: JSON.stringify('dev') },
+  loader: { '.png': 'dataurl' }, // the Skins' pictures (spec 8.2), folded into main.js
   logLevel: 'warning',
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
@@ -52,6 +53,7 @@ await build({
   target: 'safari16',
   outfile: join(site, 'preview/main.js'),
   define: { __VERSION__: JSON.stringify('dev'), __PREVIEW__: '7' },
+  loader: { '.png': 'dataurl' }, // the Skins' pictures (spec 8.2), folded into main.js
   logLevel: 'warning',
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'preview/index.html'));
@@ -347,6 +349,9 @@ try {
     // ?look=old changes only how Snakes are drawn (spec 14), so its Game saves as usual
     const old = await bestScore('?look=old');
     ok(old.afterClear?.score === old.cleared && old.afterEnd?.score === old.final && old.final > 0, '?look=old: the Game saves its Best Score as usual');
+    // and so does ?skin=tiger (spec 14)
+    const tiger = await bestScore('?skin=tiger');
+    ok(tiger.afterClear?.score === tiger.cleared && tiger.afterEnd?.score === tiger.final && tiger.final > 0, '?skin=tiger: the Game saves its Best Score as usual');
     for (const search of ['?round=1', '?round=2', '?sim=good', '?sim=expert', 'preview/']) {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);

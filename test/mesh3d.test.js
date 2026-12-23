@@ -6,7 +6,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { crossingLift } from '../src/app/mesh3d.js';
+import { crossingLift, headOverBody } from '../src/app/mesh3d.js';
 
 // A trail (head first) of straight stretches through (0, 0) at the given angles, joined by wide half circles far
 // from the centre, with points `step` apart. Returns the trail and each stretch's lift where it passes the centre.
@@ -42,5 +42,48 @@ describe('crossings stack (spec 8.2)', () => {
     const lv = stretches([0, 2.1, 1.05]);
     assert.equal(lv.length, 3);
     for (const [k, want] of [2, 1, 0].entries()) assert.ok(Math.abs(lv[k] - want) < 0.05, `levels ${lv.map((v) => v.toFixed(2))}`);
+  });
+});
+
+// The head at (0, 0) heading along +x (hr 13), its body (radius 10) straight back along -x, then round a wide turn,
+// forward again, and its last stretch down across the head's line at right angles, `at` along it (× hr), ending
+// `end` short of the line (× hr, 0 crosses it), itself lifted `raised` levels. How high the head lifts.
+function headOver(at, end = -10, raised = 0, r = 10, hr = 13, step = 2) {
+  const pts = [];
+  for (let s = 0; s <= 300; s += step) pts.push([-s, 0]);
+  const R = 150, cx = -300, cy = R;
+  for (let k = 1; k < 60; k++) pts.push([cx - R * Math.sin((Math.PI * k) / 60), cy - R * Math.cos((Math.PI * k) / 60)]);
+  for (let s = 0; s <= 300 + at * hr; s += step) pts.push([cx + s, 2 * R]);
+  for (let s = 0; s <= 2 * R - end * hr; s += step) pts.push([at * hr, 2 * R - s]);
+  const n = pts.length, X = new Float32Array(n), Y = new Float32Array(n), D = new Float32Array(n), L = new Float32Array(n);
+  pts.forEach(([x, y], i) => ((X[i] = x), (Y[i] = y), (D[i] = i ? D[i - 1] + Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]) : 0)));
+  crossingLift(X, Y, n, r, step, L);
+  for (let i = 0; i < n; i++) L[i] += raised;
+  return headOverBody(X, Y, L, D, new Float32Array(n).fill(r), n, 0, 0, 0, hr);
+}
+
+describe('the head goes over its own body (spec 8.2, rule 2)', () => {
+  test('a stretch of body across the snout lifts the head a level, before the head itself reaches it', () => {
+    const lift = headOver(1.2);
+    assert.ok(Math.abs(lift - 1) < 0.05, `lift ${lift.toFixed(2)}`);
+  });
+  test('so does the end of a stretch that reaches under the back of the head from the side, short of the neck', () => {
+    // its end is 21 from the neck's line, out of reach of the neck's own crossing check (2.1 r), but under the head
+    const lift = headOver(-0.7, 1.62);
+    assert.ok(Math.abs(lift - 1) < 0.05, `lift ${lift.toFixed(2)}`);
+  });
+  test('a stretch well ahead of the snout\'s tip does not', () => {
+    assert.equal(headOver(1.5 + ((10 + 13 * 0.5) * 1.5 + 5) / 13), 0);
+  });
+  test('it rises without a jump as it nears a stretch that is itself lifted, to a level above it', () => {
+    let last = headOver(4, -10, 1), jump = 0;
+    assert.equal(last, 0);
+    for (let at = 4; at >= 1.2; at -= 0.02) {
+      const lift = headOver(at, -10, 1);
+      jump = Math.max(jump, Math.abs(lift - last));
+      last = lift;
+    }
+    assert.ok(Math.abs(last - 2) < 0.05, `ends at ${last.toFixed(2)}`);
+    assert.ok(jump < 0.2, `jumps ${jump.toFixed(2)} of a level in a step of 0.02 hr`);
   });
 });

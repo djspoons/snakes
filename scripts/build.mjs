@@ -48,6 +48,7 @@ await build({
   target: 'safari16',
   outfile: join(folder, 'main.js'),
   define: { __VERSION__: String(version), __PREVIEW__: preview === null ? 'null' : preview },
+  loader: { '.png': 'dataurl' }, // the Skins' pictures (spec 8.2), folded into main.js
   logLevel: 'warning',
 });
 copyFileSync(page, join(folder, 'index.html'));
