@@ -261,8 +261,9 @@ const PARTS = {
 };
 
 export const PART_IDS = Object.keys(PARTS); // what a Skin may pick (tests check every Skin's picks)
+export const PARTS_LIBRARY = PARTS; // the checker adds its rule-breaking Parts to it, for its own test Skins
 // what each vertex's id means in the checker's pictures (0 the floor, 1 the body)
-export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear'];
+export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat'];
 const SNOUTS = ['snout', 'pointed-snout'];
 // a Skin's head model as built, in head space (the checker poses it as HEAD_V does)
 export const headModel = (skin) => headGeometries(skin).model;
@@ -417,7 +418,7 @@ void main() {
   if (aPart > 0.5 && th > 0.0) {
     // the upper head opens by bending ahead of the hinge: its back, and every seam on it, stays where it is
     float t = clamp((aBU - (${HINGE.toFixed(2)})) / 0.5, 0.0, 1.0);
-    float a = th * t * t * (3.0 - 2.0 * t), c = cos(a), s = sin(a);
+    float a = uHead2.w > 0.5 ? th : th * t * t * (3.0 - 2.0 * t), c = cos(a), s = sin(a); // (w: the checker's ?neck=old)
     float du = q.x - (${HINGE.toFixed(2)});
     q = vec3(${HINGE.toFixed(2)} + du * c - q.z * s, q.y, du * s + q.z * c);
     n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
@@ -613,11 +614,13 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null }) {
+export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null, breaks = {} }) {
   // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14); `skins` is what
   // loadSkins gives. A Skin's textures and head model are made once, when a Snake first wears it.
   // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
-  // with each view's own uniforms `probe` (uMode, uSnake) as resource p.
+  // with each view's own uniforms `probe` (uMode, uSnake) as resource p. breaks (the checker's proof only): models
+  // that each break a rule on purpose: round (Bounce corners not rounded), bump (no crossing bump), shape (the neck
+  // doesn't rise with the head), neckOld (the whole upper head turns on the hinge).
   const kits = new Map();
   const kit = (name) => {
     if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin) });
@@ -846,7 +849,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       X[i] = s.x + dx * c - dy * sn;
       Y[i] = s.y + dx * sn + dy * c;
     }
-    bendLimit(X, Y, n, r, Math.min(pin, n - 1));
+    if (!breaks.round) bendLimit(X, Y, n, r, Math.min(pin, n - 1));
     crossingLift(X, Y, n, r, stepD, L);
     // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck. Only ever up
     // (going up onto its own body): coming down off it the head stays level, lifted, since tipped nose down it would
@@ -856,10 +859,12 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     // the head is never lower than its neck; the neck right under the head rises with it, easing back over 1.8 hr
     const neckEase = (d) => 1 - smooth((d - hr * 1.2) / (hr * 1.8));
     let headLift = L[0];
-    for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
-    headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
-    for (let i = 0; i < n && D[i] < hr * 3; i++) L[i] = Math.max(L[i], headLift * neckEase(D[i]));
-    const RH = r * TALL, LIFTH = r * LIFT;
+    if (!breaks.shape) {
+      for (let i = 0; i < n && D[i] < hr * 1.7; i++) headLift = Math.max(headLift, L[i]);
+      headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
+      for (let i = 0; i < n && D[i] < hr * 3; i++) L[i] = Math.max(L[i], headLift * neckEase(D[i]));
+    }
+    const RH = r * TALL, LIFTH = breaks.bump ? 0 : r * LIFT;
     for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
     crossingShade(X, Y, Z, L, Rr, n, r, stepD, v.SH);
     const F = v.inst.data, SH = v.SH;
@@ -886,6 +891,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     hu.uHead[0] = s.x; hu.uHead[1] = s.y; hu.uHead[2] = v.ha; hu.uHead[3] = hr;
     hu.uHead2[0] = v.open * MOUTH_ANGLE;
     hu.uHead2[1] = v.HZ;
+    hu.uHead2[3] = breaks.neckOld ? 1 : 0;
     hu.uHead2[2] = v.tip = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
     const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
     const eye = kit(v.skin).geo.eye;

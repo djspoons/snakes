@@ -1,0 +1,22 @@
+{
+ "about": "The seam list (spec 12), written by the parts-and-motion checker (npm run parts-check -- --write-seams) and read by the Skin checker. Bands in head radii (hr).",
+ "sliding": {
+  "head-neck": {
+   "neck": 1.2,
+   "headBackRimTo": -0.6,
+   "measured": {
+    "neck": 1.63,
+    "head": 0.14
+   }
+  },
+  "mouth-line": {
+   "band": 0.2,
+   "measured": null
+  }
+ },
+ "fixed": [
+  "every fixed Part on its piece of the head",
+  "the upper head and the lower jaw behind the hinge",
+  "the body along its length"
+ ]
+}

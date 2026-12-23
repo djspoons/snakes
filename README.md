@@ -126,13 +126,16 @@ ends, and when a Best Score is saved.
 (spec 12, rules 1 to 9):
 
 ```bash
-npm run parts-check
+npm run parts-check -- --proof
 ```
 
-It plays the motion set on the model with the test Skin, once with Plain's head shapes and once with Tiger's, and
-writes `parts-check-report/index.html` (a row per rule, with pictures of failing frames) and `results.json`. It takes
-several minutes per Skin on 4 cores (`--skins tiger`, `--scenes turn,curl`, `--every 6` for a quick look). It exits
-with 1 if any rule fails.
+It plays the motion set on the model with the test Skin, once with Plain's head shapes and once with Tiger's (and,
+with `--proof`, the rule-breaking models), in four browsers at once, and writes `parts-check-report/index.html` (a
+row per rule, with pictures of failing frames) and `results.json`. It exits with 1 on a fault that
+`scripts/parts-check/known-faults.json` doesn't list, or a rule-breaking model that doesn't fail its rule. When a
+fix removes faults, `--update-known` writes the shorter list; `--write-seams` writes the seam list,
+`scripts/seam-list.json`. For a quick look: `--models tiger`, `--scenes turn,curl`, `--every 6`. The Parts check workflow
+runs it on pull requests that change the model.
 
 ## Publishing a version
 

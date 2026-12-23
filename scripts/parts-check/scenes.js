@@ -64,12 +64,15 @@ export const SCENES = [
     scripted({ L: 70, x: -100, y: -300, angle: Math.PI / 2, prio: 2, script: (t) => ({ want: chomp(t, 1.0, 0.3) }) }),
     scripted({ L: 20, x: 120, y: 300, angle: -Math.PI / 2, prio: 0, script: (t) => ({ turn: 0.1, want: chomp(t, 0.8, 0.3) }) }),
   ] },
-  // a smaller Snake bites a bigger one's body, then the Player bites a smaller one's: the jaw goes under the body
-  { name: 'bite', secs: 4, zoom: 1.6, cam: () => [20, 30], snakes: () => [
+  // biting: the jaw goes under the body bitten. A smaller Snake bites a bigger one's body ...
+  { name: 'bite-bigger', secs: 3, zoom: 1.6, cam: () => [-40, -80], snakes: () => [
     scripted({ L: 90, x: -100, y: -60, angle: 0, prio: 1, script: () => ({}) }),
     scripted({ L: 30, x: -20, y: -330, angle: Math.PI / 2, prio: 0, script: (t) => ({ want: t > 1.2 && t < 2.4 }) }),
-    scripted({ L: 30, x: 60, y: 120, angle: 0, prio: 2, script: () => ({}) }),
-    scripted({ L: 60, x: 140, y: -150, angle: Math.PI / 2, prio: 3, script: (t) => ({ want: t > 1.4 && t < 2.6 }) }),
+  ] },
+  // ... and the Player bites a smaller one's
+  { name: 'bite-smaller', secs: 3, zoom: 1.6, cam: () => [100, 80], snakes: () => [
+    scripted({ L: 30, x: 60, y: 120, angle: 0, prio: 0, script: () => ({}) }),
+    scripted({ L: 60, x: 140, y: -150, angle: Math.PI / 2, prio: 1, script: (t) => ({ want: t > 1.4 && t < 2.6 }) }),
   ] },
   { name: 'grow', secs: 4, snakes: () => [scripted({ L: 10, script: (t) => ({ L: 10 + t * 60, turn: 0.6 * Math.sin(t * 1.5), want: chomp(t, 0.8, 0.3) }) })] },
 ];
