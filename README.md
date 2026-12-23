@@ -98,10 +98,11 @@ from an iPad on the same Wi-Fi, use the computer's address, e.g. `http://192.168
 npm run screens
 ```
 
-screenshots every screen on three iPad sizes in both orientations, in Chromium, and writes a contact sheet to
-`screens/index.html` (`--only <names>`, `--devices mini,air,pro13`, `--scale 2`, `--no-insets`). It runs each screen
-on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's for layout; check anything
-close on a real iPad.
+screenshots every screen on the two devices the game is mostly played on, an iPad Air (5th gen) and a Pixel 10 Pro,
+in both orientations, in Chromium, and writes a contact sheet to `screens/index.html` (`--only <names>`, `--devices
+air,pixel`, `--scale 2`, `--no-insets`). Each shot is a PNG, with a WebP of it beside it for the Preview Build's
+screens. It runs each screen on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's
+for layout; check anything close on a real iPad or phone.
 
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
 and the report shows the points per Round:
@@ -165,13 +166,16 @@ screens`: at the pull request's merge base with `main` (`--root`, a second check
 takes minutes, so the build comes first, and the comment says the screens are on their way.
 `scripts/screens-compare.mjs` compares them with pixelmatch, and `scripts/preview.sh screens <N> <K> <folder>` adds
 what changed to `preview/pr<N>/screens/v<K>/` in a second commit: a page with each changed view before, after and
-their difference. The comment then lists the changed screens, up to four inline, flagging any not in the pull
+their difference. The before and after pictures are WebPs and only the newest `screens/v<K>/` is kept, removing the
+older ones in the same commit, so the site stays well under GitHub Pages' 1 GB. The comment then lists the changed screens, up to four inline, flagging any not in the pull
 request's **Screens** section ([`docs/process.md`](docs/process.md)). If taking, comparing or publishing them fails,
 the comment says so.
 
 Publish and Preview both push to `gh-pages`. `scripts/gh-pages.sh` holds what they share: a push that loses the
 race rebases onto the newer `gh-pages` and tries again, and the wait for the Pages deploy also accepts a later
-deploy that holds the commit. `DRY_RUN=1 scripts/preview.sh publish <N>` builds and commits without pushing.
+deploy that holds the commit. Every day, after its sweep, Preview Cleanup also folds `gh-pages` history into one
+commit of the same files (`scripts/preview.sh squash`), so a clone doesn't carry every Preview Build ever published:
+history there is only a record of deploys. A push that read the old tip is refused and rebases onto the new one. `DRY_RUN=1 scripts/preview.sh publish <N>` builds and commits without pushing.
 
 ## License
 

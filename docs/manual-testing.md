@@ -19,7 +19,7 @@ Add them to either address. None of them but `?look=old` and `?skin=tiger` saves
 
 | Aid | What it does | When to use it |
 | --- | --- | --- |
-| `?screen=<name>` | Opens one screen and holds it, with a picker in the corner (◀ ▶) to step through the rest. `&bar=0` hides the picker. Names are in `src/app/screenshow.js`. | Checking how a screen looks, on each iPad size and both ways round, without playing to it. The Preview comment links the changed ones. |
+| `?screen=<name>` | Opens one screen and holds it, with a picker in the corner (◀ ▶) to step through the rest. `&bar=0` hides the picker. Names are in `src/app/screenshow.js`. | Checking how a screen looks, on the iPad and the phone and both ways round, without playing to it. The Preview comment links the changed ones. |
 | `?round=N` | Skips the title screen and starts at Round N. | Playing a later Round, a Special Round (4, 8, 12…), or how a timed Round feels. |
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
 | `?look=old` | Draws every Snake the old way, as before the 3D model. Unlike the aids above, it changes only the look: the Game saves its Best Score and Charms and sends its Counts as usual. Goes away a week after the model is live. | Comparing the 3D model with the old drawing, on the same Round. |
