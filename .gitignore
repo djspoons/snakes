@@ -7,3 +7,5 @@ src/main.js.map
 screens/
 # written by npm run skin-check
 skin-check-report/
+# written by npm run parts-check
+parts-check-report/
