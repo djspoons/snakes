@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// `npm run screens`: screenshots every screen of the ?screen= testing aid (src/app/screenshow.js) on several
-// iPad sizes, in both orientations, in Chromium (Playwright, a dev dependency: `npx playwright install chromium` once), and writes
+// `npm run screens`: screenshots every screen of the ?screen= testing aid (src/app/screenshow.js) on the devices the
+// game is mostly played on, an iPad Air and a Pixel phone (issue 252), in both orientations, in Chromium (Playwright, a dev dependency: `npx playwright install chromium` once), and writes
 // them with a contact sheet, screens/index.html, to look through at a glance.
 //   --only <name,name>    just these screens (names as in src/app/screenshow.js)
-//   --devices <a,b>       just these devices (mini, air, pro13)
+//   --devices <a,b>       just these devices (air, pixel)
 //   --scale <n>           device pixel ratio of the screenshots (default 1)
-//   --no-insets           leave out the Home Screen app's safe-area insets (as in a Safari tab)
+//   --no-insets           leave out the Home Screen app's safe-area insets on the iPad (as in a Safari tab)
 //   --out <dir>           where to write (default screens/)
 //   --root <dir>          take the screens of the game in another checkout (with its own `npm ci`), the same way as
 //                         this one's: the Preview workflow takes a pull request's base with it (scripts/screens-compare.mjs)
+// Each shot is written as a PNG, and as a WebP (quality WEBP_QUALITY) for scripts/screens-compare.mjs to publish: the
+// comparison reads the lossless PNGs, and the site shows pictures a sixth the size (issue 250).
 // Each screen is taken on a fake clock (see below), so a run takes the same pictures every time.
 // Chromium is not Safari: fonts differ (no SF Pro Rounded) and so can a few CSS details. It is for layout:
 // overlaps, clipping, wrapping, things too big or too small. Check anything close on a real iPad.
@@ -32,12 +34,15 @@ const { SCREENS } = await import(pathToFileURL(join(root, 'src/app/screenshow.js
 const scale = Number(option('--scale', '1'));
 const insets = !args.includes('--no-insets');
 
-// CSS points, portrait. The Home Screen app's safe area on an iPad without a Home button: 24 top, 20 bottom.
+// CSS points, portrait; landscape swaps them. `insets` is the Home Screen app's safe area: 24 top and 20 bottom on an
+// iPad without a Home button. The Pixel 10 Pro's screen is about 410 × 914 CSS pixels; its installed app (Chrome,
+// `display: standalone`) is drawn between the status bar and the gesture bar, about 24 each, so it gets 410 × 866 and
+// no insets. That split is a guess to check on the phone.
 const DEVICES = {
-  mini: { label: 'iPad mini (8.3")', w: 744, h: 1133 },
-  air: { label: 'iPad Air 11" / iPad (10th)', w: 820, h: 1180 },
-  pro13: { label: 'iPad Pro 13"', w: 1032, h: 1376 },
+  air: { label: 'iPad Air (5th gen)', w: 820, h: 1180, insets: { top: 24, bottom: 20 } },
+  pixel: { label: 'Pixel 10 Pro', w: 410, h: 866, insets: { top: 0, bottom: 0 } },
 };
+const WEBP_QUALITY = 0.85;
 const deviceKeys = option('--devices', Object.keys(DEVICES).join(',')).split(',');
 for (const d of deviceKeys) if (!DEVICES[d]) throw new Error(`unknown device ${d} (one of ${Object.keys(DEVICES).join(', ')})`);
 const only = option('--only', null)?.split(',');
@@ -73,6 +78,8 @@ const origin = `http://localhost:${server.address().port}`;
 // Each view gets a browser of its own, not just a page: with no GPU, WebGL is drawn in software in the browser's one
 // GPU process, and pages sharing a browser queue behind it (the CPU sat 40% busy, and a run took twice as long).
 //
+// Each shot is written as a PNG, and as a WebP (quality WEBP_QUALITY) for scripts/screens-compare.mjs to publish: the
+// comparison reads the lossless PNGs, and the site shows pictures a sixth the size (issue 250).
 // Each screen is taken on a fake clock, so a run takes the same pictures every time, without waiting:
 // - Playwright's clock stands in for Date, performance.now, timers and requestAnimationFrame. Time stands still while
 //   the page loads, then the screen's settle time is run through at once, frame by frame.
@@ -165,10 +172,10 @@ function instantCss() {
   });
 }
 
-function safeArea() {
+function safeArea({ top, bottom }) {
   document.addEventListener('DOMContentLoaded', () => {
-    document.documentElement.style.setProperty('--sat', '24px');
-    document.documentElement.style.setProperty('--sab', '20px');
+    document.documentElement.style.setProperty('--sat', `${top}px`);
+    document.documentElement.style.setProperty('--sab', `${bottom}px`);
   });
 }
 
@@ -201,6 +208,7 @@ function holdHands(at) {
 // The browser puts the last frame drawn on screen at one of its own real frames, and a busy machine can take a while:
 // a screenshot taken before then shows the frame before it. Nothing moves once the fake clock stops, so two
 // screenshots in a row that match show the last frame.
+// Returns the screenshot, a PNG.
 async function stableScreenshot(page, path) {
   const take = () => page.screenshot({ animations: 'disabled' });
   let shot = await take();
@@ -211,12 +219,31 @@ async function stableScreenshot(page, path) {
     shot = next;
   }
   writeFileSync(path, shot);
+  return shot;
+}
+
+// A PNG as a WebP, drawn by the browser on a page of its own (`encoder`, with no fake clock).
+async function webp(encoder, png) {
+  const base64 = await encoder.evaluate(
+    async ([png, quality]) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality })).arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    },
+    [png.toString('base64'), WEBP_QUALITY],
+  );
+  return Buffer.from(base64, 'base64');
 }
 
 const problems = [];
 await Promise.all(
   views.map(async (v) => {
     const browser = await chromium.launch();
+    const encoder = await (await browser.newContext()).newPage();
     for (const s of screens) {
       const context = await browser.newContext({ viewport: { width: v.w, height: v.h }, deviceScaleFactor: scale, hasTouch: true, isMobile: false });
       await context.clock.install({ time: START });
@@ -225,7 +252,7 @@ await Promise.all(
       await context.addInitScript(skippableDrawing);
       await context.addInitScript(seedRandom, 1);
       await context.addInitScript(instantCss);
-      if (insets) await context.addInitScript(safeArea);
+      if (insets) await context.addInitScript(safeArea, DEVICES[v.d].insets);
       const page = await context.newPage();
       page.on('pageerror', (e) => problems.push(`${s.name} ${v.d} ${v.o}: ${e.message}`));
       await page.goto(`${origin}/?screen=${s.name}&bar=0`);
@@ -237,7 +264,8 @@ await Promise.all(
       await page.evaluate(() => (window.__skipDraw = false));
       await context.clock.runFor(frame);
       await page.evaluate(holdHands, 1300); // of their 2.2 s loop
-      await stableScreenshot(page, join(out, `${s.name}--${v.d}-${v.o}.png`));
+      const shot = await stableScreenshot(page, join(out, `${s.name}--${v.d}-${v.o}.png`));
+      writeFileSync(join(out, `${s.name}--${v.d}-${v.o}.webp`), await webp(encoder, shot));
       await context.close();
     }
     await browser.close();
@@ -275,6 +303,7 @@ writeFileSync(
   join(out, 'screens.json'),
   JSON.stringify({
     screens: screens.map((s) => ({ name: s.name, about: s.about })),
+    shown: 'webp', // beside each PNG, a WebP of it to publish
     views: views.map((v) => ({ id: `${v.d}-${v.o}`, label: `${DEVICES[v.d].label} ${v.o}`, w: v.w, h: v.h })),
   }, null, 2),
 );

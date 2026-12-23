@@ -15,16 +15,17 @@ import { PNG } from 'pngjs';
 
 const script = new URL('../scripts/screens-compare.mjs', import.meta.url).pathname;
 const VIEWS = [
-  { id: 'air-portrait', label: 'iPad Air 11" portrait', w: 4, h: 6 },
-  { id: 'air-landscape', label: 'iPad Air 11" landscape', w: 6, h: 4 },
+  { id: 'air-portrait', label: 'iPad Air (5th gen) portrait', w: 4, h: 6 },
+  { id: 'air-landscape', label: 'iPad Air (5th gen) landscape', w: 6, h: 4 },
 ];
 
 // A run of `npm run screens`, as screens.mjs writes it: { name: { view id: grey level } }, one flat image per view.
-// A level can also be { level, w, h }, for an image of another size than its view.
-function run(dir, shots) {
+// A level can also be { level, w, h }, for an image of another size than its view. With `webp`, each PNG also gets a
+// stand-in WebP beside it, as screens.mjs writes them: its bytes name the shot, so a test can tell which was published.
+function run(dir, shots, { webp = false } = {}) {
   mkdirSync(dir, { recursive: true });
   const screens = Object.keys(shots).map((name) => ({ name, about: `about ${name}` }));
-  writeFileSync(join(dir, 'screens.json'), JSON.stringify({ screens, views: VIEWS }));
+  writeFileSync(join(dir, 'screens.json'), JSON.stringify({ screens, views: VIEWS, ...(webp && { shown: 'webp' }) }));
   for (const [name, levels] of Object.entries(shots)) {
     for (const v of VIEWS) {
       const shot = levels[v.id] ?? 0;
@@ -33,16 +34,17 @@ function run(dir, shots) {
       png.data.fill(level);
       for (let i = 3; i < png.data.length; i += 4) png.data[i] = 255;
       writeFileSync(join(dir, `${name}--${v.id}.png`), PNG.sync.write(png));
+      if (webp) writeFileSync(join(dir, `${name}--${v.id}.webp`), `webp of ${dir.split('/').pop()} ${name} ${v.id}`);
     }
   }
 }
 
 // Compares a before and an after run, with a pull request description; returns the summary, the page's files and
 // the comment.
-function compare(before, after, body = '') {
+function compare(before, after, body = '', options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'screens-compare-'));
-  run(join(dir, 'before'), before);
-  run(join(dir, 'after'), after);
+  run(join(dir, 'before'), before, options);
+  run(join(dir, 'after'), after, options);
   writeFileSync(join(dir, 'body.md'), body);
   const out = join(dir, 'out');
   execFileSync('node', [script, 'compare', '--before', join(dir, 'before'), '--after', join(dir, 'after'), '--out', out, '--body', join(dir, 'body.md')]);
@@ -51,7 +53,8 @@ function compare(before, after, body = '') {
   const status = Object.fromEntries(summary.screens.map((s) => [s.name, s.status]));
   const changedViews = Object.fromEntries(summary.screens.map((s) => [s.name, s.views.map((v) => v.id)]));
   const page = readFileSync(join(out, 'index.html'), 'utf8');
-  return { summary, status, changedViews, files: readdirSync(out), page, comment };
+  const read = (f) => readFileSync(join(out, f), 'utf8');
+  return { summary, status, changedViews, files: readdirSync(out), read, page, comment };
 }
 
 const flat = (level) => ({ 'air-portrait': level, 'air-landscape': level });
@@ -111,4 +114,19 @@ test('with nothing changed, the comment says so and flags nothing (issue 146)', 
   assert.match(r.comment, /^\*\*Screens:\*\* none changed/);
   assert.doesNotMatch(r.comment, /WARNING/);
   assert.match(r.comment, /Listed but unchanged: `title`/);
+});
+
+test('with WebPs beside the screenshots, the WebPs are published and shown, compared on the PNGs (issue 250)', () => {
+  const r = compare({ end: flat(10), paused: flat(10), old: flat(10) }, { end: flat(10), paused: flat(200), fresh: flat(10) }, '', { webp: true });
+  // Pixels still decide: an unchanged screen publishes nothing, though its stand-in WebPs differ.
+  assert.deepEqual(r.status, { end: 'same', paused: 'changed', fresh: 'added', old: 'removed' });
+  assert.equal(r.read('paused--air-portrait.before.webp'), 'webp of before paused air-portrait');
+  assert.equal(r.read('paused--air-portrait.after.webp'), 'webp of after paused air-portrait');
+  assert.equal(r.read('fresh--air-portrait.after.webp'), 'webp of after fresh air-portrait');
+  assert.equal(r.read('old--air-portrait.before.webp'), 'webp of before old air-portrait');
+  assert.ok(r.files.includes('paused--air-portrait.diff.png'), 'the difference image stays a PNG');
+  assert.ok(!r.files.some((f) => /\.(before|after)\.png$/.test(f)), 'no PNG before or after is published');
+  const shown = [...r.page.matchAll(/src="([^"]+)"/g)].map(([, src]) => src);
+  for (const src of shown) assert.ok(r.files.includes(src), `the page shows ${src}, which was published`);
+  assert.match(r.comment, /src="https:\/\/x\/screens\/paused--air-portrait\.after\.webp"/);
 });
