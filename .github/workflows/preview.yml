@@ -65,7 +65,7 @@ jobs:
         run: |
           text="Preview Build ${VERSION} of this pull request, from ${SHA}, is ready to play: ${URL}
 
-          It never saves a Best Score. A Preview Build already open offers each new push at its next new Game (Play again or Start over). It is removed when this pull request closes."
+          It never saves a Best Score. A Preview Build already open takes each new push on its title screen, or at its next new Game (Play again or Start over). It is removed when this pull request closes."
           printf '%s' "$text" > "$RUNNER_TEMP/comment.md"
           bash scripts/preview-comment.sh "$PR" "$text"$'\n\n'"**Screens:** being taken; they'll be here in a few minutes."
         env:
