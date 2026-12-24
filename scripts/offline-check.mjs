@@ -537,6 +537,13 @@ try {
     await check();
     await reached('v2 published later: the title screen takes it', onTitle(2));
     await reached('and the egg arrives there', waitFor(page, () => document.getElementById('charm').open));
+    // ?update=none (spec 14): v1 opened directly stays v1 on its title screen, though v2 is ready.
+    await page.goto(`${origin}/snakes/game/v1/?update=none`);
+    await onTitle(1);
+    await waitFor(page, () => document.documentElement.dataset.nextVersion === '2');
+    await new Promise((r) => setTimeout(r, 1500));
+    ok(await page.evaluate(() => document.documentElement.dataset.version === '1' && window.__game.state === 'title'),
+      'with ?update=none, v1 opened directly stays on its title screen though v2 is ready');
     await ctx.close();
   }
 

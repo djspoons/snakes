@@ -57,7 +57,11 @@ const oldLook = params.get('look') === 'old';
 // ?skin=tiger: the Player's Snake wears the hidden Tiger Skin; Bots keep Plain (spec 14). It changes only the look,
 // so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it on too.
 const playerSkin = (params.get('skin') ?? shown?.skin) === 'tiger' ? 'tiger' : 'plain';
-const aid = roundAid || simSkill !== null || hold || asApp;
+// ?update=none: this page never takes another version by itself, not on the title screen, at Play again or Start over, or
+// for a Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start
+// still goes through the launcher.
+const noUpdate = params.get('update') === 'none';
+const aid = roundAid || simSkill !== null || hold || asApp || noUpdate;
 const testing = aid || PREVIEW !== null;
 // ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
 const skipTitle = roundAid || simSkill !== null || hold;
@@ -261,7 +265,7 @@ function waitForNewer(code) {
     forNewer = null;
     if (state === 'title' && !leavingTitle) screens.charmNote('newer');
   };
-  if (navigator.onLine === false) return giveUp();
+  if (navigator.onLine === false || noUpdate) return giveUp();
   forNewer = code;
   screens.charmNote('getting', { stay: true });
   checkNow();
@@ -278,7 +282,7 @@ let pasting = false; // reading the clipboard, which on the iPad can wait on its
 const CHARM_DONE = 'snakes.charmDone'; // session storage: the #fragment's Charm that this tab has already received
 let fragmentReceived = false; // the #fragment's Charm was received here (not one for a newer Snakes)
 function switchVersion() {
-  if (hold || eggPage || state !== 'title' || leavingTitle || nextVersion === null) return;
+  if (noUpdate || hold || eggPage || state !== 'title' || leavingTitle || nextVersion === null) return;
   if (sharing || prompting || pasting || screens.cardOpen()) return;
   leavingTitle = true;
   clearTimeout(newerTimer);
@@ -528,7 +532,7 @@ function restart() {
   timers.length = 0;
   screens.fade(true);
   after(0.32, () => {
-    if (playNextVersion()) return; // the launcher opens that version
+    if (!noUpdate && playNextVersion()) return; // the launcher opens that version
     newGame();
     screens.fade(false);
   });
@@ -610,7 +614,7 @@ function endGame(outcome, L) {
 // open one (spec 10). The reload that switches version lands on the title screen too.
 function playAgain() {
   if (hold) return;
-  if (!playNextVersion()) newGame();
+  if (noUpdate || !playNextVersion()) newGame();
 }
 
 // Stop iPad Safari from scrolling, zooming or showing callouts. Two exceptions: where the About or a Charm card is taller than the
