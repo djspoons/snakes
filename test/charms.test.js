@@ -11,6 +11,7 @@ import {
   CHARM_UNLOCK_BEST,
   CHARM_SHELF_MAX,
   CHARMS_KEY,
+  CHARM_PAGE,
   encodeCharm,
   decodeCharm,
   charmLink,
@@ -52,8 +53,8 @@ describe('the Charm link (spec 8.11)', () => {
     'base64 with padding': Buffer.from('1.egg.ff5d8f.k3x9q2').toString('base64') + '=',
     empty: '',
     'plain text, not encoded': '1.egg.ff5d8f.k3x9q2',
-    'a later format': code('2.egg.ff5d8f.k3x9q2'),
-    'an unknown kind': code('1.hat.ff5d8f.k3x9q2'),
+    'format 0, older than any': code('0.egg.ff5d8f.k3x9q2'),
+    'no kind': code('1..ff5d8f.k3x9q2'),
     'colour in capitals': code('1.egg.FF5D8F.k3x9q2'),
     'colour too short': code('1.egg.ff5d8.k3x9q2'),
     'colour not hex': code('1.egg.ff5d8g.k3x9q2'),
@@ -69,6 +70,29 @@ describe('the Charm link (spec 8.11)', () => {
       assert.deepEqual(charmInFragment('#c=' + c), { bad: true });
     });
   }
+
+  // Shaped like a Charm link, `<format>.<kind>…`, but past what this version reads: a newer Snakes may read it.
+  const NEWER = {
+    'a later format': code('2.egg.ff5d8f.k3x9q2'),
+    'a later format, laid out another way': code('7.egg'),
+    'an unknown kind': code('1.hat.ff5d8f.k3x9q2'),
+    'an unknown kind with other parts': code('1.hat.big.ff5d8f.k3x9q2'),
+  };
+  for (const [what, c] of Object.entries(NEWER)) {
+    test(`a Charm for a newer Snakes is told apart from a broken one, keeping its code: ${what}`, () => {
+      assert.equal(decodeCharm(c), null);
+      assert.deepEqual(charmInFragment('#c=' + c), { newer: true, code: c });
+      assert.deepEqual(charmInText(`${CHARM_PAGE}?from=charm#c=${c}`), { newer: true, code: c });
+    });
+  }
+
+  test('Paste: in a message with links it can\'t read, one for a newer Snakes counts over a broken one, and an egg over both', () => {
+    const newer = `${CHARM_PAGE}?from=charm#c=${NEWER['an unknown kind']}`;
+    const broken = charmLink(PINK).replace(/c=.*/, 'c=xyz');
+    assert.deepEqual(charmInText(`${broken} ${newer}`), { newer: true, code: NEWER['an unknown kind'] });
+    assert.deepEqual(charmInText(`${newer} ${broken}`), { newer: true, code: NEWER['an unknown kind'] });
+    assert.deepEqual(charmInText(`${newer} ${charmLink(PINK)}`), { egg: PINK });
+  });
 
   test('a fragment with no Charm in it is no Charm link at all, not a bad one', () => {
     for (const hash of ['', '#', '#f=link', '#x=1&y=2']) assert.equal(charmInFragment(hash), null, hash);

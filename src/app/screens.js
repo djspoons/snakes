@@ -92,6 +92,8 @@ const CHARM_NOTES = {
   bad: 'That Charm link didn’t work',
   none: 'No link to paste. Go back to the message and tap it again.',
   own: 'That’s your own egg!',
+  getting: 'Getting the newest Snakes…', // a Charm link for a newer Snakes, while the game looks for one (spec 8.11)
+  newer: 'This needs a newer Snakes. Connect to the internet and try again.',
 };
 const NOTE_SHOWN = 2600; // ms before it starts to fade
 const NOTE_FADE = 600; // ms it takes to fade
@@ -319,6 +321,11 @@ export function createScreens({
       title.hidden = false;
       showVersion('title', true);
     },
+    // The title screen fading out to take a new version (spec 10): nothing on it can be pressed meanwhile. false: back.
+    titleInert(on) {
+      title.inert = on;
+      if (on && title.contains(document.activeElement)) document.activeElement.blur();
+    },
     // Play: the title screen fades out over 0.32 s.
     hideTitle() {
       closeAbout();
@@ -381,6 +388,10 @@ export function createScreens({
       byHand.hidden = byHandLink === null;
       if (byHandLink !== null) byHand.querySelector('textarea').value = byHandLink;
     },
+    // Whether a card is open over the title screen (any dialog: About, the install steps, a Charm card, the paste box).
+    cardOpen() {
+      return document.querySelector('dialog[open]') !== null;
+    },
     // Snakes came to the front: Paste link gives a quick wiggle (none when reduced motion is asked for, in the CSS).
     wigglePaste() {
       const b = pasteEl.querySelector('button');
@@ -393,12 +404,16 @@ export function createScreens({
       pasteText.value = '';
       if (!pasteBox.open) pasteBox.showModal();
     },
-    // A short line over the title screen for a few seconds, then it fades: one of CHARM_NOTES.
-    charmNote(what) {
+    // A short line over the title screen for a few seconds, then it fades: one of CHARM_NOTES. stay: it stays until the
+    // next line. null: none.
+    charmNote(what, { stay = false } = {}) {
       toastTimers.forEach(clearTimeout);
+      toastTimers = [];
+      toast.hidden = what === null;
+      if (what === null) return;
       toast.textContent = CHARM_NOTES[what];
       toast.classList.remove('fade');
-      toast.hidden = false;
+      if (stay) return;
       toastTimers = [
         setTimeout(() => toast.classList.add('fade'), NOTE_SHOWN),
         setTimeout(() => (toast.hidden = true), NOTE_SHOWN + NOTE_FADE),

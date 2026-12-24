@@ -157,4 +157,4 @@ runs on `main` for the merge. Done when both are green, or when a fix is open:
   `.github/workflows/publish.yml`) publishes nothing when merged, since those paths don't trigger Publish. Ask the owner to run it by hand (Actions →
   Publish → Run workflow), and watch that run. The same goes after a fix for a red Publish: what it was
   publishing isn't live until a run succeeds.
-- iPads take the new version at the next new Game.
+- iPads take the new version on the title screen, or at the next new Game.

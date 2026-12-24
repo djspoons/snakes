@@ -249,6 +249,8 @@ export const SCREENS = [
   },
   { name: 'charm-paste-box', round: 1, about: 'Paste couldn\'t read the clipboard: the box to paste a Charm link into', show: (g) => (appTitle(g, 5), g.screens.showPasteBox()) },
   { name: 'charm-bad-link', round: 1, about: 'A Charm link the game can\'t read: a short line that fades', show: (g) => (appTitle(g, 5), g.screens.charmNote('bad')) },
+  { name: 'charm-newer-getting', round: 1, about: 'A Charm link for a newer Snakes: the line that stays while the game looks for a newer version', show: (g) => (appTitle(g, 5), g.screens.charmNote('getting', { stay: true })) },
+  { name: 'charm-newer-none', round: 1, about: 'A Charm link for a newer Snakes, with none found: a short line, fading, that says to connect', show: (g) => (appTitle(g, 5), g.screens.charmNote('newer')) },
   { name: 'charm-no-link', round: 1, about: 'Paste found no Charm link: a short line, fading, that says what to do', show: (g) => (appTitle(g, 0), g.screens.charmNote('none')) },
 
   // ---- Round start (spec 8.5): waiting for the first touch
