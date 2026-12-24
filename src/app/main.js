@@ -276,6 +276,7 @@ function waitForNewer(code) {
 let prompting = false; // the browser's own install prompt is open
 let pasting = false; // reading the clipboard, which on the iPad can wait on its Paste bubble
 const CHARM_DONE = 'snakes.charmDone'; // session storage: the #fragment's Charm that this tab has already received
+let fragmentReceived = false; // the #fragment's Charm was received here (not one for a newer Snakes)
 function switchVersion() {
   if (hold || eggPage || state !== 'title' || leavingTitle || nextVersion === null) return;
   if (sharing || prompting || pasting || screens.cardOpen()) return;
@@ -283,15 +284,23 @@ function switchVersion() {
   clearTimeout(newerTimer);
   const hash = forNewer === null ? location.hash : `#c=${forNewer}`;
   try {
-    if (forNewer === null && charmInFragment(location.hash)) sessionStorage.setItem(CHARM_DONE, location.hash);
+    if (forNewer === null && fragmentReceived) sessionStorage.setItem(CHARM_DONE, location.hash);
   } catch {
     // no session storage: the Charm arrives again, as on a reload
   }
   screens.fade(true);
+  screens.titleInert(true); // nothing on it opens during the fade
   after(0.32, () => {
     if (!playNextVersion(hash)) {
       leavingTitle = false; // the offer was withdrawn meanwhile
       screens.fade(false);
+      screens.titleInert(false);
+      try {
+        sessionStorage.removeItem(CHARM_DONE);
+      } catch {
+        // no session storage
+      }
+      if (forNewer !== null) waitForNewer(forNewer);
     }
   });
 }
@@ -686,6 +695,7 @@ if (!skipTitle) {
     // no session storage
   }
   const found = done === location.hash ? null : charmInFragment(location.hash);
+  fragmentReceived = done === location.hash || (found !== null && !found.newer);
   if (found) arrive(found);
   else arriveUnseen();
 }

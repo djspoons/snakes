@@ -321,6 +321,11 @@ export function createScreens({
       title.hidden = false;
       showVersion('title', true);
     },
+    // The title screen fading out to take a new version (spec 10): nothing on it can be pressed meanwhile. false: back.
+    titleInert(on) {
+      title.inert = on;
+      if (on && title.contains(document.activeElement)) document.activeElement.blur();
+    },
     // Play: the title screen fades out over 0.32 s.
     hideTitle() {
       closeAbout();

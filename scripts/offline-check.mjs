@@ -527,6 +527,16 @@ try {
     await new Promise((r) => setTimeout(r, 1500));
     ok(await page.evaluate(() => !document.querySelector('dialog[open]') && document.querySelector('#title .t-toast').hidden),
       'and v1 leaves the Charm in its address alone: no card, no line');
+    // The same link opened in v1, with no newer version to find: after the wait, v1 says it needs a newer Snakes. When
+    // v2 comes later, the title screen takes it, and the egg arrives there (v1 never received it).
+    await page.goto(`${origin}/snakes/game/charm/egg/?as=app#c=${code}`);
+    await onTitle(1);
+    await reached('a Charm link for a newer Snakes, with none to find: v1 says so after the wait',
+      waitFor(page, () => /needs a newer Snakes/.test(document.querySelector('#title .t-toast').textContent)));
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    await check();
+    await reached('v2 published later: the title screen takes it', onTitle(2));
+    await reached('and the egg arrives there', waitFor(page, () => document.getElementById('charm').open));
     await ctx.close();
   }
 
