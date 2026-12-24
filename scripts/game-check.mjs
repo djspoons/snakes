@@ -863,10 +863,11 @@ try {
   {
     // Offline, a Count is not sent, and not kept: nothing tries the network then (spec 10), and nothing goes once the
     // connection comes back. Diagnostics mode says whether Counts are sent.
+    // The counting line is the readout's last: the drawing times' line comes before it once a frame has been measured.
     const diag = () => localStorage.setItem('snakes.diagnostics', '1');
     const { ctx, page, sent, names } = await onPages('game/', { setup: diag });
     await arrives(sent, 'launch-browser');
-    const line = () => page.evaluate(() => document.getElementById('diag').textContent.split('\n')[1]);
+    const line = () => page.evaluate(() => document.getElementById('diag').textContent.split('\n').at(-1));
     ok((await line()) === 'counting on', `Diagnostics mode shows that Counts are sent (${await line()})`);
     await ctx.setOffline(true);
     await pressPlay(page);
@@ -878,7 +879,7 @@ try {
     await ctx.close();
 
     const local = await fresh('', { title: true, setup: diag });
-    const localLine = await local.page.evaluate(() => document.getElementById('diag').textContent.split('\n')[1]);
+    const localLine = await local.page.evaluate(() => document.getElementById('diag').textContent.split('\n').at(-1));
     ok(localLine === 'counting off', `away from GitHub Pages, Diagnostics mode says counting is off (${localLine})`);
     await local.ctx.close();
   }
