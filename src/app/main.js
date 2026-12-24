@@ -269,7 +269,8 @@ function waitForNewer(code) {
   forNewer = code;
   screens.charmNote('getting', { stay: true });
   checkNow();
-  newerTimer = setTimeout(() => forNewer === code && giveUp(), NEWER_WAIT * 1000);
+  // A version already ready keeps the link, for the title screen to take once nothing covers it.
+  newerTimer = setTimeout(() => forNewer === code && nextVersion === null && giveUp(), NEWER_WAIT * 1000);
 }
 
 // The title screen takes a new version by itself (spec 10): once one is ready, and nothing covers the title screen (a
