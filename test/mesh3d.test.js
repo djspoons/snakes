@@ -6,7 +6,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { crossingLift, headOverBody } from '../src/app/mesh3d.js';
+import { crossingLift, headOverBody, neckUp } from '../src/app/mesh3d.js';
 
 // A trail (head first) of straight stretches through (0, 0) at the given angles, joined by wide half circles far
 // from the centre, with points `step` apart. Returns the trail and each stretch's lift where it passes the centre.
@@ -86,4 +86,13 @@ describe('the head goes over its own body (spec 8.2, rule 2)', () => {
     assert.ok(Math.abs(last - 2) < 0.05, `ends at ${last.toFixed(2)}`);
     assert.ok(jump < 0.2, `jumps ${jump.toFixed(2)} of a level in a step of 0.02 hr`);
   });
+});
+
+test('the neck climbs gently to a lifted head, with no crook behind it (spec 8.2)', () => {
+  const hr = 15, step = 3, n = 60, D = Float32Array.from({ length: n }, (_, i) => i * step), L = new Float32Array(n);
+  neckUp(L, D, n, 1, hr);
+  const drops = [...L].slice(1).map((l, i) => L[i] - l);
+  assert.equal(L[0], 1, 'level with the head under it');
+  assert.equal(L[n - 1], 0, 'and on the floor again farther back');
+  assert.ok(Math.max(...drops) * (hr / step) < 0.4, 'losing less than 0.4 of a level in any head radius');
 });

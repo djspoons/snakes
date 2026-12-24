@@ -40,10 +40,12 @@ A ticket closes with its decision written on it. The pull request that builds th
 decides otherwise.
 
 - A change to what the Player sees or feels changes the spec in the same pull request.
-- It also adds one line for the About card's What's new to [`src/app/changes.js`](../src/app/changes.js), written for
-  a kid: short and plain. **Always at the top:** the newest change is first, so when `main` has gained lines since
-  the branch started, after a rebase or merging `main` in, put this pull request's line above them. Process, tests
-  and tooling get no line.
+- A change a kid would notice and want to hear about (something new to do or see, or play that works differently)
+  also adds one line for the About card's What's new to [`src/app/changes.js`](../src/app/changes.js), written for a
+  kid: short and plain. **Always at the top:** the newest change is first, so when `main` has gained lines since
+  the branch started, after a rebase or merging `main` in, put this pull request's line above them. Small
+  visual improvements (smoother Snake motion, a tidier card), bug fixes, process, tests and tooling get no line, even
+  when they change the spec or a screen.
 - A fix that brings the code back to the spec leaves the spec alone, unless the spec was unclear: then
   clarify it too (as [#47](https://github.com/djspoons/snakes/pull/47) did for `?round=1`).
 - A new or renamed word goes into `CONTEXT.md` in the same pull request, and code uses the same word.
@@ -79,7 +81,7 @@ Every change, however small, goes through a pull request to `main`.
 - **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **What's new**, then
   **Screens** if it gets a Preview Build, then **Regression test** or **Testing** (what proves it, and what you ran).
 - **What's new:** a `## What's new` section quoting the line the pull request adds to `src/app/changes.js`, or
-  "None" when Players see no change. The owner approves the wording at review.
+  "None" when it adds none (*Keep the spec true*, above, says which changes get a line). The owner approves the wording at review.
 - **Screens:** a `## Screens` section listing, as bullets, each screen the change means to alter, by its
   `?screen=` name in backticks (`src/app/screenshow.js`), and what changes on it; or "None". Write it when
   opening the pull request: the Preview workflow reads it at each push, not when the description is edited.
@@ -155,4 +157,4 @@ runs on `main` for the merge. Done when both are green, or when a fix is open:
   `.github/workflows/publish.yml`) publishes nothing when merged, since those paths don't trigger Publish. Ask the owner to run it by hand (Actions →
   Publish → Run workflow), and watch that run. The same goes after a fix for a red Publish: what it was
   publishing isn't live until a run succeeds.
-- iPads take the new version at the next new Game.
+- iPads take the new version on the title screen, or at the next new Game.

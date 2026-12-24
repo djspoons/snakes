@@ -115,11 +115,17 @@ export class Grid {
     this.next = new Int32Array(1024); // … and the next entry in its cell, or -1
     this.n = 0;
   }
-  // The cell a point falls in; points outside the square go to the nearest edge cell.
+  // The cell a point falls in; points outside the square go to the nearest edge cell. Every body point goes through
+  // here every step, so it works in whole numbers: | 0 instead of Math.floor and clamp, which is much faster. The two
+  // round differently only below 0, and those points go to cell 0 either way.
   _ci(x, y) {
     const d = this.dim;
-    const cx = clamp(Math.floor((x + this.half) / this.cell), 0, d - 1);
-    const cy = clamp(Math.floor((y + this.half) / this.cell), 0, d - 1);
+    let cx = ((x + this.half) / this.cell) | 0;
+    let cy = ((y + this.half) / this.cell) | 0;
+    if (cx < 0) cx = 0;
+    else if (cx >= d) cx = d - 1;
+    if (cy < 0) cy = 0;
+    else if (cy >= d) cy = d - 1;
     return cy * d + cx;
   }
   clear() {
