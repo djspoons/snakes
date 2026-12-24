@@ -253,7 +253,7 @@ function arrive(found) {
   } else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
 }
 
-// A Charm link for a newer Snakes (spec 8.11): the title screen takes the next version as soon as one is ready (see
+// A Charm link for a newer Snakes (spec 8.11): the title screen takes the next version as soon as one is ready (as
 // switchVersion), with this link in its address, so the Charm arrives there. Meanwhile "Getting the newest Snakes…";
 // after NEWER_WAIT seconds with none, or straight away offline, a line says it needs a newer Snakes.
 const NEWER_WAIT = 10;
