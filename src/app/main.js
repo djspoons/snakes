@@ -169,7 +169,11 @@ document.getElementById('diag-crossing').addEventListener('click', () => shareCr
 addEventListener('appinstalled', () => screens.installed());
 
 initVersions(VERSION);
-onNextVersion((n) => screens.setNextVersion(n));
+let nextVersion = null; // the version a new Game would open, when it isn't this one (spec 10)
+onNextVersion((n) => {
+  nextVersion = n;
+  screens.setNextVersion(n);
+});
 
 let game = null;
 let cur = null;
@@ -224,6 +228,7 @@ let eggPage = false; // a tab shows the egg page: no title screen and no play (s
 function arrive(found) {
   if (found.none) return screens.charmNote('none');
   if (found.bad) return screens.charmNote('bad');
+  if (found.newer) return waitForNewer(found.code);
   // Another page may have kept eggs since this one loaded (on Android a tab and the installed app share storage), so
   // start from what's kept now. A page that keeps nothing goes on from what it holds.
   // Redraw the shelf from it too: an egg already kept there (by a tab, say) arrives silently, with no card to redraw it.
@@ -242,6 +247,53 @@ function arrive(found) {
     eggPage = installAs !== null;
     screens.showArrival(found.egg, { tab: true, guide: installAs, page: eggPage });
   } else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
+}
+
+// A Charm link for a newer Snakes (spec 8.11): the title screen takes the next version as soon as one is ready (see
+// switchVersion), with this link in its address, so the Charm arrives there. Meanwhile "Getting the newest Snakes…";
+// after NEWER_WAIT seconds with none, or straight away offline, a line says it needs a newer Snakes.
+const NEWER_WAIT = 10;
+let forNewer = null; // the code of a Charm link waiting for a newer Snakes
+let newerTimer = null;
+function waitForNewer(code) {
+  clearTimeout(newerTimer);
+  const giveUp = () => {
+    forNewer = null;
+    if (state === 'title' && !leavingTitle) screens.charmNote('newer');
+  };
+  if (navigator.onLine === false) return giveUp();
+  forNewer = code;
+  screens.charmNote('getting', { stay: true });
+  checkNow();
+  newerTimer = setTimeout(() => forNewer === code && giveUp(), NEWER_WAIT * 1000);
+}
+
+// The title screen takes a new version by itself (spec 10): once one is ready, and nothing covers the title screen (a
+// card, the Share sheet, the browser's install prompt, or the iPad's Paste bubble), it fades out and the launcher opens
+// that version on its title screen. Play pressed first wins: the update waits for the next title screen. The address
+// keeps its #fragment, or takes a Charm link waiting for a newer Snakes. A Charm link already in the address has been
+// received here, so the new version leaves it be.
+let prompting = false; // the browser's own install prompt is open
+let pasting = false; // reading the clipboard, which on the iPad can wait on its Paste bubble
+const CHARM_DONE = 'snakes.charmDone'; // session storage: the #fragment's Charm that this tab has already received
+function switchVersion() {
+  if (hold || eggPage || state !== 'title' || leavingTitle || nextVersion === null) return;
+  if (sharing || prompting || pasting || screens.cardOpen()) return;
+  leavingTitle = true;
+  clearTimeout(newerTimer);
+  const hash = forNewer === null ? location.hash : `#c=${forNewer}`;
+  try {
+    if (forNewer === null && charmInFragment(location.hash)) sessionStorage.setItem(CHARM_DONE, location.hash);
+  } catch {
+    // no session storage: the Charm arrives again, as on a reload
+  }
+  screens.fade(true);
+  after(0.32, () => {
+    if (!playNextVersion(hash)) {
+      leavingTitle = false; // the offer was withdrawn meanwhile
+      screens.fade(false);
+    }
+  });
 }
 
 // The Home Screen app's card closed (OK): the egg is on the shelf, and every egg a tab saved counts as seen.
@@ -267,11 +319,14 @@ function arriveUnseen() {
 async function paste() {
   if (state !== 'title' || leavingTitle) return;
   let text;
+  pasting = true;
   try {
     text = await navigator.clipboard.readText();
   } catch {
     if (state === 'title' && !leavingTitle) screens.showPasteBox();
     return;
+  } finally {
+    pasting = false;
   }
   // Reading can wait on the iPad's Paste bubble: if Play was pressed meanwhile, nothing opens over the Round.
   if (state === 'title' && !leavingTitle) arrive(charmInText(text));
@@ -302,11 +357,14 @@ async function install() {
   const offered = installAs === 'android' ? installPrompt : null;
   if (!offered) return screens.showInstall(installAs, { egg: eggPage });
   installPrompt = null; // the browser's prompt opens only once
+  prompting = true;
   try {
     await offered.prompt();
     if ((await offered.userChoice).outcome === 'accepted') screens.installed();
   } catch {
     screens.showInstall(installAs, { egg: eggPage }); // the prompt wouldn't open: the steps instead
+  } finally {
+    prompting = false;
   }
 }
 
@@ -314,6 +372,8 @@ async function install() {
 function play() {
   if (hold || eggPage || state !== 'title' || leavingTitle) return;
   leavingTitle = true;
+  forNewer = null; // a Charm link waiting for a newer Snakes is dropped: the kid went to play (spec 8.11)
+  screens.charmNote(null);
   counts.count('game-started');
   screens.hideTitle();
   after(0.32, () => {
@@ -608,6 +668,7 @@ R.app.ticker.add((ticker) => {
   diagnostics.snakeMs(R.snakeMs, R.pixiMs);
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
   screens.setPauseButton(state === 'waiting' || state === 'playing');
+  switchVersion();
   diagnostics.setStill(state === 'title' || state === 'waiting' || state === 'paused');
 });
 
@@ -615,8 +676,16 @@ newGame();
 wigglePaste();
 // Opened from a Charm link (spec 8.11): its egg arrives over the title screen. A testing aid that skips the title
 // screen, or sets up its own, leaves it alone.
+// A Charm the page before this one already received, before the title screen took this version, isn't received again.
 if (!skipTitle) {
-  const found = charmInFragment(location.hash);
+  let done = null;
+  try {
+    done = sessionStorage.getItem(CHARM_DONE);
+    sessionStorage.removeItem(CHARM_DONE);
+  } catch {
+    // no session storage
+  }
+  const found = done === location.hash ? null : charmInFragment(location.hash);
   if (found) arrive(found);
   else arriveUnseen();
 }

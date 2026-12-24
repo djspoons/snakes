@@ -6,7 +6,8 @@
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
 // a rollback whose first download fails and that the end screen's Play again takes up, the launcher's start-up times
 // reaching the page, a Charm link tapped offline, a Preview Build beside the game, without a service worker, what the launcher opens and overlapping update checks,
-// and where the page links the manifest.
+// where the page links the manifest, and the title screen taking a new version by itself, for a Charm link for a newer
+// Snakes too (version 2 reads a Charm code format that version 1 doesn't).
 //   node scripts/offline-check.mjs          uses the real game page (src/index.html) and src/app/main.js
 //   node scripts/offline-check.mjs --stub   uses a tiny stand-in page that only calls src/app/versions.js
 // Temporary files go under $TMPDIR. Spec: docs/spec/v1.md section 10 and section 15 items 7 and 8.
@@ -45,8 +46,17 @@ setInterval(() => { document.getElementById('t').textContent = ++ticks; }, 100);
 `);
   buildArgs.push('--page', join(tmp, 'stub/index.html'), '--entry', join(tmp, 'stub/main.js'));
 }
+// Version 2 of the real page also reads Charm codes in format 2, which version 1 doesn't: it stands for a newer Snakes
+// (spec 8.11). Its entry adds the format before the game's own code runs.
+const newerArgs = [];
+if (!stub) {
+  mkdirSync(join(tmp, 'newer'));
+  writeFileSync(join(tmp, 'newer/reads.js'), `import { READ_FORMATS } from ${JSON.stringify(join(root, 'src/logic/charms.js'))};\nREAD_FORMATS.add('2');\n`);
+  writeFileSync(join(tmp, 'newer/main.js'), `import './reads.js';\nimport ${JSON.stringify(join(root, 'src/app/main.js'))};\n`);
+  newerArgs.push('--entry', join(tmp, 'newer/main.js'));
+}
 for (const v of [1, 2]) {
-  const r = spawnSync('node', ['scripts/build.mjs', String(v), '--out', join(tmp, `build${v}`), ...buildArgs], { cwd: root, stdio: 'inherit' });
+  const r = spawnSync('node', ['scripts/build.mjs', String(v), '--out', join(tmp, `build${v}`), ...buildArgs, ...(v === 2 ? newerArgs : [])], { cwd: root, stdio: 'inherit' });
   if (r.status !== 0) throw new Error(`build ${v} failed`);
 }
 mkdirSync(join(site, 'snakes'), { recursive: true });
@@ -374,7 +384,7 @@ try {
         const where = await page.evaluate(() => `${location.pathname}, state ${window.__game?.state}`).catch(() => 'navigating');
         throw new Error(`${err.message} (on ${where})`);
       });
-    await page.goto(`${origin}/snakes/preview/pr7/`);
+    await page.goto(`${origin}/snakes/preview/pr7/?round=1`); // past the title screen, which would take the next push by itself (step 13)
     await reached("a Preview Build's launcher opens its own v1", inPreview(1));
     ok(!(await page.evaluate(() => navigator.serviceWorker.getRegistration().then(Boolean))), 'no service worker serves the Preview Build');
     ok((await cacheNames(page)).sort().join(', ') === before && (await complete(page, 1)), `the game's caches are left as they were (${before})`);
@@ -396,9 +406,6 @@ try {
     } else {
       const text = await corner();
       ok(text === 'PR 7 v1 (update to v2 available)', `the version corner names the pull request and offers its next push (${text})`);
-      // With no testing aid in the address, the Game opens on the title screen (spec 8.10).
-      await page.click('.t-play button');
-      await waitFor(page, () => window.__game.state === 'waiting');
       await page.mouse.click(300, 300);
       await waitFor(page, () => window.__game.state === 'playing');
       await page.click('#pausebtn');
@@ -481,6 +488,46 @@ try {
     const pr = await manifestOf(`${origin}/snakes/preview/pr7/v1/`);
     ok(!pr.url, `a Preview Build links no manifest (${pr.url || 'none'})`);
     await browser.close();
+  }
+
+  // 13. The title screen (no testing aid that skips it; ?as=app, so an egg arrives with its card) takes a new version by
+  //     itself, but not while a card covers it (spec 10). v1 runs, and v2 is published without v1 knowing. A Charm link
+  //     for a newer Snakes is pasted (an egg in format 2, which only v2 reads): v1 looks for a newer version, finds v2,
+  //     and switches to it with the link, so the egg arrives there (spec 8.11). Then a rollback is ready while that egg's
+  //     card is open: it waits for OK, and v1 doesn't receive the egg again.
+  if (!stub) {
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
+    ctx = await open();
+    page = ctx.pages()[0] || (await ctx.newPage());
+    const titled = `${origin}/snakes/game/?as=app#f=link`;
+    const onTitle = (v) => waitFor(page, (v) => document.documentElement.dataset.version === String(v) && window.__game?.state === 'title', v);
+    await page.goto(titled);
+    await reached('with no testing aid, v1 opens on its title screen', onTitle(1));
+    await new Promise((r) => setTimeout(r, 1500)); // its first check is answered: nothing new
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 2 }) + '\n');
+    const code = Buffer.from('2.egg.ff5d8f.k3x9q2').toString('base64url');
+    await page.evaluate(() => (navigator.clipboard.readText = () => Promise.reject(new Error('no')))); // Paste opens its box
+    await page.click('#t-paste button');
+    await waitFor(page, () => document.getElementById('pastebox').open);
+    await page.fill('#pastebox textarea', `Look! ${origin}/snakes/game/charm/egg/?from=charm#c=${code}`);
+    await page.click('#pastebox .go');
+    ok(/Getting the newest Snakes/.test(await page.evaluate(() => document.querySelector('#title .t-toast').textContent).catch(() => '')),
+      'a pasted Charm link for a newer Snakes: v1 says it is getting the newest Snakes');
+    await reached('v1 finds v2 and switches to it, still on the title screen', onTitle(2));
+    ok(new URL(page.url()).search === '?as=app' && new URL(page.url()).hash === `#c=${code}`, 'taking the link in its address, and keeping ?as=app');
+    await reached('and the egg arrives in v2 with its card', waitFor(page, () => document.getElementById('charm').open));
+    writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
+    await check();
+    await waitFor(page, () => document.documentElement.dataset.nextVersion === '1');
+    await new Promise((r) => setTimeout(r, 1500));
+    ok(await page.evaluate(() => document.documentElement.dataset.version === '2' && document.getElementById('charm').open),
+      'with v1 ready, the title screen waits while the egg\'s card is open');
+    await page.click('#charm .c-ok .go');
+    await reached('after OK, the title screen takes v1 by itself', onTitle(1));
+    await new Promise((r) => setTimeout(r, 1500));
+    ok(await page.evaluate(() => !document.querySelector('dialog[open]') && document.querySelector('#title .t-toast').hidden),
+      'and v1 leaves the Charm in its address alone: no card, no line');
+    await ctx.close();
   }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);

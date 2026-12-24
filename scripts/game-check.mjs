@@ -1121,7 +1121,7 @@ try {
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     ok(!(await cardOpen(app.page)) && /own egg/.test(await toast(app.page)) && (await kept(app.page)).received.length === 0, 'your own egg coming back is ignored, with a short line');
-    await app.page.goto(origin + '/#c=MS5oYXQuZmY1ZDhmLmszeDlxMg'); // 1.hat.ff5d8f.k3x9q2: a kind this version doesn't know
+    await app.page.goto(origin + '/#c=MS5lZ2cuRkY1RDhGLmszeDlxMg'); // 1.egg.FF5D8F.k3x9q2: a colour in capitals
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     ok(/didn.t work/.test(await toast(app.page)) && !(await cardOpen(app.page)), 'a link the game can\'t read opens the title screen as usual, with a short line');
@@ -1339,6 +1339,26 @@ try {
     await p.page.fill('#pastebox textarea', 'hello');
     await p.page.click('#pastebox .go');
     ok(/No link to paste.*message/.test(await toast(p.page)), 'text with no Charm link says to go back to the message and tap it again');
+    // A Charm link for a newer Snakes (here 1.hat.ff5d8f.k3x9q2, a kind this version doesn't know): the game looks for a
+    // newer version, saying so until it gives up. This page has no newer version to find, so after NEWER_WAIT (10 s) it
+    // says the link needs one; offline, straight away. (Finding one and switching to it: scripts/offline-check.mjs.)
+    const newer = `${charmLink(PINK).split('#')[0]}#c=MS5oYXQuZmY1ZDhmLmszeDlxMg`;
+    const pasteNewer = async () => {
+      await p.page.click('#t-paste button');
+      await waitFor(p.page, () => document.getElementById('pastebox').open);
+      await p.page.fill('#pastebox textarea', newer);
+      await p.page.click('#pastebox .go');
+    };
+    await pasteNewer();
+    ok(/Getting the newest Snakes/.test(await toast(p.page)), 'a Charm link for a newer Snakes: the game says it is getting the newest Snakes');
+    await new Promise((r) => setTimeout(r, 4000)); // past when a short line fades
+    ok(/Getting the newest Snakes/.test(await toast(p.page)), 'and keeps saying so while it looks');
+    ok(await until(p.page, () => /needs a newer Snakes/.test(document.querySelector('#title .t-toast').textContent), null, 15) && !(await cardOpen(p.page)),
+      'with no newer version found, it says the link needs a newer Snakes');
+    await p.ctx.setOffline(true);
+    await pasteNewer();
+    ok(/needs a newer Snakes.*internet/.test(await toast(p.page)), 'offline, it says so straight away');
+    await p.ctx.setOffline(false);
     await p.ctx.close();
 
     // The Charm page forwards to the game, fragment and all; the marker counts once and leaves the address.

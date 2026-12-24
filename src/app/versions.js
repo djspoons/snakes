@@ -10,12 +10,13 @@
 //   checkNow()             check again (the end screen calls this)
 //   onNextVersion(cb)      cb(v) when a new Game would open version v instead of this one, cb(null) when it
 //                          would stay in this one again (an offer withdrawn)
-//   playNextVersion()      a new Game (Play again, Start over): go to that version if there is one (true), else false
+//   playNextVersion(hash)  a new Game (Play again, Start over), or the title screen taking an update: go to that version
+//                          if there is one (true), else false. hash: the #fragment to take there, if not this page's
 //
 // The version a new Game opens is the one the launcher would open on a cold start: the newest fully downloaded
 // version when there is a service worker, or the one latest.json names when there isn't (Lockdown Mode). It
 // can be newer than this one (an update) or older (a rollback). Nothing here ever switches version by itself:
-// only a new Game (through playNextVersion()) or a cold start of the launcher does.
+// main.js does, through playNextVersion(), on the title screen and at a new Game; and so does a cold start of the launcher.
 
 let running = null; // this page's version number; stays null on the dev server ('dev')
 let next = null; // the version a new Game would open, when it isn't this one
@@ -68,13 +69,16 @@ export function onNextVersion(cb) {
   if (next !== null) cb(next);
 }
 
-export function playNextVersion() {
+export function playNextVersion(hash = location.hash) {
   if (next === null) return false;
   // The launcher opens the selected version. Its address is usually the one this page already shows (src/index.html),
-  // and going to the same address with a #fragment would only scroll this page, so then reload instead.
-  const launcher = new URL('../', document.baseURI).href + location.search + location.hash;
-  if (launcher === location.href) location.reload();
-  else location.replace(launcher);
+  // and going to an address that differs from this one at most in its #fragment would only scroll this page, so then
+  // set the address and reload instead.
+  const launcher = new URL('../', document.baseURI).href + location.search + hash;
+  if (launcher.split('#')[0] === location.href.split('#')[0]) {
+    if (launcher !== location.href) history.replaceState(history.state, '', launcher);
+    location.reload();
+  } else location.replace(launcher);
   return true;
 }
 

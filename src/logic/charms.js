@@ -21,8 +21,13 @@ export const CHARM_SHELF_MAX = 40; // the most friends' eggs on the shelf; past 
 
 export const CHARMS_KEY = 'snakes.charms';
 export const CHARMS_FORMAT = 1;
-const CODE_FORMAT = '1';
+const CODE_FORMAT = '1'; // the format this version writes
 const KIND = 'egg';
+// The code formats this version reads (eggs in each). A code shaped like a Charm's, `<format>.<kind>…`, in a format
+// past these or of another kind is for a newer Snakes (spec 8.11). scripts/offline-check.mjs adds a format to a
+// version it builds, to stand for a newer Snakes.
+export const READ_FORMATS = new Set([CODE_FORMAT]);
+const SHAPE = /^([1-9]\d*)\.([a-z]+)(\.|$)/;
 const COLOUR = /^[0-9a-f]{6}$/;
 const TAG = /^[a-z0-9]{6}$/;
 const TAG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -50,38 +55,49 @@ export function encodeCharm(egg) {
   return toBase64url(`${CODE_FORMAT}.${KIND}.${egg.colour}.${egg.tag}`);
 }
 
-// The egg in a code, or null for anything else: not base64url, another format or kind, a bad colour or tag.
-export function decodeCharm(code) {
-  if (typeof code !== 'string' || !/^[A-Za-z0-9_-]+$/.test(code)) return null;
+// What a code holds: { egg }; { newer: true, code } for a Charm in a format or of a kind this version doesn't know,
+// which a newer Snakes may read; or { bad: true } for anything else: not base64url, not shaped like a Charm, an older
+// format, or an egg with a bad colour or tag.
+export function readCharm(code) {
+  if (typeof code !== 'string' || !/^[A-Za-z0-9_-]+$/.test(code)) return { bad: true };
   let text;
   try {
     text = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
   } catch {
-    return null;
+    return { bad: true };
+  }
+  const shape = SHAPE.exec(text);
+  if (!shape) return { bad: true };
+  const [, format, kind] = shape;
+  if (!READ_FORMATS.has(format) || kind !== KIND) {
+    const newest = Math.max(...[...READ_FORMATS].map(Number));
+    return Number(format) >= newest ? { newer: true, code } : { bad: true };
   }
   const parts = text.split('.');
-  if (parts.length !== 4 || parts[0] !== CODE_FORMAT || parts[1] !== KIND) return null;
   const egg = { colour: parts[2], tag: parts[3] };
-  return isEgg(egg) ? egg : null;
+  return parts.length === 4 && isEgg(egg) ? { egg } : { bad: true };
+}
+
+// The egg in a code, or null for anything else.
+export function decodeCharm(code) {
+  return readCharm(code).egg ?? null;
 }
 
 // An egg's Charm link: the Charm page, marked as from a Charm, with the code in the fragment (which never reaches a
 // server). page: another Charm page, such as a Preview Build's.
 export const charmLink = (egg, page = CHARM_PAGE) => `${page}?from=charm#c=${encodeCharm(egg)}`;
 
-// What a page's #fragment holds: { egg } for a Charm link the game can read, { bad: true } for one it can't, or null
-// when there's no Charm in it at all.
+// What a page's #fragment holds: what readCharm says of its code, or null when there's no Charm in it at all.
 export function charmInFragment(hash) {
   const code = new URLSearchParams(String(hash ?? '').replace(/^#/, '')).get('c');
-  if (code === null) return null;
-  const egg = decodeCharm(code);
-  return egg ? { egg } : { bad: true };
+  return code === null ? null : readCharm(code);
 }
 
-// What was pasted (spec 8.11, Paste): a Charm link, as { egg }; { bad: true } for a Charm link the game can't read; or
-// { none: true } for text with no Charm link in it at all. The link may sit inside a longer
-// message (a whole chat message copied by mistake): the first Charm link the game can read counts, a broken one before
-// it passed over so the message still gives its egg, and whatever comes before or after it is ignored.
+// What was pasted (spec 8.11, Paste): a Charm link, as readCharm says of its code; or { none: true } for text with no
+// Charm link in it at all. The link may sit inside a longer message (a whole chat message copied by mistake): the
+// first Charm link the game can read counts, and links it can't read before it are passed over so the message still
+// gives its egg; with none it can read, the first link for a newer Snakes, else the first broken one. Whatever comes
+// before or after it is ignored.
 export function charmInText(text) {
   // A link runs to the next space; punctuation a sentence puts after it isn't part of it (a code never ends in it).
   const links = String(text ?? '').match(/https?:\/\/\S+/gi) ?? [];
@@ -95,7 +111,7 @@ export function charmInText(text) {
     }
     const charm = charmInFragment(url.hash);
     if (charm?.egg) return charm;
-    found ??= charm;
+    if (charm && (!found || (charm.newer && !found.newer))) found = charm;
   }
   return found ?? { none: true };
 }
