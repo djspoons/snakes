@@ -42,8 +42,16 @@ export const STRIPE_RAGGED = 6;
 function isStripe(members, W, H) {
   const across = new Uint16Array(H); // how many columns the piece fills in each row
   for (const p of members) across[Math.floor(p / W)]++;
-  const rows = across.filter((n) => n > 0).length, whole = across.filter((n) => n === W).length;
-  return whole > 0 && rows - whole <= 2 * STRIPE_RAGGED;
+  // how many rows in a row pass, from row y on, stepping by dy; the first and last rows meet on the spine
+  const run = (y, dy, passes) => { let n = 0; while (n < H && passes(across[(y + n * dy + 2 * H) % H])) n++; return n; };
+  const full = (n) => n === W, ragged = (n) => n > 0 && n < W;
+  const mid = across.findIndex(full);
+  if (mid < 0) return false;
+  const below = run(mid, 1, full), above = run(mid - 1, -1, full);
+  const edges = [run(mid + below, 1, ragged), run(mid - 1 - above, -1, ragged)];
+  // nothing past the two edges: a hole through the middle, or a second band, makes it a piece like any other
+  const rows = across.filter((n) => n > 0).length;
+  return Math.max(...edges) <= STRIPE_RAGGED && below + above + edges[0] + edges[1] === rows;
 }
 
 // The front map of a body pattern (grey, BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined patch of

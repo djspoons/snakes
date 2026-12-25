@@ -3,7 +3,8 @@
 
 // Snakes drawn as solid 3D models (spec 8.2, 11): every Snake is the same model, wearing the Plain Skin (from its
 // folder, skins/plain/, by way of skin-folders.js) in its own colour; with
-// ?skin= the Player's wears a hidden one, Tiger or Wolf. The floor stays flat, seen from straight above; a point at a height h above it is drawn K × h up the screen.
+// ?skin= the Player's wears a hidden one, Tiger or Wolf. The floor stays flat, seen from straight above; a point at a
+// height h above it is drawn K × h up the screen.
 //
 // - The body is a tube built on the GPU by instancing: one instance per stretch between two points along the drawn
 //   body. The CPU writes 8 numbers per point: where, how high, how wide, how far from the head, which way, how lifted.

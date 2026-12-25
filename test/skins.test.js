@@ -132,6 +132,15 @@ describe('the front map (spec 8.2, rule 15)', () => {
     assert.notEqual(at(f, 120, 5), NO_PIECE);
   });
 
+  test('a stripe\'s ragged edge is up to 6 pixels on each side, not 12 on one', () => {
+    const stripe = [[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H]];
+    const both = frontMap(pattern([...stripe, [100, 140, 12, 18], [100, 140, BODY_H - 18, BODY_H - 12]]));
+    assert.equal(at(both, 120, 5), NO_PIECE);
+    for (const lump of [[100, 140, 12, 19], [100, 140, BODY_H - 19, BODY_H - 12]]) {
+      assert.notEqual(at(frontMap(pattern([...stripe, lump])), 120, 5), NO_PIECE);
+    }
+  });
+
   test('a piece is filled with where it begins along the body, and reaches 3 pixels past each side', () => {
     const f = frontMap(pattern([[100, 140, 0, 20]]));
     const start = units(at(f, 120, 5));
