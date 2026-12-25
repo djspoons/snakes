@@ -6,7 +6,7 @@
 // 'joystick', where it turns the way the finger has moved from where it touched down. Boost, with either: a second
 // finger held anywhere, or Space / Shift on a keyboard.
 
-import { DEAD_ZONE, JOYSTICK_R, JOYSTICK_DEAD_ZONE } from '../logic/rules.js';
+import { DEAD_ZONE, JOYSTICK_DEAD_ZONE } from '../logic/rules.js';
 
 export class Input {
   constructor(el) {
@@ -68,18 +68,9 @@ export class Input {
     e.preventDefault();
     p.x = e.clientX;
     p.y = e.clientY;
-    if (e.pointerId !== this.steerId) return;
-    // A finger past the joystick's ring pulls its center along, so it never has to travel far to turn back.
-    const dx = p.x - this.stick.x;
-    const dy = p.y - this.stick.y;
-    const d = Math.hypot(dx, dy);
-    if (d > JOYSTICK_R) {
-      this.stick.x = p.x - (dx / d) * JOYSTICK_R;
-      this.stick.y = p.y - (dy / d) * JOYSTICK_R;
-    }
   }
 
-  // This finger steers from now on: the joystick's center is where it is.
+  // This finger steers from now on: the joystick's center is where it is now, and stays there.
   _steerWith(id) {
     this.steerId = id;
     this.stick = id == null ? null : { ...this.pointers.get(id) };

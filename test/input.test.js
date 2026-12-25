@@ -70,13 +70,15 @@ test('with the joystick, a finger steers by how it has moved from where it touch
   }
 });
 
-test("the joystick's center trails a finger past its ring, so moving back by the ring's radius and the dead zone turns the Snake round (spec 4.2)", () => {
+test("the joystick's center stays where the finger touched down, however far it goes (spec 4.2)", () => {
   const { input, down, move } = fingers('joystick');
   down(1, 100, 600);
-  move(1, 600, 600);
-  assert.ok(near(input.control(head).angle, 1, 0), 'heads right');
-  move(1, 600 - JOYSTICK_R - JOYSTICK_DEAD_ZONE - 1, 600);
-  assert.ok(near(input.control(head).angle, -1, 0), 'then left, still far right of where it touched down');
+  move(1, 100 + 5 * JOYSTICK_R, 600);
+  assert.ok(near(input.control(head).angle, 1, 0), 'heads right, from far past the ring');
+  move(1, 100 + 2 * JOYSTICK_R, 600);
+  assert.ok(near(input.control(head).angle, 1, 0), 'part of the way back, it still heads right');
+  move(1, 100, 600 - JOYSTICK_R);
+  assert.ok(near(input.control(head).angle, 0, -1), 'above where it touched down, it heads up');
 });
 
 test('with the joystick, a finger that takes over steering starts a new one where it is (spec 4.2)', () => {
