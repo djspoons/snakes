@@ -293,6 +293,12 @@ export const SCREENS = [
   // the hidden Tiger Skin on the Player's Snake, as ?skin=tiger puts it (spec 8.2, 14); Bots keep Plain
   { name: 'playing-tiger', round: 6, skin: 'tiger', about: 'The Tiger Skin on the Player\'s Snake (?skin=tiger), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
   { name: 'playing-tiger-eating', round: 5, skin: 'tiger', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf-eating', round: 5, skin: 'wolf', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf-round-eating', round: 5, skin: 'wolf-round', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf', round: 6, skin: 'wolf', about: 'The Tiger Skin on the Player\'s Snake (?skin=tiger), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
+  { name: 'playing-wolf-round', round: 6, skin: 'wolf-round', about: 'The Tiger Skin on the Player\'s Snake (?skin=tiger), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
+  { name: 'playing-wolf-tufts-eating', round: 5, skin: 'wolf-tufts', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf-tufts', round: 6, skin: 'wolf-tufts', about: 'The Tiger Skin on the Player\'s Snake (?skin=tiger), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },

@@ -68,7 +68,10 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
       }
     }
     // across the repeat's end: the part on the left begins where the part on the right does, a repeat earlier
-    starts.push(left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
+    // a piece that runs the whole repeat (a stripe down the body) has no front: it looks the same wherever the
+    // collar cuts it, so the collar never hides it
+    const cols = new Set(members.map((p) => p % W));
+    starts.push(cols.size === W ? { whole: true } : left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
     for (const p of members) label[p] = id;
   }
   const byte = (px) => Math.round(Math.max(0, Math.min(1, (px / U + FRONT_PAD) / (PERIOD + 2 * FRONT_PAD))) * 254);
@@ -77,7 +80,7 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const id = label[y * W + x];
-      if (id < 0) continue;
+      if (id < 0 || starts[id].whole) continue;
       const start = startOf(id, x);
       for (let d = -FRONT_MARGIN; d <= FRONT_MARGIN; d++) {
         // a margin pixel past the repeat's end belongs to the next (or last) repeat's copy of the piece
