@@ -293,6 +293,8 @@ export const SCREENS = [
   // the hidden Tiger Skin on the Player's Snake, as ?skin=tiger puts it (spec 8.2, 14); Bots keep Plain
   { name: 'playing-tiger', round: 6, skin: 'tiger', about: 'The Tiger Skin on the Player\'s Snake (?skin=tiger), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
   { name: 'playing-tiger-eating', round: 5, skin: 'tiger', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf-eating', round: 5, skin: 'wolf', settle: 0.5, about: 'The Wolf Skin with its mouth open on Food: pointed ears, almond eyes, the dog nose', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf', round: 6, skin: 'wolf', about: 'The Wolf Skin on the Player\'s Snake (?skin=wolf), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },

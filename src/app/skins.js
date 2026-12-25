@@ -35,6 +35,25 @@ export function skinColors(skin, color) {
   return out;
 }
 
+// Whether a piece is a stripe down the whole body: it runs unbroken from one end of the repeat to the other, straight
+// and as wide all the way but for a ragged edge, up to STRIPE_RAGGED rows a side. It looks the same wherever the
+// collar cuts it, so it needs no front, and the collar never hides it (rule 15).
+export const STRIPE_RAGGED = 6;
+function isStripe(members, W, H) {
+  const across = new Uint16Array(H); // how many columns the piece fills in each row
+  for (const p of members) across[Math.floor(p / W)]++;
+  // how many rows in a row pass, from row y on, stepping by dy; the first and last rows meet on the spine
+  const run = (y, dy, passes) => { let n = 0; while (n < H && passes(across[(y + n * dy + 2 * H) % H])) n++; return n; };
+  const full = (n) => n === W, ragged = (n) => n > 0 && n < W;
+  const mid = across.findIndex(full);
+  if (mid < 0) return false;
+  const below = run(mid, 1, full), above = run(mid - 1, -1, full);
+  const edges = [run(mid + below, 1, ragged), run(mid - 1 - above, -1, ragged)];
+  // nothing past the two edges: a hole through the middle, or a second band, makes it a piece like any other
+  const rows = across.filter((n) => n > 0).length;
+  return Math.max(...edges) <= STRIPE_RAGGED && below + above + edges[0] + edges[1] === rows;
+}
+
 // The front map of a body pattern (grey, BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined patch of
 // on pixels in one region (the back or the belly, by the row's middle; the picture's first and last rows meet on the
 // spine, so a piece can run over it), filled with where it begins along the
@@ -67,8 +86,9 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
         if (grey[q] && label[q] < 0) { label[q] = id; stack.push(q); }
       }
     }
+    if (isStripe(members, W, H)) starts.push({ stripe: true });
     // across the repeat's end: the part on the left begins where the part on the right does, a repeat earlier
-    starts.push(left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
+    else starts.push(left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
     for (const p of members) label[p] = id;
   }
   const byte = (px) => Math.round(Math.max(0, Math.min(1, (px / U + FRONT_PAD) / (PERIOD + 2 * FRONT_PAD))) * 254);
@@ -77,7 +97,7 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const id = label[y * W + x];
-      if (id < 0) continue;
+      if (id < 0 || starts[id].stripe) continue;
       const start = startOf(id, x);
       for (let d = -FRONT_MARGIN; d <= FRONT_MARGIN; d++) {
         // a margin pixel past the repeat's end belongs to the next (or last) repeat's copy of the piece

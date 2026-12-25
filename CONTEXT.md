@@ -37,7 +37,7 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** does, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger is hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** and **Wolf** do, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger and Wolf are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Part**:

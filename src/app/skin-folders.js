@@ -11,10 +11,14 @@ import plainHead from '../../skins/plain/head.png';
 import tigerSkin from '../../skins/tiger/skin.json';
 import tigerBody from '../../skins/tiger/body.png';
 import tigerHead from '../../skins/tiger/head.png';
+import wolfSkin from '../../skins/wolf/skin.json';
+import wolfBody from '../../skins/wolf/body.png';
+import wolfHead from '../../skins/wolf/head.png';
 
 export const SKINS = {
   plain: { ...plainSkin, pictures: { body: plainBody, head: plainHead } },
   tiger: { ...tigerSkin, pictures: { body: tigerBody, head: tigerHead } }, // hidden: only ?skin=tiger puts it on (spec 14)
+  wolf: { ...wolfSkin, pictures: { body: wolfBody, head: wolfHead } }, // hidden: only ?skin=wolf
 };
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.
