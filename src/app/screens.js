@@ -5,6 +5,7 @@
 // card, its shelf of Charms and their cards, the top strip, the middle of the screen (Round start, pause, the card for a
 // clear or a Special Round's end, the "life lost" card), the end screen and the version corner.
 
+import { playDemos } from './steer-demo.js';
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
 import { INSTALL, INSTALL_WHY, INSTALL_WHY_EGG, INSTALL_DONE } from './install.js';
@@ -119,6 +120,7 @@ export function createScreens({
   onPlay,
   onShare,
   onInstall,
+  onSteering = () => {},
   onPlayAgain,
   onPause,
   onResume,
@@ -143,16 +145,19 @@ export function createScreens({
   const hand = $('#hand');
   const hand2 = $('#hand2');
   const key = $('#key');
+  const stick = $('#stick');
   // The drawn demos at the Round start (spec 8.5): Round 1's hand, and Round 2's Boost, where a second hand holds while
   // the first drags. For a mouse or trackpad, an arrow pointer drags, and the Space key is held down. hands(null) hides
-  // them all.
-  const hands = (c, mouse) => {
+  // them all. joystick: the hand (or pointer) pushes a joystick, away from the Snake, instead of dragging near the head.
+  const hands = (c, { mouse = false, joystick = false } = {}) => {
     const boost = c?.n === 2;
     hand.hidden = !((c?.firstOfGame && c.n === 1) || boost);
     if (!hand.hidden && hand.classList.contains('mouse') !== mouse) {
       hand.classList.toggle('mouse', mouse);
       hand.innerHTML = mouse ? SYM.arrow : SYM.hand;
     }
+    hand.classList.toggle('joystick', joystick);
+    stick.hidden = hand.hidden || !joystick;
     hand2.hidden = !boost || mouse;
     key.hidden = !boost || !mouse;
   };
@@ -189,6 +194,7 @@ export function createScreens({
   const slot = title.querySelector('.t-slot');
   const note = title.querySelector('.t-note');
   const about = $('#about');
+  const settings = $('#settings');
   const install = $('#install');
   const shelfEl = title.querySelector('.t-shelf');
   const toast = title.querySelector('.t-toast');
@@ -206,6 +212,8 @@ export function createScreens({
   const byHand = charmCard.querySelector('.c-byhand');
   title.querySelector('.t-share button').innerHTML = SYM.share;
   title.querySelector('#t-about button').innerHTML = SYM.about;
+  title.querySelector('#t-settings button').innerHTML = SYM.settings;
+  settings.querySelector('.x').innerHTML = SYM.close;
   about.querySelector('.x').innerHTML = SYM.close;
   // What's new on the About card: the newest three changes Players can see (changes.js), as plain text.
   about.querySelector('.news').replaceChildren(...WHATS_NEW.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
@@ -222,11 +230,23 @@ export function createScreens({
   title.querySelector('#t-about button').addEventListener('click', () => {
     if (!title.classList.contains('out')) about.showModal();
   });
+  // The settings card (spec 8.12): a tap on a steering picks it, and the card stays open.
+  const steerings = [...settings.querySelectorAll('.s-pick')];
+  const demos = settings.querySelectorAll('canvas');
+  const openSettings = () => {
+    if (settings.open) return;
+    settings.showModal();
+    playDemos(demos, () => settings.open);
+  };
+  title.querySelector('#t-settings button').addEventListener('click', () => {
+    if (!title.classList.contains('out')) openSettings();
+  });
+  for (const b of steerings) b.addEventListener('click', () => onSteering(b.dataset.steering));
   // The slot's install button (it's drawn again with each title screen, so listen on the slot).
   slot.addEventListener('click', (e) => {
     if (e.target.closest('.t-add') && !title.classList.contains('out')) onInstall();
   });
-  for (const card of [about, install, charmCard, pasteBox]) {
+  for (const card of [about, settings, install, charmCard, pasteBox]) {
     card.addEventListener('pointerdown', (e) => e.stopPropagation());
     card.addEventListener('click', (e) => {
       // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK, and the egg
@@ -237,9 +257,9 @@ export function createScreens({
   }
   // Keys pressed on the title screen and the cards are theirs: Space presses the focused button there, not Boost
   // (src/app/input.js cancels Space and Shift on the window).
-  for (const el of [title, about, install, charmCard, pasteBox]) el.addEventListener('keydown', (e) => e.stopPropagation());
+  for (const el of [title, about, settings, install, charmCard, pasteBox]) el.addEventListener('keydown', (e) => e.stopPropagation());
   const closeAbout = () => {
-    for (const card of [about, install, charmCard, pasteBox]) if (card.open) card.close();
+    for (const card of [about, settings, install, charmCard, pasteBox]) if (card.open) card.close();
   };
 
   // Charms (spec 8.11). The paste button reads the clipboard (main.js); the paste box is its fallback.
@@ -337,6 +357,11 @@ export function createScreens({
       showVersion('title', false);
       titleOut = setTimeout(() => (title.hidden = true), 320);
     },
+    showSettings: openSettings,
+    // The steering the settings card shows as chosen: 'finger' or 'joystick'.
+    setSteering(steering) {
+      for (const b of steerings) b.setAttribute('aria-pressed', String(b.dataset.steering === steering));
+    },
     showAbout() {
       if (!about.open) about.showModal();
     },
@@ -388,7 +413,7 @@ export function createScreens({
       byHand.hidden = byHandLink === null;
       if (byHandLink !== null) byHand.querySelector('textarea').value = byHandLink;
     },
-    // Whether a card is open over the title screen (any dialog: About, the install steps, a Charm card, the paste box).
+    // Whether a card is open over the title screen (any dialog: About, Settings, the install steps, a Charm card, the paste box).
     cardOpen() {
       return document.querySelector('dialog[open]') !== null;
     },
@@ -495,14 +520,15 @@ export function createScreens({
     },
 
     // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round,
-    // and Round 2's Boost demo. opts.mouse: show them for a mouse or trackpad, with an arrow pointer and the Space key.
+    // and Round 2's Boost demo. opts.mouse: show them for a mouse or trackpad, with an arrow pointer and the Space key;
+    // opts.joystick: steering with the joystick.
     showIntro(c, opts = {}) {
       if (c.special) {
         setCenter(`${icon(c.kind, 'kind')}<div class="word">${KIND_WORD[c.kind]}</div>`);
       } else {
         setCenter(`<div class="row">${icon('flag', 'flag')}<div class="num">${c.n}</div></div><div class="word">Round</div>`);
       }
-      hands(c, !!opts.mouse);
+      hands(c, opts);
       showVersion('intro', c.firstOfGame);
     },
     // At the first touch the number shrinks into the strip.

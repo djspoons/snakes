@@ -8,7 +8,7 @@ device shows is in [`testing.md`](testing.md) (*Manual check*); the aids themsel
 
 | Where | Address | Use it for | It can't show |
 | --- | --- | --- | --- |
-| **Preview Build** | `https://djspoons.github.io/snakes/preview/pr<N>/` | A pull request before it merges. Each push updates it, and its comment links every changed screen. | Anything saved: it never keeps a Best Score or Charms. Offline play and updates: it has no service worker. Installing on Android: it has no manifest. |
+| **Preview Build** | `https://djspoons.github.io/snakes/preview/pr<N>/` | A pull request before it merges. Each push updates it, and its comment links every changed screen. | Anything saved: it never keeps a Best Score, Charms or settings (a Steering picked there lasts until the page closes). Offline play and updates: it has no service worker. Installing on Android: it has no manifest. |
 | **The published game** | `https://djspoons.github.io/snakes/game/` | After a merge, once the Publish run is green. Installing, offline play, what's kept across launches. | Nothing is held back, so testing aids are the only way to skip ahead. |
 
 On the iPad, Add to Home Screen works from either one: the icon keeps the address it was added with.

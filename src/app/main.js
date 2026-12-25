@@ -22,6 +22,7 @@ import { SIM_DT, MAX_FRAME } from '../logic/rules.js';
 import { createGame, nextRound, finishRound } from '../logic/game.js';
 import { SCREENS, findScreen, mountPicker } from './screenshow.js';
 import { loadBest, saveBest } from '../logic/best.js';
+import { loadSettings, saveSettings } from '../logic/settings.js';
 import { createStartup } from './startup.js';
 import { createCounts } from './counts.js';
 import { installGuide } from './install.js';
@@ -147,6 +148,7 @@ const screens = createScreens({
   onPlay: () => play(),
   onShare: () => share(),
   onInstall: () => install(),
+  onSteering: (steering) => setSteering(steering, true),
   onPlayAgain: () => playAgain(),
   onPause: () => pause('button'),
   onResume: () => resume(),
@@ -156,6 +158,18 @@ const screens = createScreens({
   onCopyCharm: () => copyCharm(),
   onArrived: () => arrived(),
 });
+
+// The steering (spec 4.2), from the settings kept on this device, or as picked on the settings card (spec 8.12). A
+// testing aid or a Preview Build never writes it: there, a pick lasts while the page is open. Only a change is counted.
+function setSteering(steering, picked = false) {
+  if (picked && steering === input.steering) return;
+  input.steering = steering;
+  screens.setSteering(steering);
+  if (!picked) return;
+  if (!testing) saveSettings(storage, { steering });
+  counts.count(`steering-${steering}`);
+}
+setSteering(loadSettings(storage).steering);
 
 // Diagnostics mode (spec 14): a triple tap on the Round badge, or on "Snakes" on the title screen, shows the frame
 // rate, and the start-up times while the game is still.
@@ -467,6 +481,7 @@ async function shareCrossing() {
 // device's main pointer (spec 8.5).
 const introOpts = () => ({
   mouse: input.lastPointer ? input.lastPointer === 'mouse' : matchMedia('(hover: hover) and (pointer: fine)').matches,
+  joystick: input.steering === 'joystick',
 });
 
 function beginRound() {
@@ -625,12 +640,12 @@ function playAgain() {
   if (noUpdate || !playNextVersion()) newGame();
 }
 
-// Stop iPad Safari from scrolling, zooming or showing callouts. Two exceptions: where the About or a Charm card is taller than the
+// Stop iPad Safari from scrolling, zooming or showing callouts. Two exceptions: where the About, Settings or a Charm card is taller than the
 // screen, a finger scrolls it (spec 8.10); and the paste box keeps them all, so a long-press there can paste (spec 8.11).
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) {
   document.addEventListener(ev, (e) => {
     if (e.target.closest?.('textarea')) return;
-    if (ev === 'touchmove' && e.target.closest?.('#about .t-card, #charm .t-card, #pastebox .t-card')) return;
+    if (ev === 'touchmove' && e.target.closest?.('#about .t-card, #settings .t-card, #charm .t-card, #pastebox .t-card')) return;
     e.preventDefault();
   }, { passive: false });
 }

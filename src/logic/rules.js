@@ -29,6 +29,8 @@ export const TURN_SLOWDOWN = 1.5; // turn rate = TURN ÷ (1 + TURN_SLOWDOWN × t
 export const SPEED = 150; // world units per second
 export const BOOST_MULT = 2; // speed while Boosting = SPEED × this
 export const DEAD_ZONE = 15; // screen points around the head where the steering finger changes nothing
+export const JOYSTICK_R = 70; // the joystick's ring, in screen points: a finger further out pulls its center along
+export const JOYSTICK_DEAD_ZONE = 10; // screen points around the joystick's center where the finger changes nothing
 
 // ---- the Boost budget (spec 4.3)
 export const BOOST_MAX = 1; // seconds of Boost the budget holds at most, and starts each Round with

@@ -9,6 +9,10 @@ import { PLAYER_COLOR } from '../logic/rules.js';
 const svg = (body, cls = '') => `<svg class="sym ${cls}" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
 const ME = '#' + PLAYER_COLOR.toString(16).padStart(6, '0'); // the Player's colour (spec 5)
 
+// The drawn hand's outline, its fingertip at (44, 6). The settings card's pictures draw it too (steer-demo.js).
+export const HAND_PATH =
+  'M38 8 C38 2 50 2 50 8 L50 44 L52 30 C53 24 63 24 63 31 L63 46 L65 36 C66 30 76 31 76 37 L76 50 L78 44 C79 39 88 40 88 46 L88 70 C88 84 78 96 62 96 L52 96 C42 96 36 90 30 82 L14 60 C10 54 17 47 23 51 L38 64 Z';
+
 export const SYM = {
   // flag: Round
   flag: svg(
@@ -61,6 +65,15 @@ export const SYM = {
     `<circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="7"/>
      <circle cx="50" cy="29" r="7" fill="currentColor"/><rect x="44" y="42" width="12" height="36" rx="5" fill="currentColor"/>`,
     'about',
+  ),
+  // Settings (the title screen): a gear
+  settings: svg(
+    `<path d="M42.5 17.9 L43.3 5.5 L56.7 5.5 L57.5 17.9 L67.4 22.0 L76.7 13.8 L86.2 23.3 L78.0 32.6
+       L82.1 42.5 L94.5 43.3 L94.5 56.7 L82.1 57.5 L78.0 67.4 L86.2 76.7 L76.7 86.2 L67.4 78.0
+       L57.5 82.1 L56.7 94.5 L43.3 94.5 L42.5 82.1 L32.6 78.0 L23.3 86.2 L13.8 76.7 L22.0 67.4
+       L17.9 57.5 L5.5 56.7 L5.5 43.3 L17.9 42.5 L22.0 32.6 L13.8 23.3 L23.3 13.8 L32.6 22.0 Z" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/>
+     <circle cx="50" cy="50" r="13" fill="none" stroke="currentColor" stroke-width="7"/>`,
+    'settings',
   ),
   // Add to Home Screen (the install steps, spec 8.10): a plus in a rounded square, as iPadOS and Android show it
   addHome: svg(
@@ -141,7 +154,7 @@ export const SYM = {
   ),
   // The drawn hand for the Round 1 demo: a fingertip pointing down at the glass.
   hand: svg(
-    `<path d="M38 8 C38 2 50 2 50 8 L50 44 L52 30 C53 24 63 24 63 31 L63 46 L65 36 C66 30 76 31 76 37 L76 50 L78 44 C79 39 88 40 88 46 L88 70 C88 84 78 96 62 96 L52 96 C42 96 36 90 30 82 L14 60 C10 54 17 47 23 51 L38 64 Z"
+    `<path d="${HAND_PATH}"
        fill="#ffffff" stroke="#1b2230" stroke-width="4" stroke-linejoin="round"/>`,
     'hand',
   ),

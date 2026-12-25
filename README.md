@@ -30,12 +30,12 @@ REUSE.toml  which license applies to which path
 In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's simulation; `bots.js` the
 Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game,
 its Score and its Lives; `best.js` the Best Score; `charms.js` Charms: the Charm link's code, receiving and what's
-kept. In `src/app/`, `main.js` runs a Game; `render.js` draws with
+kept; `settings.js` what's kept from the settings card. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2), and `snake3d.js` the old drawing, for
 `?look=old`; `skins.js` works out a Skin's colours and front map, and `skin-folders.js` folds in each Skin's folder
 from `skins/<name>/` (`skin.json`, `body.png`, `head.png`) and loads its pictures; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
-talks to the service worker; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
+talks to the service worker; `steer-demo.js` draws the settings card's pictures; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
 sends the Counts to GoatCounter (spec section 16); `install.js` picks the title screen's install steps for the browser
 (spec section 8.10); `changes.js` holds the About card's What's new lines, newest first (spec section 8.10); `egg.js`
 draws the snake egg Charm (spec section 8.11) from `egg-paths.js`, traced from a drawing. `src/launcher/` holds what's
