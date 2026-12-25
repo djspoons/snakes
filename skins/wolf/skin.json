@@ -8,8 +8,8 @@
     "eye": { "fixed": "#fffaeb" },
     "iris": { "fixed": "#4a8fe0" },
     "pupil": { "fixed": "ink" },
-    "nose": { "fixed": "ink" },
+    "nose": { "fixed": "#3b3634" },
     "ear": { "fixed": "#c8243a" }
   },
-  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "almond-eye" }, { "id": "nostrils" }, { "id": "pointed-ears" }]
+  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "almond-eye" }, { "id": "dog-nose" }, { "id": "pointed-ears" }]
 }

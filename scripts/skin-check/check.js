@@ -210,7 +210,7 @@ const SHOWS = {
   snout: [], 'pointed-snout': [],
   teeth: ['#fff8e8'], eye: ['eye'], nostrils: ['nose'],
   'cat-eye': ['eye'], 'cat-nose': ['nose'], 'round-ears': ['back', 'ear'],
-  'almond-eye': ['eye'], 'pointed-ears': ['back', 'ear'],
+  'almond-eye': ['eye'], 'dog-nose': ['nose'], 'pointed-ears': ['back', 'ear'],
 };
 
 // Where a Part's colour differs from the head's, its seam must be one that never moves. The mouth line is the one

@@ -137,5 +137,78 @@
     "bounce-cross": 1
    }
   }
+ },
+ "wolf": {
+  "3": {
+   "the body passes through the ear": {
+    "bounce-45": 1,
+    "bounce-60": 2,
+    "bounce-75": 2,
+    "bounce-90": 3,
+    "bounce-cross": 3
+   },
+   "the ear passes through the body": {
+    "bounce-45": 1,
+    "bounce-60": 2,
+    "bounce-75": 2,
+    "bounce-90": 3,
+    "bounce-cross": 3
+   },
+   "the mouth inside passes through the fang": {
+    "turn": 2,
+    "mouth": 1,
+    "circle": 1,
+    "grow": 1
+   },
+   "the fang passes through the mouth inside": {
+    "turn": 2,
+    "mouth": 2,
+    "circle": 1,
+    "bite-smaller": 1,
+    "grow": 1
+   },
+   "the fang passes through the lower tooth": {
+    "mouth": 1,
+    "bite-smaller": 1
+   },
+   "the lower tooth passes through the fang": {
+    "mouth": 1,
+    "bite-smaller": 1
+   },
+   "the body passes through itself": {
+    "cross-self": 1
+   },
+   "the upper head passes through the body # from the head": {
+    "bounce-75": 1,
+    "bounce-90": 1,
+    "bounce-cross": 1
+   }
+  },
+  "4": {
+   "the head–neck seam reaches # hr down the neck (band #)": {
+    "bounce-45": 2,
+    "bounce-60": 1,
+    "bounce-75": 2,
+    "bounce-90": 4,
+    "circle": 5,
+    "bounce-cross": 5
+   },
+   "the head–neck seam reaches u = # hr on the head (band to #)": {
+    "bounce-60": 1,
+    "bounce-75": 2,
+    "bounce-90": 2,
+    "cross-self": 4,
+    "circle": 1,
+    "bounce-cross": 3
+   },
+   "the mouth opens behind the hinge": {
+    "cross-self": 1
+   }
+  },
+  "7": {
+   "a corner in the outline (# px deep, limit #)": {
+    "bounce-cross": 1
+   }
+  }
  }
 }

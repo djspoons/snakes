@@ -95,6 +95,20 @@ describe('Tiger (spec 8.2)', () => {
   });
 });
 
+describe('Wolf (spec 8.2)', () => {
+  test('its colours are fixed, whatever the Snake\'s colour', () => {
+    assert.deepEqual(skinColors(json('wolf'), 0xffcc33), skinColors(json('wolf'), 0x3a7bd5));
+  });
+
+  test('its stripe runs the whole body, and on over the back of the head to a point', () => {
+    const body = grey(picture('wolf', 'body.png')), head = grey(picture('wolf', 'head.png'));
+    for (let x = 0; x < BODY_W; x++) for (const y of [0, BODY_H - 1]) assert.ok(body[y * BODY_W + x] > 127, `the spine at ${x}`);
+    const width = (u) => { const x = Math.floor(((u + 1.3) / 2.8) * HEAD_N); let n = 0; for (let y = 0; y < HEAD_N; y++) if (head[y * HEAD_N + x] > 127) n++; return n; };
+    assert.ok(width(-0.9) > width(-0.5) && width(-0.5) > 0, 'narrowing forward');
+    assert.equal(width(0), 0, 'and gone before the eyes');
+  });
+});
+
 describe('the front map (spec 8.2, rule 15)', () => {
   const U = BODY_W / PERIOD;
   const units = (b) => (b / 254) * (PERIOD + 2 * FRONT_PAD) - FRONT_PAD;
@@ -106,6 +120,17 @@ describe('the front map (spec 8.2, rule 15)', () => {
     return g;
   };
   const at = (f, x, y) => f[y * BODY_W + ((x + BODY_W) % BODY_W)];
+
+  test('a stripe down the whole body has no front, so the collar never hides it; pieces beside it keep theirs', () => {
+    const f = frontMap(pattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 140, 30, 40]]));
+    for (const x of [0, 120, BODY_W - 1]) assert.equal(at(f, x, 5), NO_PIECE);
+    assert.ok(Math.abs(units(at(f, 120, 35)) - 100 / U) <= HALF_STEP);
+  });
+
+  test('a stripe that widens past a ragged edge is a piece like any other', () => {
+    const f = frontMap(pattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 200, 12, 30]]));
+    assert.notEqual(at(f, 120, 5), NO_PIECE);
+  });
 
   test('a piece is filled with where it begins along the body, and reaches 3 pixels past each side', () => {
     const f = frontMap(pattern([[100, 140, 0, 20]]));

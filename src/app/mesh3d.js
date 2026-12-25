@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Snakes drawn as solid 3D models (spec 8.2, 11): every Snake is the same model, wearing the Plain Skin (from its
-// folder, skins/plain/, by way of skin-folders.js) in its own colour; with ?skin=tiger the Player's wears Tiger. The floor stays flat, seen from straight
-// above; a point at a height h above it is drawn K × h up the screen.
+// folder, skins/plain/, by way of skin-folders.js) in its own colour; with
+// ?skin= the Player's wears a hidden one, Tiger or Wolf. The floor stays flat, seen from straight above; a point at a height h above it is drawn K × h up the screen.
 //
 // - The body is a tube built on the GPU by instancing: one instance per stretch between two points along the drawn
 //   body. The CPU writes 8 numbers per point: where, how high, how wide, how far from the head, which way, how lifted.
@@ -208,7 +208,7 @@ const PARTS = {
   // an almond eye (Wolf): a ball with a round iris and a big round pupil, under lids in the back colour that leave an
   // opening pointed at both ends, edged in ink. The iris turns under the lids, so it never spills over them.
   'almond-eye'(m) {
-    const R = [0.33, 0.33, 0.2], LONG = 1.0, TALL_ = 0.45; // the opening's half length and half height, as slopes
+    const R = [0.33, 0.33, 0.2], LONG = 1.0, HIGH = 0.45; // the opening's half length and half height, as slopes
     for (const sd of [-1, 1]) {
       const c = [0.34, sd * 0.47, 0.36];
       // the middle of the opening faces up and out; its front corner is nearer the snout's middle, its back one out
@@ -218,8 +218,8 @@ const PARTS = {
       const disc = (r, lift, x = 0, y = 0) => (a, b) => on(x + a * r * Math.cos(b * Math.PI * 2), y + a * r * Math.sin(b * Math.PI * 2), lift);
       // how far from the middle the opening's edge is, as an angle, the way b points
       const edge = (b) => {
-        const cs = Math.cos(b * Math.PI * 2), sn = Math.abs(Math.sin(b * Math.PI * 2)), q = (TALL_ * cs * cs) / (LONG * LONG);
-        return Math.atan(q < 1e-6 ? TALL_ / sn : (-sn + Math.sqrt(sn * sn + 4 * q * TALL_)) / (2 * q));
+        const cs = Math.cos(b * Math.PI * 2), sn = Math.abs(Math.sin(b * Math.PI * 2)), q = (HIGH * cs * cs) / (LONG * LONG);
+        return Math.atan(q < 1e-6 ? HIGH / sn : (-sn + Math.sqrt(sn * sn + 4 * q * HIGH)) / (2 * q));
       };
       const ring = (from, to, lift) => (a, b) => {
         const th = from(b) + a * (to(b) - from(b)), ph = b * Math.PI * 2, u = Math.sin(th) * Math.cos(ph), v = Math.sin(th) * Math.sin(ph);
@@ -272,6 +272,16 @@ const PARTS = {
     m.surface(sph((q) => { const t = (q[0] + 1) / 2; return [U + q[0] * 0.14 * S, q[1] * 0.2 * S * (1 - 0.55 * t), Z + q[2] * 0.04 - 0.07 * t]; }), 10, 14, { color: () => 5, id: 11 });
     m.surface(sph((q) => [U + 0.2 + q[0] * 0.09, q[1] * 0.02, Z - 0.105 + q[2] * 0.03 - q[0] * 0.08]), 6, 8, { color: () => 5, id: 11 });
   },
+  // a dog's nose (Wolf): a fat rounded pad on the very tip of the snout, widest at the top, with two nostrils in ink
+  'dog-nose'(m) {
+    const c = [1.24, 0, 0.3], R = [0.16, 0.23, 0.15];
+    const at = (q, lift = 1) => [c[0] + q[0] * R[0] * lift, q[1] * R[1] * lift * (0.82 + 0.18 * q[2]), c[2] + q[2] * R[2] * lift];
+    m.surface(sph((q) => at(q), 0.85), 14, 20, { color: () => 5, id: 11 });
+    for (const sd of [-1, 1]) {
+      const d = nrm([0.75, sd * 0.5, 0.5]);
+      m.surface(sph((q) => { const p = at(d, 0.98); return [p[0] + q[0] * 0.035, p[1] + q[1] * 0.045, p[2] + q[2] * 0.035]; }), 6, 10, { color: () => 4, id: 11 });
+    }
+  },
   // rounded ears (Tiger): a thin flattened cone, rounded at the top like a cat's, at the back of the head, tipped out
   // and back; its front is the ear colour inside a rim of the back colour. Its base sits between the hinge and the
   // collar, so it stays put as the mouth opens.
@@ -287,18 +297,25 @@ const PARTS = {
       m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 8), anchor: o[0], id: 12 });
     }
   },
-  // pointed ears (Wolf): like the rounded ears, at the same place, but taller and coming to a sharp tip, and
-  // standing straighter up
+  // pointed ears (Wolf): at the rounded ears' place, taller, thicker and coming to a point. Each is a thick leaf
+  // cupped forward: its side edges curl toward the front, round the ear colour, and its tip leans forward.
   'pointed-ears'(m) {
-    const R0 = 0.32, H = 0.86, prof = (a) => [R0 * Math.pow(Math.max(0, 1 - a), 0.8), H * a];
+    const R0 = 0.35, H = 0.8, THICK = 0.3, CUP = 0.3, LEAN = 0.1;
+    const wide = (a) => R0 * Math.pow(Math.max(0, 1 - a), 0.75);
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     for (const sd of [-1, 1]) {
-      const o = [-0.6, sd * 0.54, 0.42], up = nrm([-0.2, sd * 0.42, 1]), fw = nrm([1, 0, 0.3]), side = cross(up, fw);
+      const o = [-0.62, sd * 0.56, 0.42], up = nrm([-0.12, sd * 0.42, 1]), f0 = [1, sd * 0.2, 0], k = dot(f0, up);
+      const fw = nrm([0, 1, 2].map((i) => f0[i] - k * up[i])), side = cross(up, fw);
+      const leaf = (a, b) => {
+        const w = wide(a), cs = Math.cos(b * Math.PI * 2), sn = Math.sin(b * Math.PI * 2);
+        const x = w * cs, y = w * (THICK * sn + CUP * (cs * cs - 0.5)) + LEAN * a * a;
+        return [0, 1, 2].map((i) => o[i] + up[i] * H * a + side[i] * x + fw[i] * y);
+      };
       const inside = (p, n) => {
         const d = sub(p, o), a = Math.min(1, Math.max(0, dot(d, up) / H));
-        return dot(n, fw) > 0.25 && Math.abs(dot(d, side) / (prof(a)[0] || 1e-3)) < 0.6 && a < 0.82;
+        return dot(n, fw) > 0.2 && Math.abs(dot(d, side) / (wide(a) || 1e-3)) < 0.72 && a < 0.84;
       };
-      m.surface(lathe(prof, o, up, fw, 0.2), 16, 28, { color: (p, n) => (inside(p, n) ? 7 : 8), anchor: o[0], id: 12 });
+      m.surface(leaf, 20, 40, { color: (p, n) => (inside(p, n) ? 7 : 8), anchor: o[0], id: 12 });
     }
   },
 };

@@ -15,7 +15,7 @@ On the iPad, Add to Home Screen works from either one: the icon keeps the addres
 
 ## Testing aids
 
-Add them to either address. None of them but `?look=old` and `?skin=tiger` saves a Best Score or Charms, or sends a Count.
+Add them to either address. None of them but `?look=old` and `?skin=` saves a Best Score or Charms, or sends a Count.
 
 | Aid | What it does | When to use it |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Add them to either address. None of them but `?look=old` and `?skin=tiger` saves
 | `?round=N` | Skips the title screen and starts at Round N. | Playing a later Round, a Special Round (4, 8, 12…), or how a timed Round feels. |
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
 | `?look=old` | Draws every Snake the old way, as before the 3D model. Unlike the aids above, it changes only the look: the Game saves its Best Score and Charms and sends its Counts as usual. Goes away a week after the model is live. | Comparing the 3D model with the old drawing, on the same Round. |
-| `?skin=tiger` | Puts the hidden Tiger Skin on the Player's Snake; Bots keep Plain. Like `?look=old`, it changes only the look and saves as usual. | Trying Tiger in play, and checking the frame rate with it (`?skin=tiger&round=4` for a Swarm). |
+| `?skin=tiger\|wolf` | Puts that hidden Skin on the Player's Snake; Bots keep Plain. Like `?look=old`, it changes only the look and saves as usual. | Trying Tiger or Wolf in play, and checking the frame rate with it (`?skin=tiger&round=4` for a Swarm). |
 | `?update=none` | The page never takes another version by itself: not on the title screen, not at Play again or Start over. A reload goes back through the launcher to the newest. | Trying an older version on the published game: open `game/v<N>/?update=none`. |
 | `?as=app` | A browser tab acts as the Home Screen app: the Best in the slot, the shelf of Charms, Paste link, the one-OK card for a friend's egg. | Trying what only the app shows, on a Preview Build or a device where you'd rather not install it. |
 

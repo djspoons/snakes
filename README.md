@@ -142,7 +142,7 @@ ends, and when a Best Score is saved.
 npm run parts-check -- --proof
 ```
 
-It plays the motion set on the model with the test Skin, once with Plain's head shapes and once with Tiger's (and,
+It plays the motion set on the model with the test Skin, once each with Plain's, Tiger's and Wolf's head shapes (and,
 with `--proof`, the rule-breaking models), in four browsers at once, and writes `parts-check-report/index.html` (a
 row per rule, with pictures of failing frames) and `results.json`. It exits with 1 on a fault that
 `scripts/parts-check/known-faults.json` doesn't list, or a rule-breaking model that doesn't fail its rule. When a
