@@ -51,6 +51,7 @@ function testSkin(name) {
 }
 skins['test-plain'] = testSkin('plain');
 skins['test-tiger'] = testSkin('tiger');
+skins['test-wolf'] = testSkin('wolf');
 
 // ---- the rule-breaking models (spec 12): each breaks one rule on purpose, and the checker must catch it
 // eyes left behind when the mouth opens: they don't bend with the upper head round them
@@ -71,6 +72,7 @@ skins['test-hat'] = withParts('test-hat', [{ id: 'snout' }, { id: 'teeth' }, { i
 export const MODELS = {
   plain: { label: "Plain's shapes", skin: 'test-plain' },
   tiger: { label: "Tiger's shapes (pointed snout, cat eyes and nose, ears)", skin: 'test-tiger' },
+  wolf: { label: "Wolf's shapes (almond eyes, pointed ears)", skin: 'test-wolf' },
   'shape-off': { label: 'the neck does not rise with the head', skin: 'test-plain', breaks: { shape: true }, rule: 3 },
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
   'round-off': { label: 'Bounce corners and curls not rounded', skin: 'test-plain', breaks: { round: true }, rule: 7 },

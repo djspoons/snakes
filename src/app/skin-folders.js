@@ -14,19 +14,11 @@ import tigerHead from '../../skins/tiger/head.png';
 import wolfSkin from '../../skins/wolf/skin.json';
 import wolfBody from '../../skins/wolf/body.png';
 import wolfHead from '../../skins/wolf/head.png';
-import wolfRoundSkin from '../../skins/wolf-round/skin.json';
-import wolfRoundBody from '../../skins/wolf-round/body.png';
-import wolfRoundHead from '../../skins/wolf-round/head.png';
-import wolfTuftsSkin from '../../skins/wolf-tufts/skin.json';
-import wolfTuftsBody from '../../skins/wolf-tufts/body.png';
-import wolfTuftsHead from '../../skins/wolf-tufts/head.png';
 
 export const SKINS = {
   plain: { ...plainSkin, pictures: { body: plainBody, head: plainHead } },
   tiger: { ...tigerSkin, pictures: { body: tigerBody, head: tigerHead } }, // hidden: only ?skin=tiger puts it on (spec 14)
-  wolf: { ...wolfSkin, pictures: { body: wolfBody, head: wolfHead } }, // mock-up: one stripe down the body
-  'wolf-round': { ...wolfRoundSkin, pictures: { body: wolfRoundBody, head: wolfRoundHead } }, // mock-up: round iris eye
-  'wolf-tufts': { ...wolfTuftsSkin, pictures: { body: wolfTuftsBody, head: wolfTuftsHead } }, // mock-up: the stripe as tufts
+  wolf: { ...wolfSkin, pictures: { body: wolfBody, head: wolfHead } }, // hidden: only ?skin=wolf
 };
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.

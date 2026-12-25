@@ -205,29 +205,33 @@ const PARTS = {
       m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd, id: 10 });
     }
   },
-  // the default eye with a coloured iris round its pupil (Wolf): the same ball, pupil and highlight, with a round
-  // iris under the pupil, a little lower, so it shows as a ring round it
-  'iris-eye'(m) {
-    for (const sd of [-1, 1]) {
-      const c = EYE_AT(sd), e = EYE;
-      m.surface(sph((q) => [c[0] + q[0] * EYE_R[0], c[1] + q[1] * EYE_R[1], c[2] + q[2] * EYE_R[2]]), 10, 14, { color: () => 3, anchor: c[0], id: 8 });
-      m.eye = { R: EYE_R, at: PUPIL_AT };
-      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.17 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.17 * e, c[2] + 0.07 * e + q[2] * 0.06 * e]), 10, 14, { color: () => 6, anchor: c[0], look: sd, id: 9 });
-      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.09 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.09 * e, c[2] + 0.085 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd, id: 10 });
-      m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd, id: 10 });
-    }
-  },
-  // an almond eye (Wolf): the iris eye's pupil and iris on a ball drawn out along the head, coming to a point at
-  // each end
+  // an almond eye (Wolf): a ball with a round iris and a big round pupil, under lids in the back colour that leave an
+  // opening pointed at both ends, edged in ink. The iris turns under the lids, so it never spills over them.
   'almond-eye'(m) {
+    const R = [0.33, 0.33, 0.2], LONG = 1.0, TALL_ = 0.45; // the opening's half length and half height, as slopes
     for (const sd of [-1, 1]) {
-      const c = EYE_AT(sd), e = EYE;
-      const k = (q) => Math.sqrt(Math.max(0, 1 - q[0] * q[0])); // thinner toward both ends, which come to points
-      m.surface(sph((q) => [c[0] + q[0] * EYE_R[0] * 1.3, c[1] + q[1] * k(q) * EYE_R[1] * 1.05, c[2] + q[2] * k(q) * EYE_R[2] * 1.15]), 12, 14, { color: () => 3, anchor: c[0], id: 8 });
-      m.eye = { R: EYE_R, at: PUPIL_AT };
-      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.17 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.17 * e, c[2] + 0.07 * e + q[2] * 0.06 * e]), 10, 14, { color: () => 6, anchor: c[0], look: sd, id: 9 });
-      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.09 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.09 * e, c[2] + 0.085 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd, id: 10 });
-      m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd, id: 10 });
+      const c = [0.34, sd * 0.47, 0.36];
+      // the middle of the opening faces up and out; its front corner is nearer the snout's middle, its back one out
+      const d0 = nrm([0.3, sd * 0.55, 1]), a0 = [1, -sd * 0.6, 0], k = a0[0] * d0[0] + a0[1] * d0[1];
+      const t1 = nrm([a0[0] - k * d0[0], a0[1] - k * d0[1], -k * d0[2]]), t2 = cross(d0, t1);
+      const on = (x, y, lift) => { const d = nrm([0, 1, 2].map((i) => d0[i] + t1[i] * x + t2[i] * y)); return [0, 1, 2].map((i) => c[i] + d[i] * R[i] * lift); };
+      const disc = (r, lift, x = 0, y = 0) => (a, b) => on(x + a * r * Math.cos(b * Math.PI * 2), y + a * r * Math.sin(b * Math.PI * 2), lift);
+      // how far from the middle the opening's edge is, as an angle, the way b points
+      const edge = (b) => {
+        const cs = Math.cos(b * Math.PI * 2), sn = Math.abs(Math.sin(b * Math.PI * 2)), q = (TALL_ * cs * cs) / (LONG * LONG);
+        return Math.atan(q < 1e-6 ? TALL_ / sn : (-sn + Math.sqrt(sn * sn + 4 * q * TALL_)) / (2 * q));
+      };
+      const ring = (from, to, lift) => (a, b) => {
+        const th = from(b) + a * (to(b) - from(b)), ph = b * Math.PI * 2, u = Math.sin(th) * Math.cos(ph), v = Math.sin(th) * Math.sin(ph);
+        return [0, 1, 2].map((i) => c[i] + (d0[i] * Math.cos(th) + t1[i] * u + t2[i] * v) * R[i] * lift);
+      };
+      m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
+      m.surface(sph((q) => [0, 1, 2].map((i) => c[i] + q[i] * R[i])), 12, 18, { color: () => 3, anchor: c[0], id: 8 });
+      m.surface(disc(0.5, 1.02), 5, 24, { color: () => 6, anchor: c[0], look: 2 * sd, id: 9 });
+      m.surface(disc(0.33, 1.035), 4, 20, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
+      m.surface(disc(0.11, 1.05, 0.1, -sd * 0.16), 3, 10, { color: () => WHITE, anchor: c[0], look: 2 * sd, id: 10 });
+      m.surface(ring(edge, () => 2, 1.08), 8, 40, { color: () => 8, anchor: c[0], id: 8 });
+      m.surface(ring(edge, (b) => edge(b) + 0.13, 1.1), 2, 40, { color: () => 4, anchor: c[0], id: 8 });
     }
   },
   // the default nose: two small oval nostrils near the snout tip, out toward the sides, angled a little outward
@@ -286,10 +290,10 @@ const PARTS = {
   // pointed ears (Wolf): like the rounded ears, at the same place, but taller and coming to a sharp tip, and
   // standing straighter up
   'pointed-ears'(m) {
-    const R0 = 0.36, H = 0.86, prof = (a) => [R0 * Math.pow(Math.max(0, 1 - a), 0.8), H * a];
+    const R0 = 0.32, H = 0.86, prof = (a) => [R0 * Math.pow(Math.max(0, 1 - a), 0.8), H * a];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     for (const sd of [-1, 1]) {
-      const o = [-0.62, sd * 0.48, 0.42], up = nrm([-0.2, sd * 0.35, 1]), fw = nrm([1, 0, 0.3]), side = cross(up, fw);
+      const o = [-0.6, sd * 0.54, 0.42], up = nrm([-0.2, sd * 0.42, 1]), fw = nrm([1, 0, 0.3]), side = cross(up, fw);
       const inside = (p, n) => {
         const d = sub(p, o), a = Math.min(1, Math.max(0, dot(d, up) / H));
         return dot(n, fw) > 0.25 && Math.abs(dot(d, side) / (prof(a)[0] || 1e-3)) < 0.6 && a < 0.82;
