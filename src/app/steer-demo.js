@@ -112,9 +112,11 @@ export function playDemos(canvases, running) {
     const t = still.matches ? STILL : STILL + (now - from) / 1000;
     for (const c of canvases) {
       const px = Math.round(c.clientWidth * devicePixelRatio);
-      if (c.width !== px) {
+      const high = Math.round((px * H) / W);
+      // Both, since a new canvas is 300 by 150: one that needs exactly 300 across still needs its height.
+      if (c.width !== px || c.height !== high) {
         c.width = px;
-        c.height = Math.round((px * H) / W);
+        c.height = high;
       }
       const g = c.getContext('2d');
       g.setTransform(c.width / W, 0, 0, c.width / W, 0, 0);
