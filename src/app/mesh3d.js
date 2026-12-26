@@ -865,7 +865,8 @@ export const PROTO_TAIL = (() => {
   if (!kind) return null;
   return { kind, pose: q.get('tailpose') ?? (kind === 'fin' ? 'up' : 'flat'), w: +(q.get('tailw') ?? 1.5), all: q.get('tailall') === '1' };
 })();
-const TAIL_X0 = -0.45; // its root, this far back inside the tube's tip
+let TAIL_X0 = -0.45; // its root, this far back inside the tube's tip (the heart sets its own)
+const TAIL_BODY = 0.85, TAIL_CLOSE = 1.0; // with a tail end, the body tapers only to this × its radius, not 0.55, then closes over its last TAIL_CLOSE radii into the tail end
 const TAIL_HEART = { outer: [207, 47, 196], inner: [247, 154, 142] };
 // place a point built flat (x along, y side, z thickness) in the pose: lying flat, tipped up `TIP` at its root, or
 // standing up on its edge (side up, thickness to the side) and leaning back
@@ -884,6 +885,10 @@ function tailPose(pose, [x, y, z], heart = false) {
 function tailHeart(m, pose, w) {
   const H = (t) => [Math.sin(t) ** 3, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16];
   const T = 0.2;
+  // its point sunk into the tube as far as it takes for the heart to come out of the tip as wide as the tube there
+  let sunk = 0;
+  for (let k = 0; k <= 2000; k++) { const t = (k / 2000) * Math.PI * 2, [hx, hy] = H(t); if (Math.abs(hx) * w >= 0.6) { const a = (hy + 17 / 16) * w + TAIL_CLOSE / 2; sunk = sunk ? Math.min(sunk, a) : a; } }
+  TAIL_X0 = -sunk;
   const F = (a, b) => {
     const t = b * Math.PI * 2, [hx, hy] = H(t), rho = Math.sin(Math.PI * a), z = Math.cos(Math.PI * a) * T * (0.4 + 0.6 * Math.sqrt(Math.max(0, 1 - rho * rho)));
     // its point (hy -17/16) at the root; the heart's middle line along the tail
@@ -916,6 +921,7 @@ function tailGeometry({ kind, pose, w }) {
   const key = `${kind}/${pose}/${w}`;
   if (!tailGeos.has(key)) {
     const m = new Model();
+    TAIL_X0 = -0.8;
     if (kind === 'heart') tailHeart(m, pose, w);
     else if (pose === 'up') tailFin(m, pose, w * 1.5, 0.38); // standing, the lower lobe stays off the floor
     else tailFin(m, pose, w, w);
@@ -1170,6 +1176,9 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       Y[n] = at[1];
       D[n] = d;
       Rr[n] = r * taperAt(s, d);
+      if (tail && (s.isPlayer || tail.all) && tail.kind !== 'fox') { // PROTOTYPE, issue 267
+        Rr[n] = r * (1 - (1 - Rr[n] / r) * ((1 - TAIL_BODY) / 0.45)) * (1 - 0.6 * smooth((d - (len - TAIL_CLOSE * r)) / (TAIL_CLOSE * r)));
+      }
       n++;
     }
     // The head swings round to a sudden new heading (a Bounce turns it by up to 90°) over about 0.05 s; ordinary
