@@ -15,10 +15,14 @@ const read = (name) => readSkin(SKINS + name);
 const seams = readSeams();
 const fails = (it, list = seams) => checkSkin(it, list).filter((r) => !r.pass).map((r) => r.rule);
 
-// A real Skin with some of its colours, Parts or pictures changed. `paint(x, y, was)` gives a pixel's new grey.
+// A real Skin with some of its colours, Parts or pictures changed. `body` and `head` are
+// `(x, y, was)` giving a pixel's new grey in the first layer, or a list of them, one a layer.
 function changed(name, { colors, parts, body, head }) {
   const it = read(name);
-  const paint = (grey, w, f) => (f ? grey.map((was, i) => f(i % w, Math.floor(i / w), was)) : grey);
+  const paint = (layers, w, fs) => {
+    if (!fs) return layers;
+    return [fs].flat().map((f, j) => (layers[j] ?? new Uint8Array(layers[0].length)).map((was, i) => f(i % w, Math.floor(i / w), was)));
+  };
   return {
     skin: { ...it.skin, colors: { ...it.skin.colors, ...colors }, parts: parts ? parts(it.skin.parts) : it.skin.parts },
     body: paint(it.body, BODY_W, body), head: paint(it.head, HEAD_N, head),
@@ -93,6 +97,52 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
   });
   test('rule 13: one dark half of the back, with the other bright', () => {
     assert.deepEqual(fails(changed('plain', { colors: { backPattern: fixed(ARENA_TINT.giant + 0x202020) }, body: darkBlock(4, 56) })), [13]);
+  });
+
+  // ---- with several pattern colours
+  const RED = { fixed: '#e02020' }, was = (x, y, w) => w;
+  const plainWith = (more) => ({ backPattern: [read('plain').skin.colors.backPattern, ...more] });
+  const rimStripe = (x, y) => (x < headX(-0.55) && y > 110 && y < 146 ? 255 : 0);
+
+  test('rule 10: a second pattern colour that reaches back into the head-neck band', () => {
+    assert.deepEqual(fails(changed('plain', { colors: plainWith([RED]), head: [was, rimStripe] })), [10]);
+  });
+  test('rule 10: a head with pattern colours of its own, one of them at the back rim', () => {
+    const it = (c) => changed('plain', { colors: { headPattern: c }, head: rimStripe });
+    assert.deepEqual(fails(it(RED)), [10]);
+    assert.deepEqual(fails(it(read('plain').skin.colors.back)), [], 'the back\'s own colour matches the neck');
+  });
+
+  test('rule 12: a stripe that changes colour where the pattern repeats', () => {
+    // four slanted stripes a repeat; the last runs over the end, and goes on from the start in `over`'s layer
+    const stripes = (ends) => (x, y) => {
+      const d = Math.min(y, BODY_H - 1 - y), inside = (at) => at >= 0 && at < 30;
+      if (d >= 56) return 0;
+      return ([60, 188, 316, 444].some((at) => inside(x - at - d)) && ends !== 'over') || (inside(x + BODY_W - 444 - d) && ends !== 'cut') ? 255 : 0;
+    };
+    const belly = (x, y, w) => (y >= 57 && y < 199 ? w : 0);
+    const it = (fs) => changed('plain', { colors: plainWith([RED]), body: fs });
+    assert.deepEqual(fails(it([(x, y, w) => stripes('cut')(x, y) || belly(x, y, w), stripes('over')])), [12]);
+    assert.deepEqual(fails(it([(x, y, w) => stripes('whole')(x, y) || belly(x, y, w), () => 0])), [], 'in one colour it joins');
+  });
+
+  test('rule 13: two dark colours that cover most of one half of the back between them', () => {
+    const dark = fixed(ARENA_TINT.giant + 0x202020), darker = fixed(ARENA_TINT.giant + 0x101010);
+    const block = (from, to) => (x, y) => (y >= 4 && y < 56 && x >= from && x < to ? 255 : 0);
+    assert.deepEqual(fails(changed('plain', { colors: { backPattern: [dark, darker] }, body: [block(150, 315), block(315, 480)] })), [13]);
+  });
+
+  test('rule 15: a stripe down the whole body with separate marks drawn inside it, which the collar would cut', () => {
+    const marks = (x, y) => (Math.min(y, BODY_H - 1 - y) < 6 && x % 128 >= 40 && x % 128 < 80 ? 255 : 0);
+    assert.deepEqual(fails(changed('wolf', { colors: { backPattern: [{ fixed: 'ink' }, RED] }, body: [was, marks], head: () => 0 })), [15]);
+  });
+
+  test('a layer that its region has no colour for', () => {
+    const second = (x, y) => (y < 20 && x >= 200 && x < 230 ? 255 : 0);
+    assert.deepEqual(fails(changed('plain', { body: [was, second] })), ['layers']);
+    const none = read('plain');
+    delete none.skin.colors.backPattern;
+    assert.deepEqual(fails(none), ['layers'], 'nor when skin.json leaves the pattern colour out');
   });
 
   test('rule 14: a Part that isn\'t in the Parts library', () => {

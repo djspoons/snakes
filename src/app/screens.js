@@ -123,6 +123,11 @@ function wobbleStyle(tag) {
 }
 const wobblingEgg = (egg, style = '') => eggSvg(egg.colour, 'egg wob').replace('<svg ', `<svg style="${wobbleStyle(egg.tag)}${style}" `);
 
+// The words and picture of the buttons that show in more than one place (docs/design.md, Buttons).
+const KEEP_PLAYING = `${SYM.play}<span>Keep playing</span>`;
+const EXIT = `${SYM.exit}<span>Exit</span>`;
+const EXIT_SETTLE = 400; // ms
+
 export function createScreens({
   version,
   preview = null,
@@ -130,10 +135,9 @@ export function createScreens({
   onShare,
   onInstall,
   onSteering = () => {},
-  onPlayAgain,
   onPause,
   onResume,
-  onRestart,
+  onExit,
   onPaste = () => {},
   onPasteText = () => {},
   onCopyCharm = () => {},
@@ -176,7 +180,8 @@ export function createScreens({
   const dim = $('#dim');
   const fade = $('#fade');
   const end = $('#end');
-  const again = $('#again');
+  const endExit = end.querySelector('.pbtn');
+  const exitCard = $('#exit');
   const pauseBtn = $('#pausebtn');
   pauseBtn.innerHTML = SYM.pause;
   pauseBtn.addEventListener('pointerdown', (e) => {
@@ -186,7 +191,7 @@ export function createScreens({
   let pauseShown = false;
   hand.innerHTML = SYM.hand;
   hand2.innerHTML = SYM.hand;
-  again.querySelector('button').innerHTML = SYM.replay;
+  endExit.innerHTML = EXIT;
   // The version corner (spec 10): `v7`, or `v7 (update to v8 available)`. It shows only at the start of a
   // Game (its first Round, until the first touch), while paused and on the end screen. A Preview Build (spec 14)
   // names its pull request first: `PR 42 v3`.
@@ -414,12 +419,34 @@ export function createScreens({
     eggs.innerHTML = received.map((e, i) => wobblingEgg(e, `;--i:${i}`)).join('');
   };
 
-  let againReady = false;
-  again.querySelector('button').addEventListener('pointerdown', (e) => {
+  endExit.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    if (againReady) onPlayAgain();
+    if (endExit.classList.contains('ready')) onExit();
   });
   end.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  // "Exit this Game?" (spec 8.6), in the pause screen's place. A tap outside, or Escape, goes back to the pause screen.
+  // Taps count once the card has been up for EXIT_SETTLE, so the second tap of a double tap on Exit does nothing.
+  exitCard.querySelector('.exit').innerHTML = EXIT;
+  exitCard.querySelector('.resume').innerHTML = KEEP_PLAYING;
+  let exitSettle = null;
+  function askExit() {
+    if (exitCard.open) return;
+    center.classList.add('asking');
+    exitCard.classList.remove('ready');
+    clearTimeout(exitSettle);
+    exitSettle = setTimeout(() => exitCard.classList.add('ready'), EXIT_SETTLE);
+    exitCard.showModal();
+  }
+  exitCard.addEventListener('close', () => center.classList.remove('asking'));
+  exitCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+  exitCard.addEventListener('keydown', (e) => e.stopPropagation());
+  exitCard.addEventListener('click', (e) => {
+    if (!exitCard.classList.contains('ready')) return;
+    if (e.target.closest('.exit')) onExit();
+    else if (e.target.closest('.resume')) onResume();
+    else if (e.target === exitCard) exitCard.close();
+  });
 
   let shown = { fill: -1, grown: -1, secs: -1, hurry: null };
   let cur = null;
@@ -679,53 +706,43 @@ export function createScreens({
     },
 
     // ---- paused (the ⏸ button, leaving the app, or turning the iPad). A touch anywhere on the Arena also
-    // keeps playing. Start over needs a second tap within 3 s, so a stray tap can't throw a Game away.
-    // opts.armed (the ?screen= testing aid only): show Start over already tapped once, and keep it that way.
-    showPause(opts = {}) {
+    // keeps playing. Exit asks first, with a card, so a stray tap can't throw a Game away.
+    showPause() {
       showVersion('pause', true);
       dim.classList.add('on');
       hands(null); // the drawn hands come back with the Round start, if the Round is still waiting
       const el = setCenter(
         `<div class="pausebig">${SYM.pause}</div><div class="word">Paused</div>` +
-          `<div class="pbtns"><button class="pbtn resume">${SYM.play}<span>Keep playing</span></button>` +
-          `<button class="pbtn restart">${SYM.replay}<span>Start over</span></button></div>`,
+          `<div class="pbtns"><button class="pbtn resume">${KEEP_PLAYING}</button><button class="pbtn exit">${EXIT}</button></div>`,
       );
-      const resume = el.querySelector('.resume');
-      const restart = el.querySelector('.restart');
-      let armed = null;
-      resume.addEventListener('pointerdown', (e) => {
+      el.querySelector('.resume').addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         onResume();
       });
-      const arm = () => {
-        restart.classList.add('confirm');
-        restart.querySelector('span').textContent = 'Tap again to start over';
-      };
-      if (opts.armed) return arm();
-      restart.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        if (armed) {
-          clearTimeout(armed);
-          onRestart();
-          return;
-        }
-        arm();
-        armed = setTimeout(() => {
-          armed = null;
-          restart.classList.remove('confirm');
-          restart.querySelector('span').textContent = 'Start over';
-        }, 3000);
-      });
+      // A click, not a pointerdown: the rest of that same tap would land on the card, or outside it.
+      el.querySelector('.exit').addEventListener('click', askExit);
     },
+    askExit,
     hidePause() {
       showVersion('pause', false);
       dim.classList.remove('on');
+      if (exitCard.open) {
+        // Keep playing on the card: the pause screen under it goes too, without showing again.
+        center.innerHTML = '';
+        exitCard.close();
+        return;
+      }
       const el = center.firstElementChild;
       if (el) {
         el.classList.remove('enter');
         el.classList.add('shrink');
         setTimeout(() => el.remove(), 320);
       }
+    },
+    // Exit on the card: the card and the pause screen go, and the dimmed Arena stays for the fade.
+    hideExit() {
+      center.innerHTML = '';
+      exitCard.close();
     },
 
     // ---- the card for a Round that scores (about 5 s, Arena frozen): a clear, or a Special Round's end at its
@@ -856,8 +873,7 @@ export function createScreens({
       const bestLine = end.querySelector('.e-best');
       bestLine.innerHTML = bestHtml(shownBest);
       bestLine.classList.remove('new');
-      againReady = false;
-      again.classList.remove('ready');
+      endExit.classList.remove('ready');
       end.hidden = false;
       // A new Best Score: the Score flies up into the crown, which bounces and sparkles, and shows the new Best.
       if (o.newBest) {
@@ -874,11 +890,8 @@ export function createScreens({
           });
         }, 500);
       }
-      // Play again appears after 1 s; only a new tap on it counts.
-      setTimeout(() => {
-        againReady = true;
-        again.classList.add('ready');
-      }, o.newBest ? 1500 : 1000);
+      // Exit appears after 1 s; only a new tap on it counts.
+      setTimeout(() => endExit.classList.add('ready'), o.newBest ? 1500 : 1000);
     },
     hideEnd() {
       showVersion('end', false);

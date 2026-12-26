@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { PART_IDS } from '../src/app/mesh3d.js';
-import { skinColors, frontMap, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
+import { skinColors, frontMap, layersOf, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
 const names = readdirSync(root);
@@ -19,7 +19,7 @@ const grey = (png) => Uint8Array.from({ length: png.width * png.height }, (_, i)
 describe('Skin folders (spec 8.2)', () => {
   test('there is a Plain Skin', () => assert.ok(names.includes('plain')));
   for (const name of names) {
-    test(`${name}: skin.json, a 512 × 256 body pattern and a 256 × 256 head pattern, black and white`, () => {
+    test(`${name}: skin.json, a 512 × 256 body pattern and a 256 × 256 head pattern, with crisp edges`, () => {
       const skin = json(name);
       assert.equal(skin.name, name);
       for (const c of ['back', 'backPattern', 'belly', 'bellyPattern', 'eye', 'iris', 'pupil', 'nose']) assert.ok(skin.colors[c], `colour ${c}`);
@@ -29,9 +29,13 @@ describe('Skin folders (spec 8.2)', () => {
         const png = picture(name, file);
         assert.equal(png.width, w, file);
         assert.equal(png.height, h, file);
-        for (let i = 0; i < w * h; i++) {
-          const [r, g, b] = png.data.subarray(i * 4, i * 4 + 3);
-          assert.ok(r === g && g === b, `${file}: grey only (pixel ${i})`);
+        // each layer fully on or off, but for up to 2 pixels of smoothing: no run of grey is longer both ways
+        for (const l of layersOf(png.data)) {
+          const grey = (x, y) => { const v = l[((y + h) % h) * w + ((x + w) % w)]; return v > 0 && v < 255; };
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const block = [0, 1, 2].every((dy) => [0, 1, 2].every((dx) => grey(x + dx, y + dy)));
+            assert.ok(!block, `${file}: soft shading at (${x}, ${y})`);
+          }
         }
       }
     });
@@ -47,9 +51,9 @@ describe('Plain (spec 8.2)', () => {
       const c = skinColors(plain, color);
       const white = [255, 255, 255];
       assert.deepEqual(c.back, own);
-      assert.deepEqual(c.backPattern, mix(own, white, 0.28)); // banded with the colour mixed 28% with white
+      assert.deepEqual(c.backPattern, [mix(own, white, 0.28)]); // banded with the colour mixed 28% with white
       assert.deepEqual(c.belly, mix(own, white, 0.45)); // the colour mixed 45% with white
-      assert.deepEqual(c.bellyPattern, mix(mix(own, white, 0.45), INK, 0.55)); // thin ink scales
+      assert.deepEqual(c.bellyPattern, [mix(mix(own, white, 0.45), INK, 0.55)]); // thin ink scales
       assert.deepEqual(c.pupil, INK);
     });
   }
@@ -73,7 +77,7 @@ describe('Tiger (spec 8.2)', () => {
     assert.deepEqual(skinColors(tiger, 0xffcc33), c);
     assert.deepEqual(c.back, [0xd6, 0x22, 0x1e]); // red
     assert.deepEqual(c.belly, [0xf2, 0xa0, 0x28]); // orange
-    assert.deepEqual(c.backPattern, INK); // ink-black stripes
+    assert.deepEqual(c.backPattern, [INK]); // ink-black stripes
     assert.deepEqual(c.iris, [0xf5, 0x96, 0x1e]); // orange
   });
 
@@ -109,6 +113,49 @@ describe('Wolf (spec 8.2)', () => {
   });
 });
 
+describe('Cute (spec 8.2)', () => {
+  test('its hearts take turns down the spine, salmon and magenta, each whole in an ink outline', () => {
+    const png = picture('cute', 'body.png'), [ink, ...fills] = layersOf(png.data);
+    const seen = [];
+    for (let x = 0; x < BODY_W; x++) {
+      const j = fills.findIndex((l) => l[x] > 127); // along the spine
+      if (j >= 0 && seen.at(-1)?.end === x - 1 && seen.at(-1).j === j) seen.at(-1).end = x;
+      else if (j >= 0) { assert.ok(ink[x - 1] > 127, `ink before the fill at ${x}`); seen.push({ j, end: x }); }
+    }
+    assert.ok(seen.length >= 2 && seen.length % 2 === 0, 'so the turns go on over the repeat\'s end');
+    seen.forEach(({ j }, i) => assert.equal(j, (seen[0].j + i) % 2, `heart ${i}`));
+  });
+  test('its hearts come to a point between the lobes, down the spine and on the head', () => {
+    // A notch filled in square shows as the same first column of the fill for several rows; a point narrows by a
+    // pixel or more every row out from it. Two rows out, a point has moved at least two pixels toward the lobes.
+    const notch = (fill, w, rows, from, to) => rows.map((y) => { for (let x = from; x < to; x++) if (fill[y * w + x] > 127) return x; return Infinity; });
+    const body = picture('cute', 'body.png'), [, ...bodyFills] = layersOf(body.data);
+    const fill = bodyFills[0].map((v, i) => Math.max(v, bodyFills[1][i]));
+    const P = BODY_W / 8; // the hearts' spacing along the spine
+    for (let x = 1; x < BODY_W; x++) {
+      if (!(fill[x] > 127 && !(fill[x - 1] > 127))) continue; // where a heart's fill starts on the spine
+      const [at, out] = notch(fill, BODY_W, [0, 2], Math.max(0, x - P / 2), x + 1);
+      assert.ok(out <= at - 2, `the heart at ${x} on the back: ${at} on the spine, ${out} two rows out`);
+    }
+    const head = picture('cute', 'head.png'), [, , headFill] = layersOf(head.data);
+    const rows = [...Array(HEAD_N).keys()], first = notch(headFill, HEAD_N, rows, 0, HEAD_N);
+    const deepest = rows.filter((y) => first[y] < Infinity).reduce((a, y) => (first[y] > first[a] ? y : a));
+    for (const y of [deepest - 2, deepest + 2]) assert.ok(first[y] <= first[deepest] - 2, `the head's heart two rows from its notch`);
+  });
+});
+
+describe('pattern colours (spec 8.2)', () => {
+  const skin = (colors) => ({ colors: { back: { fixed: '#000000' }, backPattern: { fixed: '#111111' }, ...colors } });
+  test('a head with no pattern colours of its own takes the back\'s', () => {
+    assert.deepEqual(skinColors(skin(), 0).headPattern, [[17, 17, 17]]);
+    assert.deepEqual(skinColors(skin({ headPattern: [{ fixed: '#222222' }, { fixed: '#333333' }] }), 0).headPattern, [[34, 34, 34], [51, 51, 51]]);
+  });
+  test('a greyscale picture has one layer, and a coloured one has three', () => {
+    assert.deepEqual(layersOf([9, 9, 9, 255, 0, 0, 0, 255]).map((l) => [...l]), [[9, 0]]);
+    assert.deepEqual(layersOf([255, 0, 7, 255, 0, 0, 0, 255]).map((l) => [...l]), [[255, 0], [0, 0], [7, 0]]);
+  });
+});
+
 describe('the front map (spec 8.2, rule 15)', () => {
   const U = BODY_W / PERIOD;
   const units = (b) => (b / 254) * (PERIOD + 2 * FRONT_PAD) - FRONT_PAD;
@@ -119,30 +166,31 @@ describe('the front map (spec 8.2, rule 15)', () => {
     for (const [x0, x1, y0, y1] of pieces) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g[y * BODY_W + ((x + BODY_W) % BODY_W)] = 255;
     return g;
   };
+  const onePattern = (pieces) => [pattern(pieces)];
   const at = (f, x, y) => f[y * BODY_W + ((x + BODY_W) % BODY_W)];
 
   test('a stripe down the whole body has no front, so the collar never hides it; pieces beside it keep theirs', () => {
-    const f = frontMap(pattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 140, 30, 40]]));
+    const f = frontMap(onePattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 140, 30, 40]]));
     for (const x of [0, 120, BODY_W - 1]) assert.equal(at(f, x, 5), NO_PIECE);
     assert.ok(Math.abs(units(at(f, 120, 35)) - 100 / U) <= HALF_STEP);
   });
 
   test('a stripe that widens past a ragged edge is a piece like any other', () => {
-    const f = frontMap(pattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 200, 12, 30]]));
+    const f = frontMap(onePattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 200, 12, 30]]));
     assert.notEqual(at(f, 120, 5), NO_PIECE);
   });
 
   test('a stripe\'s ragged edge is up to 6 pixels on each side, not 12 on one', () => {
     const stripe = [[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H]];
-    const both = frontMap(pattern([...stripe, [100, 140, 12, 18], [100, 140, BODY_H - 18, BODY_H - 12]]));
+    const both = frontMap(onePattern([...stripe, [100, 140, 12, 18], [100, 140, BODY_H - 18, BODY_H - 12]]));
     assert.equal(at(both, 120, 5), NO_PIECE);
     for (const lump of [[100, 140, 12, 19], [100, 140, BODY_H - 19, BODY_H - 12]]) {
-      assert.notEqual(at(frontMap(pattern([...stripe, lump])), 120, 5), NO_PIECE);
+      assert.notEqual(at(frontMap(onePattern([...stripe, lump])), 120, 5), NO_PIECE);
     }
   });
 
   test('a piece is filled with where it begins along the body, and reaches 3 pixels past each side', () => {
-    const f = frontMap(pattern([[100, 140, 0, 20]]));
+    const f = frontMap(onePattern([[100, 140, 0, 20]]));
     const start = units(at(f, 120, 5));
     assert.ok(Math.abs(start - 100 / U) < HALF_STEP, `begins at ${start.toFixed(2)} units`);
     for (const x of [100 - FRONT_MARGIN, 139 + FRONT_MARGIN]) assert.equal(at(f, x, 5), at(f, 120, 5), `margin at ${x}`);
@@ -151,37 +199,48 @@ describe('the front map (spec 8.2, rule 15)', () => {
   });
 
   test('a piece that runs over the repeat\'s end begins before the repeat, on both sides of the end', () => {
-    const f = frontMap(pattern([[BODY_W - 20, BODY_W + 20, 0, 20]]));
+    const f = frontMap(onePattern([[BODY_W - 20, BODY_W + 20, 0, 20]]));
     const start = (BODY_W - 20) / U - PERIOD;
     for (const x of [BODY_W - 10, 10]) assert.ok(Math.abs(units(at(f, x, 5)) - (x > BODY_W / 2 ? start + PERIOD : start)) < HALF_STEP, `at ${x}`);
   });
 
   test('a margin that runs over the repeat\'s end keeps where the piece begins, a repeat over', () => {
     // a piece ending 1 pixel before the end: its margin wraps to x 0..1, the next repeat's copy
-    const f = frontMap(pattern([[BODY_W - 21, BODY_W - 1, 0, 20]]));
+    const f = frontMap(onePattern([[BODY_W - 21, BODY_W - 1, 0, 20]]));
     const start = (BODY_W - 21) / U;
     for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(f, x, 5)) - start) < HALF_STEP, `at ${x}`);
     for (const x of [0, 1]) assert.ok(Math.abs(units(at(f, x, 5)) - (start - PERIOD)) < HALF_STEP, `at ${x}, past the end`);
     // and a piece starting 1 pixel after the start: its margin wraps back to the last repeat's end
-    const g = frontMap(pattern([[1, 21, 0, 20]]));
+    const g = frontMap(onePattern([[1, 21, 0, 20]]));
     for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(g, x, 5)) - (1 / U + PERIOD)) < HALF_STEP, `at ${x}, before the start`);
   });
 
   test('the back and the belly are separate pieces, even where they touch', () => {
     const edge = Math.round((0.5 - BELLY_HALF) * BODY_H);
     // a back band from x 200, and a belly scale from x 220 touching it
-    const f = frontMap(pattern([[200, 300, 0, edge], [220, 224, edge, BODY_H / 2]]));
+    const f = frontMap(onePattern([[200, 300, 0, edge], [220, 224, edge, BODY_H / 2]]));
     assert.ok(Math.abs(units(at(f, 222, BODY_H / 2 - 2)) - 220 / U) < HALF_STEP, 'the scale begins where it does');
     assert.ok(Math.abs(units(at(f, 250, 2)) - 200 / U) < HALF_STEP, 'the band begins where it does');
   });
 
   test('a piece that runs over the spine, where the first and last rows meet, begins in one place on both sides of it', () => {
-    const f = frontMap(pattern([[100, 140, 0, 20], [110, 150, BODY_H - 20, BODY_H]]));
+    const f = frontMap(onePattern([[100, 140, 0, 20], [110, 150, BODY_H - 20, BODY_H]]));
     for (const y of [5, BODY_H - 5]) assert.ok(Math.abs(units(at(f, 130, y)) - 100 / U) < HALF_STEP, `at row ${y}`);
   });
 
+  test('pieces of different colours that touch begin in one place, where the first of them does', () => {
+    const f = frontMap([pattern([[100, 140, 0, 20]]), pattern([[140, 180, 0, 20]])]);
+    for (const x of [120, 160]) assert.ok(Math.abs(units(at(f, x, 5)) - 100 / U) < HALF_STEP, `at ${x}`);
+  });
+
+  test('a stripe of several colours has no front only if each of its layers is a stripe', () => {
+    const stripe = (half) => pattern([[0, BODY_W, 0, half], [0, BODY_W, BODY_H - half, BODY_H]]);
+    assert.equal(at(frontMap([stripe(12), stripe(6)]), 120, 3), NO_PIECE);
+    assert.notEqual(at(frontMap([stripe(12), pattern([[100, 140, 0, 6]])]), 120, 3), NO_PIECE);
+  });
+
   test('Plain: each back band begins at 34 or 102 units', () => {
-    const f = frontMap(grey(picture('plain', 'body.png')));
+    const f = frontMap([grey(picture('plain', 'body.png'))]);
     for (const [x, want] of [[50, 34], [120, 102]]) assert.ok(Math.abs(units(at(f, Math.floor(x * U), 5)) - want) < HALF_STEP, `band at ${x}`);
   });
 });

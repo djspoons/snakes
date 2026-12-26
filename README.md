@@ -21,7 +21,7 @@ src/        game code                                GPL-3.0-or-later
 test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0
-docs/       the spec (the game today), the process   CC-BY-SA-4.0 (prose)
+docs/       the spec, design rules, the process       CC-BY-SA-4.0 (prose)
 research/   surveys, simulation reports, prototypes  CC-BY-SA-4.0 (prose), GPL-3.0-or-later (code)
 LICENSES/   full license texts
 REUSE.toml  which license applies to which path
@@ -70,7 +70,7 @@ runs the logic tests.
 
 **Testing aids** (spec section 14): `?round=N` starts at Round N, with the Lives a Game would have earned by then, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
-and Play again starts it the same way. `?screen=<name>` holds one screen, `?as=app` makes a tab act as the Home
+and Exit on its end screen starts it the same way. `?screen=<name>` holds one screen, `?as=app` makes a tab act as the Home
 Screen app, and `?best=N` takes N as the Best on the title screen. `?look=old` draws Snakes the old way, as before the 3D model, and saves as usual. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
 published game.
 
@@ -166,8 +166,7 @@ It runs the tests, the offline check and the game page check, then `scripts/publ
    is live.
 
 `DRY_RUN=1 scripts/publish.sh` does all of that except the pushes. A published `v<N>/` never changes.
-iPads pick up the new version in the background and switch on the way to the title screen (Play again
-or Start over) or at a cold start.
+iPads pick up the new version in the background and switch on the way to the title screen (Exit) or at a cold start.
 
 To roll back, edit `game/latest.json` on `gh-pages` to name the older version. The service worker
 downloads the named version the next time the iPad is online, then drops newer ones, and the launcher

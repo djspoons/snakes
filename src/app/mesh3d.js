@@ -9,8 +9,8 @@
 // - The body is a tube built on the GPU by instancing: one instance per stretch between two points along the drawn
 //   body. The CPU writes 8 numbers per point: where, how high, how wide, how far from the head, which way, how lifted.
 // - The head is one model, sent to the GPU once and shared by every Snake. The vertex shader turns it to the
-//   heading, bends the upper head open ahead of the hinge, tips it with the neck's slope and lifts it with the neck,
-//   from a few numbers per head. Its Parts (teeth, eyes, nostrils) are fixed Parts from the Parts library (below).
+//   heading, turns the upper head open on the hinge at its back, tips it with the neck's slope and lifts it with the
+//   neck, from a few numbers per head. The top of the neck just behind the head bends open with it. Its Parts (teeth, eyes, nostrils) are fixed Parts from the Parts library (below).
 // - Where a Snake crosses itself, the part nearer the head rises over the part farther back (the crossing bump). A
 //   grid of cells as wide as the reach finds those places, rather than checking every pair of points.
 // - Each Snake has its own slice of the depth buffer, back to front in the order of section 8.2, so two Snakes
@@ -35,8 +35,13 @@ const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's
 const M = 16; // the tube's sides
 export const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
-export const HINGE = -0.55; // where the upper head opens, × hr along the head
-export const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
+// The hinge the upper head opens on, where it meets the lower jaw at the back of the head: × hr along the head, and up
+// from the head's base. The whole upper head turns on it as one piece.
+export const HINGE = -1.1, HINGE_Z = 0.1;
+export const MOUTH_ANGLE = (21 * Math.PI) / 180; // how far the upper head opens
+const NECK_BEND = 1.2; // how far behind the hinge the top of the neck still bends open with the upper head, × hr
+const NECK_END = -0.75; // where the neck ends inside the head, × hr along it: behind the open mouth, so it never shows there
+const OLD_HINGE = -0.55; // the checker's rule-breaking model only: the old hinge, mid-head, that bent the upper head
 const TIP_MAX = (20 * Math.PI) / 180; // how far the head tips with its neck
 export const TIP_PIVOT = -1.2; // the head tips about its back, × hr
 const SHADOW_DEPTH = 0.99; // shadows' window depth (z 0.98 on the clip side), behind every far jaw
@@ -66,7 +71,7 @@ function skinTextures(pics) {
 // Part is a grid surface F(a, b) for a, b in 0..1. Each vertex: position, normal, a fixed colour or a colour role
 // (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 inside an ear, 8 an ear's outside, in the back colour), the
 // piece it is on (0 the lower jaw, 1 the upper head, which
-// opens), where it bends as the mouth opens (its own u, or a fixed Part's anchor), how far it is from the jaw
+// opens), where the checker's old bend bends it (its own u, or a fixed Part's anchor), how far it is from the jaw
 // line, and which pupil it moves with (-1, 1, or 0 none).
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -284,8 +289,7 @@ const PARTS = {
     }
   },
   // rounded ears (Tiger): a thin flattened cone, rounded at the top like a cat's, at the back of the head, tipped out
-  // and back; its front is the ear colour inside a rim of the back colour. Its base sits between the hinge and the
-  // collar, so it stays put as the mouth opens.
+  // and back; its front is the ear colour inside a rim of the back colour. It rides the upper head as the mouth opens.
   'round-ears'(m) {
     const R0 = 0.32, H = 0.62, prof = (a) => [R0 * Math.sqrt(Math.max(0, 1 - a ** 2.2)), H * a];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -381,7 +385,7 @@ vec3 lit(vec3 col, vec3 n) {
 // (how much of a crossing stretch's shadow falls on it, unused × 3).
 const BODY_V = `
 in vec2 aRing; in vec4 aA; in vec4 aAd; in vec4 aB; in vec4 aBd; in vec4 aAs; in vec4 aBs;
-uniform float uR0; uniform float uRH;
+uniform float uR0; uniform float uRH; uniform vec4 uHingeA; uniform vec4 uHingeB;
 out vec3 vN; out vec2 vUV; out float vD; out float vShade; out float vView;
 ${PROJECT}${DEPTH}
 void main() {
@@ -391,32 +395,54 @@ void main() {
   float rw = max(P.w, 0.01), rh = uRH * rw / uR0;
   vec3 p = vec3(P.xy + side * sn * rw, P.z + cs * rh);
   vN = normalize(vec3(side * sn / rw, cs / rh));
+  if (Q.x < uHingeA.w * 3.0) { // the neck only: no other stretch of the body, even one passing the head
+    // in the head's frame (uHingeA: x, y, heading, hr; uHingeB: the head's base, how far the upper head opens), the
+    // neck ends at NECK_END, inside the head; and as the mouth opens, its top bends open with the upper head, fully
+    // at the hinge and less and less over NECK_BEND behind it, so the head–neck seam stays shut
+    float ca = cos(uHingeA.z), sa = sin(uHingeA.z), hr = uHingeA.w;
+    vec2 rel = p.xy - uHingeA.xy;
+    float du = (ca * rel.x + sa * rel.y) / hr, dv = (-sa * rel.x + ca * rel.y) / hr, dz = (p.z - uHingeB.x) / hr;
+    float a = uHingeB.y * smoothstep(${(HINGE - NECK_BEND).toFixed(2)}, ${HINGE.toFixed(2)}, du) * smoothstep(${(HINGE_Z - 0.1).toFixed(2)}, ${(HINGE_Z + 0.35).toFixed(2)}, dz);
+    // left exactly as it was where nothing moves it, so a shut mouth draws the neck as it always has
+    if (a > 0.0 || du > ${NECK_END.toFixed(2)}) {
+      du = min(du, ${NECK_END.toFixed(2)});
+      float c = cos(a), s = sin(a), x = du - (${HINGE.toFixed(2)}), z = dz - (${HINGE_Z.toFixed(2)});
+      float nu = ${HINGE.toFixed(2)} + x * c - z * s, nz = ${HINGE_Z.toFixed(2)} + x * s + z * c;
+      p = vec3(uHingeA.xy + (vec2(ca, sa) * nu + vec2(-sa, ca) * dv) * hr, uHingeB.x + nz * hr);
+      vec3 nl = vec3(ca * vN.x + sa * vN.y, -sa * vN.x + ca * vN.y, vN.z);
+      nl = vec3(nl.x * c - nl.z * s, nl.y, nl.x * s + nl.z * c);
+      vN = vec3(ca * nl.x - sa * nl.y, sa * nl.x + ca * nl.y, nl.z);
+    }
+  }
   vUV = vec2(Q.x / ${PERIOD.toFixed(1)}, aRing.x); vD = Q.x;
   vShade = aRing.y < 0.5 ? aAs.x : aBs.x;
   vView = p.y * ${KS} + p.z; // how near the camera, for the checker's depth picture
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
 }`;
-// how much of the body pattern is on here (0..1): the back takes it in its pattern colour, the belly in its own. The
-// collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
+// a pattern over a colour: its three layers, each in its own colour, painted in order
+const PAINTED = `
+vec3 painted(vec3 col, mat3 pat, vec3 on) { return mix(mix(mix(col, pat[0], on.r), pat[1], on.g), pat[2], on.b); }`;
+// how much of each layer of the body pattern is on here (0..1): the back takes them in its pattern colours, the belly
+// in its own. The collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
 export const BODY_PATTERN = `
 uniform sampler2D uTex; uniform sampler2D uFront; uniform float uCollar;
-float patternOn(vec2 uv) {
-  float on = texture(uTex, uv).r;
+vec3 patternOn(vec2 uv) {
+  vec3 on = texture(uTex, uv).rgb;
   float fr = texture(uFront, uv).r;
-  if (fr < 0.997 && floor(uv.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = 0.0;
+  if (fr < 0.997 && floor(uv.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = vec3(0.0);
   return on;
 }`;
 const BODY_F = `
 precision highp float;
 in vec3 vN; in vec2 vUV; in float vD; in float vShade;
-uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uBellyPat; uniform vec3 uInk;
+uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk;
 out vec4 finalColor;
-${LIGHT}${BODY_PATTERN}
+${LIGHT}${PAINTED}${BODY_PATTERN}
 void main() {
   float b = abs(vUV.y - 0.5);
   bool belly = b < ${BELLY_HALF.toFixed(3)};
-  float on = patternOn(vUV);
-  vec3 col = belly ? mix(uBelly, uBellyPat, on) : mix(uBack, uBackPat, on);
+  vec3 on = patternOn(vUV);
+  vec3 col = belly ? painted(uBelly, uBellyPat, on) : painted(uBack, uBackPat, on);
   if (abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line
   vec3 n = normalize(vN);
   // the shadow of a stretch crossing over it, on its top
@@ -473,7 +499,7 @@ void main() {
 }`;
 
 // the head: uHead (x, y, the angle it's drawn at, hr); uHead2 (how far the upper head opens, the height of its
-// base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
+// base, how far it tips up, 1 for the checker's old bend); uLook: each pupil's move (u, v, w) in head space, left then right
 const HEAD_V = `
 in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat; in float aId;
 uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR; uniform vec3 uEyeC;
@@ -488,12 +514,16 @@ void main() {
     n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
   } else if (aLook != 0.0) q += aLook < 0.0 ? uLookL : uLookR; // one that slides on it (look ±1)
   float th = uHead2.x;
-  if (aPart > 0.5 && th > 0.0) {
-    // the upper head opens by bending ahead of the hinge: its back, and every seam on it, stays where it is
-    float t = clamp((aBU - (${HINGE.toFixed(2)})) / 0.5, 0.0, 1.0);
-    float a = uHead2.w > 0.5 ? th : th * t * t * (3.0 - 2.0 * t), c = cos(a), s = sin(a); // (w: the checker's ?neck=old)
-    float du = q.x - (${HINGE.toFixed(2)});
-    q = vec3(${HINGE.toFixed(2)} + du * c - q.z * s, q.y, du * s + q.z * c);
+  if (aPart > 0.5 && th > 0.0 && uHead2.w > 0.5) {
+    // (the checker's rule-breaking model only: the old way, the upper head bending ahead of a hinge mid-head)
+    float t = clamp((aBU - (${OLD_HINGE.toFixed(2)})) / 0.5, 0.0, 1.0);
+    float a = th * t * t * (3.0 - 2.0 * t), c = cos(a), s = sin(a), du = q.x - (${OLD_HINGE.toFixed(2)});
+    q = vec3(${OLD_HINGE.toFixed(2)} + du * c - q.z * s, q.y, du * s + q.z * c);
+    n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+  } else if (aPart > 0.5 && th > 0.0) {
+    // the whole upper head turns open on the hinge, as one piece
+    float c = cos(th), s = sin(th), du = q.x - (${HINGE.toFixed(2)}), dz = q.z - (${HINGE_Z.toFixed(2)});
+    q = vec3(${HINGE.toFixed(2)} + du * c - dz * s, q.y, ${HINGE_Z.toFixed(2)} + du * s + dz * c);
     n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
   }
   float tp = uHead2.z;
@@ -514,10 +544,10 @@ const HEAD_F = `
 precision highp float;
 in vec3 vN; in vec3 vColor; in float vRole; in float vLine; in float vPat; in vec2 vHeadUV;
 uniform sampler2D uHeadTex;
-uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uIris; uniform vec3 uEar; uniform vec3 uInk;
+uniform vec3 uBack; uniform mat3 uHeadPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uIris; uniform vec3 uEar; uniform vec3 uInk;
 uniform float uDepthOnly;
 out vec4 finalColor;
-${LIGHT}
+${LIGHT}${PAINTED}
 void main() {
   if (uDepthOnly > 0.5) { finalColor = vec4(0.0); return; } // blended to nothing: depth only
   vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
@@ -526,7 +556,7 @@ void main() {
   // an ear is the ear colour inside (7) and the back colour outside (8): next to each other, so that between the two
   // the role passes no other Part's
   else if (vRole > 6.75) col = vRole < 7.5 ? uEar : uBack;
-  if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
+  if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = painted(col, uHeadPat, texture(uHeadTex, vHeadUV).rgb); // the head pattern
   if (abs(vLine) < 0.02) col = uInk; // the jaw line, where the mouth's red inside meets the jaw
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
 }`;
@@ -699,7 +729,8 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
   // with each view's own uniforms `probe` (uMode, uSnake) as resource p. breaks (the checker's proof only): models
   // that each break a rule on purpose: round (Bounce corners not rounded), bump (no crossing bump), shape (the neck
-  // doesn't rise with the head), neckOld (the whole upper head turns on the hinge).
+  // doesn't rise with the head), bendOld (the upper head bends ahead of a hinge mid-head, as it once did, and the
+  // neck stays put).
   const kits = new Map();
   const kit = (name) => {
     if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin) });
@@ -732,6 +763,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   shadowState.blend = true;
   const f32 = (value) => ({ value, type: 'f32' });
   const v3 = (c) => ({ value: f3(c), type: 'vec3<f32>' });
+  const m3 = () => ({ value: new Float32Array(9), type: 'mat3x3<f32>' }); // a region's three pattern colours
   const depthU = () => new UniformGroup({ uSlice: f32(0.5), uHalf: f32(0.01), uRefY: f32(0), uSpan: f32(1000) });
 
   // instance attributes, read twice from one buffer: the point at the stretch's head end, and the next one
@@ -751,14 +783,14 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const inst = new Buffer({ data: new Float32Array(cap * 12), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const bodyGeo = new Geometry({ attributes: instAttrs(inst, ringBuf), indexBuffer: ringIdx, instanceCount: 1 });
     const shadowGeo = new Geometry({ attributes: instAttrs(inst, ribBuf), indexBuffer: ribIdx, instanceCount: 1 });
-    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: v3([0, 0, 0]), uBelly: v3([0, 0, 0]), uBellyPat: v3([0, 0, 0]), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
+    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: m3(), uBelly: v3([0, 0, 0]), uBellyPat: m3(), uHeadPat: m3(), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
     const head = new UniformGroup({
       uHead: { value: new Float32Array(4), type: 'vec4<f32>' }, uHead2: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLookL: { value: new Float32Array(3), type: 'vec3<f32>' }, uLookR: { value: new Float32Array(3), type: 'vec3<f32>' },
       uEyeC: { value: new Float32Array(3), type: 'vec3<f32>' },
     });
     const bodyD = depthU(), headD = depthU(), jawFarD = depthU();
-    const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0) });
+    const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0), uHingeA: { value: new Float32Array(4), type: 'vec4<f32>' }, uHingeB: { value: new Float32Array(4), type: 'vec4<f32>' } });
     const probeU = probe ? new UniformGroup({ uMode: f32(0), uSnake: f32(1) }) : null;
     const probeRes = probe ? { p: probeU } : {};
     // a Skin's meshes for this Snake, made the first time it wears that Skin
@@ -862,9 +894,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   function setColors(v, color) {
     const k = skinColors(kit(v.skin).skin, color), u = v.u.colors.uniforms;
     u.uBack.set(f3(k.back));
-    u.uBackPat.set(f3(k.backPattern));
+    u.uBackPat.set(f3(k.backPattern.flat()));
+    u.uHeadPat.set(f3(k.headPattern.flat()));
     u.uBelly.set(f3(k.belly));
-    u.uBellyPat.set(f3(k.bellyPattern));
+    u.uBellyPat.set(f3(k.bellyPattern.flat()));
     u.uEye.set(f3(k.eye));
     u.uPupil.set(f3(k.pupil));
     u.uNose.set(f3(k.nose));
@@ -969,7 +1002,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     hu.uHead[0] = s.x; hu.uHead[1] = s.y; hu.uHead[2] = v.ha; hu.uHead[3] = hr;
     hu.uHead2[0] = v.open * MOUTH_ANGLE;
     hu.uHead2[1] = v.HZ;
-    hu.uHead2[3] = breaks.neckOld ? 1 : 0;
+    hu.uHead2[3] = breaks.bendOld ? 1 : 0;
+    const bu = v.u.body.uniforms; // the head, for the top of the neck to bend open with it
+    bu.uHingeA[0] = s.x; bu.uHingeA[1] = s.y; bu.uHingeA[2] = v.ha; bu.uHingeA[3] = hr;
+    bu.uHingeB[0] = v.HZ; bu.uHingeB[1] = breaks.bendOld ? 0 : hu.uHead2[0];
     hu.uHead2[2] = v.tip = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
     const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
     const eye = kit(v.skin).geo.eye;

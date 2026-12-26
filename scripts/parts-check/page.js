@@ -8,7 +8,7 @@
 // shader poses it, for the rules about the head's own frame (5, 6, 9). window.__check(opts) runs it.
 
 import { Application, Container } from 'pixi.js';
-import { createMeshSnakes, headModel, PARTS_LIBRARY, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
+import { createMeshSnakes, headModel, PARTS_LIBRARY, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, HINGE_Z, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
 import { loadSkins } from '../../src/app/skin-folders.js';
 import { BELLY_HALF, BODY_W, BODY_H, HEAD_N, PERIOD, frontMap } from '../../src/app/skins.js';
 import { SCENES, DT } from './scenes.js';
@@ -40,7 +40,7 @@ function testSkin(name) {
   for (const from of [10, 55, 100]) { g.fillRect(Math.round(from * U), 0, Math.round(18 * U), belly[0]); g.fillRect(Math.round(from * U), belly[1], Math.round(18 * U), BODY_H - belly[1]); }
   const d = g.getImageData(0, 0, BODY_W, BODY_H).data, grey = new Uint8Array(BODY_W * BODY_H);
   for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4];
-  const f = frontMap(grey), front = document.createElement('canvas');
+  const f = frontMap([grey]), front = document.createElement('canvas');
   front.width = BODY_W; front.height = BODY_H;
   const fg = front.getContext('2d'), im = fg.createImageData(BODY_W, BODY_H);
   for (let i = 0; i < f.length; i++) im.data.set([f[i], f[i], f[i], 255], i * 4);
@@ -54,11 +54,11 @@ skins['test-tiger'] = testSkin('tiger');
 skins['test-wolf'] = testSkin('wolf');
 
 // ---- the rule-breaking models (spec 12): each breaks one rule on purpose, and the checker must catch it
-// eyes left behind when the mouth opens: they don't bend with the upper head round them
+// eyes left behind when the mouth opens: they stay with the lower jaw, not riding the upper head round them
 PARTS_LIBRARY['test-loose-eye'] = (m) => {
   const g0 = m.groups.length;
   PARTS_LIBRARY.eye(m);
-  for (const g of m.groups.slice(g0)) for (let k = g.from; k < g.to; k++) m.BU[k] = -9;
+  for (const g of m.groups.slice(g0)) for (let k = g.from; k < g.to; k++) m.KP[k] = 0; // drawn with the jaw
 };
 // a hat too big for the head box: a tall round crown on top between the eyes, wholly ahead of where the head bends,
 // so it rides the opening head as one piece and breaks the head box alone
@@ -77,7 +77,7 @@ export const MODELS = {
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
   'round-off': { label: 'Bounce corners and curls not rounded', skin: 'test-plain', breaks: { round: true }, rule: 7 },
   'bump-off': { label: 'no crossing bump', skin: 'test-plain', breaks: { bump: true }, rule: 2 },
-  'neck-old': { label: 'the whole upper head turns on the hinge', skin: 'test-plain', breaks: { neckOld: true }, rule: 6 },
+  'bend-old': { label: 'the upper head bends ahead of a hinge mid-head, as it once did', skin: 'test-plain', breaks: { bendOld: true }, rule: 6 },
   'loose-eyes': { label: 'eyes left behind when the mouth opens', skin: 'test-loose-eyes', rule: 5 },
   hat: { label: 'a hat too big for the head box', skin: 'test-hat', rule: 9 },
   'one-slice': { label: 'every Snake in one depth slice', skin: 'test-plain', oneSlice: true, rule: 1 },
@@ -101,7 +101,7 @@ void main() {
   float mode = mod(uMode, 10.0);
   if (mode > 2.5) { finalColor = depthColour(vView); return; }
   if (mode > 1.5) { finalColor = vec4(uSnake / 255.0, 1.0 / 255.0, clamp(floor(vD / 8.0 + 0.5), 0.0, 255.0) / 255.0, 1.0); return; }
-  float on = patternOn(vUV);
+  float on = patternOn(vUV).r;
 #ifdef FADE
   on = texture(uTex, vUV).r * smoothstep(uCollar * 0.6, uCollar * 1.6, vUV.x * ${PERIOD.toFixed(1)}); // the old soft collar
 #endif
@@ -193,8 +193,10 @@ function edt(w, h, inside) {
 }
 
 // ---- the head model posed in its own frame as HEAD_V poses it (the pupils' look, then the mouth opening), before
-// the tip, the heading and the lift, which move the whole head and so change nothing on it
-function poseHead(m, th, lookL, lookR, eyeC, out, whole = false) {
+// the tip, the heading and the lift, which move the whole head and so change nothing on it. old: the rule-breaking
+// model's bend ahead of the old hinge, mid-head.
+const OLD_HINGE = -0.55;
+function poseHead(m, th, lookL, lookR, eyeC, out, old = false) {
   for (let k = 0; k < m.P.length / 3; k++) {
     let u = m.P[k * 3], v = m.P[k * 3 + 1], w = m.P[k * 3 + 2];
     const lk = m.LK[k];
@@ -202,9 +204,12 @@ function poseHead(m, th, lookL, lookR, eyeC, out, whole = false) {
       const a = (lk < 0 ? lookL : lookR)[0], c = Math.cos(a), s = Math.sin(a), mu = eyeC[0], mv = Math.sign(lk) * eyeC[1], du = u - mu, dv = v - mv;
       u = mu + du * c - dv * s; v = mv + du * s + dv * c;
     } else if (lk !== 0) { const L = lk < 0 ? lookL : lookR; u += L[0]; v += L[1]; w += L[2]; }
-    if (m.KP[k] === 1 && th > 0) {
-      const t = Math.min(1, Math.max(0, (m.BU[k] - HINGE) / 0.5)), a = whole ? th : th * t * t * (3 - 2 * t), c = Math.cos(a), s = Math.sin(a), du = u - HINGE;
-      [u, w] = [HINGE + du * c - w * s, du * s + w * c];
+    if (m.KP[k] === 1 && th > 0 && old) {
+      const t = Math.min(1, Math.max(0, (m.BU[k] - OLD_HINGE) / 0.5)), a = th * t * t * (3 - 2 * t), c = Math.cos(a), s = Math.sin(a), du = u - OLD_HINGE;
+      [u, w] = [OLD_HINGE + du * c - w * s, du * s + w * c];
+    } else if (m.KP[k] === 1 && th > 0) {
+      const c = Math.cos(th), s = Math.sin(th), du = u - HINGE, dw = w - HINGE_Z;
+      [u, w] = [HINGE + du * c - dw * s, HINGE_Z + du * s + dw * c];
     }
     out[k * 3] = u; out[k * 3 + 1] = v; out[k * 3 + 2] = w;
   }
@@ -219,7 +224,7 @@ window.__check = async function (opts = {}) {
   const tol = { depth: 0.22, gap: 2, fixed: 0.03, rigid: 0.01, curve: 0.45, curveArea: 0.2, mid: 40, midCount: 6, band: 0.15, ...opts.tol };
   const seams = { neckD: COLLAR, headU: -0.6, jawBand: 0.2, ...opts.seams }; // the seam list's bands, in head radii (spec 12)
   const rules = {};
-  for (const [id, name] of [[1, 'Snakes never mix'], [2, 'Crossing itself: nearer the head on top'], [3, 'Nothing passes through'], [4, 'Seams never open or wander'], [5, 'Fixed Parts stay put on the head'], [6, 'The mouth opens ahead of the hinge only'], [7, 'Smooth outline'], [8, 'Pattern drawn whole'], [9, 'Head box']]) {
+  for (const [id, name] of [[1, 'Snakes never mix'], [2, 'Crossing itself: nearer the head on top'], [3, 'Nothing passes through'], [4, 'Seams never open or wander'], [5, 'Fixed Parts stay put on the head'], [6, 'The upper head opens on the hinge, as one piece'], [7, 'Smooth outline'], [8, 'Pattern drawn whole'], [9, 'Head box']]) {
     rules[id] = { id, name, frames: 0, checked: 0, worst: 0, examples: [], notes: new Set(), scenes: {}, kinds: {} };
   }
   const bands = { neckD: 0, headU: -9, jawBand: 0 };
@@ -263,7 +268,7 @@ window.__check = async function (opts = {}) {
         return { x: s.x, y: s.y, ha: v.ha, HZ: v.HZ, hr: v.hr, r: s.r, th: v.open * MOUTH_ANGLE, tip: v.tip || 0, n: v.n, tail: [v.X[v.n - 1], v.Y[v.n - 1]], prio: s.prio, collar: v.hr * COLLAR,
           look: [Float32Array.from(hu.uLookL), Float32Array.from(hu.uLookR), Float32Array.from(hu.uEyeC)] };
       });
-      info.neckOld = !!M.breaks?.neckOld;
+      info.bendOld = !!M.breaks?.bendOld;
       checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, posed);
     }
     for (const v of views) { snakeLayer.removeChild(v.c); jawLayer.removeChild(v.meshes.jaw); }
@@ -395,16 +400,20 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
 
   // rules 5, 6 and 9: the posed head model, in the head's own frame
   info.forEach((h) => {
-    poseHead(model, h.th, ...h.look, posed, !!info.neckOld);
+    poseHead(model, h.th, ...h.look, posed, !!info.bendOld);
     const P = model.P, [sx, sy] = toScreen(h.x, h.y, h.HZ);
     const at = (A, q) => [A[q * 3], A[q * 3 + 1], A[q * 3 + 2]];
-    let worst6 = 0;
-    for (const g of model.groups) for (let q = g.from; q < g.to; q++) {
-      if (g.fixed || model.KP[q] !== 1 || model.BU[q] >= HINGE) continue; // the upper head itself, behind the hinge
-      const a = at(posed, q), b = at(P, q);
-      worst6 = Math.max(worst6, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    // the upper head itself keeps its shape as it opens: every distance across it stays the same
+    if (h.th > 0.02) {
+      model.upperIdx ??= model.groups.filter((g) => !g.fixed && g.part === 1).flatMap((g) => { const o = [], st = Math.max(1, Math.floor((g.to - g.from) / 40)); for (let q = g.from; q < g.to; q += st) o.push(q); return o; });
+      const U = model.upperIdx;
+      let worst6 = 0;
+      for (let i = 0; i < U.length; i++) for (let j = i + 1; j < U.length; j++) {
+        const a1 = at(posed, U[i]), a2 = at(posed, U[j]), b1 = at(P, U[i]), b2 = at(P, U[j]);
+        worst6 = Math.max(worst6, Math.abs(Math.hypot(a1[0] - a2[0], a1[1] - a2[1], a1[2] - a2[2]) - Math.hypot(b1[0] - b2[0], b1[1] - b2[1], b1[2] - b2[2])));
+      }
+      if (worst6 > tol.rigid) fail(6, sx, sy, `the upper head bends ${worst6.toFixed(2)} head radii as the mouth opens`, worst6);
     }
-    if (worst6 > tol.fixed) fail(6, sx, sy, `the back of the head moves ${worst6.toFixed(2)} head radii as the mouth opens`, worst6);
     for (const g of model.groups) {
       if (!g.fixed) continue;
       const name = PART_NAMES[g.id];

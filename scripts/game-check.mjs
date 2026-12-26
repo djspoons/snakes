@@ -157,7 +157,13 @@ async function pauseButton(page) {
   await page.click('#pausebtn');
   await waitFor(page, () => window.__game.state === 'paused');
 }
-const keepPlaying = (page) => page.click('.resume');
+const keepPlaying = (page) => page.click('#center .resume');
+// While paused: Exit, then Exit on the card that asks. The card takes taps once it has been up for a moment.
+const askExit = (page) => page.click('#center .exit');
+async function exitGame(page) {
+  await askExit(page);
+  await page.click('#exit.ready .exit');
+}
 
 // Plays a Game opened with `search` through one cleared Round and a death in the next, with no Life left, and reads
 // the stored Best Score after each. The Round after the clear must be a regular one, so the death ends the Game.
@@ -297,7 +303,7 @@ try {
     await touch('touchMove', [RIGHT]); // the same finger, still down, moves
     await sleep(300);
     ok((await state(page)) === 'paused', 'a finger already on the glass when the pause began does not resume');
-    const b = await page.locator('.resume').boundingBox();
+    const b = await page.locator('#center .resume').boundingBox();
     await touch('touchStart', [RIGHT, [b.x + b.width / 2, b.y + b.height / 2]]); // a second finger taps ▶
     ok((await state(page)) === 'playing', '▶ resumes a playing Round');
     await gameTime(page, (await halfTurn(page)) + 0.5); // both fingers stay down, long enough for a turn to show
@@ -351,7 +357,7 @@ try {
     const old = await bestScore('?look=old');
     ok(old.afterClear?.score === old.cleared && old.afterEnd?.score === old.final && old.final > 0, '?look=old: the Game saves its Best Score as usual');
     // and so does ?skin= (spec 14)
-    for (const search of ['?skin=tiger', '?skin=wolf']) {
+    for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute']) {
       const it = await bestScore(search);
       ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);
     }
@@ -736,32 +742,52 @@ try {
     await k.ctx.close();
   }
 
-  // 15. Where a Game leads back to the title screen (spec 8.6, 8.9): Play again on the end screen, and Start over. With
-  //     ?round=, Play again starts the Game straight away, as the first Game did.
+  // 15. Where a Game leads back to the title screen (spec 8.6, 8.9): Exit on the end screen, and Exit while paused,
+  //     which asks first. With ?round=, Exit starts the Game straight away, as the first Game did.
   {
     const endGame = async (page) => {
       await startRound(page);
       await lastLife(page);
       await endRound(page, 'die');
       await waitFor(page, () => window.__game.state === 'over');
-      await waitFor(page, () => document.getElementById('again').classList.contains('ready'));
-      await page.click('#again button');
+      await page.click('#end .pbtn.ready');
     };
     const { ctx, page } = await fresh();
     await endGame(page);
-    ok(await until(page, () => window.__game.state === 'title' && window.__game.cur.n === 1), 'Play again leads to the title screen, over Round 1');
+    ok(await until(page, () => window.__game.state === 'title' && window.__game.cur.n === 1), 'Exit on the end screen leads to the title screen, over Round 1');
     ok((await page.evaluate(() => window.__game.game.lives)) === LIVES_START, `with a new Game that has ${LIVES_START} Lives`);
     await pressPlay(page);
     await pauseButton(page);
-    await page.click('.restart');
-    await page.click('.restart');
-    ok(await until(page, () => window.__game.state === 'title'), 'Start over leads to the title screen');
+    await exitGame(page);
+    ok(await until(page, () => window.__game.state === 'title'), 'Exit, then Exit on the card, leads to the title screen');
     await ctx.close();
 
     const r = await fresh('?round=2');
     await endGame(r.page);
-    ok(await until(r.page, () => window.__game.state === 'waiting' && window.__game.cur.n === 2), '?round=2: Play again starts the Game at Round 2, with no title screen');
+    ok(await until(r.page, () => window.__game.state === 'waiting' && window.__game.cur.n === 2), '?round=2: Exit starts the Game at Round 2, with no title screen');
     await r.ctx.close();
+  }
+
+  // 15b. "Exit this Game?" (spec 8.6): every way off the card but its Exit keeps the Game.
+  {
+    const { ctx, page } = await fresh();
+    const asking = (page) => page.evaluate(() => document.getElementById('exit').open);
+    const pauseShows = async (page) => (await page.isVisible('#center .exit')) && (await state(page)) === 'paused' && !(await asking(page));
+    await startRound(page);
+    await pauseButton(page);
+    await page.dblclick('#center .exit');
+    ok((await asking(page)) && !(await page.isVisible('#center .exit')), "Exit shows the card in the pause screen's place, and a double tap does no more");
+    await page.waitForSelector('#exit.ready');
+    ok((await asking(page)) && (await state(page)) === 'paused', 'the Round stays paused while the card asks');
+    await page.mouse.click(15, H / 2);
+    ok(await pauseShows(page), 'a tap outside the card goes back to the pause screen');
+    await askExit(page);
+    await page.keyboard.press('Escape');
+    ok(await pauseShows(page), 'and so does Escape');
+    await askExit(page);
+    await page.click('#exit.ready .resume');
+    ok((await until(page, playing)) && !(await asking(page)), 'Keep playing on the card goes straight back to the Round');
+    await ctx.close();
   }
 
   // 16. Diagnostics mode on the title screen (spec 14): a triple tap on "Snakes" turns it on, and the start-up times
@@ -794,9 +820,8 @@ try {
     ok(!('s' in sent.find((c) => c.p === 'game-started')), 'with no screen width: only launches send it');
     await startRound(page);
     await pauseButton(page);
-    await page.click('.restart');
-    await page.click('.restart');
-    ok(await arrives(sent, 'game-left-round-1'), 'Start over in Round 1 counts game-left-round-1');
+    await exitGame(page);
+    ok(await arrives(sent, 'game-left-round-1'), 'Exit in Round 1 counts game-left-round-1');
     await waitFor(page, () => window.__game.state === 'title');
     await pressPlay(page);
     await startRound(page);

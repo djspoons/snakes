@@ -5,7 +5,9 @@
 // build folds them into main.js (the pictures as data URLs), so offline play is as before.
 //
 // - skinColors: a Skin's colours for a Snake of a given colour. Each is fixed ("#rrggbb", or "ink", "white",
-//   "black"), or the Snake's own colour mixed toward those in turn, each by a set amount.
+//   "black"), or the Snake's own colour mixed toward those in turn, each by a set amount. A region's pattern colours
+//   are a list of up to three.
+// - layersOf: a picture's layers, one for each pattern colour it may show.
 // - frontMap: from the body pattern, where each of its pieces begins along the body, so the collar can hide a
 //   piece whole (rule 15). Worked out here, at load; a Skin never supplies it.
 //
@@ -25,14 +27,25 @@ const NAMED = { ink: INK, white: [255, 255, 255], black: [0, 0, 0] };
 const hex = (s) => NAMED[s] ?? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
-// The Skin's colours, 0..255, for a Snake whose own colour is `color` (0xrrggbb).
+// The Skin's colours, 0..255, for a Snake whose own colour is `color` (0xrrggbb). The pattern colours of the back, the
+// belly and the head are lists, one colour a layer; a Skin with one may give it alone, and a head with none takes the
+// back's.
+export const PATTERNS = ['backPattern', 'bellyPattern', 'headPattern'];
 export function skinColors(skin, color) {
   const own = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  const colour = (c) => (c.fixed ? hex(c.fixed) : c.own.reduce((col, [toward, k]) => mix(col, hex(toward), k), own));
   const out = {};
-  for (const [name, c] of Object.entries(skin.colors)) {
-    out[name] = c.fixed ? hex(c.fixed) : c.own.reduce((col, [toward, k]) => mix(col, hex(toward), k), own);
-  }
+  for (const [name, c] of Object.entries(skin.colors)) out[name] = PATTERNS.includes(name) ? [c].flat().map(colour) : colour(c);
+  out.headPattern ??= out.backPattern;
   return out;
+}
+
+// A picture's layers, each as grey bytes, row by row, from its RGBA bytes: red, green and blue, for a region's first,
+// second and third pattern colour, each painted over the one before. A greyscale picture has one layer.
+export function layersOf(rgba) {
+  const layers = [0, 1, 2].map((c) => Uint8Array.from({ length: rgba.length / 4 }, (_, i) => rgba[i * 4 + c]));
+  const [r, g, b] = layers;
+  return r.every((v, i) => v === g[i] && v === b[i]) ? [r] : layers;
 }
 
 // Whether a piece is a stripe down the whole body: it runs unbroken from one end of the repeat to the other, straight
@@ -54,20 +67,21 @@ function isStripe(members, W, H) {
   return Math.max(...edges) <= STRIPE_RAGGED && below + above + edges[0] + edges[1] === rows;
 }
 
-// The front map of a body pattern (grey, BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined patch of
-// on pixels in one region (the back or the belly, by the row's middle; the picture's first and last rows meet on the
+// The front map of a body pattern (its layers, each BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined
+// patch of on pixels, whatever their layers, in one region (the back or the belly, by the row's middle; the picture's first and last rows meet on the
 // spine, so a piece can run over it), filled with where it begins along the
 // body, its edge nearest the head, as a byte: 0..254 over -FRONT_PAD .. PERIOD + FRONT_PAD units. A piece that runs
 // over the repeat's end begins before it (a negative start). Each piece reaches FRONT_MARGIN pixels further along
 // the body on both sides, so its blurred edge goes with it; where two meet, the earlier start wins. NO_PIECE elsewhere.
-export function frontMap(grey, W = BODY_W, H = BODY_H) {
+export function frontMap(layers, W = BODY_W, H = BODY_H) {
+  const on = layers[0].map((_, i) => (layers.some((l) => l[i]) ? 1 : 0));
   const U = W / PERIOD;
   const region = (y) => (Math.abs((y + 0.5) / H - 0.5) < BELLY_HALF ? 1 : 0);
   const label = new Int32Array(W * H).fill(-1);
   const starts = [];
   const stack = [];
   for (let s = 0; s < W * H; s++) {
-    if (!grey[s] || label[s] >= 0) continue;
+    if (!on[s] || label[s] >= 0) continue;
     const id = starts.length, rg = region(Math.floor(s / W));
     let lo = W, hiR = W, left = false, right = false;
     label[s] = id;
@@ -83,10 +97,12 @@ export function frontMap(grey, W = BODY_W, H = BODY_H) {
       for (const [nx, ny] of [[(x + 1) % W, y], [(x + W - 1) % W, y], [x, (y + 1) % H], [x, (y + H - 1) % H]]) {
         if (region(ny) !== rg) continue;
         const q = ny * W + nx;
-        if (grey[q] && label[q] < 0) { label[q] = id; stack.push(q); }
+        if (on[q] && label[q] < 0) { label[q] = id; stack.push(q); }
       }
     }
-    if (isStripe(members, W, H)) starts.push({ stripe: true });
+    // a stripe of several colours: each layer of it must be one by itself, or the collar could cut what's drawn inside
+    const inLayers = () => layers.every((l) => { const m = members.filter((p) => l[p]); return !m.length || isStripe(m, W, H); });
+    if (isStripe(members, W, H) && inLayers()) starts.push({ stripe: true });
     // across the repeat's end: the part on the left begins where the part on the right does, a repeat earlier
     else starts.push(left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
     for (const p of members) label[p] = id;

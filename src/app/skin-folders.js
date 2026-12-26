@@ -4,7 +4,10 @@
 // Every Skin's folder (spec 8.2), folded into main.js by the build: skin.json, and body.png and head.png as data
 // URLs. loadSkins decodes the pictures once, and works out each body pattern's front map, before the model is drawn.
 
-import { frontMap, BODY_W, BODY_H, HEAD_N } from './skins.js';
+import { frontMap, layersOf, BODY_W, BODY_H, HEAD_N } from './skins.js';
+import cuteSkin from '../../skins/cute/skin.json';
+import cuteBody from '../../skins/cute/body.png';
+import cuteHead from '../../skins/cute/head.png';
 import plainSkin from '../../skins/plain/skin.json';
 import plainBody from '../../skins/plain/body.png';
 import plainHead from '../../skins/plain/head.png';
@@ -19,6 +22,7 @@ export const SKINS = {
   plain: { ...plainSkin, pictures: { body: plainBody, head: plainHead } },
   tiger: { ...tigerSkin, pictures: { body: tigerBody, head: tigerHead } }, // hidden: only ?skin=tiger puts it on (spec 14)
   wolf: { ...wolfSkin, pictures: { body: wolfBody, head: wolfHead } }, // hidden: only ?skin=wolf
+  cute: { ...cuteSkin, pictures: { body: cuteBody, head: cuteHead } }, // hidden: only ?skin=cute
 };
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.
@@ -36,16 +40,21 @@ export async function loadSkins() {
     g.drawImage(img, 0, 0, w, h);
     return c;
   };
-  const grey = (c) => {
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(c.width * c.height);
-    for (let i = 0; i < o.length; i++) o[i] = d[i * 4];
-    return o;
+  // a picture's layers; a greyscale one is left with its one layer in red alone, as the model reads them
+  const layered = (c) => {
+    const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), layers = layersOf(im.data);
+    if (layers.length === 1) {
+      for (let i = 0; i < im.data.length; i += 4) im.data[i + 1] = im.data[i + 2] = 0;
+      g.putImageData(im, 0, 0);
+    }
+    return layers;
   };
   const out = {};
   for (const [name, skin] of Object.entries(SKINS)) {
     const body = await picture(skin.pictures.body, BODY_W, BODY_H);
     const head = await picture(skin.pictures.head, HEAD_N, HEAD_N);
-    const f = frontMap(grey(body));
+    layered(head);
+    const f = frontMap(layered(body));
     const front = document.createElement('canvas');
     front.width = BODY_W;
     front.height = BODY_H;
