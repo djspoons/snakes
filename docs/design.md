@@ -99,7 +99,8 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
 **Are you sure?** Ask only when it can't be undone, and ask with a card, never a second tap on the same button.
 
 - The title asks with the button's own verb, and both answers are verbs: "Exit this Game?" has Exit and Keep playing.
-- Say what goes and what's safe: the next Game starts at Round 1, and the Best Score stays.
+- The question is enough when it's plain what goes, as with leaving a Game. Add a line only for something a kid wouldn't
+  guess.
 - A tap outside, or Escape, goes back a step.
 - The card has no timer, and its Exit sits clear of the button that opened it, so a double tap can't leave the Game.
 - "Exit this Game?" takes the pause screen's place, over the dimmed Arena.
@@ -175,11 +176,10 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Leaving a Game | "Start over" and "Play again", both with ↻, though both go to the title screen. The first asks for a second tap within 3 seconds | [232](https://github.com/djspoons/snakes/issues/232), [259](https://github.com/djspoons/snakes/issues/259) |
 | Card buttons | A ✕ in the corner, and OK on a friend's egg and the paste box | [259](https://github.com/djspoons/snakes/issues/259) |
 | Settings | A pick counts as soon as it's tapped, and ✕ closes the card | None yet |
 | Pasting a link in the paste box | A second card asks again | None yet |
-| Buttons with no picture, or the word outside | Play, Copy egg link, Get Snakes; the end screen's button, Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243), [259](https://github.com/djspoons/snakes/issues/259) |
+| Buttons with no picture, or the word outside | Play, Copy egg link, Get Snakes; Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243), [259](https://github.com/djspoons/snakes/issues/259) |
 | Corner buttons | Paste link is bigger, slate and in two colors. Share isn't in the corner | [243](https://github.com/djspoons/snakes/issues/243) |
 | Cards on a phone on its side | Narrow, with small words. The install steps run off the screen | [272](https://github.com/djspoons/snakes/issues/272) |
 | The title screen on a phone | Gaps from 2px to 275px | None yet |

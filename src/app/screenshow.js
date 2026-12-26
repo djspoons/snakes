@@ -314,7 +314,7 @@ export const SCREENS = [
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },
-  { name: 'paused-start-over', round: 6, about: 'Paused, after one tap on Start over', show: (g) => (g.play(10), g.pause({ armed: true })) },
+  { name: 'paused-exit', round: 6, about: 'Exit while paused: the "Exit this Game?" card', show: (g) => (g.play(10), g.pause(), g.screens.askExit()) },
   { name: 'paused-round-1', round: 1, about: 'Paused before the first touch in Round 1 (the drawn hand hides)', show: (g) => g.pause() },
 
   // ---- Round cleared (spec 8.7)

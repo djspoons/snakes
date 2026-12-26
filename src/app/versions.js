@@ -10,7 +10,7 @@
 //   checkNow()             check again (the end screen calls this)
 //   onNextVersion(cb)      cb(v) when a new Game would open version v instead of this one, cb(null) when it
 //                          would stay in this one again (an offer withdrawn)
-//   playNextVersion(hash)  a new Game (Play again, Start over), or the title screen taking an update: go to that version
+//   playNextVersion(hash)  a new Game (Exit), or the title screen taking an update: go to that version
 //                          if there is one (true), else false. hash: the #fragment to take there, if not this page's
 //
 // The version a new Game opens is the one the launcher would open on a cold start: the newest fully downloaded

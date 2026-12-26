@@ -5,7 +5,7 @@
 // (src/logic), touch input, the renderer, the screens and versions.
 // States: title (the title screen, over Round 1's Arena; Play) → waiting (Arena live, Snake waits for a new touch)
 // → playing ⇄ paused → frozen (celebration) → next Round; or dying / time out in a regular Round → with a Life in
-// reserve, frozen (the "life lost" card) → the same Round again; with none, the end screen, whose Play again leads
+// reserve, frozen (the "life lost" card) → the same Round again; with none, the end screen, whose Exit leads
 // back to the title screen. A Special Round ends at its bell or at a death (after dying) with its own card, then the
 // next Round.
 
@@ -60,13 +60,13 @@ const oldLook = params.get('look') === 'old';
 // on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
 const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm'].includes(askedSkin) ? askedSkin : 'plain';
-// ?update=none: this page never takes another version by itself, not on the title screen, at Play again or Start over, or
-// for a Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start
-// still goes through the launcher.
+// ?update=none: this page never takes another version by itself, not on the title screen, at Exit, or for a
+// Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start still
+// goes through the launcher.
 const noUpdate = params.get('update') === 'none';
 const aid = roundAid || simSkill !== null || hold || asApp || noUpdate;
 const testing = aid || PREVIEW !== null;
-// ?round= and ?sim= start the Game straight away, and so does Play again after it; ?screen= sets up its own screen.
+// ?round= and ?sim= start the Game straight away, and so does Exit after it; ?screen= sets up its own screen.
 const skipTitle = roundAid || simSkill !== null || hold;
 
 // The published game's address, marked as shared: Share always sends it, even from a Preview Build or with a testing
@@ -150,10 +150,9 @@ const screens = createScreens({
   onShare: () => share(),
   onInstall: () => install(),
   onSteering: (steering) => setSteering(steering, true),
-  onPlayAgain: () => playAgain(),
   onPause: () => pause('button'),
   onResume: () => resume(),
-  onRestart: () => restart(),
+  onExit: () => exitGame(),
   onPaste: () => paste(),
   onPasteText: (text) => arrive(charmInText(text)),
   onCopyCharm: () => copyCharm(),
@@ -546,20 +545,27 @@ function resume() {
   if (state === 'waiting') after(0.3, () => state === 'waiting' && screens.showIntro(cur, introOpts()));
 }
 
-// Start over (tapped twice on the pause screen): this Game earns nothing more; the title screen, with a new Game at
-// Round 1 behind it, in another version if the launcher would now open one (an update, or a rollback; spec 10).
-function restart() {
+// Exit: the title screen, with a new Game at Round 1 behind it, in another version if the launcher would now open one
+// (an update, or a rollback; spec 10). The reload that switches version lands on the title screen too. From the end
+// screen it goes straight there. Left while paused (on "Exit this Game?"), the Game earns nothing more, and the Arena
+// fades out first.
+function exitGame() {
   if (hold) return;
-  if (state !== 'paused') return;
-  counts.count(`game-left-round-${cur.n}`);
-  state = 'frozen';
-  timers.length = 0;
-  screens.fade(true);
-  after(0.32, () => {
-    if (!noUpdate && playNextVersion()) return; // the launcher opens that version
-    newGame();
-    screens.fade(false);
-  });
+  const stay = () => noUpdate || !playNextVersion(); // false: the launcher opens another version
+  if (state === 'over') {
+    if (stay()) newGame();
+  } else if (state === 'paused') {
+    counts.count(`game-left-round-${cur.n}`);
+    state = 'frozen';
+    timers.length = 0;
+    screens.hideExit();
+    screens.fade(true);
+    after(0.32, () => {
+      if (!stay()) return;
+      newGame();
+      screens.fade(false);
+    });
+  }
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -632,13 +638,6 @@ function endGame(outcome, L) {
     newBest,
   });
   checkNow();
-}
-
-// Play again: the title screen, with a new Game at Round 1 behind it, in another version if the launcher would now
-// open one (spec 10). The reload that switches version lands on the title screen too.
-function playAgain() {
-  if (hold) return;
-  if (noUpdate || !playNextVersion()) newGame();
 }
 
 // Stop iPad Safari from scrolling, zooming or showing callouts. Two exceptions: where the About, Settings or a Charm card is taller than the
@@ -770,10 +769,10 @@ if (shown) {
       screens.clearCenter();
       screens.showTitle({ best, guide, shelf });
     },
-    pause(opts) {
+    pause() {
       pausedFrom = state;
       state = 'paused';
-      screens.showPause(opts);
+      screens.showPause();
     },
     freeze() {
       state = 'frozen';

@@ -45,11 +45,11 @@ export const SYM = {
      <rect x="42" y="2" width="16" height="9" rx="3" fill="currentColor"/>`,
     'clock',
   ),
-  // ↻ Play again
-  replay: svg(
-    `<path d="M78 38 A32 32 0 1 0 82 62" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>
-     <path d="M88 12 L86 44 L56 36 Z" fill="currentColor"/>`,
-    'replay',
+  // Exit: an open door, for leaving a Game
+  exit: svg(
+    `<path d="M10 90 H90 M56 14 H76 V90" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+     <path d="M22 90 V16 L56 8 V96 Z M50.5 54 A5.5 5.5 0 1 0 39.5 54 A5.5 5.5 0 1 0 50.5 54 Z" fill="currentColor" fill-rule="evenodd"/>`,
+    'door',
   ),
   pause: svg(`<rect x="22" y="14" width="20" height="72" rx="6" fill="currentColor"/><rect x="58" y="14" width="20" height="72" rx="6" fill="currentColor"/>`, 'pause'),
   // ▶ Keep playing
