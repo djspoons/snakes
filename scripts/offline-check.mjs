@@ -4,7 +4,7 @@
 // Offline and update check (not a unit test): builds versions 1 and 2 into a temporary copy of the gh-pages
 // layout, serves it like GitHub Pages under /snakes/, and drives Chromium (Playwright, a dev dependency;
 // `npx playwright install chromium` once) through first launch, offline launch, a background update, a cold start,
-// a rollback whose first download fails and that the end screen's Play again takes up, the launcher's start-up times
+// a rollback whose first download fails and that the end screen's Exit takes up, the launcher's start-up times
 // reaching the page, a Charm link tapped offline, a Preview Build beside the game, without a service worker, what the launcher opens and overlapping update checks,
 // where the page links the manifest, and the title screen taking a new version by itself, for a Charm link for a newer
 // Snakes too (version 2 reads a Charm code format that version 1 doesn't).
@@ -227,7 +227,7 @@ try {
   await waitFor(page, () => document.documentElement.dataset.nextVersion === '2');
   ok(await complete(page, 2), 'published again, v2 is downloaded and offered again');
   if (stub) {
-    // Play again goes to the launcher, which opens the downloaded v2.
+    // A new Game goes to the launcher, which opens the downloaded v2.
     await page.evaluate(() => window.playNextVersion());
     await opened(page, 2);
     ok(kept(page), 'playNextVersion() opens v2 through the launcher, keeping ?round=1 and the #fragment');
@@ -237,14 +237,14 @@ try {
     await page.mouse.click(300, 300); // the first touch starts the Round
     await waitFor(page, () => window.__game.state === 'playing');
     ok((await corner()) === null, 'the version corner is hidden while playing');
-    // Start over (pause, then two taps) starts the new Game in v2.
+    // Exit (pause, then Exit on the card that asks) starts the new Game in v2.
     await page.click('#pausebtn');
     await waitFor(page, () => window.__game.state === 'paused');
     ok((await corner()) === 'v1 (update to v2 available)', 'the version corner shows while paused');
-    await page.click('.restart');
-    await page.click('.restart');
+    await page.click('#center .exit');
+    await page.click('#exit.ready .exit');
     await opened(page, 2);
-    ok(kept(page), 'Start over opens v2 through the launcher, keeping ?round=1 and the #fragment');
+    ok(kept(page), 'Exit opens v2 through the launcher, keeping ?round=1 and the #fragment');
   }
 
   // An abandoned partial download (no completion marker) is never opened and gets cleaned up.
@@ -327,8 +327,8 @@ try {
     const where = await page.evaluate(() => 'v' + document.documentElement.dataset.version).catch(() => 'another page (it navigated)');
     ok(where === 'v2', `the rollback waits for a new Game${where === 'v2' ? '' : ': it is on ' + where}`);
     // The Game ends (set up by reaching in, as scripts/game-check.mjs does: no Lives left, then a death): the end
-    // screen checks again, offers the rollback, and Play again starts the new Game in v1. (The update above went
-    // through Start over.)
+    // screen checks again, offers the rollback, and Exit starts the new Game in v1. (The update above went
+    // through Exit while paused.)
     const asked = hits['/snakes/game/latest.json'] || 0;
     await page.evaluate(() => {
       window.__game.game.lives = 0;
@@ -337,8 +337,8 @@ try {
     await waitFor(page, () => window.__game.state === 'over');
     await reached('the end screen checks for a new version', serverSees(() => hits['/snakes/game/latest.json'] > asked));
     ok((await corner()) === 'v2 (update to v1 available)', 'the version corner shows on the end screen');
-    await page.click('#again.ready button');
-    await reached('after the rollback, Play again opens v1 through the launcher', opened(page, 1));
+    await page.click('#end .pbtn.ready');
+    await reached('after the rollback, Exit opens v1 through the launcher', opened(page, 1));
   }
 
   // 9. A cold start opens v1, and once it runs v2's leftover files are deleted.
@@ -410,8 +410,8 @@ try {
       await waitFor(page, () => window.__game.state === 'playing');
       await page.click('#pausebtn');
       await waitFor(page, () => window.__game.state === 'paused');
-      await page.click('.restart');
-      await page.click('.restart');
+      await page.click('#center .exit');
+      await page.click('#exit.ready .exit');
     }
     await reached('a new Game opens the next push through the Preview Build\'s launcher', inPreview(2));
     ok((await cacheNames(page)).sort().join(', ') === before, "the game's caches are still as they were");
