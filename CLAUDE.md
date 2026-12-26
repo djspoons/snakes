@@ -12,5 +12,7 @@ owner decides and merges.
   try on a device: where (Preview Build or published game), which testing aids, and ready-made links.
 - **Spec:** [`docs/spec/v1.md`](docs/spec/v1.md) is the game as it stands. Read the sections a change
   touches before writing code.
+- **Design:** read [`docs/design.md`](docs/design.md) before you add or change a screen, a card, a button or any words
+  on screen. It has the words and picture for every button, how a card closes, and the check a changed screen passes.
 - **Words:** [`CONTEXT.md`](CONTEXT.md). Use its capitalised terms in code, docs, issues and pull requests.
 - **Commands and layout:** [`README.md`](README.md).
