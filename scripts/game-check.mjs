@@ -679,7 +679,7 @@ try {
   }
 
   // 14. The About card (spec 8.10) opens from the title screen, shows What's new (issue 169), links the game's site, the
-  //     licenses and the repository, and closes with ✕, a tap outside it or Escape. About and Play answer the keyboard
+  //     licenses and the repository, and closes with Close, a tap outside it or Escape. About and Play answer the keyboard
   //     too, Enter and Space, and while the card is open nothing behind it can be reached (Copilot on #126).
   {
     const { ctx, page } = await fresh('', { title: true });
@@ -694,8 +694,8 @@ try {
     );
     const news = await page.evaluate(() => [...document.querySelectorAll('#about .news li')].map((li) => li.textContent));
     ok(JSON.stringify(news) === JSON.stringify(CHANGES.slice(0, 3)), `What's new lists the newest three changes, newest first (${news.length})`);
-    await page.click('#about .x');
-    ok(!(await open()), '✕ closes it');
+    await page.click('#about .c-close');
+    ok(!(await open()), 'Close closes it');
     await page.click('#t-about button');
     await page.mouse.click(20, H / 2);
     ok(!(await open()) && (await state(page)) === 'title', 'so does a tap outside it, back to the title screen');
@@ -704,7 +704,7 @@ try {
     await page.keyboard.press('Enter');
     ok(await open(), 'the keyboard presses About too');
     // While the card is open, nothing behind it can be reached: Play can't take focus, so Enter presses what has it in
-    // the card (✕, which closes it).
+    // the card (nothing: the focus is on the card itself).
     const onPlay = await page.evaluate(() => {
       const play = document.querySelector('.t-play button');
       play.focus();
@@ -996,8 +996,8 @@ try {
     const steps = await ipad.page.evaluate(() => [...document.querySelectorAll('#install .steps li')].map((li) => li.textContent));
     ok((await cardOpen(ipad.page)) && /Share/.test(steps[0]) && steps.some((s) => /Add to Home Screen/.test(s)) && /Home Screen/.test(steps.at(-1)),
       `it opens the steps: Share, Add to Home Screen, then open it from the Home Screen (${steps.length} steps)`);
-    await ipad.page.click('#install .x');
-    ok(!(await cardOpen(ipad.page)) && (await state(ipad.page)) === 'title', '✕ closes the steps, back to the title screen');
+    await ipad.page.click('#install .c-close');
+    ok(!(await cardOpen(ipad.page)) && (await state(ipad.page)) === 'title', 'Close closes the steps, back to the title screen');
     await ipad.ctx.close();
 
     const app = await fresh('', { title: true, app: true, ...iPad });
@@ -1031,7 +1031,7 @@ try {
     const counted = await onPages('game/', iPad);
     await counted.page.click('.t-slot .t-add');
     ok(await arrives(counted.sent, 'install-opened'), 'opening the steps sends install-opened');
-    await counted.page.click('#install .x');
+    await counted.page.click('#install .c-close');
     await counted.page.click('.t-slot .t-add');
     await settle();
     ok(counted.names().filter((n) => n === 'install-opened').length === 1, 'once per browsing session');
@@ -1110,7 +1110,7 @@ try {
   }
 
   // 21. Receiving Charms (spec 8.11, issue 164). In the Home Screen app, a Charm link's new egg arrives with a card and
-  //     one OK, then stands on the shelf and is kept; the same link again arrives silently, and your own egg is
+  //     only Add egg, then stands on the shelf and is kept; the same link again arrives silently, and your own egg is
   //     ignored with a fading line. A link the game can't read opens the game as usual, with that line. Past
   //     CHARM_SHELF_MAX, the oldest goes. A browser tab saves the egg, shows its card (Copy egg link, which copies the
   //     link, then the two pictures; on Android, adding Snakes first), and never a shelf. A testing aid or a Preview Build keeps nothing. Paste reads the clipboard, or where the browser
@@ -1132,15 +1132,15 @@ try {
     const app = await fresh('' + hash(PINK), { title: true, app: true });
     await waitFor(app.page, () => document.getElementById('charm').open);
     ok((await visible(app.page, '#charm .c-what')), 'the card says, under the egg, what eggs are for');
-    ok(/friend sent you an egg/.test(await app.page.evaluate(() => document.querySelector('#charm h2').textContent)) && (await visible(app.page, '#charm .c-ok .go'))
-      && !(await visible(app.page, '#charm .c-ways')) && !(await visible(app.page, '#charm .x')),
-      'in the Home Screen app, a new egg arrives with its card and a single OK');
+    ok(/friend sent you an egg/.test(await app.page.evaluate(() => document.querySelector('#charm h2').textContent)) && (await visible(app.page, '#charm .c-keep'))
+      && !(await visible(app.page, '#charm .c-ways')) && !(await visible(app.page, '#charm .c-close')),
+      'in the Home Screen app, a new egg arrives with its card and only Add egg');
     ok(JSON.stringify((await kept(app.page)).received) === JSON.stringify([PINK]), 'and is kept under snakes.charms');
     await app.page.mouse.click(5, 5); // a tap outside the card
-    ok(await cardOpen(app.page), 'a tap outside the card does not close it: only OK does');
-    await app.page.click('#charm .c-ok .go');
+    ok(await cardOpen(app.page), 'a tap outside the card does not close it: only Add egg does');
+    await app.page.click('#charm .c-keep');
     ok(!(await cardOpen(app.page)) && (await shelfEggs(app.page)) === 1 && (await visible(app.page, '#title .t-shelf .plank')) && (await visible(app.page, '#t-paste button')) && !(await visible(app.page, '#t-paste .t-hint')),
-      'after OK, it stands on the shelf, and the paste button shows without its hint');
+      'after Add egg, it stands on the shelf, and the paste button shows without its hint');
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     await settle();
@@ -1176,10 +1176,10 @@ try {
     const tab = await fresh(hash(PINK), { title: true, ...iPad, permissions: ['clipboard-read', 'clipboard-write'] });
     await waitFor(tab.page, () => document.getElementById('charm').open);
     ok((await visible(tab.page, '#charm .c-copy')) && !(await visible(tab.page, '#charm .c-back')) && !(await visible(tab.page, '#charm .c-ways'))
-      && !(await visible(tab.page, '#charm .c-ok')) && !(await visible(tab.page, '#charm .c-then')),
+      && !(await visible(tab.page, '#charm .c-keep')) && !(await visible(tab.page, '#charm .c-then')),
       'in Safari on an iPad, the egg page asks nothing: one Copy egg link button, and nothing else');
-    ok(!(await visible(tab.page, '#title')) && !(await visible(tab.page, '#game')) && !(await visible(tab.page, '#charm .x')),
-      'with no title screen or Arena behind it, and no ✕');
+    ok(!(await visible(tab.page, '#title')) && !(await visible(tab.page, '#game')) && !(await visible(tab.page, '#charm .c-close')),
+      'with no title screen or Arena behind it, and no Close');
     ok(!(await visible(tab.page, '#charm .c-what')), 'without the line about eggs, which is for the Home Screen app\'s card');
     ok(JSON.stringify((await kept(tab.page)).received) === JSON.stringify([PINK]) && JSON.stringify((await kept(tab.page)).unseen) === JSON.stringify([PINK.tag]),
       'the tab saves the egg, marked unseen for the app');
@@ -1209,7 +1209,7 @@ try {
     await tab.page.click('#charm .c-back');
     ok(await until(tab.page, () => document.getElementById('install').open && document.getElementById('charm').open), 'Get Snakes opens the install steps over the egg page');
     ok(/Save this egg/.test(await tab.page.evaluate(() => document.querySelector('#install .why').textContent)), 'saying they save the egg');
-    await tab.page.click('#install .x');
+    await tab.page.click('#install .c-close');
     ok(await until(tab.page, () => !document.getElementById('install').open && document.getElementById('charm').open), 'and closing them comes back to the egg page');
     await tab.page.reload();
     await waitFor(tab.page, () => window.__game?.state === 'title');
@@ -1246,7 +1246,7 @@ try {
     const droid = await fresh('v1/' + hash(PINK), { title: true, ...android });
     await waitFor(droid.page, () => document.getElementById('charm').open);
     ok((await visible(droid.page, '#charm .c-add')) && (await visible(droid.page, '#charm .c-wait')) && !(await visible(droid.page, '#charm .c-copy'))
-      && !(await visible(droid.page, '#title')) && !(await visible(droid.page, '#charm .x')),
+      && !(await visible(droid.page, '#title')) && !(await visible(droid.page, '#charm .c-close')),
       'in Chrome on Android, the egg page leads with adding Snakes, and says the egg is waiting in the app');
     await droid.page.close(); // the tab goes; its storage stays with the browser
     const droidApp = await droid.ctx.newPage();
@@ -1255,9 +1255,9 @@ try {
     await waitFor(droidApp, () => window.__game?.state === 'title');
     ok(await until(droidApp, () => document.getElementById('charm').open && /friend sent you an egg/.test(document.querySelector('#charm h2').textContent)),
       'the app, sharing the tab\'s storage, shows the card for the egg the tab saved');
-    await droidApp.click('#charm .c-ok .go');
+    await droidApp.click('#charm .c-keep');
     ok((await droidApp.evaluate(() => JSON.parse(localStorage.getItem('snakes.charms')).unseen)) === undefined && (await shelfEggs(droidApp)) === 1,
-      'and after OK, it stands on the shelf, seen');
+      'and after Add egg, it stands on the shelf, seen');
     await droidApp.reload();
     await waitFor(droidApp, () => window.__game?.state === 'title');
     await settle();
@@ -1267,7 +1267,8 @@ try {
     const laptop = await fresh(hash(PINK), { title: true });
     await waitFor(laptop.page, () => document.getElementById('charm').open);
     ok((await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add'))
-      && !(await visible(laptop.page, '#charm .c-back')), 'in a tab that can\'t add Snakes (a laptop), the card shows only Copy egg link');
+      && !(await visible(laptop.page, '#charm .c-back')) && (await visible(laptop.page, '#charm .c-close')) && !(await visible(laptop.page, '#charm .c-keep')),
+      'in a tab that can\'t add Snakes (a laptop), the card shows only Copy egg link and Close');
     await laptop.page.click('#charm .c-copy');
     ok(await until(laptop.page, () => document.getElementById('charm').classList.contains('copied')), 'Copy egg link on a laptop copies the link');
     ok(!(await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-then')) && (await visible(laptop.page, '#charm .c-get-elsewhere')),
@@ -1276,17 +1277,17 @@ try {
     ok(await until(laptop.page, () => {
       const card = document.querySelector('#charm .t-card'), box = card.getBoundingClientRect();
       return box.top >= 0 && box.bottom <= innerHeight && card.scrollHeight > card.clientHeight && getComputedStyle(card).overflowY === 'auto';
-    }), 'on a screen too short for it, the Charm card fits and scrolls, so its ✕ and its last steps can be reached');
+    }), 'on a screen too short for it, the Charm card fits and scrolls, so its Close and its last steps can be reached');
     await laptop.page.setViewportSize({ width: W, height: H });
-    await laptop.page.click('#charm .x');
+    await laptop.page.click('#charm .c-close');
     await laptop.page.click('.t-play button');
-    ok(await until(laptop.page, () => window.__game.state === 'waiting'), 'and with no app to go to, ✕ closes it and the game plays');
+    ok(await until(laptop.page, () => window.__game.state === 'waiting'), 'and with no app to go to, Close closes it and the game plays');
     await laptop.ctx.close();
 
     const asApp = await fresh('preview/?as=app' + hash(PINK), { title: true });
     await waitFor(asApp.page, () => document.getElementById('charm').open);
-    ok((await visible(asApp.page, '#charm .c-ok .go')) && !(await visible(asApp.page, '#charm .c-ways')), 'with ?as=app, a browser tab gets the Home Screen app\'s card, with one OK');
-    await asApp.page.click('#charm .c-ok .go');
+    ok((await visible(asApp.page, '#charm .c-keep')) && !(await visible(asApp.page, '#charm .c-ways')), 'with ?as=app, a browser tab gets the Home Screen app\'s card, with only Add egg');
+    await asApp.page.click('#charm .c-keep');
     ok((await shelfEggs(asApp.page)) === 1 && (await visible(asApp.page, '#t-paste button')) && (await kept(asApp.page)) === null,
       'and its shelf and Paste link, keeping nothing');
     await asApp.ctx.close();
@@ -1299,7 +1300,7 @@ try {
     }
     const pv = await fresh('preview/' + hash(PINK), { title: true, app: true });
     await waitFor(pv.page, () => document.getElementById('charm').open);
-    await pv.page.click('#charm .c-ok .go');
+    await pv.page.click('#charm .c-keep');
     ok((await kept(pv.page)) === null && (await shelfEggs(pv.page)) === 1, 'a Preview Build receives the egg while it is open, but keeps nothing');
     await pv.ctx.close();
 
@@ -1325,7 +1326,7 @@ try {
     await p.page.evaluate((t) => navigator.clipboard.writeText(t), `I sent you a Snake egg!\n${charmLink(BLUE)}\n\nSent from my iPad`);
     await p.page.click('#t-paste button');
     ok(await until(p.page, () => document.getElementById('charm').open), 'Paste reads a Charm link from the clipboard, even inside a whole message, and its egg arrives');
-    await p.page.click('#charm .c-ok .go');
+    await p.page.click('#charm .c-keep');
     ok(await until(p.page, () => !document.querySelector('#title .t-shelf').hidden) && (await layout()) === before,
       'the first egg on the shelf, and its hint going, move nothing else on the title screen');
     await p.page.evaluate(() => (navigator.clipboard.readText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))));
@@ -1338,10 +1339,16 @@ try {
       v.received.push(e);
       localStorage.setItem('snakes.charms', JSON.stringify(v));
     }, other);
+    ok((await visible(p.page, '#pastebox .c-keep')) && (await visible(p.page, '#pastebox .c-close')), 'the box has Add egg and Close');
+    await p.page.click('#pastebox .c-close');
+    ok(!(await p.page.evaluate(() => document.getElementById('pastebox').open)), 'Close closes the box');
+    await p.page.click('#t-paste button');
+    await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', charmLink(PINK));
-    await p.page.click('#pastebox .go');
-    ok(await until(p.page, () => document.getElementById('charm').open), 'a Charm link pasted there arrives');
-    await p.page.click('#charm .c-ok .go');
+    await p.page.click('#pastebox .c-keep');
+    await settle();
+    ok(!(await cardOpen(p.page)) && !(await p.page.evaluate(() => document.getElementById('pastebox').open)),
+      'Add egg there is the only yes: the box closes, and no card asks again');
     ok(JSON.stringify((await kept(p.page)).received.map((e) => e.tag)) === JSON.stringify([BLUE.tag, other.tag, PINK.tag]),
       'and is kept after an egg another page kept meanwhile, which stays');
     ok((await shelfEggs(p.page)) === 3, 'all three eggs are on the shelf');
@@ -1355,18 +1362,18 @@ try {
     await p.page.click('#t-paste button');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', charmLink(tabbed));
-    await p.page.click('#pastebox .go');
+    await p.page.click('#pastebox .c-keep');
     ok(await until(p.page, () => document.querySelectorAll('#title .t-shelf .eggs .egg').length === 4) && !(await cardOpen(p.page)),
       'pasting an egg a tab kept already shows it on the shelf, with no card');
     await p.page.click('#t-paste button');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', charmLink(PINK).replace(/c=.*/, 'c=xyz'));
-    await p.page.click('#pastebox .go');
+    await p.page.click('#pastebox .c-keep');
     ok(/didn.t work/.test(await toast(p.page)), 'a Charm link pasted there that the game can\'t read shows the didn\'t-work line');
     await p.page.click('#t-paste button');
     await waitFor(p.page, () => document.getElementById('pastebox').open);
     await p.page.fill('#pastebox textarea', 'hello');
-    await p.page.click('#pastebox .go');
+    await p.page.click('#pastebox .c-keep');
     ok(/No link to paste.*message/.test(await toast(p.page)), 'text with no Charm link says to go back to the message and tap it again');
     // A Charm link for a newer Snakes (here 1.hat.ff5d8f.k3x9q2, a kind this version doesn't know): the game looks for a
     // newer version, saying so until it gives up. This page has no newer version to find, so after NEWER_WAIT (10 s) it
@@ -1376,7 +1383,7 @@ try {
       await p.page.click('#t-paste button');
       await waitFor(p.page, () => document.getElementById('pastebox').open);
       await p.page.fill('#pastebox textarea', newer);
-      await p.page.click('#pastebox .go');
+      await p.page.click('#pastebox .c-keep');
     };
     await pasteNewer();
     ok(/Getting the newest Snakes/.test(await toast(p.page)), 'a Charm link for a newer Snakes: the game says it is getting the newest Snakes');
@@ -1403,30 +1410,47 @@ try {
     await c.ctx.close();
   }
 
-  // 22. The settings card (spec 8.12, issue 263): opens from the title screen like About, in a browser tab too. A tap picks a
-  //     steering and leaves the card open; the choice is stored, counted only when it changes, and steers the Snake.
-  //     A Preview Build and a testing aid use a choice but never store it.
+  // 22. The settings card (spec 8.12, issue 263): opens from the title screen like About, in a browser tab too. A tap checks a
+  //     steering; Save, its only way out (or Escape), keeps it. The choice is stored, counted only when it changes, and
+  //     steers the Snake. A Preview Build and a testing aid use a choice but never store it.
   {
     const open = (page) => page.evaluate(() => document.getElementById('settings').open);
     const picked = (page) => page.evaluate(() => [...document.querySelectorAll('#settings .s-pick[aria-pressed="true"]')].map((b) => b.textContent.trim()).join());
     const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.settings')));
     const pick = (page, name) => page.getByRole('button', { name }).click();
+    const save = (page) => page.click('#settings .c-keep');
+    const visible = (page, sel) => page.evaluate((q) => document.querySelector(q)?.getClientRects().length > 0, sel);
     const { ctx, page, sent, names } = await onPages('game/');
     await page.click('#t-settings button');
     ok((await open(page)) && (await picked(page)) === 'Follow my finger', `Settings opens the card, with "Follow my finger" chosen (${await picked(page)})`);
-    await pick(page, 'Follow my finger');
+    ok((await visible(page, '#settings .c-keep')) && !(await page.$('#settings .c-close')), 'its only button is Save');
     await pick(page, 'Joystick');
-    ok(await arrives(sent, 'steering-joystick'), 'picking the joystick counts steering-joystick');
-    ok(!names().includes('steering-finger'), 'and picking what was already chosen counts nothing');
-    ok((await open(page)) && (await picked(page)) === 'Joystick', 'the card stays open, showing the new choice');
-    ok((await stored(page))?.steering === 'joystick', `which is stored (${JSON.stringify(await stored(page))})`);
+    ok((await open(page)) && (await picked(page)) === 'Joystick', 'a tap checks the joystick, and the card stays open');
+    await settle();
+    ok(!names().some((n) => n.startsWith('steering-')) && (await stored(page)) === null, 'but nothing counts or is stored until Save');
     await page.mouse.click(15, H / 2);
-    ok(!(await open(page)) && (await state(page)) === 'title', 'a tap outside the card closes it');
+    ok(await open(page), 'a tap outside the card does nothing: only Save closes it');
+    await save(page);
+    ok(!(await open(page)) && (await state(page)) === 'title', 'Save closes the card');
+    ok(await arrives(sent, 'steering-joystick'), 'and keeps the joystick, counting steering-joystick');
+    ok((await stored(page))?.steering === 'joystick', `which is stored (${JSON.stringify(await stored(page))})`);
+    await page.click('#t-settings button');
+    await pick(page, 'Follow my finger');
+    await page.keyboard.press('Escape');
+    ok(!(await open(page)) && (await stored(page))?.steering === 'finger', 'Escape does what Save does');
+    await page.click('#t-settings button');
+    await pick(page, 'Joystick');
+    await save(page);
+    await page.click('#t-settings button');
+    await save(page);
+    await settle();
+    ok(names().filter((n) => n === 'steering-joystick').length === 2 && (await picked(page)) === 'Joystick',
+      'saving what was already chosen counts nothing');
     await page.reload();
     await waitFor(page, () => window.__game?.state === 'title');
     ok((await picked(page)) === 'Joystick', 'opened again, the game still has the joystick');
     await settle();
-    ok(names().filter((n) => n.startsWith('steering-')).length === 1, 'and counts nothing more');
+    ok(names().filter((n) => n.startsWith('steering-')).length === 3, 'and counts nothing more');
 
     // Right of the head, the finger moves left: toward the finger would be right.
     await pressPlay(page);
@@ -1442,6 +1466,7 @@ try {
     for (const [what, p] of [['a Preview Build', await fresh('preview/', { title: true })], ['?as=app', await fresh('?as=app', { title: true })]]) {
       await p.page.click('#t-settings button');
       await pick(p.page, 'Joystick');
+      await save(p.page);
       ok((await picked(p.page)) === 'Joystick' && (await stored(p.page)) === null, `${what} takes the choice but does not store it`);
       await p.ctx.close();
     }
