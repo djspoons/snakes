@@ -1,6 +1,6 @@
 {
-  "before": "the merge base, e40b0d1",
-  "after": "this pull request, a1cc5c9",
+  "before": "the merge base, b7e9461",
+  "after": "this pull request, dc5a4ab",
   "listed": [
     "title-about",
     "charm-shelf-empty",
@@ -926,6 +926,20 @@
       "views": []
     },
     {
+      "name": "playing-cute-eating",
+      "about": "The Cute Skin with its mouth open on Food: the heart on its forehead",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing-cute",
+      "about": "The Cute Skin on the Player's Snake (?skin=cute), crossing itself: salmon and magenta hearts in ink outlines down the back; Bots keep Plain",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
       "name": "paused",
       "about": "Paused during play",
       "status": "same",
@@ -933,8 +947,8 @@
       "views": []
     },
     {
-      "name": "paused-start-over",
-      "about": "Paused, after one tap on Start over",
+      "name": "paused-exit",
+      "about": "Exit while paused: the \"Exit this Game?\" card",
       "status": "same",
       "listed": false,
       "views": []
