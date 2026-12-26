@@ -140,6 +140,9 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
   test('a layer that its region has no colour for', () => {
     const second = (x, y) => (y < 20 && x >= 200 && x < 230 ? 255 : 0);
     assert.deepEqual(fails(changed('plain', { body: [was, second] })), ['layers']);
+    const none = read('plain');
+    delete none.skin.colors.backPattern;
+    assert.deepEqual(fails(none), ['layers'], 'nor when skin.json leaves the pattern colour out');
   });
 
   test('rule 14: a Part that isn\'t in the Parts library', () => {

@@ -272,7 +272,7 @@ function easyToSee(k, body) {
 // Every layer a picture uses has a colour, in each region it is on in: without one, nothing says what it should show.
 function layersColoured(k, { body, head }) {
   const missing = new Set();
-  const look = (layers, region) => layers.forEach((l, j) => l.forEach((_, i) => { if (on(l, i) && !k[`${region(i)}Pattern`][j]) missing.add(`${region(i)} pattern colour ${j + 1}`); }));
+  const look = (layers, region) => layers.forEach((l, j) => l.forEach((_, i) => { if (on(l, i) && !k[`${region(i)}Pattern`]?.[j]) missing.add(`${region(i)} pattern colour ${j + 1}`); }));
   look(body, (i) => (isBelly(Math.floor(i / W)) ? 'belly' : 'back'));
   look(head, () => 'head');
   return { pass: !missing.size, detail: missing.size ? `the pictures use a layer that skin.json gives no colour: ${[...missing].join(', ')}` : 'every layer the pictures use has a colour' };
