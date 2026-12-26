@@ -65,7 +65,7 @@ Every test you add or change meets the criteria in [`testing.md`](testing.md).
 | what the game page decides (pausing, input, Best Score, testing aids) | extend `scripts/game-check.mjs` |
 | the service worker, launcher, or `versions.js` | `node scripts/offline-check.mjs` and `--stub` |
 | the Snake model, a motion or a Part in the Parts library (`mesh3d.js`, `slither.js`, a Skin's `parts`) | `npm run parts-check -- --proof` passes (the Parts check workflow runs it too); when a fix removes known faults, commit the shorter `scripts/parts-check/known-faults.json` (`--update-known`) |
-| what's on screen | `npm run screens` and look at the contact sheet; list the screens it means to change under **Screens** in the pull request; ask the owner to check close calls on an iPad |
+| what's on screen | it passes the check in [`design.md`](design.md) (*Check a changed screen*); `npm run screens` and look at the contact sheet; list the screens it means to change under **Screens** in the pull request; ask the owner to check close calls on an iPad |
 | a new source file | start it with the SPDX header (README, *For contributors*) |
 
 A bug fix comes with a **regression test**: one that fails on `main` and passes with the fix. Say in the
