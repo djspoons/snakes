@@ -126,6 +126,9 @@ const wobblingEgg = (egg, style = '') => eggSvg(egg.colour, 'egg wob').replace('
 // The words and picture of the buttons that show in more than one place (docs/design.md, Buttons).
 const KEEP_PLAYING = `${SYM.play}<span>Keep playing</span>`;
 const EXIT = `${SYM.exit}<span>Exit</span>`;
+const CLOSE = `${SYM.close}<span>Close</span>`;
+const SAVE = `${SYM.check}<span>Save</span>`;
+const ADD_EGG = `${SYM.check}<span>Add egg</span>`;
 const EXIT_SETTLE = 400; // ms
 
 export function createScreens({
@@ -222,14 +225,17 @@ export function createScreens({
   let toastTimers = [];
   const pasteEl = $('#t-paste');
   pasteEl.querySelector('button').innerHTML = SYM.paste;
-  charmCard.querySelector('.x').innerHTML = SYM.close;
-  pasteBox.querySelector('.x').innerHTML = SYM.close;
-  unlockCard.querySelector('.x').innerHTML = SYM.close;
+  // Each card's buttons (docs/design.md, Cards): Close leaves it as it was; the green one names the change.
+  for (const b of document.querySelectorAll('dialog .c-acts .c-close')) b.innerHTML = CLOSE;
+  charmCard.querySelector('.c-keep').innerHTML = ADD_EGG;
+  pasteBox.querySelector('.c-keep').innerHTML = ADD_EGG;
+  $('#settings .c-keep').innerHTML = SAVE;
+  charmCard.querySelector('.c-copy').innerHTML = `${SYM.copy}<span>Copy egg link</span>`;
+  charmCard.querySelector('.c-back').innerHTML = `${SYM.addHome}<span>Get Snakes</span>`;
   unlockCard.querySelector('.u-share').innerHTML = `${SYM.share}<span>Share</span>`;
   unlockCard.querySelector('.u-pickbtn').innerHTML = `${SYM.brush}<span>Pick</span>`;
   unlockCard.querySelector('.u-back').innerHTML = `${SYM.again}<span>Pick again</span>`;
   unlockCard.querySelector('.u-keep').innerHTML = `${SYM.check}<span>Keep</span>`;
-  unlockCard.querySelector('.u-close').innerHTML = `${SYM.close}<span>Close</span>`;
   const charmPics = charmCard.querySelectorAll('.c-then .k');
   charmPics[0].innerHTML = SYM.snakesIcon;
   charmPics[1].innerHTML = SYM.paste;
@@ -237,11 +243,8 @@ export function createScreens({
   title.querySelector('.t-share button').innerHTML = SYM.share;
   title.querySelector('#t-about button').innerHTML = SYM.about;
   title.querySelector('#t-settings button').innerHTML = SYM.settings;
-  settings.querySelector('.x').innerHTML = SYM.close;
-  about.querySelector('.x').innerHTML = SYM.close;
   // What's new on the About card: the newest three changes Players can see (changes.js), as plain text.
   about.querySelector('.news').replaceChildren(...WHATS_NEW.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
-  install.querySelector('.x').innerHTML = SYM.close;
   let titleOut = null; // the timer that hides the title screen once it has faded
   let noteOut = null;
   title.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -254,18 +257,34 @@ export function createScreens({
   title.querySelector('#t-about button').addEventListener('click', () => {
     if (!title.classList.contains('out')) about.showModal();
   });
-  // The settings card (spec 8.12): a tap on a steering picks it, and the card stays open.
+  // The settings card (spec 8.12): a tap on a steering checks it, and Save keeps the checked one. It opens showing the
+  // steering in use. Save is its only way out: Escape does the same, and a tap outside it does nothing.
   const steerings = [...settings.querySelectorAll('.s-pick')];
   const demos = settings.querySelectorAll('canvas');
+  let steeringInUse = null;
+  const check = (steering) => {
+    for (const b of steerings) b.setAttribute('aria-pressed', String(b.dataset.steering === steering));
+  };
+  const checked = () => steerings.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.steering ?? steeringInUse;
   const openSettings = () => {
     if (settings.open) return;
+    check(steeringInUse);
     settings.showModal();
     playDemos(demos, () => settings.open);
+  };
+  const saveSettings = () => {
+    settings.close();
+    onSteering(checked());
   };
   title.querySelector('#t-settings button').addEventListener('click', () => {
     if (!title.classList.contains('out')) openSettings();
   });
-  for (const b of steerings) b.addEventListener('click', () => onSteering(b.dataset.steering));
+  for (const b of steerings) b.addEventListener('click', () => check(b.dataset.steering));
+  settings.querySelector('.c-keep').addEventListener('click', saveSettings);
+  settings.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    saveSettings();
+  });
   // The slot's install button (it's drawn again with each title screen, so listen on the slot).
   // The unlock ribbon under the Best (spec 8.11) is drawn there too.
   let unlockTapped = false; // the ribbon sparkles until it's first tapped (this launch)
@@ -282,16 +301,17 @@ export function createScreens({
   for (const card of [about, settings, install, charmCard, pasteBox, unlockCard]) {
     card.addEventListener('pointerdown', (e) => e.stopPropagation());
     card.addEventListener('click', (e) => {
-      // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK, and the egg
-      // page in a tab never closes.
-      if (card === charmCard && (!card.classList.contains('tab') || card.classList.contains('page'))) return;
       // "Keep this color?" asks before something that can't be undone: a tap outside goes back a step, to the colors
       // (docs/design.md, Are you sure?).
       if (card === unlockCard && card.classList.contains('sure')) {
         if (e.target === card) pickAgain();
         return;
       }
-      if (e.target === card || e.target.closest('.x')) card.close();
+      // Close, or a tap outside the card. A card with only one button closes only by it: Settings by Save, and a friend's
+      // egg arriving in the Home Screen app by Add egg. The egg page in a tab never closes.
+      if (e.target.closest('.c-close')) return card.close();
+      if (card === settings || (card === charmCard && (!card.classList.contains('tab') || card.classList.contains('page')))) return;
+      if (e.target === card) card.close();
     });
   }
   // Keys pressed on the title screen and the cards are theirs: Space presses the focused button there, not Boost
@@ -305,13 +325,14 @@ export function createScreens({
   pasteEl.querySelector('button').addEventListener('click', () => {
     if (!title.classList.contains('out')) onPaste();
   });
-  pasteBox.querySelector('.go').addEventListener('click', () => {
+  // Add egg: the pasted egg goes straight onto the shelf, with no card asking again.
+  pasteBox.querySelector('.c-keep').addEventListener('click', () => {
     const text = pasteText.value;
     pasteBox.close();
     onPasteText(text);
   });
-  // A friend's egg arriving: OK (or Escape) puts it on the shelf; in a tab, "Copy egg link" and the way to get Snakes.
-  charmCard.querySelector('.c-ok .go').addEventListener('click', () => charmCard.close());
+  // A friend's egg arriving: Add egg (or Escape) puts it on the shelf; in a tab, "Copy egg link" and the way to get Snakes.
+  charmCard.querySelector('.c-keep').addEventListener('click', () => charmCard.close());
   charmCard.addEventListener('close', () => {
     if (!charmCard.classList.contains('tab')) onArrived();
   });
@@ -393,7 +414,6 @@ export function createScreens({
   unlockCard.querySelector('.u-back').addEventListener('click', () => pickAgain());
   unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColour(pickedColour(pick.hue, pick.light)));
   unlockCard.querySelector('.u-share').addEventListener('click', () => onShareCharm());
-  unlockCard.querySelector('.u-close').addEventListener('click', () => unlockCard.close());
   // Escape does what a tap outside does: on "Keep this color?" it goes back to the colors; elsewhere it closes the card.
   unlockCard.addEventListener('cancel', (e) => {
     if (!unlockCard.classList.contains('sure')) return;
@@ -505,7 +525,8 @@ export function createScreens({
     showSettings: openSettings,
     // The steering the settings card shows as chosen: 'finger' or 'joystick'.
     setSteering(steering) {
-      for (const b of steerings) b.setAttribute('aria-pressed', String(b.dataset.steering === steering));
+      steeringInUse = steering;
+      check(steering);
     },
     showAbout() {
       if (!about.open) about.showModal();
@@ -547,7 +568,7 @@ export function createScreens({
       drawPick();
       if (sure) showSure();
     },
-    // After Keep: "Your egg!", wobbling, with Share and OK.
+    // After Keep: "Your egg!", wobbling, with Close and Share.
     showYourEgg(egg) {
       if (!unlockCard.open) unlockCard.showModal();
       unlockStage('done', 'Your egg!');
@@ -558,9 +579,9 @@ export function createScreens({
       if (unlockCard.open) unlockCard.querySelector('.u-copied').hidden = false;
       else this.charmNote('copied');
     },
-    // A friend's egg arriving. tab: false in the Home Screen app (one OK). In a browser tab, "Copy egg link", with guide
+    // A friend's egg arriving. tab: false in the Home Screen app (only Add egg). In a browser tab, "Copy egg link", with guide
     // (see install.js) for adding Snakes to the Home Screen, or null where this browser can't. page: the egg page, where
-    // this browser can install Snakes: the whole screen, with no title screen behind it and no ✕. On Android, where a tab
+    // this browser can install Snakes: the whole screen, with no title screen behind it and no Close. On Android, where a tab
     // means Snakes most likely isn't installed and the tab has already saved the egg for the app, it leads with adding
     // Snakes, and says the egg is waiting in the app.
     showArrival(egg, { tab = false, guide = null, page = false } = {}) {

@@ -8,6 +8,12 @@ import { frontMap, layersOf, BODY_W, BODY_H, HEAD_N } from './skins.js';
 import cuteSkin from '../../skins/cute/skin.json';
 import cuteBody from '../../skins/cute/body.png';
 import cuteHead from '../../skins/cute/head.png';
+import eagleSkin from '../../skins/eagle/skin.json';
+import eagleBody from '../../skins/eagle/body.png';
+import eagleHead from '../../skins/eagle/head.png';
+import hummSkin from '../../skins/humm/skin.json';
+import hummBody from '../../skins/humm/body.png';
+import hummHead from '../../skins/humm/head.png';
 import plainSkin from '../../skins/plain/skin.json';
 import plainBody from '../../skins/plain/body.png';
 import plainHead from '../../skins/plain/head.png';
@@ -23,6 +29,8 @@ export const SKINS = {
   tiger: { ...tigerSkin, pictures: { body: tigerBody, head: tigerHead } }, // hidden: only ?skin=tiger puts it on (spec 14)
   wolf: { ...wolfSkin, pictures: { body: wolfBody, head: wolfHead } }, // hidden: only ?skin=wolf
   cute: { ...cuteSkin, pictures: { body: cuteBody, head: cuteHead } }, // hidden: only ?skin=cute
+  eagle: { ...eagleSkin, pictures: { body: eagleBody, head: eagleHead } }, // hidden: only ?skin=eagle
+  humm: { ...hummSkin, pictures: { body: hummBody, head: hummHead } }, // hidden: only ?skin=humm
 };
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.

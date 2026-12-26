@@ -37,7 +37,7 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger**, **Wolf** and **Cute** do, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger, Wolf and Cute are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger**, **Wolf**, **Cute**, **Eagle** and **Hummingbird** do, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; the others are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Pattern piece**:
@@ -45,7 +45,7 @@ A patch of a Skin's pattern that hangs together, whatever its colours: a stripe,
 _Avoid_: Mark, spot, blotch, piece (alone, where it could mean Food)
 
 **Part**:
-One piece of a Snake's model. The head (an upper head over a lower jaw) and the body are on every Snake; every other Part (a snout, eyes, teeth, a nose, ears, a hat) comes from the Parts library, and none of them changes play. A **fixed** Part keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping); eyes, teeth, a nose and ears are fixed. The head and body aren't: the mouth opens and the body bends.
+One piece of a Snake's model. The head (an upper head over a lower jaw) and the body are on every Snake; every other Part (a snout or beak, eyes, teeth, a nose, ears, a crest, a hat) comes from the Parts library, and none of them changes play. A **fixed** Part keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping); eyes, teeth, a nose, ears and a crest are fixed. The head and body aren't: the mouth opens and the body bends.
 _Avoid_: Fixture, add-on, accessory, attachment, component
 
 **Parts library**:

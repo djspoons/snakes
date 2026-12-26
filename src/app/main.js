@@ -60,10 +60,11 @@ const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >
 // ?look=old: every Snake drawn the old way, as before the 3D model, to compare during the switch (spec 14). It changes
 // only the look, so a Game played with it saves as usual. It goes, with the old drawing, a week after the model is live.
 const oldLook = params.get('look') === 'old';
-// ?skin=tiger, wolf or cute: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It changes only the look,
-// so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it on too.
+// ?skin=tiger, wolf, cute, eagle or humm: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It
+// changes only the look, so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it
+// on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
-const playerSkin = ['tiger', 'wolf', 'cute'].includes(askedSkin) ? askedSkin : 'plain';
+const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm'].includes(askedSkin) ? askedSkin : 'plain';
 // ?update=none: this page never takes another version by itself, not on the title screen, at Exit, or for a
 // Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start still
 // goes through the launcher.
@@ -158,7 +159,7 @@ const screens = createScreens({
   onResume: () => resume(),
   onExit: () => exitGame(),
   onPaste: () => paste(),
-  onPasteText: (text) => arrive(charmInText(text)),
+  onPasteText: (text) => arrive(charmInText(text), { added: true }),
   onCopyCharm: () => copyCharm(),
   onArrived: () => arrived(),
   onUnlock: () => screens.showUnlock(),
@@ -296,9 +297,10 @@ async function shareCharm() {
 // Screen app a new egg gets its card, and so does one a tab saved that the app hasn't shown yet; one it has shown
 // arrives silently. A tab saves it, marked unseen for the app (on Android they share storage), and shows the egg page
 // where this browser can install Snakes, or else its closable card, whether or not this tab saw the egg before.
+// added: the kid already said yes, with Add egg in the paste box, so the egg goes straight onto the shelf with no card.
 let arriving = null; // the egg on the card
 let eggPage = false; // a tab shows the egg page: no title screen and no play (spec 8.11, Receiving)
-function arrive(found) {
+function arrive(found, { added = false } = {}) {
   if (found.none) return screens.charmNote('none');
   if (found.bad) return screens.charmNote('bad');
   if (found.newer) return waitForNewer(found.code);
@@ -319,7 +321,8 @@ function arrive(found) {
   if (!homeScreenApp) {
     eggPage = installAs !== null;
     screens.showArrival(found.egg, { tab: true, guide: installAs, page: eggPage });
-  } else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
+  } else if (added) arrived();
+  else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
 }
 
 // A Charm link for a newer Snakes (spec 8.11): the title screen takes the next version as soon as one is ready (as
@@ -385,7 +388,7 @@ function switchVersion() {
   });
 }
 
-// The Home Screen app's card closed (OK): the egg is on the shelf, and every egg a tab saved counts as seen.
+// The Home Screen app's card closed (Add egg), or the paste box's Add egg was tapped: the egg is on the shelf, and every egg a tab saved counts as seen.
 function arrived() {
   if (keepCharms) charms = loadCharms(storage);
   if (charms.unseen.length) {

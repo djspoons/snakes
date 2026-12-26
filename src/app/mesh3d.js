@@ -91,6 +91,7 @@ class Model {
     this.groups = []; // each surface's vertices, for the parts-and-motion checker: { from, to, part, fixed, id }
     this.fixed = false; // whether the Part being built is a fixed Part (not the snout itself)
     this.carry = false; // whether the Part being built carries the head pattern on up from the head under it
+    this.skin = null; // the Skin the head is built for (a beak takes its colour)
     this.eye = null; // the eye's ball radii and where its pupil sits on it (ahead, out), for the pupils' look
   }
   // id: which part each vertex is on, for the checker's pictures (PART_NAMES), a number or a function of (p, n)
@@ -325,11 +326,119 @@ const PARTS = {
   },
 };
 
+// ---- head Parts for the kids' Skins (issue 268): a hooked beak and a needle, two crests, heart ears
+
+// A beak's colour is the Skin's own `beak` colour, which must be fixed: the head model is built once for each Skin, so a
+// colour that changes with the Snake's can't be built into it. Without one, the beak is in the head's colours.
+function beakColour(m) {
+  const c = m.skin?.colors?.beak;
+  if (!c) return null;
+  if (!c.fixed) throw new Error(`Skin ${m.skin.name}: a beak's colour must be fixed`);
+  return skinColors({ colors: { beak: c } }, 0).beak;
+}
+// A beak: the default upper head and jaw, but ahead of `from` × hr each narrows toward a point (`taper`), the upper one
+// flattening (`flat`) and dropping toward its tip, and hooking down in front of the jaw's tip (`hook`). `long` and
+// `jawLong`: how far out the upper head and the jaw reach; behind the middle both are the default snout's, so the head's
+// back is every Snake's. Ahead of `from` both are in the beak colour, if the Skin has one. It narrows smoothly all along,
+// with no crease round it: `ex` above 1 narrows slowly at first (a hooked beak), below 1 quickly, then runs on thin to
+// its point (a needle).
+function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, jawNarrow = 0.3 }) {
+  const col = beakColour(m), tipU = long + 0.1, jawTip = jawLong + 0.12;
+  const sOf = (u, tip) => Math.min(1, Math.max(0, (u - from) / (tip - from)));
+  const g = ex < 1 ? (s) => (1 - Math.exp(-7 * s * s)) / (1 - Math.exp(-7)) : (s) => s ** ex;
+  m.surface(sph((q) => {
+    const u = q[0] * (q[0] < 0 ? 1.3 : long) + 0.1, f = Math.max(0, u) / 1.4, s = sOf(u, tipU);
+    const wide = (0.98 - 0.42 * f) * (1 - taper * g(s));
+    const w = (q[2] > 0 ? (q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2]) * (1 - flat * g(s)) : q[2] * 0.14) + 0.12 - hook * s ** 3;
+    return [u, q[1] * wide, w];
+  }, 0.8), 96, 48, { pat: true, color: (p, n) => {
+    // the mouth's roof, but for under a hooked tip, which shows the beak's colour as it hooks down
+    if (n[2] < -0.55 && !(col && p[0] > tipU - 0.3)) return MOUTH_ROOF;
+    return col && p[0] > from ? col : 1;
+  }, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
+  m.surface(sph((q) => {
+    const u = q[0] * (q[0] < 0 ? 1.15 : jawLong) + 0.12, f = Math.max(0, u) / 1.27, s = sOf(u, jawTip);
+    const wide = (0.82 - jawNarrow * f) * (1 - taper * 0.9 * g(s));
+    return [u, q[1] * wide, q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36 * (1 - 0.5 * g(s))];
+  }, 0.8), 80, 40, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : col && p[0] > from ? col : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+}
+
+// A crest: five feathers fanned across the back of the head, each a leaf from a root set into the head, `L` × hr long
+// and `W` wide, `T` × W thick, along a direction `pitch` up from pointing back and `yaw` out to the side. Its colours are
+// the crest's own, as drawn, whatever the Skin: `eagle`, pointed and dark brown with an orange vein and lighter barbs;
+// `plume`, round-tipped in blues and lilac in turn, each with a dark dot near its tip.
+const FEATHER = { brown: [86, 38, 26], barb: [150, 70, 40], vein: [214, 96, 40] };
+const PLUMES = [[46, 66, 205], [204, 164, 230], [112, 196, 236], [204, 164, 230], [46, 66, 205]], PLUME_DOT = [52, 44, 120], MID_DOT = [20, 22, 70];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function crest(m, kind, feather) {
+  [-2, -1, 0, 1, 2].forEach((k) => {
+    const { root, pitch, yaw, L, W, T = 0.32 } = feather(k, Math.abs(k));
+    const d = nrm([-Math.cos(pitch) * Math.cos(yaw), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)]);
+    const s1 = nrm(cross([0.5, 0, 1], d)), s2 = cross(d, s1); // each shows its broad side up and a little forward
+    const wide = kind === 'eagle'
+      ? (a) => W * Math.sin(Math.PI * Math.min(1, a ** 0.85)) ** 0.75
+      : (a) => W * (a < 0.6 ? Math.sin((Math.PI / 2) * (a / 0.6)) ** 0.7 : Math.sqrt(Math.max(0, 1 - ((a - 0.6) / 0.4) ** 2)));
+    const F = (a, b) => {
+      const w = wide(a), ph = b * Math.PI * 2;
+      return [0, 1, 2].map((i) => root[i] + d[i] * L * a + s1[i] * w * Math.cos(ph) + s2[i] * w * T * Math.sin(ph));
+    };
+    const color = (p) => {
+      // where on the feather: a along it from the root, x across it from its middle (±1 at its edge)
+      const r = sub(p, root), a = dot3(r, d) / L, x = dot3(r, s1) / (wide(Math.min(0.999, Math.max(0.001, a))) || 1e-3);
+      if (kind === 'eagle') {
+        if (Math.abs(x) < 0.12 && a < 0.9) return FEATHER.vein;
+        return (a * 7 + Math.abs(x) * 1.6) % 1 < 0.22 ? FEATHER.barb : FEATHER.brown;
+      }
+      if (Math.hypot((a - 0.74) / 0.1, x / 0.38) < 1) return k === 0 ? MID_DOT : PLUME_DOT;
+      return PLUMES[k + 2];
+    };
+    m.surface(F, 72, 40, { color, anchor: root[0], id: 14 });
+  });
+}
+
+// Heart ears: a heart on each side of the back of the head, thick and rounded, set into the head, leaning back and
+// drooping out, its face turned forward, out and up so it shows from above and from the side. Its front is the ear
+// colour (7) with a small diamond of the back colour in the middle, its back the back colour (8), and an ink line runs
+// round it between the two, like the outline of a painted heart.
+function heartEar(m, c, S, out, droop, back) {
+  const up = nrm([-back, out * Math.sin(droop), Math.cos(droop)]), fw0 = [1, out * 0.7, 0.4], k0 = dot3(fw0, up);
+  const fw = nrm([0, 1, 2].map((i) => fw0[i] - k0 * up[i])), side = cross(up, fw);
+  const H = (t) => [Math.sin(t) ** 3, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16];
+  const F = (a, b) => {
+    const t = b * Math.PI * 2, [hx, hy] = H(t), r = Math.sin(Math.PI * a), z = Math.cos(Math.PI * a);
+    const p = [0, 1, 2].map((i) => c[i] + side[i] * S * hx * r + up[i] * S * (hy * r + 0.08) + fw[i] * S * 0.3 * z);
+    p.a = a; p.x = hx * r; p.y = hy * r; // where on the heart: a 0 the middle of its face, 0.5 its rim, 1 its back
+    return p;
+  };
+  const RIM = 0.405, LINE = 0.13; // where front meets back, and how wide the ink line between them is (in a)
+  m.surface(F, 64, 96, {
+    anchor: c[0], id: 12,
+    color: (p) => (p.a > RIM || Math.abs(p.x) / 0.75 + Math.abs(p.y + 0.15) < 0.24 ? 8 : 7),
+    line: (p) => ((p.a - RIM) / LINE) * 0.04, // the model's ink where it is within ±0.02
+  });
+}
+
+Object.assign(PARTS, {
+  // a hooked beak (Eagle): the upper head narrows ahead of the eyes and hooks down in front of the jaw's tip, the jaw
+  // narrowing under it as the lower beak, both in the beak colour
+  'hooked-beak': (m) => beak(m, { long: 1.42, jawLong: 1.16, from: 0.74, taper: 0.82, hook: 0.3 }),
+  // a needle (Hummingbird): upper and lower halves narrowing together to a point 2.3 × hr out, straight. Past the head
+  // box's 1.6 out, which holds for Parts on top of the head, not the snout
+  'needle-beak': (m) => beak(m, { long: 2.2, jawLong: 2.18, from: 0.62, taper: 0.92, flat: 0.8, ex: 0.5, jawNarrow: 0.2 }),
+  // Eagle's crest: dark pointed feathers set into the back of the head, swept back low, inside the head box
+  'eagle-crest': (m) => crest(m, 'eagle', (k, a) => ({ root: [-0.42 - a * 0.04, k * 0.14, 0.58 - a * 0.04], pitch: 0.62 + (2 - a) * 0.06, yaw: k * 0.36, L: 1.02 - a * 0.08, W: 0.22 })),
+  // Hummingbird's crest: round-tipped plumes rooted just behind the eyes and tilted back, inside the head box with the
+  // mouth shut or open
+  'plume-crest': (m) => crest(m, 'plume', (k, a) => ({ root: [0.05 - a * 0.04, k * 0.15, 0.38 - a * 0.04], pitch: 0.5 + (2 - a) * 0.07, yaw: k * 0.45, L: 1.48 - a * 0.1, W: 0.3 })),
+  // Cute's heart ears, at the back of the head like the other ears
+  'heart-ears': (m) => { for (const sd of [-1, 1]) heartEar(m, [-0.76, sd * 0.5, 0.78], 0.46, sd, 0.65, 0.6); },
+});
+
 export const PART_IDS = Object.keys(PARTS); // what a Skin may pick (tests check every Skin's picks)
 export const PARTS_LIBRARY = PARTS; // the checker adds its rule-breaking Parts to it, for its own test Skins
 // what each vertex's id means in the checker's pictures (0 the floor, 1 the body)
-export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat'];
-const SNOUTS = ['snout', 'pointed-snout'];
+export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat', 'crest'];
+export const SNOUTS = ['snout', 'pointed-snout', 'hooked-beak', 'needle-beak']; // a snout is a piece of the head itself
 // a Skin's head model as built, in head space (the checker poses it as HEAD_V does)
 export const headModel = (skin) => headGeometries(skin).model;
 
@@ -352,6 +461,7 @@ function headGeometries(skin) {
   for (const { id, headPattern = false } of skin.parts) {
     if (!PARTS[id]) throw new Error(`Skin ${skin.name}: no Part "${id}" in the Parts library`);
     m.carry = headPattern;
+    m.skin = skin;
     m.fixed = !SNOUTS.includes(id);
     PARTS[id](m);
   }

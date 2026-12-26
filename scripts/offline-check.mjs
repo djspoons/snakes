@@ -494,7 +494,7 @@ try {
   //     itself, but not while a card covers it (spec 10). v1 runs, and v2 is published without v1 knowing. A Charm link
   //     for a newer Snakes is pasted (an egg in format 2, which only v2 reads): v1 looks for a newer version, finds v2,
   //     and switches to it with the link, so the egg arrives there (spec 8.11). Then a rollback is ready while that egg's
-  //     card is open: it waits for OK, and v1 doesn't receive the egg again.
+  //     card is open: it waits for Add egg, and v1 doesn't receive the egg again.
   if (!stub) {
     writeFileSync(join(game, 'latest.json'), JSON.stringify({ version: 1 }) + '\n');
     ctx = await open();
@@ -510,7 +510,7 @@ try {
     await page.click('#t-paste button');
     await waitFor(page, () => document.getElementById('pastebox').open);
     await page.fill('#pastebox textarea', `Look! ${origin}/snakes/game/charm/egg/?from=charm#c=${code}`);
-    await page.click('#pastebox .go');
+    await page.click('#pastebox .c-keep');
     ok(/Getting the newest Snakes/.test(await page.evaluate(() => document.querySelector('#title .t-toast').textContent).catch(() => '')),
       'a pasted Charm link for a newer Snakes: v1 says it is getting the newest Snakes');
     await reached('v1 finds v2 and switches to it, still on the title screen', onTitle(2));
@@ -522,8 +522,8 @@ try {
     await new Promise((r) => setTimeout(r, 1500));
     ok(await page.evaluate(() => document.documentElement.dataset.version === '2' && document.getElementById('charm').open),
       'with v1 ready, the title screen waits while the egg\'s card is open');
-    await page.click('#charm .c-ok .go');
-    await reached('after OK, the title screen takes v1 by itself', onTitle(1));
+    await page.click('#charm .c-keep');
+    await reached('after Add egg, the title screen takes v1 by itself', onTitle(1));
     await new Promise((r) => setTimeout(r, 1500));
     ok(await page.evaluate(() => !document.querySelector('dialog[open]') && document.querySelector('#title .t-toast').hidden),
       'and v1 leaves the Charm in its address alone: no card, no line');
