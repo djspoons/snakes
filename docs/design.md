@@ -175,11 +175,10 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Leaving a Game | "Start over" and "Play again", both with ↻, though both go to the title screen. The first asks for a second tap within 3 seconds | [232](https://github.com/djspoons/snakes/issues/232), [259](https://github.com/djspoons/snakes/issues/259) |
 | Card buttons | A ✕ in the corner, and OK on a friend's egg and the paste box | [259](https://github.com/djspoons/snakes/issues/259) |
 | Settings | A pick counts as soon as it's tapped, and ✕ closes the card | None yet |
 | Pasting a link in the paste box | A second card asks again | None yet |
-| Buttons with no picture, or the word outside | Play, Copy egg link, Get Snakes; the end screen's button, Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243), [259](https://github.com/djspoons/snakes/issues/259) |
+| Buttons with no picture, or the word outside | Play, Copy egg link, Get Snakes; Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243), [259](https://github.com/djspoons/snakes/issues/259) |
 | Corner buttons | Paste link is bigger, slate and in two colors. Share isn't in the corner | [243](https://github.com/djspoons/snakes/issues/243) |
 | Cards on a phone on its side | Narrow, with small words. The install steps run off the screen | [272](https://github.com/djspoons/snakes/issues/272) |
 | The title screen on a phone | Gaps from 2px to 275px | None yet |
