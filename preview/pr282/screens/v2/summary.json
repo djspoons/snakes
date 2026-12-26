@@ -1,7 +1,12 @@
 {
-  "before": "the merge base, 37a12ae",
-  "after": "this pull request, f918327",
-  "listed": null,
+  "before": "the merge base, b7e9461",
+  "after": "this pull request, d5f8487",
+  "listed": [
+    "playing-cute",
+    "playing-cute-eating",
+    "playing-eagle-eating",
+    "playing-humm-eating"
+  ],
   "views": 4,
   "shown": "webp",
   "screens": [
@@ -364,17 +369,155 @@
     },
     {
       "name": "playing-cute-eating",
-      "about": "The Cute Skin with its mouth open on Food: the heart on its forehead",
-      "status": "same",
-      "listed": false,
-      "views": []
+      "about": "The Cute Skin with its mouth open on Food: the heart on its forehead, heart ears at the back of the head",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 80,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 80,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 22,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 22,
+          "diff": true
+        }
+      ]
     },
     {
       "name": "playing-cute",
       "about": "The Cute Skin on the Player's Snake (?skin=cute), crossing itself: salmon and magenta hearts in ink outlines down the back; Bots keep Plain",
-      "status": "same",
-      "listed": false,
-      "views": []
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 127,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 127,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 58,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 58,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-eagle-eating",
+      "about": "The Eagle Skin (?skin=eagle) with its mouth open on Food: the yellow hooked beak and lower beak, the dark crest",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": null
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": null
+        }
+      ]
+    },
+    {
+      "name": "playing-humm-eating",
+      "about": "The Hummingbird Skin (?skin=humm) with its mouth open on Food: the long needle, the plume crest",
+      "status": "added",
+      "listed": true,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": null
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": null
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": null
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": null
+        }
+      ]
     },
     {
       "name": "paused",
@@ -384,8 +527,8 @@
       "views": []
     },
     {
-      "name": "paused-start-over",
-      "about": "Paused, after one tap on Start over",
+      "name": "paused-exit",
+      "about": "Exit while paused: the \"Exit this Game?\" card",
       "status": "same",
       "listed": false,
       "views": []
