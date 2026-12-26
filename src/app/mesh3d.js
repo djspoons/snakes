@@ -434,7 +434,7 @@ Object.assign(PARTS, {
   'proto-eagle-crest-swept': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.14, 0.58 - Math.abs(k) * 0.04], pitch: 0.62 + (2 - Math.abs(k)) * 0.06, yaw: k * 0.36, L: 1.02 - Math.abs(k) * 0.08, W: 0.22 }))),
   'proto-plume-crest-swept': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.5 - Math.abs(k) * 0.04, k * 0.12, 0.42 - Math.abs(k) * 0.04], pitch: 0.72 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.45, L: 1.18 - Math.abs(k) * 0.08, W: 0.24 }))),
   // the same crest a quarter bigger every way: past the head box's 1.3 up
-  'proto-plume-crest-big': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.5 - Math.abs(k) * 0.04, k * 0.15, 0.38 - Math.abs(k) * 0.04], pitch: 0.5 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.45, L: 1.48 - Math.abs(k) * 0.1, W: 0.3 }))),
+  'proto-plume-crest-big': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [0.05 - Math.abs(k) * 0.04, k * 0.15, 0.38 - Math.abs(k) * 0.04], pitch: 0.5 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.45, L: 1.48 - Math.abs(k) * 0.1, W: 0.3 }))),
   // crests standing up as a crown on top of the head, each feather facing out, kept over the head, clear of the neck,
   // taller than the head box
   'proto-eagle-crest-up': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.42 + Math.abs(k) * 0.06, k * 0.17, 0.6 - Math.abs(k) * 0.04], pitch: 1.28 - Math.abs(k) * 0.05, yaw: k * 0.62, L: 1.05 - Math.abs(k) * 0.1, W: 0.24, crown: true }))),

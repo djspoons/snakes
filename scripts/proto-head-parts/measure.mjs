@@ -4,8 +4,13 @@ const r = await build({ stdin: { contents: `import { PARTS_LIBRARY } from './src
 const m = await import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].text).toString('base64'));
 const P = m.PARTS_LIBRARY;
 for (const id of process.argv.slice(2)) {
-  const groups = []; let max = [-9, -9, -9], min = [9, 9, 9];
-  const fake = { surface(F, na, nb) { for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) { const p = F(Math.min(0.999, Math.max(0.001, i / na)), j / nb); for (let k = 0; k < 3; k++) { max[k] = Math.max(max[k], p[k]); min[k] = Math.min(min[k], p[k]); } } }, groups };
+  const groups = []; let max = [-9, -9, -9], min = [9, 9, 9], open = { up: 0, out: 0 }, shut = { up: 0, out: 0 };
+  // the mouth open: the upper head turned up by MOUTH_ANGLE about the hinge
+  const A = (21 * Math.PI) / 180, HU = -1.1, HZ = 0.1;
+  const fake = { surface(F, na, nb) { for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) { const p = F(Math.min(0.999, Math.max(0.001, i / na)), j / nb); for (let k = 0; k < 3; k++) { max[k] = Math.max(max[k], p[k]); min[k] = Math.min(min[k], p[k]); }
+    shut.up = Math.max(shut.up, p[2]); shut.out = Math.max(shut.out, Math.hypot(p[0], p[1]));
+    const du = p[0] - HU, dz = p[2] - HZ, u = HU + du * Math.cos(A) - dz * Math.sin(A), w = HZ + du * Math.sin(A) + dz * Math.cos(A);
+    open.up = Math.max(open.up, w); open.out = Math.max(open.out, Math.hypot(u, p[1])); } }, groups };
   P[id](fake);
-  console.log(id, 'u', min[0].toFixed(2), max[0].toFixed(2), 'v ±', max[1].toFixed(2), 'w', min[2].toFixed(2), max[2].toFixed(2));
+  console.log(id, 'shut up', shut.up.toFixed(2), 'out', shut.out.toFixed(2), '| open up', open.up.toFixed(2), 'out', open.out.toFixed(2));
 }
