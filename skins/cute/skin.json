@@ -8,7 +8,8 @@
     "eye": { "fixed": "#fffaeb" },
     "iris": { "fixed": "ink" },
     "pupil": { "fixed": "ink" },
-    "nose": { "fixed": "ink" }
+    "nose": { "fixed": "ink" },
+    "ear": { "fixed": "#cf2fc4" }
   },
-  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "eye" }, { "id": "nostrils" }]
+  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "eye" }, { "id": "nostrils" }, { "id": "heart-ears" }]
 }

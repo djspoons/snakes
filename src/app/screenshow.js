@@ -307,8 +307,10 @@ export const SCREENS = [
   { name: 'playing-tiger-eating', round: 5, skin: 'tiger', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
   { name: 'playing-wolf-eating', round: 5, skin: 'wolf', settle: 0.5, about: 'The Wolf Skin with its mouth open on Food: pointed ears, almond eyes, the dog nose', show: (g) => (g.play(6), eatingFood(g)) },
   { name: 'playing-wolf', round: 6, skin: 'wolf', about: 'The Wolf Skin on the Player\'s Snake (?skin=wolf), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
-  { name: 'playing-cute-eating', round: 5, skin: 'cute', settle: 0.5, about: 'The Cute Skin with its mouth open on Food: the heart on its forehead', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-cute-eating', round: 5, skin: 'cute', settle: 0.5, about: 'The Cute Skin with its mouth open on Food: the heart on its forehead, heart ears at the back of the head', show: (g) => (g.play(6), eatingFood(g)) },
   { name: 'playing-cute', round: 6, skin: 'cute', about: 'The Cute Skin on the Player\'s Snake (?skin=cute), crossing itself: salmon and magenta hearts in ink outlines down the back; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
+  { name: 'playing-eagle-eating', round: 5, skin: 'eagle', settle: 0.5, about: 'The Eagle Skin (?skin=eagle) with its mouth open on Food: the yellow hooked beak and lower beak, the dark crest', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-humm-eating', round: 5, skin: 'humm', settle: 0.5, about: 'The Hummingbird Skin (?skin=humm) with its mouth open on Food: the long needle, the plume crest', show: (g) => (g.play(6), eatingFood(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },

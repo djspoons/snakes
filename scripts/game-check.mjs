@@ -357,7 +357,7 @@ try {
     const old = await bestScore('?look=old');
     ok(old.afterClear?.score === old.cleared && old.afterEnd?.score === old.final && old.final > 0, '?look=old: the Game saves its Best Score as usual');
     // and so does ?skin= (spec 14)
-    for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute']) {
+    for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm']) {
       const it = await bestScore(search);
       ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);
     }
