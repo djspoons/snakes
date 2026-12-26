@@ -402,14 +402,17 @@ void main() {
     float ca = cos(uHingeA.z), sa = sin(uHingeA.z), hr = uHingeA.w;
     vec2 rel = p.xy - uHingeA.xy;
     float du = (ca * rel.x + sa * rel.y) / hr, dv = (-sa * rel.x + ca * rel.y) / hr, dz = (p.z - uHingeB.x) / hr;
-    du = min(du, ${NECK_END.toFixed(2)});
     float a = uHingeB.y * smoothstep(${(HINGE - NECK_BEND).toFixed(2)}, ${HINGE.toFixed(2)}, du) * smoothstep(${(HINGE_Z - 0.1).toFixed(2)}, ${(HINGE_Z + 0.35).toFixed(2)}, dz);
-    float c = cos(a), s = sin(a), x = du - (${HINGE.toFixed(2)}), z = dz - (${HINGE_Z.toFixed(2)});
-    float nu = ${HINGE.toFixed(2)} + x * c - z * s, nz = ${HINGE_Z.toFixed(2)} + x * s + z * c;
-    p = vec3(uHingeA.xy + (vec2(ca, sa) * nu + vec2(-sa, ca) * dv) * hr, uHingeB.x + nz * hr);
-    vec3 nl = vec3(ca * vN.x + sa * vN.y, -sa * vN.x + ca * vN.y, vN.z);
-    nl = vec3(nl.x * c - nl.z * s, nl.y, nl.x * s + nl.z * c);
-    vN = vec3(ca * nl.x - sa * nl.y, sa * nl.x + ca * nl.y, nl.z);
+    // left exactly as it was where nothing moves it, so a shut mouth draws the neck as it always has
+    if (a > 0.0 || du > ${NECK_END.toFixed(2)}) {
+      du = min(du, ${NECK_END.toFixed(2)});
+      float c = cos(a), s = sin(a), x = du - (${HINGE.toFixed(2)}), z = dz - (${HINGE_Z.toFixed(2)});
+      float nu = ${HINGE.toFixed(2)} + x * c - z * s, nz = ${HINGE_Z.toFixed(2)} + x * s + z * c;
+      p = vec3(uHingeA.xy + (vec2(ca, sa) * nu + vec2(-sa, ca) * dv) * hr, uHingeB.x + nz * hr);
+      vec3 nl = vec3(ca * vN.x + sa * vN.y, -sa * vN.x + ca * vN.y, vN.z);
+      nl = vec3(nl.x * c - nl.z * s, nl.y, nl.x * s + nl.z * c);
+      vN = vec3(ca * nl.x - sa * nl.y, sa * nl.x + ca * nl.y, nl.z);
+    }
   }
   vUV = vec2(Q.x / ${PERIOD.toFixed(1)}, aRing.x); vD = Q.x;
   vShade = aRing.y < 0.5 ? aAs.x : aBs.x;
