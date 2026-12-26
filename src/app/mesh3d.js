@@ -429,6 +429,8 @@ Object.assign(PARTS, {
   // crests swept back over the neck, as drawn
   'proto-eagle-crest-swept': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.14, 0.58 - Math.abs(k) * 0.04], pitch: 0.62 + (2 - Math.abs(k)) * 0.06, yaw: k * 0.36, L: 1.02 - Math.abs(k) * 0.08, W: 0.22 }))),
   'proto-plume-crest-swept': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.5 - Math.abs(k) * 0.04, k * 0.12, 0.42 - Math.abs(k) * 0.04], pitch: 0.72 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.45, L: 1.18 - Math.abs(k) * 0.08, W: 0.24 }))),
+  // the same crest a quarter bigger every way: past the head box's 1.3 up
+  'proto-plume-crest-big': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.5 - Math.abs(k) * 0.04, k * 0.15, 0.38 - Math.abs(k) * 0.04], pitch: 0.72 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.45, L: 1.48 - Math.abs(k) * 0.1, W: 0.3 }))),
   // crests standing up as a crown on top of the head, each feather facing out, kept over the head, clear of the neck,
   // taller than the head box
   'proto-eagle-crest-up': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.42 + Math.abs(k) * 0.06, k * 0.17, 0.6 - Math.abs(k) * 0.04], pitch: 1.28 - Math.abs(k) * 0.05, yaw: k * 0.62, L: 1.05 - Math.abs(k) * 0.1, W: 0.24, crown: true }))),
@@ -437,7 +439,7 @@ Object.assign(PARTS, {
   'proto-eagle-crest-tall': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.14, 0.58 - Math.abs(k) * 0.04], pitch: 0.85 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.4, L: 1.5 - Math.abs(k) * 0.12, W: 0.26 }))),
   'proto-plume-crest-tall': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.13, 0.58 - Math.abs(k) * 0.04], pitch: 0.85 + (2 - Math.abs(k)) * 0.08, yaw: k * 0.45, L: 1.5 - Math.abs(k) * 0.12, W: 0.3 }))),
   // heart ears at the other ears' place, behind the hinge
-  'proto-heart-ears-back': (m) => { for (const sd of [-1, 1]) heart(m, [-0.76, sd * 0.47, 0.93], 0.46, sd, 0.3, 0.6); },
+  'proto-heart-ears-back': (m) => { for (const sd of [-1, 1]) heart(m, [-0.76, sd * 0.5, 0.82], 0.46, sd, 0.65, 0.6); },
   // heart ears as drawn: further forward, between and just behind the eyes, leaning out more
   'proto-heart-ears-forward': (m) => { for (const sd of [-1, 1]) heart(m, [-0.2, sd * 0.36, 0.92], 0.4, sd, 0.5, 0.25); },
 });

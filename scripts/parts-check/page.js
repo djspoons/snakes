@@ -53,7 +53,7 @@ skins['test-plain'] = testSkin('plain');
 skins['test-tiger'] = testSkin('tiger');
 skins['test-wolf'] = testSkin('wolf');
 // PROTOTYPE (issue 268): the mocked head Parts
-for (const n of ["eagle-swept", "eagle-tall", "eagle-plain-jaw", "humm-swept", "humm-tall", "humm-long", "cute-ears-back", "cute-ears-forward"]) skins[`test-${n}`] = testSkin(n);
+for (const n of ["eagle-swept", "eagle-tall", "eagle-plain-jaw", "humm-swept", "humm-tall", "humm-long", "cute-ears-back", "cute-ears-forward","humm-big"]) skins[`test-${n}`] = testSkin(n);
 
 // ---- the rule-breaking models (spec 12): each breaks one rule on purpose, and the checker must catch it
 // eyes left behind when the mouth opens: they don't bend with the upper head round them
@@ -83,6 +83,7 @@ export const MODELS = {
   'humm-long': { label: 'PROTOTYPE humm-long', skin: 'test-humm-long' },
   'cute-ears-back': { label: 'PROTOTYPE cute-ears-back', skin: 'test-cute-ears-back' },
   'cute-ears-forward': { label: 'PROTOTYPE cute-ears-forward', skin: 'test-cute-ears-forward' },
+  'humm-big': { label: 'PROTOTYPE humm-big', skin: 'test-humm-big' },
   'shape-off': { label: 'the neck does not rise with the head', skin: 'test-plain', breaks: { shape: true }, rule: 3 },
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
   'round-off': { label: 'Bounce corners and curls not rounded', skin: 'test-plain', breaks: { round: true }, rule: 7 },
