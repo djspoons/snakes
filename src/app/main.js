@@ -26,7 +26,7 @@ import { loadSettings, saveSettings } from '../logic/settings.js';
 import { createStartup } from './startup.js';
 import { createCounts } from './counts.js';
 import { installGuide } from './install.js';
-import { loadCharms, saveCharms, receiveCharm, charmInFragment, charmInText, charmLink } from '../logic/charms.js';
+import { loadCharms, saveCharms, receiveCharm, charmInFragment, charmInText, charmLink, charmUnlocked, keepOwn } from '../logic/charms.js';
 import { UPDATE_PRIORITY } from 'pixi.js';
 import table from '../../docs/spec/rounds.json';
 
@@ -37,7 +37,8 @@ const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev';
 const PREVIEW = typeof __PREVIEW__ !== 'undefined' ? __PREVIEW__ : null;
 
 // Grown-ups' testing aids (spec 14): ?round=N starts at Round N, ?sim=easy|medium|good|expert lets a Simulated Player play,
-// ?screen=<name> opens one screen and holds it (src/app/screenshow.js), ?as=app acts as the Home Screen app. A Game started any of these ways, ?round=1
+// ?screen=<name> opens one screen and holds it (src/app/screenshow.js), ?as=app acts as the Home Screen app, ?best=N
+// takes N as the Best on the title screen. A Game started any of these ways, ?round=1
 // included, never saves a Best Score, and neither does any Game in a Preview Build.
 const params = new URLSearchParams(location.search);
 // This launch's start-up times, for Diagnostics mode (src/app/startup.js).
@@ -52,6 +53,10 @@ const simSkill = !hold && ['easy', 'medium', 'good', 'expert'].includes(params.g
 // ?as=app: a browser tab acts as the Home Screen app (the slot's Best, the shelf of Charms, Paste link), for trying
 // them on a Preview Build, which can't always be installed.
 const asApp = params.get('as') === 'app';
+// ?best=N: the title screen takes N as the Best Score (its slot, and unlocking the Player's egg), for trying the unlock
+// without playing to it. Nothing is saved.
+const bestParam = Number(params.get('best'));
+const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >= 0 ? Math.min(bestParam, 9999999) : null;
 // ?look=old: every Snake drawn the old way, as before the 3D model, to compare during the switch (spec 14). It changes
 // only the look, so a Game played with it saves as usual. It goes, with the old drawing, a week after the model is live.
 const oldLook = params.get('look') === 'old';
@@ -63,7 +68,7 @@ const playerSkin = ['tiger', 'wolf', 'cute'].includes(askedSkin) ? askedSkin : '
 // Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start still
 // goes through the launcher.
 const noUpdate = params.get('update') === 'none';
-const aid = roundAid || simSkill !== null || hold || asApp || noUpdate;
+const aid = roundAid || simSkill !== null || hold || asApp || noUpdate || bestAid !== null;
 const testing = aid || PREVIEW !== null;
 // ?round= and ?sim= start the Game straight away, and so does Exit after it; ?screen= sets up its own screen.
 const skipTitle = roundAid || simSkill !== null || hold;
@@ -156,6 +161,9 @@ const screens = createScreens({
   onPasteText: (text) => arrive(charmInText(text)),
   onCopyCharm: () => copyCharm(),
   onArrived: () => arrived(),
+  onUnlock: () => screens.showUnlock(),
+  onKeepColour: (colour) => keepColour(colour),
+  onShareCharm: () => shareCharm(),
 });
 
 // The steering (spec 4.2), from the settings kept on this device, or as picked on the settings card (spec 8.12). A
@@ -228,14 +236,61 @@ function showTitle() {
   leavingTitle = false;
   timers.length = 0;
   screens.clearCenter();
-  const best = loadBest(storage);
+  const best = titleBest();
   screens.showTitle({ best: homeScreenApp && best.score > 0 ? best : null, guide: installAs, shelf: shelf() });
 }
 
+// The Best the title screen goes by: what's kept, or with ?best=N, N.
+const titleBest = () => (bestAid !== null ? { score: bestAid, round: Math.max(1, loadBest(storage).round) } : loadBest(storage));
+
 // ---- Charms (spec 8.11)
-// The shelf: only in the Home Screen app, since a tab never shows what it saves (spec 8.10). Paste always shows there,
+// The shelf: only in the Home Screen app, since a tab never shows what it saves (spec 8.10). Once the Best unlocks the
+// Player's egg, and until a colour is kept, the unlock ribbon shows under the Best. Paste always shows,
 // even with nothing on the shelf, since a tab's Charm card sends every kid to it.
-const shelf = () => (homeScreenApp && charms.known ? { own: charms.own, received: charms.received, paste: true } : null);
+const shelf = () => {
+  if (!homeScreenApp || !charms.known) return null;
+  const unlock = charms.own === null && charmUnlocked(titleBest().score);
+  return { own: charms.own, received: charms.received, unlock, paste: true };
+};
+
+// The unlock card's Keep (spec 8.11): the Player's own egg, in colour with a fresh tag, kept for good. Another page may
+// have kept eggs meanwhile (Android shares storage with the tab), so start from what's kept now.
+function keepColour(colour) {
+  if (keepCharms) charms = loadCharms(storage);
+  if (!charms.known) return;
+  charms = { ...keepOwn(charms, colour), known: true };
+  if (keepCharms) saveCharms(storage, charms);
+  screens.setShelf(shelf());
+  screens.showYourEgg(charms.own);
+}
+
+// Sharing your egg (spec 8.11): the Share sheet with its Charm link, always the published address, or where there's
+// no sheet, or it won't open, the link copied. Counted once it's shared or copied (spec 16). As for Share, a tap while
+// a sheet is unanswered copies instead.
+let sharing = false; // a Share sheet (the game's, or an egg's) is open and unanswered: see share()
+async function shareCharm() {
+  if (!charms.own) return;
+  const url = charmLink(charms.own);
+  if (navigator.share && !sharing) {
+    sharing = true;
+    try {
+      await navigator.share({ text: 'I sent you a Snake egg!', url });
+      counts.count('charm-shared');
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return;
+    } finally {
+      sharing = false;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    screens.charmLinkShared();
+    counts.count('charm-shared');
+  } catch {
+    // no clipboard either: nothing to say
+  }
+}
 
 // An egg arriving from the address or by Paste: found is { egg } or { bad: true } (src/logic/charms.js). In the Home
 // Screen app a new egg gets its card, and so does one a tab saved that the app hasn't shown yet; one it has shown
@@ -425,7 +480,6 @@ function play() {
 // Firefox on Android opens the sheet once but never answers, and until a restart refuses every share after that as one
 // already in progress. A sheet covers the button while it's open, so a tap while our share is unanswered means it
 // never will be: copy then, without asking again.
-let sharing = false;
 async function share() {
   if (navigator.share && !sharing) {
     sharing = true;

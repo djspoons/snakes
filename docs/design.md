@@ -48,10 +48,11 @@ as "When I tap this, I will…".
 | Exit | An open door | Pause screen (the card asks first), end screen | You leave the Game, back to the title screen |
 | Save | ✓ | Settings, choosing a Skin † | The game uses your pick from now on |
 | Add egg | ✓ | A friend's egg, the paste box | The egg joins your shelf |
-| Pick | A paintbrush | Making an egg † | You've picked this color. Next: "Keep this color?" |
-| Pick again | ↻ | "Keep this color?" † | Back to the colors |
-| Keep | ✓ | "Keep this color?" † | The egg is this color for good |
-| Share | An arrow leaving a box | Title screen, "Your egg!" † | A link goes to a friend |
+| Pick | A paintbrush | Making an egg | You've picked this color. Next: "Keep this color?" |
+| Pick again | ↻ | "Keep this color?" | Back to the colors |
+| Keep | ✓ | "Keep this color?" | The egg is this color for good |
+| Share | An arrow leaving a box | Title screen, "Your egg!" | A link goes to a friend |
+| Claim it! | A pale egg | The unlock ribbon, under the Best | The card opens to make your own egg |
 | Paste link | A chain link | Title screen | The link you copied goes into Snakes |
 | Copy egg link | Two sheets | The egg page | The link is ready to paste |
 | Add to Home Screen, Install | A plus in a box | Title screen, the egg page | Snakes gets its own icon |
@@ -59,7 +60,7 @@ as "When I tap this, I will…".
 | Close | ✕ | A card you can leave without doing it | Nothing. The card goes away |
 | Settings, About | A gear, an "i" | Title screen | A card opens |
 
-† Not in the game yet: making an egg ([issue 165](https://github.com/djspoons/snakes/issues/165)) and choosing a Skin.
+† Not in the game yet: choosing a Skin.
 
 - **Save or Keep?** Save can be changed later. Keep is for good.
 - **Settings and About are names.** That's for a button that only opens a place, and the card has the same name.
@@ -81,9 +82,9 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
 | Settings, choosing a Skin † | Save | None |
 | The paste box | Add egg | Close |
 | A friend's egg | Add egg | None: there's no way to refuse |
-| Making an egg † | Pick | Close |
-| "Keep this color?" † | Keep | Pick again |
-| "Your egg!" † | Share | Close |
+| Making an egg | Pick | Close |
+| "Keep this color?" | Keep | Pick again |
+| "Your egg!" | Share | Close |
 | "Exit this Game?" | Keep playing | Exit, in red |
 
 - **Does the card change anything?** Then it gets a green button that names the change. If the kid can leave without

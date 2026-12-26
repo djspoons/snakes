@@ -8,6 +8,7 @@
 import { playDemos } from './steer-demo.js';
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
+import { pickedColour } from '../logic/charms.js';
 import { INSTALL, INSTALL_WHY, INSTALL_WHY_EGG, INSTALL_DONE } from './install.js';
 import { eggSvg, nestSvg } from './egg.js';
 import { WHATS_NEW } from './changes.js';
@@ -93,9 +94,17 @@ const CHARM_NOTES = {
   bad: 'That Charm link didn’t work',
   none: 'No link to paste. Go back to the message and tap it again.',
   own: 'That’s your own egg!',
+  copied: 'Link copied',
   getting: 'Getting the newest Snakes…', // a Charm link for a newer Snakes, while the game looks for one (spec 8.11)
   newer: 'This needs a newer Snakes. Connect to the internet and try again.',
 };
+const UNLOCK_EGG = 'e8dcc0'; // the pale egg on the unlock ribbon
+
+// The unlock ribbon (spec 8.11): a gold banner under the Best, as wide as it, with a pale egg, "You've unlocked an
+// egg!" and a "Claim it!" chip; sparkles round it until it's first tapped. The whole ribbon is the button.
+const unlockRibbon = (sparkle) =>
+  `<button class="t-unlock${sparkle ? ' sparkle' : ''}"><span class="rb">${eggSvg(UNLOCK_EGG)}` +
+  `<span class="tx"><span class="t1">You’ve unlocked<br>an egg!</span><span class="chip">Claim it!</span></span></span></button>`;
 const NOTE_SHOWN = 2600; // ms before it starts to fade
 const NOTE_FADE = 600; // ms it takes to fade
 
@@ -133,6 +142,9 @@ export function createScreens({
   onPasteText = () => {},
   onCopyCharm = () => {},
   onArrived = () => {},
+  onUnlock = () => {},
+  onKeepColour = () => {},
+  onShareCharm = () => {},
 }) {
   const strip = $('#strip');
   const badge = $('#badge');
@@ -205,12 +217,19 @@ export function createScreens({
   const toast = title.querySelector('.t-toast');
   const charmCard = $('#charm');
   const pasteBox = $('#pastebox');
+  const unlockCard = $('#unlock');
   const pasteText = pasteBox.querySelector('textarea');
   let toastTimers = [];
   const pasteEl = $('#t-paste');
   pasteEl.querySelector('button').innerHTML = SYM.paste;
   charmCard.querySelector('.x').innerHTML = SYM.close;
   pasteBox.querySelector('.x').innerHTML = SYM.close;
+  unlockCard.querySelector('.x').innerHTML = SYM.close;
+  unlockCard.querySelector('.u-share').innerHTML = `${SYM.share}<span>Share</span>`;
+  unlockCard.querySelector('.u-pickbtn').innerHTML = `${SYM.brush}<span>Pick</span>`;
+  unlockCard.querySelector('.u-back').innerHTML = `${SYM.again}<span>Pick again</span>`;
+  unlockCard.querySelector('.u-keep').innerHTML = `${SYM.check}<span>Keep</span>`;
+  unlockCard.querySelector('.u-close').innerHTML = `${SYM.close}<span>Close</span>`;
   const charmPics = charmCard.querySelectorAll('.c-then .k');
   charmPics[0].innerHTML = SYM.snakesIcon;
   charmPics[1].innerHTML = SYM.paste;
@@ -248,23 +267,38 @@ export function createScreens({
   });
   for (const b of steerings) b.addEventListener('click', () => onSteering(b.dataset.steering));
   // The slot's install button (it's drawn again with each title screen, so listen on the slot).
+  // The unlock ribbon under the Best (spec 8.11) is drawn there too.
+  let unlockTapped = false; // the ribbon sparkles until it's first tapped (this launch)
   slot.addEventListener('click', (e) => {
-    if (e.target.closest('.t-add') && !title.classList.contains('out')) onInstall();
+    if (title.classList.contains('out')) return;
+    if (e.target.closest('.t-add')) onInstall();
+    const ribbon = e.target.closest('.t-unlock');
+    if (ribbon) {
+      unlockTapped = true;
+      ribbon.classList.remove('sparkle');
+      onUnlock();
+    }
   });
-  for (const card of [about, settings, install, charmCard, pasteBox]) {
+  for (const card of [about, settings, install, charmCard, pasteBox, unlockCard]) {
     card.addEventListener('pointerdown', (e) => e.stopPropagation());
     card.addEventListener('click', (e) => {
       // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK, and the egg
       // page in a tab never closes.
       if (card === charmCard && (!card.classList.contains('tab') || card.classList.contains('page'))) return;
+      // "Keep this color?" asks before something that can't be undone: a tap outside goes back a step, to the colors
+      // (docs/design.md, Are you sure?).
+      if (card === unlockCard && card.classList.contains('sure')) {
+        if (e.target === card) pickAgain();
+        return;
+      }
       if (e.target === card || e.target.closest('.x')) card.close();
     });
   }
   // Keys pressed on the title screen and the cards are theirs: Space presses the focused button there, not Boost
   // (src/app/input.js cancels Space and Shift on the window).
-  for (const el of [title, about, settings, install, charmCard, pasteBox]) el.addEventListener('keydown', (e) => e.stopPropagation());
+  for (const el of [title, about, settings, install, charmCard, pasteBox, unlockCard]) el.addEventListener('keydown', (e) => e.stopPropagation());
   const closeAbout = () => {
-    for (const card of [about, settings, install, charmCard, pasteBox]) if (card.open) card.close();
+    for (const card of [about, settings, install, charmCard, pasteBox, unlockCard]) if (card.open) card.close();
   };
 
   // Charms (spec 8.11). The paste button reads the clipboard (main.js); the paste box is its fallback.
@@ -293,15 +327,99 @@ export function createScreens({
   charmCard.querySelector('.c-back').addEventListener('click', getSnakes);
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
   byHand.querySelector('textarea').addEventListener('focus', (e) => e.target.select());
-  // shelf: null for none (a browser tab, spec 8.10), or { own, received, paste }. The shelf shows only with something
-  // on it; paste shows the paste button, with its hint while the shelf is empty.
+  // The unlock card: the picker, then "Keep this colour?", then "Your egg!" (spec 8.11, Picking the colour). Closing it
+  // before Keep keeps nothing. The colour lives here until Keep hands it to main.js.
+  // The picker opens on a random hue at its middle lightness, so the egg starts in a colour the sliders show and Pick
+  // works straight away.
+  const freshPick = (random = Math.random) => ({ hue: Math.floor(random() * 360), light: 0.5 });
+  let pick = { hue: 0, light: 0.5 }; // set afresh each time the card opens (no random draw here: it would shift the
+  // seeded randomness that ?screen= and the screen pictures rely on)
+  const unlockEgg = unlockCard.querySelector('.c-egg');
+  const unlockStage = (stage, head) => {
+    for (const st of ['pick', 'sure', 'done']) unlockCard.classList.toggle(st, st === stage);
+    unlockCard.querySelector('h2').textContent = head;
+    unlockCard.querySelector('.u-copied').hidden = true;
+  };
+  const drawPick = () => {
+    const colour = pickedColour(pick.hue, pick.light);
+    unlockEgg.innerHTML = eggSvg(colour);
+    const [hk, lk] = unlockCard.querySelectorAll('.u-knob');
+    const lightStrip = unlockCard.querySelector('.u-light');
+    lightStrip.style.setProperty('--mid', '#' + pickedColour(pick.hue, 0.5));
+    lightStrip.style.setProperty('--dark', '#' + pickedColour(pick.hue, 0));
+    unlockCard.querySelector('.u-hue').setAttribute('aria-valuenow', Math.round(pick.hue));
+    lightStrip.setAttribute('aria-valuenow', Math.round(pick.light * 100));
+    hk.style.left = `${(pick.hue / 360) * 100}%`;
+    lk.style.left = `${pick.light * 100}%`;
+    hk.style.background = '#' + pickedColour(pick.hue, 0.5);
+    lk.style.background = '#' + colour;
+  };
+  // A strip works by a tap or a drag: where the finger is along it sets the value. With a keyboard, the arrow keys
+  // move it a step (Page Up and Down, a bigger one), Home and End to its ends.
+  const slide = (el, set, get) => {
+    el.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 0.02, ArrowUp: 0.02, ArrowLeft: -0.02, ArrowDown: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      const to = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : step !== undefined ? get() + step : null;
+      if (to === null) return;
+      e.preventDefault();
+      set(Math.max(0, Math.min(1, to)));
+      drawPick();
+    });
+    const go = (e) => {
+      const r = el.getBoundingClientRect();
+      set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
+      drawPick();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      el.setPointerCapture?.(e.pointerId);
+      go(e);
+      el.onpointermove = go;
+    });
+    const stop = () => (el.onpointermove = null);
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointercancel', stop);
+  };
+  slide(unlockCard.querySelector('.u-hue'), (t) => (pick.hue = t * 359), () => pick.hue / 359);
+  slide(unlockCard.querySelector('.u-light'), (t) => (pick.light = t), () => pick.light);
+  const showSure = () => {
+    unlockStage('sure', 'Keep this color?');
+    unlockEgg.innerHTML = eggSvg(pickedColour(pick.hue, pick.light));
+  };
+  unlockCard.querySelector('.u-pickbtn').addEventListener('click', () => showSure());
+  const pickAgain = () => {
+    unlockStage('pick', 'You’ve unlocked an egg!');
+    drawPick();
+  };
+  unlockCard.querySelector('.u-back').addEventListener('click', () => pickAgain());
+  unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColour(pickedColour(pick.hue, pick.light)));
+  unlockCard.querySelector('.u-share').addEventListener('click', () => onShareCharm());
+  unlockCard.querySelector('.u-close').addEventListener('click', () => unlockCard.close());
+  // Escape does what a tap outside does: on "Keep this color?" it goes back to the colors; elsewhere it closes the card.
+  unlockCard.addEventListener('cancel', (e) => {
+    if (!unlockCard.classList.contains('sure')) return;
+    e.preventDefault();
+    pickAgain();
+  });
+
+  // Your own egg in its nest shares it.
+  shelfEl.querySelector('.own').addEventListener('click', () => {
+    if (!title.classList.contains('out')) onShareCharm();
+  });
+
+  // shelf: null for none (a browser tab, spec 8.10), or { own, received, unlock, paste }. unlock: the ribbon under the
+  // Best, "You've unlocked an egg!", until a colour is kept. The shelf shows only with an egg on it; paste shows the
+  // paste button, with its hint while there's no egg on it.
   const drawShelf = (shelf) => {
     const own = shelf?.own ?? null;
+    const unlock = own === null && !!shelf?.unlock;
     const received = shelf?.received ?? [];
     const on = own !== null || received.length > 0;
     pasteEl.hidden = !shelf?.paste;
     pasteEl.querySelector('.t-hint').hidden = on;
     title.classList.toggle('app', !!shelf);
+    slot.querySelector('.t-unlock')?.remove();
+    if (unlock) slot.insertAdjacentHTML('beforeend', unlockRibbon(!unlockTapped));
+    slot.classList.toggle('unlocking', unlock);
     shelfEl.hidden = !on;
     if (!on) return;
     shelfEl.classList.toggle('has-own', own !== null);
@@ -416,6 +534,30 @@ export function createScreens({
     setShelf(shelf) {
       drawShelf(shelf);
     },
+    // The unlock card, at the picker on a fresh random colour.
+    showUnlock() {
+      pick = freshPick();
+      unlockStage('pick', 'You’ve unlocked an egg!');
+      drawPick();
+      if (!unlockCard.open) unlockCard.showModal();
+    },
+    // For ?screen=: the picker with a colour chosen, or "Keep this colour?" for it.
+    showUnlockPicked(hue, light, sure = false) {
+      pick = { hue, light };
+      drawPick();
+      if (sure) showSure();
+    },
+    // After Keep: "Your egg!", wobbling, with Share and OK.
+    showYourEgg(egg) {
+      if (!unlockCard.open) unlockCard.showModal();
+      unlockStage('done', 'Your egg!');
+      unlockEgg.innerHTML = wobblingEgg(egg);
+    },
+    // Sharing your egg copied its link (where there's no Share sheet): on the "Your egg!" card, or over the title screen.
+    charmLinkShared() {
+      if (unlockCard.open) unlockCard.querySelector('.u-copied').hidden = false;
+      else this.charmNote('copied');
+    },
     // A friend's egg arriving. tab: false in the Home Screen app (one OK). In a browser tab, "Copy egg link", with guide
     // (see install.js) for adding Snakes to the Home Screen, or null where this browser can't. page: the egg page, where
     // this browser can install Snakes: the whole screen, with no title screen behind it and no ✕. On Android, where a tab
@@ -464,6 +606,7 @@ export function createScreens({
       toast.hidden = what === null;
       if (what === null) return;
       toast.textContent = CHARM_NOTES[what];
+      toast.classList.toggle('at-own', what === 'copied'); // only your own egg's link is copied over the title screen
       toast.classList.remove('fade');
       if (stay) return;
       toastTimers = [
