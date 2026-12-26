@@ -1,6 +1,6 @@
 {
   "before": "the merge base, b7e9461",
-  "after": "this pull request, dc5a4ab",
+  "after": "this pull request, aff661c",
   "listed": [
     "title-about",
     "charm-shelf-empty",
@@ -369,7 +369,7 @@
     },
     {
       "name": "charm-keep",
-      "about": "\"Keep this color?\": the egg, ↺ and ✓ Keep",
+      "about": "\"Keep this color?\": the egg, ↻ Pick again and a green ✓ Keep",
       "status": "added",
       "listed": true,
       "views": [
@@ -405,7 +405,7 @@
     },
     {
       "name": "charm-your-egg",
-      "about": "\"Your egg!\" after Keep: the egg, Share and OK",
+      "about": "\"Your egg!\" after Keep: the egg, Close and a green Share",
       "status": "added",
       "listed": true,
       "views": [
