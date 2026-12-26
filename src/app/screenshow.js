@@ -202,6 +202,10 @@ export const SCREENS = [
   { name: 'title-best-big', round: 1, about: 'The title screen with a long Best Score (widths)', show: (g) => g.title(best(123456, 87)) },
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
 
+  // ---- the settings card (spec 8.12)
+  { name: 'settings', round: 1, about: 'The settings card, steering by "Follow my finger"', show: (g) => (g.title(), g.screens.setSteering('finger'), g.screens.showSettings()) },
+  { name: 'settings-joystick', round: 1, about: 'The settings card, steering by "Joystick"', show: (g) => (g.title(), g.screens.setSteering('joystick'), g.screens.showSettings()) },
+
   // ---- Charms (spec 8.11): the shelf along the bottom of the title screen in the Home Screen app, and its cards
   { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with nothing on the shelf yet: no shelf, only the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0) },
   { name: 'charm-shelf', round: 1, about: 'A shelf with a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
@@ -269,6 +273,14 @@ export const SCREENS = [
   {
     name: 'start-round-2-mouse', round: 2, about: 'Round 2\'s Boost demo for a mouse or trackpad: an arrow pointer drags, and the Space key is held down',
     show: (g) => g.screens.showIntro(g.cur, { mouse: true }),
+  },
+  {
+    name: 'start-round-1-joystick', round: 1, about: 'Round 1\'s start with the joystick on: the hand pushes a joystick, away from the Snake',
+    show: (g) => g.screens.showIntro(g.cur, { joystick: true }),
+  },
+  {
+    name: 'start-round-2-joystick', round: 2, about: 'Round 2\'s Boost demo with the joystick on: the first hand pushes a joystick while the second holds',
+    show: (g) => g.screens.showIntro(g.cur, { joystick: true }),
   },
   { name: 'start-round', round: 6, about: 'Round start, a regular Round', show: () => {} },
   { name: 'start-swarm', round: 4, about: 'Round start, a Swarm', show: () => {} },

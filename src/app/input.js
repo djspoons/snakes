@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Touch input (spec 4.2 and 4.3): turns fingers into the same control a Bot gives, { angle, boost }.
-// Absolute steering: the head turns toward the steering finger. Boost: a second finger held anywhere,
-// or Space / Shift on a keyboard.
+// Two steerings, the Player's choice (spec 8.12): 'finger', where the head turns toward the steering finger, and
+// 'joystick', where it turns the way the finger has moved from where it touched down. Boost, with either: a second
+// finger held anywhere, or Space / Shift on a keyboard.
 
-import { DEAD_ZONE } from '../logic/rules.js';
+import { DEAD_ZONE, JOYSTICK_DEAD_ZONE } from '../logic/rules.js';
 
 export class Input {
   constructor(el) {
     this.pointers = new Map(); // pointer id → { x, y }
     this.steerId = null;
+    this.steering = 'finger'; // or 'joystick'
+    this.stick = null; // the joystick's center while a finger steers, { x, y }
     this.keyBoost = false;
     // What the last press anywhere on the page was made with: 'touch', 'mouse' (a mouse or trackpad) or 'pen';
     // null before the first. Round 2's Boost demo goes by it (spec 8.5). Forgetting fingers doesn't forget it.
@@ -41,7 +44,7 @@ export class Input {
   // Forgets every finger on the glass: only a finger that touches down afterwards counts.
   reset() {
     this.pointers.clear();
-    this.steerId = null;
+    this._steerWith(null);
     this.keyBoost = false;
   }
 
@@ -54,7 +57,7 @@ export class Input {
     }
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.steerId == null) {
-      this.steerId = e.pointerId;
+      this._steerWith(e.pointerId);
       this.onFirstTouch?.();
     }
   }
@@ -67,13 +70,20 @@ export class Input {
     p.y = e.clientY;
   }
 
+  // This finger steers from now on: the joystick's center is where it is now, and stays there.
+  _steerWith(id) {
+    this.steerId = id;
+    this.stick = id == null ? null : { ...this.pointers.get(id) };
+  }
+
   _up(e) {
     if (!this.pointers.has(e.pointerId)) return;
     this.pointers.delete(e.pointerId);
     if (e.pointerId === this.steerId) {
-      // Another finger still down takes over steering, from where it is now.
+      // Another finger still down takes over steering, from where it is now. With the joystick, that's its new center,
+      // so the Snake keeps going straight until the finger moves.
       const next = this.pointers.keys().next();
-      this.steerId = next.done ? null : next.value;
+      this._steerWith(next.done ? null : next.value);
     }
   }
 
@@ -82,19 +92,25 @@ export class Input {
     const finger = this.steerId != null ? this.pointers.get(this.steerId) : null;
     let angle = null;
     if (finger) {
-      const dx = finger.x - head.x;
-      const dy = finger.y - head.y;
-      if (Math.hypot(dx, dy) > DEAD_ZONE) angle = Math.atan2(dy, dx);
+      const joystick = this.steering === 'joystick';
+      const from = joystick ? this.stick : head;
+      const dx = finger.x - from.x;
+      const dy = finger.y - from.y;
+      if (Math.hypot(dx, dy) > (joystick ? JOYSTICK_DEAD_ZONE : DEAD_ZONE)) angle = Math.atan2(dy, dx);
     }
     this._control.angle = angle;
     this._control.boost = this.keyBoost || (finger != null && this.pointers.size >= 2);
     return this._control;
   }
 
-  // What the finger rings need: the steering finger and every other finger.
+  // What the finger rings need: the steering finger, every other finger, and the joystick's center if that steers.
   view() {
     this._extra.length = 0;
     for (const [id, p] of this.pointers) if (id !== this.steerId) this._extra.push(p);
-    return { finger: this.steerId != null ? this.pointers.get(this.steerId) : null, extra: this._extra };
+    return {
+      finger: this.steerId != null ? this.pointers.get(this.steerId) : null,
+      extra: this._extra,
+      stick: this.steering === 'joystick' ? this.stick : null,
+    };
   }
 }
