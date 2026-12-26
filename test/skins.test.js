@@ -125,6 +125,23 @@ describe('Cute (spec 8.2)', () => {
     assert.ok(seen.length >= 2 && seen.length % 2 === 0, 'so the turns go on over the repeat\'s end');
     seen.forEach(({ j }, i) => assert.equal(j, (seen[0].j + i) % 2, `heart ${i}`));
   });
+  test('its hearts come to a point between the lobes, down the spine and on the head', () => {
+    // A notch filled in square shows as the same first column of the fill for several rows; a point narrows by a
+    // pixel or more every row out from it. Two rows out, a point has moved at least two pixels toward the lobes.
+    const notch = (fill, w, rows, from, to) => rows.map((y) => { for (let x = from; x < to; x++) if (fill[y * w + x] > 127) return x; return Infinity; });
+    const body = picture('cute', 'body.png'), [, ...bodyFills] = layersOf(body.data);
+    const fill = bodyFills[0].map((v, i) => Math.max(v, bodyFills[1][i]));
+    const P = BODY_W / 8; // the hearts' spacing along the spine
+    for (let x = 1; x < BODY_W; x++) {
+      if (!(fill[x] > 127 && !(fill[x - 1] > 127))) continue; // where a heart's fill starts on the spine
+      const [at, out] = notch(fill, BODY_W, [0, 2], Math.max(0, x - P / 2), x + 1);
+      assert.ok(out <= at - 2, `the heart at ${x} on the back: ${at} on the spine, ${out} two rows out`);
+    }
+    const head = picture('cute', 'head.png'), [, , headFill] = layersOf(head.data);
+    const rows = [...Array(HEAD_N).keys()], first = notch(headFill, HEAD_N, rows, 0, HEAD_N);
+    const deepest = rows.filter((y) => first[y] < Infinity).reduce((a, y) => (first[y] > first[a] ? y : a));
+    for (const y of [deepest - 2, deepest + 2]) assert.ok(first[y] <= first[deepest] - 2, `the head's heart two rows from its notch`);
+  });
 });
 
 describe('pattern colours (spec 8.2)', () => {

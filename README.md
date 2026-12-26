@@ -21,7 +21,7 @@ src/        game code                                GPL-3.0-or-later
 test/       node --test tests (logic, input)          GPL-3.0-or-later
 scripts/    build, dev server, Round simulation, checks
 assets/     art: the app icons                       CC-BY-SA-4.0
-docs/       the spec (the game today), the process   CC-BY-SA-4.0 (prose)
+docs/       the spec, design rules, the process       CC-BY-SA-4.0 (prose)
 research/   surveys, simulation reports, prototypes  CC-BY-SA-4.0 (prose), GPL-3.0-or-later (code)
 LICENSES/   full license texts
 REUSE.toml  which license applies to which path
