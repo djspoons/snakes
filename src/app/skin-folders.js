@@ -8,6 +8,12 @@ import { frontMap, layersOf, BODY_W, BODY_H, HEAD_N } from './skins.js';
 import cuteSkin from '../../skins/cute/skin.json';
 import cuteBody from '../../skins/cute/body.png';
 import cuteHead from '../../skins/cute/head.png';
+import eagleSkin from '../../skins/eagle/skin.json';
+import eagleBody from '../../skins/eagle/body.png';
+import eagleHead from '../../skins/eagle/head.png';
+import hummSkin from '../../skins/humm/skin.json';
+import hummBody from '../../skins/humm/body.png';
+import hummHead from '../../skins/humm/head.png';
 import plainSkin from '../../skins/plain/skin.json';
 import plainBody from '../../skins/plain/body.png';
 import plainHead from '../../skins/plain/head.png';
@@ -23,29 +29,9 @@ export const SKINS = {
   tiger: { ...tigerSkin, pictures: { body: tigerBody, head: tigerHead } }, // hidden: only ?skin=tiger puts it on (spec 14)
   wolf: { ...wolfSkin, pictures: { body: wolfBody, head: wolfHead } }, // hidden: only ?skin=wolf
   cute: { ...cuteSkin, pictures: { body: cuteBody, head: cuteHead } }, // hidden: only ?skin=cute
-  // PROTOTYPE (issue 268, throwaway): head Parts mocked for the owner to pick from, ?skin=<name>
-  ...protoSkins(),
+  eagle: { ...eagleSkin, pictures: { body: eagleBody, head: eagleHead } }, // hidden: only ?skin=eagle
+  humm: { ...hummSkin, pictures: { body: hummBody, head: hummHead } }, // hidden: only ?skin=humm
 };
-
-function protoSkins() {
-  const eagle = { back: { fixed: '#f39a1e' }, backPattern: { fixed: '#e2701a' }, belly: { fixed: '#efe04a' }, bellyPattern: { fixed: '#8a6a14' }, eye: { fixed: '#fff6d8' }, iris: { fixed: 'ink' }, pupil: { fixed: 'ink' }, nose: { fixed: 'ink' } };
-  const humm = { back: { fixed: '#1f9e8c' }, backPattern: { fixed: '#1b8878' }, belly: { fixed: '#7fd0c2' }, bellyPattern: { fixed: '#13695d' }, eye: { fixed: '#fff6d8' }, iris: { fixed: 'ink' }, pupil: { fixed: 'ink' }, nose: { fixed: 'ink' } };
-  const pics = { body: plainBody, head: plainHead };
-  const make = (name, colors, parts, base = null) => [name, { name, colors, parts: parts.map((id) => ({ id })), pictures: base ?? pics }];
-  return Object.fromEntries([
-    make('eagle-swept', eagle, ['proto-hooked-beak', 'eye', 'proto-eagle-crest-swept']),
-    make('eagle-up', eagle, ['proto-hooked-beak', 'eye', 'proto-eagle-crest-up']),
-    make('eagle-tall', eagle, ['proto-hooked-beak', 'eye', 'proto-eagle-crest-tall']),
-    make('eagle-plain-jaw', eagle, ['proto-hooked-beak-plain-jaw', 'eye', 'proto-eagle-crest-swept']),
-    make('humm-swept', humm, ['proto-needle', 'eye', 'proto-plume-crest-swept']),
-    make('humm-up', humm, ['proto-needle', 'eye', 'proto-plume-crest-up']),
-    make('humm-tall', humm, ['proto-needle', 'eye', 'proto-plume-crest-tall']),
-    make('humm-big', humm, ['proto-needle-long', 'eye', 'proto-plume-crest-big']),
-    make('humm-long', humm, ['proto-needle-long', 'eye', 'proto-plume-crest-swept']),
-    make('cute-ears-back', { ...cuteSkin.colors, ear: { fixed: '#cf2fc4' } }, ['snout', 'teeth', 'eye', 'nostrils', 'proto-heart-ears-back'], { body: cuteBody, head: cuteHead }),
-    make('cute-ears-forward', { ...cuteSkin.colors, ear: { fixed: '#cf2fc4' } }, ['snout', 'teeth', 'eye', 'nostrils', 'proto-heart-ears-forward'], { body: cuteBody, head: cuteHead }),
-  ]);
-}
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.
 let loaded = null;

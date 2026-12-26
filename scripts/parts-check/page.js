@@ -8,7 +8,7 @@
 // shader poses it, for the rules about the head's own frame (5, 6, 9). window.__check(opts) runs it.
 
 import { Application, Container } from 'pixi.js';
-import { createMeshSnakes, headModel, PARTS_LIBRARY, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, HINGE_Z, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
+import { createMeshSnakes, headModel, PARTS_LIBRARY, SNOUTS, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, HINGE_Z, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
 import { loadSkins } from '../../src/app/skin-folders.js';
 import { BELLY_HALF, BODY_W, BODY_H, HEAD_N, PERIOD, frontMap } from '../../src/app/skins.js';
 import { SCENES, DT } from './scenes.js';
@@ -27,9 +27,9 @@ const skins = await loadSkins();
 
 // ---- the test Skin: each part in its own flat colour, the body's pattern in bold stripes, no light (spec 12)
 export const TEST = { back: [40, 110, 235], stripe: [255, 220, 30], belly: [235, 235, 235] };
-const PC = [[0, 0, 0], TEST.back, [150, 90, 230], [120, 20, 40], [240, 140, 40], [200, 60, 60], [255, 255, 200], [255, 250, 190], [255, 255, 255], [255, 200, 0], [20, 20, 20], [60, 20, 20], [235, 40, 200], [235, 40, 200]];
+const PC = [[0, 0, 0], TEST.back, [150, 90, 230], [120, 20, 40], [240, 140, 40], [200, 60, 60], [255, 255, 200], [255, 250, 190], [255, 255, 255], [255, 200, 0], [20, 20, 20], [60, 20, 20], [235, 40, 200], [235, 40, 200], [235, 40, 200]];
 // Its body pattern: three bold bars a repeat across the back, the belly plain; worn with Plain's head shapes as
-// 'test-plain', with Tiger's as 'test-tiger' and with Wolf's as 'test-wolf'.
+// 'test-plain', with Tiger's as 'test-tiger', and so on for each Skin with shapes of its own.
 function testSkin(name) {
   const body = document.createElement('canvas');
   body.width = BODY_W; body.height = BODY_H;
@@ -52,8 +52,9 @@ function testSkin(name) {
 skins['test-plain'] = testSkin('plain');
 skins['test-tiger'] = testSkin('tiger');
 skins['test-wolf'] = testSkin('wolf');
-// PROTOTYPE (issue 268): the mocked head Parts
-for (const n of ["eagle-swept", "eagle-tall", "eagle-plain-jaw", "humm-swept", "humm-tall", "humm-long", "cute-ears-back", "cute-ears-forward","humm-big"]) skins[`test-${n}`] = testSkin(n);
+skins['test-cute'] = testSkin('cute');
+skins['test-eagle'] = testSkin('eagle');
+skins['test-humm'] = testSkin('humm');
 
 // ---- the rule-breaking models (spec 12): each breaks one rule on purpose, and the checker must catch it
 // eyes left behind when the mouth opens: they stay with the lower jaw, not riding the upper head round them
@@ -75,15 +76,9 @@ export const MODELS = {
   plain: { label: "Plain's shapes", skin: 'test-plain' },
   tiger: { label: "Tiger's shapes (pointed snout, cat eyes and nose, ears)", skin: 'test-tiger' },
   wolf: { label: "Wolf's shapes (almond eyes, dog nose, pointed ears)", skin: 'test-wolf' },
-  'eagle-swept': { label: 'PROTOTYPE eagle-swept', skin: 'test-eagle-swept' },
-  'eagle-tall': { label: 'PROTOTYPE eagle-tall', skin: 'test-eagle-tall' },
-  'eagle-plain-jaw': { label: 'PROTOTYPE eagle-plain-jaw', skin: 'test-eagle-plain-jaw' },
-  'humm-swept': { label: 'PROTOTYPE humm-swept', skin: 'test-humm-swept' },
-  'humm-tall': { label: 'PROTOTYPE humm-tall', skin: 'test-humm-tall' },
-  'humm-long': { label: 'PROTOTYPE humm-long', skin: 'test-humm-long' },
-  'cute-ears-back': { label: 'PROTOTYPE cute-ears-back', skin: 'test-cute-ears-back' },
-  'cute-ears-forward': { label: 'PROTOTYPE cute-ears-forward', skin: 'test-cute-ears-forward' },
-  'humm-big': { label: 'PROTOTYPE humm-big', skin: 'test-humm-big' },
+  cute: { label: "Cute's shapes (heart ears)", skin: 'test-cute' },
+  eagle: { label: "Eagle's shapes (hooked beak, eagle crest)", skin: 'test-eagle' },
+  humm: { label: "Hummingbird's shapes (needle, plume crest)", skin: 'test-humm' },
   'shape-off': { label: 'the neck does not rise with the head', skin: 'test-plain', breaks: { shape: true }, rule: 3 },
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
   'round-off': { label: 'Bounce corners and curls not rounded', skin: 'test-plain', breaks: { round: true }, rule: 7 },
@@ -140,7 +135,7 @@ void main() {
 };
 
 const UPPER = (p) => p === 2 || p === 3, JAW = (p) => p === 4 || p === 5, HEAD = (p) => p >= 2 && p <= 5;
-const PARENT = { 6: 'upper', 8: 'upper', 9: 'upper', 10: 'upper', 11: 'upper', 12: 'upper', 13: 'upper', 7: 'jaw' };
+const PARENT = { 6: 'upper', 8: 'upper', 9: 'upper', 10: 'upper', 11: 'upper', 12: 'upper', 13: 'upper', 14: 'upper', 7: 'jaw' };
 const EYE_PARTS = [8, 9, 10];
 
 // ---- reading the pictures
@@ -288,7 +283,7 @@ window.__check = async function (opts = {}) {
   const secs = (performance.now() - t0) / 1000;
   // the Parts library's fixed Parts (each meets its piece of the head at a fixed seam): every Part but the snouts,
   // which are the head itself, and the checker's own test Parts
-  const fixedParts = Object.keys(PARTS_LIBRARY).filter((id) => !['snout', 'pointed-snout'].includes(id) && !id.startsWith('test-'));
+  const fixedParts = Object.keys(PARTS_LIBRARY).filter((id) => !SNOUTS.includes(id) && !id.startsWith('test-'));
   return { model: opts.model, label: M.label, fixedParts, rule: M.rule ?? null, frames, secs: +secs.toFixed(1), bands, seams, rules: Object.values(rules).map((r) => ({ ...r, notes: [...r.notes].slice(0, 6), worst: +r.worst.toFixed(3) })) };
 };
 
@@ -441,7 +436,7 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
       let slide = 0;
       for (const [p, q, d0] of g.seam) { const a = at(posed, p), b = at(posed, q); slide = Math.max(slide, Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - d0)); }
       if (slide > tol.fixed) fail(5, sx, sy, `the ${name}'s seam moves on the head (${slide.toFixed(3)} head radii)`, slide);
-      if (g.id >= 12) for (let p = g.from; p < g.to; p++) { // the head box is for Parts added on top: ears, a hat
+      if (g.id >= 12) for (let p = g.from; p < g.to; p++) { // the head box is for Parts added on top: ears, a hat, a crest
         const [u, v, w] = at(posed, p), out = Math.hypot(u, v);
         if (out > 1.6) fail(9, sx, sy, `the ${name} reaches ${out.toFixed(2)} head radii out (most 1.6)`, out - 1.6);
         if (w > 1.3) fail(9, sx, sy, `the ${name} reaches ${w.toFixed(2)} head radii up (most 1.3)`, w - 1.3);

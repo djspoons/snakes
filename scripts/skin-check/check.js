@@ -226,6 +226,8 @@ const SHOWS = {
   teeth: ['#fff8e8'], eye: ['eye'], nostrils: ['nose'],
   'cat-eye': ['eye'], 'cat-nose': ['nose'], 'round-ears': ['back', 'ear'],
   'almond-eye': ['eye'], 'dog-nose': ['nose'], 'pointed-ears': ['back', 'ear'],
+  'hooked-beak': [], 'needle-beak': [], 'heart-ears': ['back', 'ear'],
+  'eagle-crest': ['#56261a', '#d66028', '#964628'], 'plume-crest': ['#2e42cd', '#cca4e6', '#70c4ec'],
 };
 
 // Where a Part's colour differs from the head's, its seam must be one that never moves. The mouth line is the one

@@ -7,7 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { PART_IDS } from '../src/app/mesh3d.js';
+import { PART_IDS, PART_NAMES, headModel } from '../src/app/mesh3d.js';
 import { skinColors, frontMap, layersOf, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
@@ -242,5 +242,50 @@ describe('the front map (spec 8.2, rule 15)', () => {
   test('Plain: each back band begins at 34 or 102 units', () => {
     const f = frontMap([grey(picture('plain', 'body.png'))]);
     for (const [x, want] of [[50, 34], [120, 102]]) assert.ok(Math.abs(units(at(f, Math.floor(x * U), 5)) - want) < HALF_STEP, `band at ${x}`);
+  });
+});
+
+describe('Eagle and Hummingbird (spec 8.2)', () => {
+  for (const name of ['eagle', 'humm']) {
+    test(`${name}: its colours are fixed, whatever the Snake's colour`, () => {
+      assert.deepEqual(skinColors(json(name), 0xffcc33), skinColors(json(name), 0x3a7bd5));
+    });
+  }
+});
+
+describe('head Parts (spec 8.2, issue 268)', () => {
+  // every vertex of a Skin's head model as built, mouth shut, by which Part it is on (PART_NAMES)
+  const vertices = (name, part) => {
+    const m = headModel(json(name)), out = [];
+    for (const g of m.groups) if (PART_NAMES[g.id] === part) for (let p = g.from; p < g.to; p++) out.push([m.P[p * 3], m.P[p * 3 + 1], m.P[p * 3 + 2]]);
+    return out;
+  };
+  for (const [name, part] of [['eagle', 'crest'], ['humm', 'crest'], ['cute', 'ear']]) {
+    test(`${name}: its ${part}s stand inside the head box, 1.6 head radii out and 1.3 up`, () => {
+      const vs = vertices(name, part);
+      assert.ok(vs.length > 0);
+      assert.ok(Math.max(...vs.map(([u, v]) => Math.hypot(u, v))) <= 1.6);
+      assert.ok(Math.max(...vs.map(([, , w]) => w)) <= 1.3);
+    });
+  }
+  test('the needle reaches about 2.3 head radii out, past the head box, as drawn', () => {
+    const m = headModel(json('humm'));
+    let reach = 0;
+    for (let p = 0; p < m.P.length / 3; p++) reach = Math.max(reach, m.P[p * 3]);
+    assert.ok(Math.abs(reach - 2.3) < 0.05, `reaches ${reach.toFixed(2)}`);
+  });
+  test('a beak changes only the head ahead of the eyes: its back is every Snake\'s', () => {
+    const back = (name) => {
+      const m = headModel(json(name)), out = {};
+      for (let p = 0; p < m.ID.length; p++) if (['upper head', 'lower jaw'].includes(PART_NAMES[m.ID[p]])) out[m.ID[p]] = Math.min(out[m.ID[p]] ?? 9, m.P[p * 3]);
+      return out;
+    };
+    assert.deepEqual(Object.keys(back('plain')).map((id) => PART_NAMES[id]), ['upper head', 'lower jaw']);
+    for (const name of ['eagle', 'humm']) for (const [id, u] of Object.entries(back(name))) assert.ok(Math.abs(u - back('plain')[id]) < 0.01, `${name}: the ${PART_NAMES[id]} reaches back to ${u.toFixed(2)}`);
+  });
+  test('a beak takes the Skin\'s beak colour, which must be fixed', () => {
+    const skin = { ...json('eagle'), name: 'test-own-beak' };
+    skin.colors = { ...skin.colors, beak: { own: [['white', 0.5]] } };
+    assert.throws(() => headModel(skin), /beak's colour must be fixed/);
   });
 });

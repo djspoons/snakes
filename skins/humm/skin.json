@@ -1,0 +1,14 @@
+{
+  "name": "humm",
+  "colors": {
+    "back": { "fixed": "#1f9e8c" },
+    "backPattern": { "fixed": "#1b8878" },
+    "belly": { "fixed": "#7fd0c2" },
+    "bellyPattern": { "fixed": "#13695d" },
+    "eye": { "fixed": "#fff6d8" },
+    "iris": { "fixed": "ink" },
+    "pupil": { "fixed": "ink" },
+    "nose": { "fixed": "ink" }
+  },
+  "parts": [{ "id": "needle-beak" }, { "id": "eye" }, { "id": "plume-crest" }]
+}

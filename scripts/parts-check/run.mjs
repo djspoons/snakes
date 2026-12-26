@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The parts-and-motion checker (spec 12, rules 1 to 9). npm run parts-check -- [options]
-//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf); --proof adds every rule-breaking model
+//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm); --proof adds every rule-breaking model
 //   --scenes a,b          only these scenes of the motion set; --every N  check every Nth frame (default 2)
 //   --workers N           browsers at once, each playing its share of the scenes (default 4)
 //   --out dir             where the report goes (default parts-check-report/)
@@ -10,7 +10,7 @@
 //   --write-seams         write the seam list (scripts/seam-list.json) from the bands found
 // Bundles page.js, opens it in headless Chromium (software WebGL), plays the motion set on the game's model with the
 // test Skin, and writes index.html (a row per rule, a fix hint and pictures of the first failing frames) and
-// results.json. It fails (exit 1) when Plain, Tiger or Wolf has a fault that known-faults.json doesn't list, or when a
+// results.json. It fails (exit 1) when a Skin's shapes have a fault that known-faults.json doesn't list, or when a
 // rule-breaking model doesn't fail its rule.
 
 import { build } from 'esbuild';
@@ -25,7 +25,7 @@ const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..')
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw'];
-const models = [...opt('--models', 'plain,tiger,wolf').split(','), ...(args.includes('--proof') ? PROOF : [])];
+const models = [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm').split(','), ...(args.includes('--proof') ? PROOF : [])];
 const every = +opt('--every', 2), workers = +opt('--workers', 4), outDir = opt('--out', join(root, 'parts-check-report'));
 const scenes = opt('--scenes', null)?.split(',') ?? SCENES.map((s) => s.name);
 const knownFile = join(here, 'known-faults.json'), seamFile = join(root, 'scripts/seam-list.json');
@@ -96,7 +96,7 @@ for (const model of models) {
 await Promise.all(pages.map((p) => p.browser.close()));
 server.close();
 
-// the verdict. Plain, Tiger and Wolf: no fault beyond the known ones, kind by kind and scene by scene (a fault the model is
+// the verdict. Each Skin's shapes: no fault beyond the known ones, kind by kind and scene by scene (a fault the model is
 // yet to be rid of is listed there, so CI still catches a new one). A rule-breaking model: it fails its rule.
 const known = existsSync(knownFile) ? JSON.parse(readFileSync(knownFile, 'utf8')) : {};
 const problems = [];
