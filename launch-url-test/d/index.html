@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-variant="D">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Test D">
+  <title>Launch test D</title>
+  <!-- manifest is added by common.js -->
+  <link rel="stylesheet" href="../common.css">
+  <script src="../common.js"></script>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="../">← All variants</a></p>
+  <h1>Variant <span id="variant">D</span>: Dynamic data: URL manifest</h1>
+  <p class="muted">No static manifest. The page builds a <code>data:</code> URL manifest whose <code>start_url</code> is the current URL, and rebuilds it after every URL change.</p>
+
+  <section class="banner">
+    <h2>This launch</h2>
+    <p class="big" id="mode">…</p>
+    <dl>
+      <dt>Query <code>s</code></dt><dd id="query">…</dd>
+      <dt>Fragment <code>f</code></dt><dd id="fragment">…</dd>
+      <dt>Full URL</dt><dd class="mono" id="href">…</dd>
+      <dt>Manifest start_url</dt><dd class="mono" id="manifest-start">…</dd>
+    </dl>
+    <p class="app-only">Write down the query and fragment above, then swipe this app away in the app switcher and open it again. Do they stay the same?</p>
+  </section>
+
+  <section class="tab-only">
+    <h2>1. Put test values in the URL</h2>
+    <p>Each button changes the address with <code>history.replaceState</code>, without reloading.</p>
+    <div class="buttons">
+      <button class="primary" data-set="both">Query + fragment</button>
+      <button data-set="query">Query only</button>
+      <button data-set="fragment">Fragment only</button>
+      <button data-set="clear">Clear</button>
+    </div>
+    <div id="next-step" hidden>
+      <h2 style="margin-top:14px">2. Add to Home Screen</h2>
+      <p>Tap Share (□↑), then <b>Add to Home Screen</b>, keep <b>Open as Web App</b> on, then <b>Add</b>. Open the new <b>Test D</b> icon.</p>
+      <p>If the launch URL follows the page, the web app will show <b id="expect"></b>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Clipboard</h2>
+    <p>To test pasting a shared link: in Messages, long-press the link and tap Copy, then come back here and tap Paste.</p>
+    <div class="buttons">
+      <button id="copy">Copy this page's link</button>
+      <button id="paste">Paste</button>
+    </div>
+    <p class="mono" id="clip-result"></p>
+  </section>
+
+  <section>
+    <h2>Detection</h2>
+    <dl>
+      <dt>navigator.standalone</dt><dd id="standalone">…</dd>
+      <dt>display-mode: standalone</dt><dd id="dm-standalone">…</dd>
+      <dt>display-mode: fullscreen</dt><dd id="dm-fullscreen">…</dd>
+      <dt>Navigation type</dt><dd id="nav-type">…</dd>
+      <dt>User agent</dt><dd class="mono" id="ua">…</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Launch log</h2>
+    <p class="muted">Kept in this copy's own storage, so the Safari tab and the web app each show only their own entries.</p>
+    <ol id="log"></ol>
+    <div class="buttons"><button id="clear-log">Clear log</button></div>
+  </section>
+</main>
+</body>
+</html>

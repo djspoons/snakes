@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Variant F, the launcher: like variant E's, it opens the version folder v1/ straight away, passing on the query
+     and fragment, and notes the address it was opened with. It links no manifest: only the version page does,
+     and only where the browser can install (issue 143). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Test F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Launch test F</title>
+  <link rel="stylesheet" href="../common.css">
+  <script>
+    try { sessionStorage.setItem('launch-url-test.F.openedAs', location.href); } catch (e) {}
+    location.replace('v1/' + location.search + location.hash);
+  </script>
+</head>
+<body><main><p class="muted">Opening v1/…</p></main></body>
+</html>

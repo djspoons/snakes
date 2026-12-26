@@ -1,0 +1,1393 @@
+{
+  "before": "the merge base, 0424cda",
+  "after": "this pull request, 04a0429",
+  "listed": [
+    "playing",
+    "playing-eating"
+  ],
+  "views": 4,
+  "shown": "webp",
+  "screens": [
+    {
+      "name": "title",
+      "about": "The title screen in a browser tab that can't install the game (a laptop): the slot is empty",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install",
+      "about": "The title screen in Safari on an iPad: the slot offers to add it to the Home Screen",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-android",
+      "about": "The title screen in Chrome on Android: the slot offers to install it",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-steps",
+      "about": "The install steps for Safari on an iPad or iPhone",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-steps-other",
+      "about": "The install steps for another browser on an iPad or iPhone",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-install-steps-android",
+      "about": "The install steps for Android, before the browser offers its own prompt",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-installed",
+      "about": "Installed by the browser's own prompt: the slot says to open it from the Home Screen",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-best",
+      "about": "The title screen in the Home Screen app, with a Best Score",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-best-big",
+      "about": "The title screen with a long Best Score (widths)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "title-about",
+      "about": "The About card open over the title screen",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "settings",
+      "about": "The settings card, steering by \"Follow my finger\"",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "settings-joystick",
+      "about": "The settings card, steering by \"Joystick\"",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-shelf-empty",
+      "about": "The Home Screen app with nothing on the shelf yet: no shelf, only the paste button in the top-left corner, with its hint",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-shelf",
+      "about": "A shelf with a few friends' eggs, oldest on the left",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-shelf-many",
+      "about": "A full shelf: the most friends' eggs, overlapping, newest in front",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-arrives",
+      "about": "A friend's egg arriving in the Home Screen app: its card, with one OK",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab",
+      "about": "Safari on an iPad opened from a Charm link: the egg page, with no title screen behind it, and one big \"Copy egg link\" button",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-copied",
+      "about": "The egg page after \"Copy egg link\" copied the link: Open the Snakes app → Tap Paste link, and No Snakes app? Get Snakes",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-byhand",
+      "about": "The egg page where copying failed: the link to copy by hand, then the two pictures",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-install",
+      "about": "The egg page after \"No Snakes app? Get Snakes\": the install steps over it, saying they save the egg",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-android",
+      "about": "Chrome on Android opened from a Charm link (so Snakes most likely isn't installed): the egg page leads with adding Snakes, and says the egg is waiting in the app",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-elsewhere",
+      "about": "A tab that can't add Snakes (a laptop) opened from a Charm link: only \"Copy egg link\"",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-tab-elsewhere-copied",
+      "about": "The laptop's card after \"Copy egg link\": in the button's place, where to open the link to add Snakes (no pictures: no Snakes app to open)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-paste-box",
+      "about": "Paste couldn't read the clipboard: the box to paste a Charm link into",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-bad-link",
+      "about": "A Charm link the game can't read: a short line that fades",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-newer-getting",
+      "about": "A Charm link for a newer Snakes: the line that stays while the game looks for a newer version",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-newer-none",
+      "about": "A Charm link for a newer Snakes, with none found: a short line, fading, that says to connect",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "charm-no-link",
+      "about": "Paste found no Charm link: a short line, fading, that says what to do",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-1",
+      "about": "Round start, first Round of a Game: the big number and the drawn hand",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-1-mouse",
+      "about": "Round 1's start for a mouse or trackpad: an arrow pointer in place of the hand",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-2",
+      "about": "Round start, Round 2: the Boost demo, a second hand holding while the first drags",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-2-mouse",
+      "about": "Round 2's Boost demo for a mouse or trackpad: an arrow pointer drags, and the Space key is held down",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-1-joystick",
+      "about": "Round 1's start with the joystick on: the hand pushes a joystick, away from the Snake",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-2-joystick",
+      "about": "Round 2's Boost demo with the joystick on: the first hand pushes a joystick while the second holds",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round",
+      "about": "Round start, a regular Round",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-swarm",
+      "about": "Round start, a Swarm",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 2,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "start-feast",
+      "about": "Round start, a Feast",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-giant",
+      "about": "Round start, a Giant",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "start-round-123",
+      "about": "Round start with a three-digit Round number (badge and big number widths)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "playing",
+      "about": "Playing an untimed Round",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 164,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 164,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 62,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 62,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-timed",
+      "about": "Playing a timed Round: the clock in the strip",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 165,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 165,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-hurry",
+      "about": "The last 10 seconds: the clock turns red and pulses",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 292,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 292,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 119,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 119,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-swarm",
+      "about": "Playing a Swarm: its floor, badge symbol, the Length grown and the clock",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 546,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 209,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 170,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 80,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-giant",
+      "about": "Playing a Giant: the biggest Snakes",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 86,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 86,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 41,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 41,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-short",
+      "about": "Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 251,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 251,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 90,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 90,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-crossing",
+      "about": "The Player's Snake crossing itself: the stretch nearer the head rises over the other in a bump",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 91,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 35,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-eating",
+      "about": "Food going into an open mouth, pulled in by Super Magnet: over the lower jaw, under the upper head",
+      "status": "changed",
+      "listed": true,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 150,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 150,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 51,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 51,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-tiger",
+      "about": "The Tiger Skin on the Player's Snake (?skin=tiger), crossing itself; Bots keep Plain",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 91,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 35,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-tiger-eating",
+      "about": "The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 268,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 268,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 76,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 76,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-wolf-eating",
+      "about": "The Wolf Skin with its mouth open on Food: pointed ears, almond eyes, the dog nose",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 225,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 225,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 70,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 70,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-wolf",
+      "about": "The Wolf Skin on the Player's Snake (?skin=wolf), crossing itself; Bots keep Plain",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 1,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 92,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 35,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-cute-eating",
+      "about": "The Cute Skin with its mouth open on Food: the heart on its forehead",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 156,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 156,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 49,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 49,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "playing-cute",
+      "about": "The Cute Skin on the Player's Snake (?skin=cute), crossing itself: salmon and magenta hearts in ink outlines down the back; Bots keep Plain",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 91,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 35,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "paused",
+      "about": "Paused during play",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "paused-start-over",
+      "about": "Paused, after one tap on Start over",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "paused-round-1",
+      "about": "Paused before the first touch in Round 1 (the drawn hand hides)",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "cleared",
+      "about": "Round cleared, fast: a speed bonus",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "cleared-slow",
+      "about": "Round cleared after the Target Time: no speed bonus",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 6,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 6,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 29,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "cleared-extra-life",
+      "about": "Round 10 cleared: it earns a Life, whose +1 flies into the strip",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 4,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 4,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 1,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 1,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-bell",
+      "about": "A Feast run to the bell: the Length grown × 3",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 247,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 247,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 1,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 1,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-died",
+      "about": "A Swarm ended by dying: it keeps the Length grown, × 2",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 3,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 3,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-bell-giant",
+      "about": "A Giant run to the bell: the Length grown × 4",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 1,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "special-extra-life",
+      "about": "A Feast in Round 20, run to the bell: it earns a Life too",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 151,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 65,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 22,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 1,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "life-lost",
+      "about": "Dying with a Life left: the \"life lost\" card, the Lives drop from 2 to 1",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 116,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 115,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 32,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 68,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "life-lost-timeout",
+      "about": "Running out of time with a Life left: the card with the clock",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 104,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 32,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "life-lost-last",
+      "about": "Spending the last Life: the Lives drop from 1 to 0, and the strip shows 0",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 39,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 2,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end",
+      "about": "End screen, the first Game on this device (no Best yet)",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 7,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end-timeout",
+      "about": "End screen after a time out, Best not beaten",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 61,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 61,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 2,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 10,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end-new-best",
+      "about": "End screen with a new Best (it flies into the crown); a newer version is ready",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 17,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "end-big",
+      "about": "End screen with long numbers (widths)",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 241,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 103,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 60,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-ups",
+      "about": "Power-ups in the Arena (the comet is Super Speed, the magnet Super Magnet), by Food and Remains",
+      "status": "same",
+      "listed": false,
+      "views": []
+    },
+    {
+      "name": "power-up-speed",
+      "about": "The Player with Super Speed: comet flames off the tail, fire along the body",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 176,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 75,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 1,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-magnet",
+      "about": "The Player with Super Magnet: the field fades out at the magnet's reach",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 156,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 41,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 61,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-both",
+      "about": "The Player with both abilities at once",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 162,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 60,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 62,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-ending",
+      "about": "Abilities ending: each blinks faster and faster in its last 2 seconds, then stops (Super Speed first)",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 474,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 338,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 184,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 168,
+          "diff": true
+        }
+      ]
+    },
+    {
+      "name": "power-up-bots",
+      "about": "Bots with abilities, and Power-ups around the Player",
+      "status": "changed",
+      "listed": false,
+      "views": [
+        {
+          "id": "air-portrait",
+          "label": "iPad Air (5th gen) portrait",
+          "w": 820,
+          "h": 1180,
+          "pixels": 262,
+          "diff": true
+        },
+        {
+          "id": "air-landscape",
+          "label": "iPad Air (5th gen) landscape",
+          "w": 1180,
+          "h": 820,
+          "pixels": 405,
+          "diff": true
+        },
+        {
+          "id": "pixel-portrait",
+          "label": "Pixel 10 Pro portrait",
+          "w": 410,
+          "h": 866,
+          "pixels": 81,
+          "diff": true
+        },
+        {
+          "id": "pixel-landscape",
+          "label": "Pixel 10 Pro landscape",
+          "w": 866,
+          "h": 410,
+          "pixels": 69,
+          "diff": true
+        }
+      ]
+    }
+  ]
+}
