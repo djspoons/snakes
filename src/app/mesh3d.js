@@ -337,7 +337,7 @@ function beakSnout(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, beak 
   // how far it has narrowed: smooth where it starts, so no crease runs round the snout there. A needle (ex < 1)
   // narrows quickly, then runs on thin to its point.
   const sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-  const g = ex < 1 ? (s) => 0.8 * sm(s / 0.45) + 0.2 * s : (s) => s ** ex;
+  const g = ex < 1 ? (s) => (1 - Math.exp(-7 * s * s)) / (1 - Math.exp(-7)) : (s) => s ** ex; // smooth all along: no corners
   m.surface(sph((q) => {
     const u = q[0] * long + 0.1, f = Math.max(0, u) / 1.4, s = sOf(u, tipU);
     const wide = (0.98 - 0.42 * f) * (1 - taper * g(s));
@@ -425,7 +425,7 @@ Object.assign(PARTS, {
   // a needle snout inside the head box: upper and lower halves, each narrowing to a point at 1.6
   'proto-needle': (m) => beakSnout(m, { long: 1.5, jawLong: 1.48, from: 0.62, taper: 0.9, flat: 0.75, ex: 0.6, jawNarrow: 0.2 }),
   // the needle as long as drawn: 2.3 head radii out
-  'proto-needle-long': (m) => beakSnout(m, { long: 2.2, jawLong: 2.18, from: 0.62, taper: 0.92, flat: 0.8, ex: 0.5, jawNarrow: 0.2, curve: 0.85 }),
+  'proto-needle-long': (m) => beakSnout(m, { long: 2.2, jawLong: 2.18, from: 0.62, taper: 0.92, flat: 0.8, ex: 0.5, jawNarrow: 0.2 }),
   // crests swept back over the neck, as drawn
   'proto-eagle-crest-swept': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.14, 0.58 - Math.abs(k) * 0.04], pitch: 0.62 + (2 - Math.abs(k)) * 0.06, yaw: k * 0.36, L: 1.02 - Math.abs(k) * 0.08, W: 0.22 }))),
   'proto-plume-crest-swept': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.5 - Math.abs(k) * 0.04, k * 0.12, 0.42 - Math.abs(k) * 0.04], pitch: 0.72 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.45, L: 1.18 - Math.abs(k) * 0.08, W: 0.24 }))),
@@ -437,7 +437,7 @@ Object.assign(PARTS, {
   'proto-eagle-crest-tall': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.14, 0.58 - Math.abs(k) * 0.04], pitch: 0.85 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.4, L: 1.5 - Math.abs(k) * 0.12, W: 0.26 }))),
   'proto-plume-crest-tall': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.13, 0.58 - Math.abs(k) * 0.04], pitch: 0.85 + (2 - Math.abs(k)) * 0.08, yaw: k * 0.45, L: 1.5 - Math.abs(k) * 0.12, W: 0.3 }))),
   // heart ears at the other ears' place, behind the hinge
-  'proto-heart-ears-back': (m) => { for (const sd of [-1, 1]) heart(m, [-0.76, sd * 0.47, 0.91], 0.46, sd, 0.3, 0.35); },
+  'proto-heart-ears-back': (m) => { for (const sd of [-1, 1]) heart(m, [-0.76, sd * 0.47, 0.93], 0.46, sd, 0.3, 0.6); },
   // heart ears as drawn: further forward, between and just behind the eyes, leaning out more
   'proto-heart-ears-forward': (m) => { for (const sd of [-1, 1]) heart(m, [-0.2, sd * 0.36, 0.92], 0.4, sd, 0.5, 0.25); },
 });
