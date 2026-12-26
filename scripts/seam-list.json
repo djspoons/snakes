@@ -17,9 +17,12 @@
  "fixed": [
   "teeth",
   "eye",
+  "almond-eye",
   "nostrils",
   "cat-eye",
   "cat-nose",
-  "round-ears"
+  "dog-nose",
+  "round-ears",
+  "pointed-ears"
  ]
 }

@@ -8,14 +8,14 @@ device shows is in [`testing.md`](testing.md) (*Manual check*); the aids themsel
 
 | Where | Address | Use it for | It can't show |
 | --- | --- | --- | --- |
-| **Preview Build** | `https://djspoons.github.io/snakes/preview/pr<N>/` | A pull request before it merges. Each push updates it, and its comment links every changed screen. | Anything saved: it never keeps a Best Score or Charms. Offline play and updates: it has no service worker. Installing on Android: it has no manifest. |
+| **Preview Build** | `https://djspoons.github.io/snakes/preview/pr<N>/` | A pull request before it merges. Each push updates it, and its comment links every changed screen. | Anything saved: it never keeps a Best Score, Charms or settings (a Steering picked there lasts until the page closes). Offline play and updates: it has no service worker. Installing on Android: it has no manifest. |
 | **The published game** | `https://djspoons.github.io/snakes/game/` | After a merge, once the Publish run is green. Installing, offline play, what's kept across launches. | Nothing is held back, so testing aids are the only way to skip ahead. |
 
 On the iPad, Add to Home Screen works from either one: the icon keeps the address it was added with.
 
 ## Testing aids
 
-Add them to either address. None of them but `?look=old` and `?skin=tiger` saves a Best Score or Charms, or sends a Count.
+Add them to either address. None of them but `?look=old` and `?skin=` saves a Best Score or Charms, or sends a Count.
 
 | Aid | What it does | When to use it |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Add them to either address. None of them but `?look=old` and `?skin=tiger` saves
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
 | `?best=N` | The title screen takes N as the Best Score: its slot, and at 500 or more, the "You've unlocked an egg!" ribbon under it. | Trying the unlock, the colour picker and sharing your egg without playing to a Best of 500. With `?as=app` on a Preview Build: `?as=app&best=600`. |
 | `?look=old` | Draws every Snake the old way, as before the 3D model. Unlike the aids above, it changes only the look: the Game saves its Best Score and Charms and sends its Counts as usual. Goes away a week after the model is live. | Comparing the 3D model with the old drawing, on the same Round. |
-| `?skin=tiger` | Puts the hidden Tiger Skin on the Player's Snake; Bots keep Plain. Like `?look=old`, it changes only the look and saves as usual. | Trying Tiger in play, and checking the frame rate with it (`?skin=tiger&round=4` for a Swarm). |
+| `?skin=tiger\|wolf` | Puts that hidden Skin on the Player's Snake; Bots keep Plain. Like `?look=old`, it changes only the look and saves as usual. | Trying Tiger or Wolf in play, and checking the frame rate with it (`?skin=tiger&round=4` for a Swarm). |
 | `?update=none` | The page never takes another version by itself: not on the title screen, not at Play again or Start over. A reload goes back through the launcher to the newest. | Trying an older version on the published game: open `game/v<N>/?update=none`. |
 | `?as=app` | A browser tab acts as the Home Screen app: the Best in the slot, the shelf of Charms, Paste link, the one-OK card for a friend's egg. | Trying what only the app shows, on a Preview Build or a device where you'd rather not install it. |
 

@@ -8,7 +8,8 @@
 // 14), which drawn hands a Round start shows (spec 8.5), Diagnostics mode: turning it on and off, and where and when
 // it shows the frame rate and the start-up times (spec 14), Counts: which are sent to GoatCounter, where, when, and
 // with what (spec 16), the slot's install steps in a browser tab (spec 8.10), Lives: a failure with a Life left
-// plays the Round again, saving nothing (spec 6.5, 7, 8.9), and receiving Charms (spec 8.11).
+// plays the Round again, saving nothing (spec 6.5, 7, 8.9), receiving Charms (spec 8.11), and
+// the settings card (spec 8.12).
 //   node scripts/game-check.mjs
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -349,9 +350,11 @@ try {
     // ?look=old changes only how Snakes are drawn (spec 14), so its Game saves as usual
     const old = await bestScore('?look=old');
     ok(old.afterClear?.score === old.cleared && old.afterEnd?.score === old.final && old.final > 0, '?look=old: the Game saves its Best Score as usual');
-    // and so does ?skin=tiger (spec 14)
-    const tiger = await bestScore('?skin=tiger');
-    ok(tiger.afterClear?.score === tiger.cleared && tiger.afterEnd?.score === tiger.final && tiger.final > 0, '?skin=tiger: the Game saves its Best Score as usual');
+    // and so does ?skin= (spec 14)
+    for (const search of ['?skin=tiger', '?skin=wolf']) {
+      const it = await bestScore(search);
+      ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);
+    }
     for (const search of ['?round=1', '?round=2', '?sim=good', '?sim=expert', 'preview/']) {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);
@@ -1375,7 +1378,51 @@ try {
     await c.ctx.close();
   }
 
-  // 22. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
+  // 22. The settings card (spec 8.12, issue 263): opens from the title screen like About, in a browser tab too. A tap picks a
+  //     steering and leaves the card open; the choice is stored, counted only when it changes, and steers the Snake.
+  //     A Preview Build and a testing aid use a choice but never store it.
+  {
+    const open = (page) => page.evaluate(() => document.getElementById('settings').open);
+    const picked = (page) => page.evaluate(() => [...document.querySelectorAll('#settings .s-pick[aria-pressed="true"]')].map((b) => b.textContent.trim()).join());
+    const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.settings')));
+    const pick = (page, name) => page.getByRole('button', { name }).click();
+    const { ctx, page, sent, names } = await onPages('game/');
+    await page.click('#t-settings button');
+    ok((await open(page)) && (await picked(page)) === 'Follow my finger', `Settings opens the card, with "Follow my finger" chosen (${await picked(page)})`);
+    await pick(page, 'Follow my finger');
+    await pick(page, 'Joystick');
+    ok(await arrives(sent, 'steering-joystick'), 'picking the joystick counts steering-joystick');
+    ok(!names().includes('steering-finger'), 'and picking what was already chosen counts nothing');
+    ok((await open(page)) && (await picked(page)) === 'Joystick', 'the card stays open, showing the new choice');
+    ok((await stored(page))?.steering === 'joystick', `which is stored (${JSON.stringify(await stored(page))})`);
+    await page.mouse.click(15, H / 2);
+    ok(!(await open(page)) && (await state(page)) === 'title', 'a tap outside the card closes it');
+    await page.reload();
+    await waitFor(page, () => window.__game?.state === 'title');
+    ok((await picked(page)) === 'Joystick', 'opened again, the game still has the joystick');
+    await settle();
+    ok(names().filter((n) => n.startsWith('steering-')).length === 1, 'and counts nothing more');
+
+    // Right of the head, the finger moves left: toward the finger would be right.
+    await pressPlay(page);
+    ok(await page.evaluate(() => !document.getElementById('stick').hidden), 'the drawn hand pushes a joystick');
+    await page.mouse.move(W * 0.85, H * 0.6);
+    await page.mouse.down();
+    await waitFor(page, playing);
+    await page.mouse.move(W * 0.85 - 40, H * 0.6);
+    ok(await turnsTo(page, -1), 'the Snake heads the way the finger moved, not toward it');
+    await page.mouse.up();
+    await ctx.close();
+
+    for (const [what, p] of [['a Preview Build', await fresh('preview/', { title: true })], ['?as=app', await fresh('?as=app', { title: true })]]) {
+      await p.page.click('#t-settings button');
+      await pick(p.page, 'Joystick');
+      ok((await picked(p.page)) === 'Joystick' && (await stored(p.page)) === null, `${what} takes the choice but does not store it`);
+      await p.ctx.close();
+    }
+  }
+
+  // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
   //     unlock ribbon under the Best, as wide as it, with Paste; below it there's no ribbon, and in a browser tab neither. The unlock
   //     card's Pick waits for a colour; closing before Keep keeps nothing; ↺ goes back to the picker; Keep keeps the
   //     egg with a fresh tag, shows "Your egg!", and puts it in its nest. Tapping it, or Share on the card, shares its

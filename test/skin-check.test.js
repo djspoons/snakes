@@ -99,7 +99,16 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
     assert.deepEqual(fails(changed('tiger', { parts: (p) => [...p, { id: 'wings' }] })), [14]);
   });
 
-  test('rule 15: a stripe that never ends, so the collar has to cut it', () => {
+  // a stripe down the whole body is let through only if it looks the same wherever the collar cuts it
+  test('rule 15: a stripe down the body that is wide in one half of the repeat and narrow in the other', () => {
+    const steps = (x, y, was) => { const d = Math.min(y, BODY_H - 1 - y); return d < 56 ? (d < (x < BODY_W / 2 ? 12 : 30) ? 255 : 0) : was; };
+    assert.deepEqual(fails(changed('wolf', { body: steps, head: () => 0 })), [15]);
+  });
+  test('rule 10: a stripe down the body that stops at the head', () => {
+    assert.deepEqual(fails(changed('wolf', { head: () => 0 })), [10]);
+  });
+
+  test('rule 15: a stripe with bands joined to it, which the collar has to cut', () => {
     assert.deepEqual(fails(changed('plain', { body: (x, y, was) => (y < 6 || y >= BODY_H - 6 ? 255 : was) })), [15]);
   });
 });

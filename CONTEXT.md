@@ -13,7 +13,7 @@ Any moving body in the Arena, whether a person or the computer steers it.
 _Avoid_: Worm, player (when you mean the body)
 
 **Player**:
-The child playing, who steers exactly one Snake by dragging.
+The child playing, who steers exactly one Snake by dragging, with either **Steering**.
 _Avoid_: User, human snake
 
 **Bot**:
@@ -37,7 +37,7 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** does, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger is hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger** and **Wolf** do, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; Tiger and Wolf are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Part**:
@@ -148,8 +148,12 @@ _Avoid_: Share link (that's the plain game address), invite, code
 A grown-ups' readout of how the game is running, turned on and off by a triple tap on the Round badge, and kept on by the device until it is turned off. It shows the frame rate while playing, and this launch's start-up times while the game is still.
 _Avoid_: Debug mode, dev mode, stats overlay, FPS meter (the frame rate is one diagnostic, not the mode)
 
+**Steering**:
+How the Player's finger turns their Snake, picked on the settings card: **Follow my finger**, where the head turns toward the finger, or **Joystick**, where it turns the way the finger has moved from where it touched down.
+_Avoid_: Controller, controls, absolute, relative
+
 **Count**:
-One event in play (a launch, a Game started, the Round a Game ended in, a link shared) sent to GoatCounter as a name and nothing else, so it's known how the game is played but never who played it.
+One event in play (a launch, a Game started, the Round a Game ended in, a link shared, the Steering changed) sent to GoatCounter as a name and nothing else, so it's known how the game is played but never who played it.
 _Avoid_: Analytics, tracking, telemetry, stats, metrics, hit
 
 **Preview Build**:

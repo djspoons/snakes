@@ -29,7 +29,7 @@ const skins = await loadSkins();
 export const TEST = { back: [40, 110, 235], stripe: [255, 220, 30], belly: [235, 235, 235] };
 const PC = [[0, 0, 0], TEST.back, [150, 90, 230], [120, 20, 40], [240, 140, 40], [200, 60, 60], [255, 255, 200], [255, 250, 190], [255, 255, 255], [255, 200, 0], [20, 20, 20], [60, 20, 20], [235, 40, 200], [235, 40, 200]];
 // Its body pattern: three bold bars a repeat across the back, the belly plain; worn with Plain's head shapes as
-// 'test-plain' and with Tiger's as 'test-tiger'.
+// 'test-plain', with Tiger's as 'test-tiger' and with Wolf's as 'test-wolf'.
 function testSkin(name) {
   const body = document.createElement('canvas');
   body.width = BODY_W; body.height = BODY_H;
@@ -51,6 +51,7 @@ function testSkin(name) {
 }
 skins['test-plain'] = testSkin('plain');
 skins['test-tiger'] = testSkin('tiger');
+skins['test-wolf'] = testSkin('wolf');
 
 // ---- the rule-breaking models (spec 12): each breaks one rule on purpose, and the checker must catch it
 // eyes left behind when the mouth opens: they don't bend with the upper head round them
@@ -71,6 +72,7 @@ skins['test-hat'] = withParts('test-hat', [{ id: 'snout' }, { id: 'teeth' }, { i
 export const MODELS = {
   plain: { label: "Plain's shapes", skin: 'test-plain' },
   tiger: { label: "Tiger's shapes (pointed snout, cat eyes and nose, ears)", skin: 'test-tiger' },
+  wolf: { label: "Wolf's shapes (almond eyes, dog nose, pointed ears)", skin: 'test-wolf' },
   'shape-off': { label: 'the neck does not rise with the head', skin: 'test-plain', breaks: { shape: true }, rule: 3 },
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
   'round-off': { label: 'Bounce corners and curls not rounded', skin: 'test-plain', breaks: { round: true }, rule: 7 },

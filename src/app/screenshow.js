@@ -204,6 +204,10 @@ export const SCREENS = [
   { name: 'title-best-big', round: 1, about: 'The title screen with a long Best Score (widths)', show: (g) => g.title(best(123456, 87)) },
   { name: 'title-about', round: 1, about: 'The About card open over the title screen', show: (g) => (g.title(), g.screens.showAbout()) },
 
+  // ---- the settings card (spec 8.12)
+  { name: 'settings', round: 1, about: 'The settings card, steering by "Follow my finger"', show: (g) => (g.title(), g.screens.setSteering('finger'), g.screens.showSettings()) },
+  { name: 'settings-joystick', round: 1, about: 'The settings card, steering by "Joystick"', show: (g) => (g.title(), g.screens.setSteering('joystick'), g.screens.showSettings()) },
+
   // ---- Charms (spec 8.11): the shelf along the bottom of the title screen in the Home Screen app, and its cards
   { name: 'charm-shelf-empty', round: 1, about: 'The Home Screen app with the egg unlocked and no egg yet: the sparkling "You\'ve unlocked an egg!" ribbon under the Best, no shelf, and the paste button in the top-left corner, with its hint', show: (g) => appTitle(g, 0, null) },
   { name: 'charm-shelf-own', round: 1, about: 'The Player\'s own egg in its nest, and no friends\' eggs yet', show: (g) => appTitle(g, 0) },
@@ -284,6 +288,14 @@ export const SCREENS = [
     name: 'start-round-2-mouse', round: 2, about: 'Round 2\'s Boost demo for a mouse or trackpad: an arrow pointer drags, and the Space key is held down',
     show: (g) => g.screens.showIntro(g.cur, { mouse: true }),
   },
+  {
+    name: 'start-round-1-joystick', round: 1, about: 'Round 1\'s start with the joystick on: the hand pushes a joystick, away from the Snake',
+    show: (g) => g.screens.showIntro(g.cur, { joystick: true }),
+  },
+  {
+    name: 'start-round-2-joystick', round: 2, about: 'Round 2\'s Boost demo with the joystick on: the first hand pushes a joystick while the second holds',
+    show: (g) => g.screens.showIntro(g.cur, { joystick: true }),
+  },
   { name: 'start-round', round: 6, about: 'Round start, a regular Round', show: () => {} },
   { name: 'start-swarm', round: 4, about: 'Round start, a Swarm', show: () => {} },
   { name: 'start-feast', round: 8, about: 'Round start, a Feast', show: () => {} },
@@ -307,6 +319,8 @@ export const SCREENS = [
   // the hidden Tiger Skin on the Player's Snake, as ?skin=tiger puts it (spec 8.2, 14); Bots keep Plain
   { name: 'playing-tiger', round: 6, skin: 'tiger', about: 'The Tiger Skin on the Player\'s Snake (?skin=tiger), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
   { name: 'playing-tiger-eating', round: 5, skin: 'tiger', settle: 0.5, about: 'The Tiger Skin with its mouth open on Food: ears, cat eyes and nose, the pointier snout', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf-eating', round: 5, skin: 'wolf', settle: 0.5, about: 'The Wolf Skin with its mouth open on Food: pointed ears, almond eyes, the dog nose', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-wolf', round: 6, skin: 'wolf', about: 'The Wolf Skin on the Player\'s Snake (?skin=wolf), crossing itself; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },

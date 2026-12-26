@@ -9,6 +9,7 @@ import { pointAlong, magnetReach, REMAINS } from '../logic/world.js';
 import { slitherPoint, taperAt } from './slither.js';
 import {
   MOUTH_LEAD, bodyLength, headRadius, FOOD_R, REMAINS_R, REMAINS_LIFE, REMAINS_FADE, BOOST_MAX, MIN_R, MAX_R, PLAYER_COLOR, POWER_UP_R, ARENA_TINT,
+  JOYSTICK_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
 import { createSnakes3D, MOUTH } from './snake3d.js';
@@ -656,17 +657,26 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
     for (let i = fx.length - 1; i >= 0; i--) dropFx(i);
   }
 
-  // ---- HUD (screen space). Absolute steering only: a ring under the steering finger, orange ones under others.
+  // ---- HUD (screen space): a ring under the steering finger, orange ones under others, and with the joystick, its
+  // ring and center (spec 8.2).
+  const stickRing = new Graphics()
+    .circle(0, 0, JOYSTICK_R)
+    .fill({ color: 0xffffff, alpha: 0.05 })
+    .stroke({ width: 3, color: 0xffffff, alpha: 0.25 })
+    .circle(0, 0, 6)
+    .fill({ color: 0xffffff, alpha: 0.35 });
   const fingerRing = new Graphics().circle(0, 0, 28).stroke({ width: 3, color: 0xffffff, alpha: 0.35 });
   const extraRings = [0, 1, 2].map(() => new Graphics().circle(0, 0, 34).stroke({ width: 4, color: 0xffa94d, alpha: 0.7 }));
   const hint = new Graphics();
-  hud.addChild(fingerRing, ...extraRings);
+  hud.addChild(stickRing, fingerRing, ...extraRings);
   const meter = new Graphics(); // Boost budget: an arc around the Player's head while it isn't full
   fxLayer.addChild(hint, meter);
   let meterAlpha = 0;
 
   function drawHud(input, boosting, show) {
     const v = input.view();
+    stickRing.visible = show && !!v.stick;
+    if (stickRing.visible) stickRing.position.set(v.stick.x, v.stick.y);
     fingerRing.visible = show && !!v.finger;
     if (fingerRing.visible) {
       fingerRing.position.set(v.finger.x, v.finger.y);
