@@ -24,7 +24,7 @@ import { SCENES } from './scenes.js';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..');
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'neck-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw'];
+const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw'];
 const models = [...opt('--models', 'plain,tiger,wolf').split(','), ...(args.includes('--proof') ? PROOF : [])];
 const every = +opt('--every', 2), workers = +opt('--workers', 4), outDir = opt('--out', join(root, 'parts-check-report'));
 const scenes = opt('--scenes', null)?.split(',') ?? SCENES.map((s) => s.name);

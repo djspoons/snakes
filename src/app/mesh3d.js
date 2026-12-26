@@ -9,8 +9,8 @@
 // - The body is a tube built on the GPU by instancing: one instance per stretch between two points along the drawn
 //   body. The CPU writes 8 numbers per point: where, how high, how wide, how far from the head, which way, how lifted.
 // - The head is one model, sent to the GPU once and shared by every Snake. The vertex shader turns it to the
-//   heading, bends the upper head open ahead of the hinge, tips it with the neck's slope and lifts it with the neck,
-//   from a few numbers per head. Its Parts (teeth, eyes, nostrils) are fixed Parts from the Parts library (below).
+//   heading, turns the upper head open on the hinge at its back, tips it with the neck's slope and lifts it with the
+//   neck, from a few numbers per head. The top of the neck just behind the head bends open with it. Its Parts (teeth, eyes, nostrils) are fixed Parts from the Parts library (below).
 // - Where a Snake crosses itself, the part nearer the head rises over the part farther back (the crossing bump). A
 //   grid of cells as wide as the reach finds those places, rather than checking every pair of points.
 // - Each Snake has its own slice of the depth buffer, back to front in the order of section 8.2, so two Snakes
@@ -35,14 +35,13 @@ const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's
 const M = 16; // the tube's sides
 export const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
-export const HINGE = -0.55; // where the upper head opens, × hr along the head
-// the hinge moved back (?hinge=back, an experiment): where the upper head and the lower jaw meet at the back, × hr
-// along the head and up from its base. The whole upper head turns on it, as one piece, and the top of the neck just
-// behind it bends with it.
-export const HINGE_BACK = [-1.1, 0.1];
-export const MOUTH_ANGLE_BACK = (21 * Math.PI) / 180; // the same gap at the snout as MOUTH_ANGLE from the middle hinge
-const NECK_BEND = 1.2; // how far behind the back hinge the neck's top still bends with the upper head, × hr
-export const MOUTH_ANGLE = (30 * Math.PI) / 180; // how far the upper head opens, at the snout
+// The hinge the upper head opens on, where it meets the lower jaw at the back of the head: × hr along the head, and up
+// from the head's base. The whole upper head turns on it as one piece.
+export const HINGE = -1.1, HINGE_Z = 0.1;
+export const MOUTH_ANGLE = (21 * Math.PI) / 180; // how far the upper head opens
+const NECK_BEND = 1.2; // how far behind the hinge the top of the neck still bends open with the upper head, × hr
+const NECK_END = -0.75; // where the neck ends inside the head, × hr along it: behind the open mouth, so it never shows there
+const OLD_HINGE = -0.55; // the checker's rule-breaking model only: the old hinge, mid-head, that bent the upper head
 const TIP_MAX = (20 * Math.PI) / 180; // how far the head tips with its neck
 export const TIP_PIVOT = -1.2; // the head tips about its back, × hr
 const SHADOW_DEPTH = 0.99; // shadows' window depth (z 0.98 on the clip side), behind every far jaw
@@ -72,7 +71,7 @@ function skinTextures(pics) {
 // Part is a grid surface F(a, b) for a, b in 0..1. Each vertex: position, normal, a fixed colour or a colour role
 // (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 inside an ear, 8 an ear's outside, in the back colour), the
 // piece it is on (0 the lower jaw, 1 the upper head, which
-// opens), where it bends as the mouth opens (its own u, or a fixed Part's anchor), how far it is from the jaw
+// opens), where the checker's old bend bends it (its own u, or a fixed Part's anchor), how far it is from the jaw
 // line, and which pupil it moves with (-1, 1, or 0 none).
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -290,8 +289,7 @@ const PARTS = {
     }
   },
   // rounded ears (Tiger): a thin flattened cone, rounded at the top like a cat's, at the back of the head, tipped out
-  // and back; its front is the ear colour inside a rim of the back colour. Its base sits between the hinge and the
-  // collar, so it stays put as the mouth opens.
+  // and back; its front is the ear colour inside a rim of the back colour. It rides the upper head as the mouth opens.
   'round-ears'(m) {
     const R0 = 0.32, H = 0.62, prof = (a) => [R0 * Math.sqrt(Math.max(0, 1 - a ** 2.2)), H * a];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -397,17 +395,17 @@ void main() {
   float rw = max(P.w, 0.01), rh = uRH * rw / uR0;
   vec3 p = vec3(P.xy + side * sn * rw, P.z + cs * rh);
   vN = normalize(vec3(side * sn / rw, cs / rh));
-  if (uHingeB.z > 0.5 && Q.x < uHingeA.w * 3.0) { // the neck only: no other stretch of the body, even one passing the head
-    // the back hinge (an experiment): in the head's frame (uHingeA: x, y, heading, hr; uHingeB: the head's base, how
-    // far the upper head opens), the neck ends at the hinge, inside the head; and as the mouth opens, its top bends
-    // with the upper head, fully at the hinge and less and less over NECK_BEND behind it
+  if (Q.x < uHingeA.w * 3.0) { // the neck only: no other stretch of the body, even one passing the head
+    // in the head's frame (uHingeA: x, y, heading, hr; uHingeB: the head's base, how far the upper head opens), the
+    // neck ends at NECK_END, inside the head; and as the mouth opens, its top bends open with the upper head, fully
+    // at the hinge and less and less over NECK_BEND behind it, so the head–neck seam stays shut
     float ca = cos(uHingeA.z), sa = sin(uHingeA.z), hr = uHingeA.w;
     vec2 rel = p.xy - uHingeA.xy;
     float du = (ca * rel.x + sa * rel.y) / hr, dv = (-sa * rel.x + ca * rel.y) / hr, dz = (p.z - uHingeB.x) / hr;
-    du = min(du, -0.75);
-    float a = uHingeB.y * smoothstep(${(HINGE_BACK[0] - NECK_BEND).toFixed(2)}, ${HINGE_BACK[0].toFixed(2)}, du) * smoothstep(${(HINGE_BACK[1] - 0.1).toFixed(2)}, ${(HINGE_BACK[1] + 0.35).toFixed(2)}, dz);
-    float c = cos(a), s = sin(a), x = du - (${HINGE_BACK[0].toFixed(2)}), z = dz - (${HINGE_BACK[1].toFixed(2)});
-    float nu = ${HINGE_BACK[0].toFixed(2)} + x * c - z * s, nz = ${HINGE_BACK[1].toFixed(2)} + x * s + z * c;
+    du = min(du, ${NECK_END.toFixed(2)});
+    float a = uHingeB.y * smoothstep(${(HINGE - NECK_BEND).toFixed(2)}, ${HINGE.toFixed(2)}, du) * smoothstep(${(HINGE_Z - 0.1).toFixed(2)}, ${(HINGE_Z + 0.35).toFixed(2)}, dz);
+    float c = cos(a), s = sin(a), x = du - (${HINGE.toFixed(2)}), z = dz - (${HINGE_Z.toFixed(2)});
+    float nu = ${HINGE.toFixed(2)} + x * c - z * s, nz = ${HINGE_Z.toFixed(2)} + x * s + z * c;
     p = vec3(uHingeA.xy + (vec2(ca, sa) * nu + vec2(-sa, ca) * dv) * hr, uHingeB.x + nz * hr);
     vec3 nl = vec3(ca * vN.x + sa * vN.y, -sa * vN.x + ca * vN.y, vN.z);
     nl = vec3(nl.x * c - nl.z * s, nl.y, nl.x * s + nl.z * c);
@@ -498,7 +496,7 @@ void main() {
 }`;
 
 // the head: uHead (x, y, the angle it's drawn at, hr); uHead2 (how far the upper head opens, the height of its
-// base, how far it tips up); uLook: each pupil's move (u, v, w) in head space, left then right
+// base, how far it tips up, 1 for the checker's old bend); uLook: each pupil's move (u, v, w) in head space, left then right
 const HEAD_V = `
 in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat; in float aId;
 uniform vec4 uHead; uniform vec4 uHead2; uniform vec3 uLookL; uniform vec3 uLookR; uniform vec3 uEyeC;
@@ -513,17 +511,16 @@ void main() {
     n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
   } else if (aLook != 0.0) q += aLook < 0.0 ? uLookL : uLookR; // one that slides on it (look ±1)
   float th = uHead2.x;
-  if (aPart > 0.5 && th > 0.0 && uHead2.w > 1.5) {
-    // the back hinge (an experiment): the whole upper head turns on it, as one piece
-    float c = cos(th), s = sin(th), du = q.x - (${HINGE_BACK[0].toFixed(2)}), dz = q.z - (${HINGE_BACK[1].toFixed(2)});
-    q = vec3(${HINGE_BACK[0].toFixed(2)} + du * c - dz * s, q.y, ${HINGE_BACK[1].toFixed(2)} + du * s + dz * c);
+  if (aPart > 0.5 && th > 0.0 && uHead2.w > 0.5) {
+    // (the checker's rule-breaking model only: the old way, the upper head bending ahead of a hinge mid-head)
+    float t = clamp((aBU - (${OLD_HINGE.toFixed(2)})) / 0.5, 0.0, 1.0);
+    float a = th * t * t * (3.0 - 2.0 * t), c = cos(a), s = sin(a), du = q.x - (${OLD_HINGE.toFixed(2)});
+    q = vec3(${OLD_HINGE.toFixed(2)} + du * c - q.z * s, q.y, du * s + q.z * c);
     n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
   } else if (aPart > 0.5 && th > 0.0) {
-    // the upper head opens by bending ahead of the hinge: its back, and every seam on it, stays where it is
-    float t = clamp((aBU - (${HINGE.toFixed(2)})) / 0.5, 0.0, 1.0);
-    float a = uHead2.w > 0.5 ? th : th * t * t * (3.0 - 2.0 * t), c = cos(a), s = sin(a); // (w: the checker's ?neck=old)
-    float du = q.x - (${HINGE.toFixed(2)});
-    q = vec3(${HINGE.toFixed(2)} + du * c - q.z * s, q.y, du * s + q.z * c);
+    // the whole upper head turns open on the hinge, as one piece
+    float c = cos(th), s = sin(th), du = q.x - (${HINGE.toFixed(2)}), dz = q.z - (${HINGE_Z.toFixed(2)});
+    q = vec3(${HINGE.toFixed(2)} + du * c - dz * s, q.y, ${HINGE_Z.toFixed(2)} + du * s + dz * c);
     n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
   }
   float tp = uHead2.z;
@@ -723,14 +720,14 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null, breaks = {}, hinge = 'middle' }) {
-  const backHinge = hinge === 'back'; // ?hinge=back: the experiment with the hinge where the upper head and the jaw meet
+export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null, breaks = {} }) {
   // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14); `skins` is what
   // loadSkins gives. A Skin's textures and head model are made once, when a Snake first wears it.
   // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
   // with each view's own uniforms `probe` (uMode, uSnake) as resource p. breaks (the checker's proof only): models
   // that each break a rule on purpose: round (Bounce corners not rounded), bump (no crossing bump), shape (the neck
-  // doesn't rise with the head), neckOld (the whole upper head turns on the hinge).
+  // doesn't rise with the head), bendOld (the upper head bends ahead of a hinge mid-head, as it once did, and the
+  // neck stays put).
   const kits = new Map();
   const kit = (name) => {
     if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin) });
@@ -1000,14 +997,12 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     v.hr = hr;
     v.HZ = 0.42 * hr + headLift * LIFTH;
     hu.uHead[0] = s.x; hu.uHead[1] = s.y; hu.uHead[2] = v.ha; hu.uHead[3] = hr;
-    hu.uHead2[0] = v.open * (backHinge ? MOUTH_ANGLE_BACK : MOUTH_ANGLE);
+    hu.uHead2[0] = v.open * MOUTH_ANGLE;
     hu.uHead2[1] = v.HZ;
-    hu.uHead2[3] = backHinge ? 2 : breaks.neckOld ? 1 : 0;
-    if (backHinge) {
-      const bu = v.u.body.uniforms;
-      bu.uHingeA[0] = s.x; bu.uHingeA[1] = s.y; bu.uHingeA[2] = v.ha; bu.uHingeA[3] = hr;
-      bu.uHingeB[0] = v.HZ; bu.uHingeB[1] = hu.uHead2[0]; bu.uHingeB[2] = 1;
-    }
+    hu.uHead2[3] = breaks.bendOld ? 1 : 0;
+    const bu = v.u.body.uniforms; // the head, for the top of the neck to bend open with it
+    bu.uHingeA[0] = s.x; bu.uHingeA[1] = s.y; bu.uHingeA[2] = v.ha; bu.uHingeA[3] = hr;
+    bu.uHingeB[0] = v.HZ; bu.uHingeB[1] = breaks.bendOld ? 0 : hu.uHead2[0];
     hu.uHead2[2] = v.tip = Math.max(-TIP_MAX, Math.min(TIP_MAX, Math.atan(slope)));
     const wa = s.wantAngle ?? s.angle, rel = Math.atan2(Math.sin(wa - v.ha), Math.cos(wa - v.ha));
     const eye = kit(v.skin).geo.eye;

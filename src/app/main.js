@@ -59,9 +59,6 @@ const oldLook = params.get('look') === 'old';
 // so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
 const playerSkin = ['tiger', 'wolf', 'cute'].includes(askedSkin) ? askedSkin : 'plain';
-// ?hinge=back (an experiment, not for merging): every Snake's upper head opens on a hinge at the back, where it meets
-// the lower jaw, and the top of the neck bends with it. It changes only the look.
-const hinge = params.get('hinge') === 'back' ? 'back' : 'middle';
 // ?update=none: this page never takes another version by itself, not on the title screen, at Play again or Start over, or
 // for a Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start
 // still goes through the launcher.
@@ -142,7 +139,7 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
-const R = await createRenderer(document.getElementById('game'), { oldLook, playerSkin, hinge });
+const R = await createRenderer(document.getElementById('game'), { oldLook, playerSkin });
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({
