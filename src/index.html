@@ -337,8 +337,8 @@
   /* On a phone the title sits below Settings and About, which would otherwise touch it. */
   @media (max-width: 599px) { .t-head { margin-top: calc(min(2vh, 20px) + 58px); } }
   /* The About card, the settings card and the install steps card, over the title screen: a modal dialog filling the screen, so the title
-     screen behind it can't be reached, and a tap outside the card lands on the dialog itself. ✕, that tap or Escape
-     closes it. */
+     screen behind it can't be reached, and a tap outside the card lands on the dialog itself. On About and the install
+     steps, Close, that tap or Escape closes it; on Settings, only Save does, and Escape does the same. */
   #about, #settings, #install { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
     border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
   #about[open], #settings[open], #install[open] { display: flex; align-items: center; justify-content: center; }
@@ -346,11 +346,11 @@
   .t-card { position: relative; width: min(84vmin, 480px); box-sizing: border-box; padding: 22px 26px 24px;
     background: rgba(22,28,38,0.96); border: 2px solid var(--line); border-radius: 24px;
     font-size: min(3.6vmin, 17px); font-weight: 600; line-height: 1.4; color: #dfe7ef; }
-  /* A card opens with the focus on itself, not on ✕, so ✕ doesn't look pressed (its focus ring shows only from the
-     keyboard). Its title keeps clear of ✕. */
+  /* A card opens with the focus on itself, not on a button, so no button looks pressed (a focus ring shows only from
+     the keyboard). */
   .t-card:focus { outline: none; }
-  .t-card .x:focus:not(:focus-visible) { outline: none; }
-  .t-card h2 { margin: 0 0 10px; padding-right: 36px; font-size: 1.6em; color: var(--me); }
+  .t-card .c-btn:focus:not(:focus-visible) { outline: none; }
+  .t-card h2 { margin: 0 0 10px; font-size: 1.6em; color: var(--me); }
   .t-card p { margin: 0 0 10px; }
   .t-card p:last-child { margin-bottom: 0; }
   .t-card a { color: #7fd6ff; text-decoration: underline; text-underline-offset: 3px; }
@@ -384,8 +384,13 @@
   .t-card .steps .k.app { padding: 0; background: none; }
   .t-card .steps li.bare > div { grid-column: 2 / -1; } /* a step with no button to draw starts where the drawings do */
   .t-card b { color: #fff; }
-  .t-card .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; padding: 11px; border: 0;
-    border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; }
+  /* A card's buttons (docs/design.md, Cards): one row at the bottom, Close on the left and the green one on the right.
+     Where the card scrolls (About), the row stays in view at its foot, over the words passing under it. */
+  #about .t-card, #settings .t-card, #install .t-card, #pastebox .t-card, #charm:not(.page) .t-card { padding-bottom: 0; }
+  .c-acts { position: sticky; bottom: 0; display: flex; justify-content: center; gap: 12px; margin: 8px -26px 0;
+    padding: 10px 0 24px; background: linear-gradient(transparent, rgb(22,28,38) 12px); }
+  #settings .c-acts { margin-left: -18px; margin-right: -18px; }
+  .c-acts .c-btn, .c-acts .c-btn.go { font-size: 19px; font-weight: bold; padding: 0.5em 1.05em 0.5em 0.85em; white-space: nowrap; }
 
   /* ---- Charms (spec 8.11): the shelf along the bottom of the title screen, in the Home Screen app. A plank across most
      of the width, above the version corner; your own egg in its nest at the left end; friends' eggs in one row, oldest
@@ -438,21 +443,18 @@
     max-width: 80vw; text-align: center; font-size: min(4vmin, 21px); background: #e8edf2; color: #10131a; padding: 8px 18px;
     border-radius: 999px; text-shadow: none; pointer-events: none; transition: opacity 0.6s; }
   .t-toast.fade { opacity: 0; }
-  /* The cards: a friend's egg arriving (one OK in the Home Screen app; in a tab, the two ways in), and the paste box. */
+  /* The cards: a friend's egg arriving (only Add egg in the Home Screen app; in a tab, the two ways in), and the paste box. */
   #charm, #pastebox { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
     border: 0; box-sizing: border-box; background: rgba(4,6,9,0.55); color: inherit; font: inherit; touch-action: none; }
   #charm[open], #pastebox[open] { display: flex; align-items: center; justify-content: center; }
   #charm::backdrop, #pastebox::backdrop { background: transparent; }
   #charm .t-card { text-align: center; }
   #charm .t-card, #pastebox .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-  #charm h2 { padding: 0 36px; }
-  #charm:not(.tab) .x { display: none; }
-  #charm:not(.tab) h2 { padding: 0; }
   .c-egg { width: min(26vmin, 130px); height: min(31.2vmin, 156px); margin: 6px auto 16px; }
   .c-egg .egg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5)); }
-  .c-ok, .c-ways { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .c-ways { display: flex; flex-direction: column; align-items: center; gap: 14px; }
   #charm .c-what { margin: 0 auto 16px; max-width: 22em; font-size: 0.95em; color: var(--muted); }
-  #charm.tab .c-what, #charm.tab .c-ok, #charm:not(.tab) .c-ways, #charm:not(.tab) .c-steps, #charm.have .c-ways, #charm:not(.have) .c-steps { display: none; }
+  #charm.tab .c-what, #charm.tab .c-keep, #charm:not(.tab) .c-close, #charm.page .c-acts, #charm:not(.tab) .c-ways, #charm:not(.tab) .c-steps, #charm.have .c-ways, #charm:not(.have) .c-steps { display: none; }
   .c-btn { display: inline-flex; align-items: center; gap: 0.45em; border: 0; border-radius: 999px; padding: 0.5em 1.1em;
     font: inherit; font-size: 1.15em; color: #fff; background: #3a4556; box-shadow: 0 4px 0 #252d39; touch-action: none; }
   .c-btn .sym { flex: none; width: 1.3em; height: 1.3em; }
@@ -487,12 +489,11 @@
   #charm .c-wait { margin: 1.6em 0 0; font-size: 0.8em; color: var(--muted); }
   .c-wait b { color: #fff; }
   /* The egg page (spec 8.11, Receiving): a tab opened from a Charm link, where this browser can install Snakes, shows
-     only the egg, on a plain page with no ✕, and no title screen or Arena behind it. The egg stays where it is from
+     only the egg, on a plain page with no Close, and no title screen or Arena behind it. The egg stays where it is from
      step to step: "Copy egg link" and the two pictures share one place, and "No Snakes app?" keeps its room until the
      pictures show. */
   body.egg-page #game, body.egg-page #title { visibility: hidden; }
   #charm.page { background: #07090d; }
-  #charm.page .x { display: none; }
   /* Sized by the screen's height as well as its width, so the whole page fits Safari in landscape, toolbars and all,
      with no scrolling. */
   #charm.page .t-card { width: min(92vw, 760px); max-height: 100%; background: none; border: 0; box-shadow: none;
@@ -590,17 +591,15 @@
 
 <dialog id="charm" aria-label="A friend sent you an egg!">
   <div class="t-card" tabindex="-1" autofocus>
-    <button class="x" aria-label="Close"></button>
     <h2>A friend sent you an egg!</h2>
     <div class="c-egg"></div>
     <p class="c-what">Collect eggs from your friends and line them up on your shelf!</p>
-    <div class="c-ok"><button class="c-btn go">OK</button></div>
     <div class="c-ways">
       <button class="c-btn go c-add"></button>
       <p class="c-wait">Already have Snakes? Your egg is waiting:<br>open the <b>Snakes</b> app.</p>
     </div>
     <div class="c-steps">
-      <div class="c-get-it"><button class="c-btn go c-copy">Copy egg link</button></div>
+      <div class="c-get-it"><button class="c-btn go c-copy"></button></div>
       <div class="c-byhand" hidden>
         <p>Press and hold to copy</p>
         <textarea rows="3" readonly autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Charm link"></textarea>
@@ -610,26 +609,25 @@
         <div class="c-arrow" aria-hidden="true">→</div>
         <div class="c-pic"><div class="k"></div><div>Tap <b>Paste link</b></div></div>
       </div>
-      <p class="c-get">No Snakes app? <button class="c-btn c-back">Get Snakes</button></p>
+      <p class="c-get">No Snakes app? <button class="c-btn c-back"></button></p>
       <p class="c-get-elsewhere">Open this link in <b>Safari</b> on an iPad or iPhone, or in <b>Chrome</b>
         on Android, to add Snakes to your Home Screen.</p>
     </div>
+    <div class="c-acts"><button class="c-btn c-close"></button><button class="c-btn go c-keep"></button></div>
   </div>
 </dialog>
 
 <dialog id="pastebox" aria-label="Paste a Charm link">
   <div class="t-card" tabindex="-1" autofocus>
-    <button class="x" aria-label="Close"></button>
     <h2>Paste a Charm link</h2>
     <p>Press and hold in the box, then tap <b>Paste</b>.</p>
     <textarea rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Charm link"></textarea>
-    <div class="c-ok"><button class="c-btn go">OK</button></div>
+    <div class="c-acts"><button class="c-btn c-close"></button><button class="c-btn go c-keep"></button></div>
   </div>
 </dialog>
 
 <dialog id="about" aria-label="About Snakes">
   <div class="t-card" tabindex="-1" autofocus>
-    <button class="x" aria-label="Close"></button>
     <h2>Snakes</h2>
     <h3>What's new</h3>
     <ul class="news"></ul>
@@ -646,12 +644,12 @@
       <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/ISC.txt" target="_blank" rel="noopener">ISC License</a>.</p>
     <p>To file a bug or contribute, go to:
       <a href="https://github.com/djspoons/snakes" target="_blank" rel="noopener">github.com/djspoons/snakes</a></p>
+    <div class="c-acts"><button class="c-btn c-close"></button></div>
   </div>
 </dialog>
 
 <dialog id="settings" aria-label="Settings">
   <div class="t-card" tabindex="-1" autofocus>
-    <button class="x" aria-label="Close"></button>
     <h2>Settings</h2>
     <div class="s-picks" role="group" aria-label="Steering">
       <button class="s-pick" data-steering="finger"><canvas data-steering="finger" aria-hidden="true"></canvas><span class="word">Follow my finger</span>
@@ -659,15 +657,16 @@
       <button class="s-pick" data-steering="joystick"><canvas data-steering="joystick" aria-hidden="true"></canvas><span class="word">Joystick</span>
         <svg class="check" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 54 L38 82 L90 20" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
+    <div class="c-acts"><button class="c-btn go c-keep"></button></div>
   </div>
 </dialog>
 
 <dialog id="install" aria-label="Add Snakes to your Home Screen">
   <div class="t-card" tabindex="-1" autofocus>
-    <button class="x" aria-label="Close"></button>
     <h2></h2>
     <p class="why"></p>
     <ol class="steps"></ol>
+    <div class="c-acts"><button class="c-btn c-close"></button></div>
   </div>
 </dialog>
 

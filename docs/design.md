@@ -53,7 +53,7 @@ as "When I tap this, I will…".
 | Keep | ✓ | "Keep this color?" † | The egg is this color for good |
 | Share | An arrow leaving a box | Title screen, "Your egg!" † | A link goes to a friend |
 | Paste link | A chain link | Title screen | The link you copied goes into Snakes |
-| Copy egg link | Two sheets | The egg page | The link is ready to paste |
+| Copy egg link | Two sheets | The egg page, a friend's egg on a laptop | The link is ready to paste |
 | Add to Home Screen, Install | A plus in a box | Title screen, the egg page | Snakes gets its own icon |
 | Get Snakes | A plus in a box | The egg page | The steps to add Snakes open |
 | Close | ✕ | A card you can leave without doing it | Nothing. The card goes away |
@@ -81,6 +81,7 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
 | Settings, choosing a Skin † | Save | None |
 | The paste box | Add egg | Close |
 | A friend's egg | Add egg | None: there's no way to refuse |
+| A friend's egg, in a browser that can't add Snakes (a laptop) | Copy egg link, above the row: once it's tapped, where to open the link takes its place | Close |
 | Making an egg † | Pick | Close |
 | "Keep this color?" † | Keep | Pick again |
 | "Your egg!" † | Share | Close |
@@ -176,10 +177,7 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Card buttons | A ✕ in the corner, and OK on a friend's egg and the paste box | [259](https://github.com/djspoons/snakes/issues/259) |
-| Settings | A pick counts as soon as it's tapped, and ✕ closes the card | None yet |
-| Pasting a link in the paste box | A second card asks again | None yet |
-| Buttons with no picture, or the word outside | Play, Copy egg link, Get Snakes; Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243), [259](https://github.com/djspoons/snakes/issues/259) |
+| Buttons with no picture, or the word outside | Play; Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243) |
 | Corner buttons | Paste link is bigger, slate and in two colors. Share isn't in the corner | [243](https://github.com/djspoons/snakes/issues/243) |
 | Cards on a phone on its side | Narrow, with small words. The install steps run off the screen | [272](https://github.com/djspoons/snakes/issues/272) |
 | The title screen on a phone | Gaps from 2px to 275px | None yet |

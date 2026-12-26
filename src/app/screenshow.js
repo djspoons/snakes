@@ -211,7 +211,7 @@ export const SCREENS = [
   { name: 'charm-shelf', round: 1, about: 'A shelf with a few friends\' eggs, oldest on the left', show: (g) => appTitle(g, 5) },
   { name: 'charm-shelf-many', round: 1, about: 'A full shelf: the most friends\' eggs, overlapping, newest in front', show: (g) => appTitle(g, 40) },
   {
-    name: 'charm-arrives', round: 1, about: 'A friend\'s egg arriving in the Home Screen app: its card, with one OK',
+    name: 'charm-arrives', round: 1, about: 'A friend\'s egg arriving in the Home Screen app: its card, with only Add egg',
     show: (g) => (appTitle(g, 3), g.screens.showArrival(friends(4)[3])),
   },
   {
@@ -244,7 +244,7 @@ export const SCREENS = [
     show: (g) => (g.title(null, 'android'), g.screens.showArrival(friends(1)[0], { tab: true, guide: 'android', page: true })),
   },
   {
-    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: only "Copy egg link"',
+    name: 'charm-tab-elsewhere', round: 1, about: 'A tab that can\'t add Snakes (a laptop) opened from a Charm link: "Copy egg link" and Close',
     show: (g) => (g.title(), g.screens.showArrival(friends(2)[1], { tab: true, guide: null })),
   },
   {

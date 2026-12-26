@@ -101,8 +101,16 @@ export const SYM = {
      <rect x="46" y="17" width="30" height="18" rx="9" stroke="#ffd23f"/></g>`,
     'paste',
   ),
-  // ✕ closes a card
+  // ✕ Close: a card goes away and nothing changes
   close: svg(`<path d="M24 24 L76 76 M76 24 L24 76" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>`, 'close'),
+  // ✓ Save and Add egg: what's picked or pasted is kept; also the check on the chosen pick
+  check: svg(`<path d="M10 54 L38 82 L90 20" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`, 'check'),
+  // Copy egg link: two sheets, one over the other
+  copy: svg(
+    `<rect x="34" y="34" width="52" height="54" rx="10" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+     <path d="M66 20 A8 8 0 0 0 58 12 H22 A8 8 0 0 0 14 20 V60 A8 8 0 0 0 22 68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`,
+    'copy',
+  ),
   // Special Round kinds
   swarm: svg(
     [

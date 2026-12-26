@@ -154,7 +154,7 @@ const screens = createScreens({
   onResume: () => resume(),
   onExit: () => exitGame(),
   onPaste: () => paste(),
-  onPasteText: (text) => arrive(charmInText(text)),
+  onPasteText: (text) => arrive(charmInText(text), { added: true }),
   onCopyCharm: () => copyCharm(),
   onArrived: () => arrived(),
 });
@@ -242,9 +242,10 @@ const shelf = () => (homeScreenApp && charms.known ? { own: charms.own, received
 // Screen app a new egg gets its card, and so does one a tab saved that the app hasn't shown yet; one it has shown
 // arrives silently. A tab saves it, marked unseen for the app (on Android they share storage), and shows the egg page
 // where this browser can install Snakes, or else its closable card, whether or not this tab saw the egg before.
+// added: the kid already said yes, with Add egg in the paste box, so the egg goes straight onto the shelf with no card.
 let arriving = null; // the egg on the card
 let eggPage = false; // a tab shows the egg page: no title screen and no play (spec 8.11, Receiving)
-function arrive(found) {
+function arrive(found, { added = false } = {}) {
   if (found.none) return screens.charmNote('none');
   if (found.bad) return screens.charmNote('bad');
   if (found.newer) return waitForNewer(found.code);
@@ -265,7 +266,8 @@ function arrive(found) {
   if (!homeScreenApp) {
     eggPage = installAs !== null;
     screens.showArrival(found.egg, { tab: true, guide: installAs, page: eggPage });
-  } else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
+  } else if (added) arrived();
+  else if (r.result === 'new' || charms.unseen.includes(found.egg.tag)) screens.showArrival(found.egg);
 }
 
 // A Charm link for a newer Snakes (spec 8.11): the title screen takes the next version as soon as one is ready (as
@@ -331,7 +333,7 @@ function switchVersion() {
   });
 }
 
-// The Home Screen app's card closed (OK): the egg is on the shelf, and every egg a tab saved counts as seen.
+// The Home Screen app's card closed (Add egg), or the paste box's Add egg was tapped: the egg is on the shelf, and every egg a tab saved counts as seen.
 function arrived() {
   if (keepCharms) charms = loadCharms(storage);
   if (charms.unseen.length) {
