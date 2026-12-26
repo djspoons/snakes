@@ -41,8 +41,8 @@ function protoSkins() {
     make('humm-up', humm, ['proto-needle', 'eye', 'proto-plume-crest-up']),
     make('humm-tall', humm, ['proto-needle', 'eye', 'proto-plume-crest-tall']),
     make('humm-long', humm, ['proto-needle-long', 'eye', 'proto-plume-crest-swept']),
-    make('cute-ears-back', cuteSkin.colors, ['snout', 'teeth', 'eye', 'nostrils', 'proto-heart-ears-back'], { body: cuteBody, head: cuteHead }),
-    make('cute-ears-forward', cuteSkin.colors, ['snout', 'teeth', 'eye', 'nostrils', 'proto-heart-ears-forward'], { body: cuteBody, head: cuteHead }),
+    make('cute-ears-back', { ...cuteSkin.colors, ear: { fixed: '#cf2fc4' } }, ['snout', 'teeth', 'eye', 'nostrils', 'proto-heart-ears-back'], { body: cuteBody, head: cuteHead }),
+    make('cute-ears-forward', { ...cuteSkin.colors, ear: { fixed: '#cf2fc4' } }, ['snout', 'teeth', 'eye', 'nostrils', 'proto-heart-ears-forward'], { body: cuteBody, head: cuteHead }),
   ]);
 }
 

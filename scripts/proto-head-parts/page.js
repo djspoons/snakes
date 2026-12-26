@@ -22,6 +22,9 @@ const once = (t, at) => t <= at && t + DT > at;
 export const POSES = {
   toward: { L: 60, angle: deg(90), secs: 1.2, zoom: 8, script: () => ({}) },
   big: { L: 60, angle: deg(120), secs: 1.2, zoom: 9, script: () => ({}) },
+  openbig: { L: 60, angle: deg(150), secs: 1.6, zoom: 10, script: (t) => ({ want: t > 1.0 }) },
+  shutbig: { L: 60, angle: deg(150), secs: 1.6, zoom: 10, script: () => ({}) },
+  openside: { L: 60, angle: deg(0), secs: 1.6, zoom: 9, script: (t) => ({ want: t > 1.0 }) },
   awaybig: { L: 60, angle: deg(-60), secs: 1.2, zoom: 11, script: () => ({}) },
   right: { L: 60, angle: deg(0), secs: 1.2, zoom: 8, script: () => ({}) },
   away: { L: 60, angle: deg(-90), secs: 1.2, zoom: 8, script: () => ({}) },

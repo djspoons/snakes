@@ -332,22 +332,25 @@ const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function beakSnout(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, beak = null, jawBeak = null, ex = 1.3, jawNarrow = 0.3 }) {
   const tipU = long + 0.1, jawTip = jawLong + 0.12;
   const sOf = (u, tip) => Math.min(1, Math.max(0, (u - from) / (tip - from)));
-  const line = (u) => Math.abs(u - from) < 0.045;
+  // how far it has narrowed: smooth where it starts, so no crease runs round the snout there. A needle (ex < 1)
+  // narrows quickly, then runs on thin to its point.
+  const sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  const g = ex < 1 ? (s) => 0.8 * sm(s / 0.45) + 0.2 * s : (s) => s ** ex;
   m.surface(sph((q) => {
-    const u = q[0] * long + 0.1, f = Math.min(1, Math.max(0, u) / 1.4), s = sOf(u, tipU);
-    const wide = (0.98 - 0.42 * f) * (1 - taper * s ** ex);
-    let w = q[2] > 0 ? (q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2]) * (1 - flat * s) : q[2] * 0.14;
+    const u = q[0] * long + 0.1, f = Math.max(0, u) / 1.4, s = sOf(u, tipU);
+    const wide = (0.98 - 0.42 * f) * (1 - taper * g(s));
+    let w = q[2] > 0 ? (q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2]) * (1 - flat * g(s)) : q[2] * 0.14;
     w += 0.12 - hook * s ** 3;
     return [u, q[1] * wide, w];
-  }, 0.8), 40, 36, { pat: true, color: (p, n) => {
+  }, 0.8), 96, 48, { pat: true, color: (p, n) => {
     if (n[2] < -0.55 && !(beak && p[0] > tipU - 0.3)) return MOUTH_ROOF;
     return beak && p[0] > from ? beak : 1;
   }, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
   m.surface(sph((q) => {
     const u = q[0] * jawLong + 0.12, f = Math.max(0, u) / 1.27, s = sOf(u, jawTip);
-    const wide = (0.82 - jawNarrow * f) * (1 - taper * 0.9 * s ** ex);
-    return [u, q[1] * wide, q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36 * (1 - 0.5 * s)];
-  }, 0.8), 24, 30, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : jawBeak && p[0] > from ? jawBeak : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+    const wide = (0.82 - jawNarrow * f) * (1 - taper * 0.9 * g(s));
+    return [u, q[1] * wide, q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36 * (1 - 0.5 * g(s))];
+  }, 0.8), 80, 40, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : jawBeak && p[0] > from ? jawBeak : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
 }
 // a fan of feathers: each a leaf from a root on the head, `L` long, `W` wide, `T` thick (× W), along d (pitch up from
 // pointing back, yaw out to the side); `kind` 'eagle' (pointed, dark, a vein and barbs) or 'plume' (a thin stem with a
@@ -389,15 +392,14 @@ function heart(m, c, S, out, lean, back = 0.15) {
   const F = (a, b) => {
     const t = b * Math.PI * 2, [hx, hy] = H(t), r = Math.sin(Math.PI * a), z = Math.cos(Math.PI * a);
     const p = [0, 1, 2].map((i) => c[i] + side[i] * S * hx * r + up[i] * S * (hy * r + 0.08) + fw[i] * S * 0.3 * z);
-    p.a = a; // where on the heart: 0 the middle of its face, 0.5 its outline, 1 the middle of its back
+    p.a = a; p.x = hx * r; p.y = hy * r; // where on the heart: a 0 the middle of its face, 0.5 its outline, 1 its back
     return p;
   };
-  m.surface(F, 44, 56, { anchor: c[0], id: 12, color: (p) => {
-    const a = p.a;
-    if (a > 0.6) return PINK;
-    if (a > 0.43) return PINK_INK;
-    if (a < 0.07) return CUTE_BLUE;
-    return a < 0.25 ? SALMON : PINK;
+  // like the other ears: the ear colour inside (7) a rim of the back colour (8), its back in the back colour, and a
+  // small diamond of the back colour in the middle
+  m.surface(F, 64, 96, { anchor: c[0], id: 12, color: (p) => {
+    if (p.a > 0.4) return 8;
+    return Math.abs(p.x) / 0.75 + Math.abs(p.y + 0.15) < 0.24 ? 8 : 7;
   } });
 }
 Object.assign(PARTS, {
@@ -432,7 +434,7 @@ Object.assign(PARTS, {
   'proto-eagle-crest-tall': (m) => fan(m, 'eagle', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.14, 0.58 - Math.abs(k) * 0.04], pitch: 0.85 + (2 - Math.abs(k)) * 0.07, yaw: k * 0.4, L: 1.5 - Math.abs(k) * 0.12, W: 0.26 }))),
   'proto-plume-crest-tall': (m) => fan(m, 'plume', [-2, -1, 0, 1, 2].map((k) => ({ root: [-0.58 - Math.abs(k) * 0.04, k * 0.13, 0.58 - Math.abs(k) * 0.04], pitch: 0.85 + (2 - Math.abs(k)) * 0.08, yaw: k * 0.45, L: 1.5 - Math.abs(k) * 0.12, W: 0.3 }))),
   // heart ears at the other ears' place, behind the hinge
-  'proto-heart-ears-back': (m) => { for (const sd of [-1, 1]) heart(m, [-0.62, sd * 0.45, 0.85], 0.42, sd, 0.3, 0.7); },
+  'proto-heart-ears-back': (m) => { for (const sd of [-1, 1]) heart(m, [-0.74, sd * 0.45, 0.85], 0.42, sd, 0.3, 0.7); },
   // heart ears as drawn: further forward, between and just behind the eyes, leaning out more
   'proto-heart-ears-forward': (m) => { for (const sd of [-1, 1]) heart(m, [-0.2, sd * 0.36, 0.92], 0.4, sd, 0.5, 0.25); },
 });
