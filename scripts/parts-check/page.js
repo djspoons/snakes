@@ -40,7 +40,7 @@ function testSkin(name) {
   for (const from of [10, 55, 100]) { g.fillRect(Math.round(from * U), 0, Math.round(18 * U), belly[0]); g.fillRect(Math.round(from * U), belly[1], Math.round(18 * U), BODY_H - belly[1]); }
   const d = g.getImageData(0, 0, BODY_W, BODY_H).data, grey = new Uint8Array(BODY_W * BODY_H);
   for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4];
-  const f = frontMap(grey), front = document.createElement('canvas');
+  const f = frontMap([grey]), front = document.createElement('canvas');
   front.width = BODY_W; front.height = BODY_H;
   const fg = front.getContext('2d'), im = fg.createImageData(BODY_W, BODY_H);
   for (let i = 0; i < f.length; i++) im.data.set([f[i], f[i], f[i], 255], i * 4);
@@ -101,7 +101,7 @@ void main() {
   float mode = mod(uMode, 10.0);
   if (mode > 2.5) { finalColor = depthColour(vView); return; }
   if (mode > 1.5) { finalColor = vec4(uSnake / 255.0, 1.0 / 255.0, clamp(floor(vD / 8.0 + 0.5), 0.0, 255.0) / 255.0, 1.0); return; }
-  float on = patternOn(vUV);
+  float on = patternOn(vUV).r;
 #ifdef FADE
   on = texture(uTex, vUV).r * smoothstep(uCollar * 0.6, uCollar * 1.6, vUV.x * ${PERIOD.toFixed(1)}); // the old soft collar
 #endif

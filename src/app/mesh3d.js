@@ -396,27 +396,30 @@ void main() {
   vView = p.y * ${KS} + p.z; // how near the camera, for the checker's depth picture
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
 }`;
-// how much of the body pattern is on here (0..1): the back takes it in its pattern colour, the belly in its own. The
-// collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
+// a pattern over a colour: its three layers, each in its own colour, painted in order
+const PAINTED = `
+vec3 painted(vec3 col, mat3 pat, vec3 on) { return mix(mix(mix(col, pat[0], on.r), pat[1], on.g), pat[2], on.b); }`;
+// how much of each layer of the body pattern is on here (0..1): the back takes them in its pattern colours, the belly
+// in its own. The collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
 export const BODY_PATTERN = `
 uniform sampler2D uTex; uniform sampler2D uFront; uniform float uCollar;
-float patternOn(vec2 uv) {
-  float on = texture(uTex, uv).r;
+vec3 patternOn(vec2 uv) {
+  vec3 on = texture(uTex, uv).rgb;
   float fr = texture(uFront, uv).r;
-  if (fr < 0.997 && floor(uv.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = 0.0;
+  if (fr < 0.997 && floor(uv.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = vec3(0.0);
   return on;
 }`;
 const BODY_F = `
 precision highp float;
 in vec3 vN; in vec2 vUV; in float vD; in float vShade;
-uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uBellyPat; uniform vec3 uInk;
+uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk;
 out vec4 finalColor;
-${LIGHT}${BODY_PATTERN}
+${LIGHT}${PAINTED}${BODY_PATTERN}
 void main() {
   float b = abs(vUV.y - 0.5);
   bool belly = b < ${BELLY_HALF.toFixed(3)};
-  float on = patternOn(vUV);
-  vec3 col = belly ? mix(uBelly, uBellyPat, on) : mix(uBack, uBackPat, on);
+  vec3 on = patternOn(vUV);
+  vec3 col = belly ? painted(uBelly, uBellyPat, on) : painted(uBack, uBackPat, on);
   if (abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line
   vec3 n = normalize(vN);
   // the shadow of a stretch crossing over it, on its top
@@ -514,10 +517,10 @@ const HEAD_F = `
 precision highp float;
 in vec3 vN; in vec3 vColor; in float vRole; in float vLine; in float vPat; in vec2 vHeadUV;
 uniform sampler2D uHeadTex;
-uniform vec3 uBack; uniform vec3 uBackPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uIris; uniform vec3 uEar; uniform vec3 uInk;
+uniform vec3 uBack; uniform mat3 uHeadPat; uniform vec3 uBelly; uniform vec3 uEye; uniform vec3 uPupil; uniform vec3 uNose; uniform vec3 uIris; uniform vec3 uEar; uniform vec3 uInk;
 uniform float uDepthOnly;
 out vec4 finalColor;
-${LIGHT}
+${LIGHT}${PAINTED}
 void main() {
   if (uDepthOnly > 0.5) { finalColor = vec4(0.0); return; } // blended to nothing: depth only
   vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
@@ -526,7 +529,7 @@ void main() {
   // an ear is the ear colour inside (7) and the back colour outside (8): next to each other, so that between the two
   // the role passes no other Part's
   else if (vRole > 6.75) col = vRole < 7.5 ? uEar : uBack;
-  if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = mix(col, uBackPat, texture(uHeadTex, vHeadUV).r); // the head pattern
+  if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = painted(col, uHeadPat, texture(uHeadTex, vHeadUV).rgb); // the head pattern
   if (abs(vLine) < 0.02) col = uInk; // the jaw line, where the mouth's red inside meets the jaw
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
 }`;
@@ -732,6 +735,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   shadowState.blend = true;
   const f32 = (value) => ({ value, type: 'f32' });
   const v3 = (c) => ({ value: f3(c), type: 'vec3<f32>' });
+  const m3 = () => ({ value: new Float32Array(9), type: 'mat3x3<f32>' }); // a region's three pattern colours
   const depthU = () => new UniformGroup({ uSlice: f32(0.5), uHalf: f32(0.01), uRefY: f32(0), uSpan: f32(1000) });
 
   // instance attributes, read twice from one buffer: the point at the stretch's head end, and the next one
@@ -751,7 +755,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const inst = new Buffer({ data: new Float32Array(cap * 12), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const bodyGeo = new Geometry({ attributes: instAttrs(inst, ringBuf), indexBuffer: ringIdx, instanceCount: 1 });
     const shadowGeo = new Geometry({ attributes: instAttrs(inst, ribBuf), indexBuffer: ribIdx, instanceCount: 1 });
-    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: v3([0, 0, 0]), uBelly: v3([0, 0, 0]), uBellyPat: v3([0, 0, 0]), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
+    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: m3(), uBelly: v3([0, 0, 0]), uBellyPat: m3(), uHeadPat: m3(), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
     const head = new UniformGroup({
       uHead: { value: new Float32Array(4), type: 'vec4<f32>' }, uHead2: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLookL: { value: new Float32Array(3), type: 'vec3<f32>' }, uLookR: { value: new Float32Array(3), type: 'vec3<f32>' },
@@ -862,9 +866,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   function setColors(v, color) {
     const k = skinColors(kit(v.skin).skin, color), u = v.u.colors.uniforms;
     u.uBack.set(f3(k.back));
-    u.uBackPat.set(f3(k.backPattern));
+    u.uBackPat.set(f3(k.backPattern.flat()));
+    u.uHeadPat.set(f3(k.headPattern.flat()));
     u.uBelly.set(f3(k.belly));
-    u.uBellyPat.set(f3(k.bellyPattern));
+    u.uBellyPat.set(f3(k.bellyPattern.flat()));
     u.uEye.set(f3(k.eye));
     u.uPupil.set(f3(k.pupil));
     u.uNose.set(f3(k.nose));

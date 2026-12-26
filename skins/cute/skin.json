@@ -1,0 +1,14 @@
+{
+  "name": "cute",
+  "colors": {
+    "back": { "fixed": "#3a58e0" },
+    "backPattern": [{ "fixed": "ink" }, { "fixed": "#f79a8e" }, { "fixed": "#cf2fc4" }],
+    "belly": { "fixed": "#cf3fc6" },
+    "bellyPattern": { "fixed": "#7d2478" },
+    "eye": { "fixed": "#fffaeb" },
+    "iris": { "fixed": "ink" },
+    "pupil": { "fixed": "ink" },
+    "nose": { "fixed": "ink" }
+  },
+  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "eye" }, { "id": "nostrils" }]
+}

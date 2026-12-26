@@ -55,10 +55,10 @@ const asApp = params.get('as') === 'app';
 // ?look=old: every Snake drawn the old way, as before the 3D model, to compare during the switch (spec 14). It changes
 // only the look, so a Game played with it saves as usual. It goes, with the old drawing, a week after the model is live.
 const oldLook = params.get('look') === 'old';
-// ?skin=tiger or wolf: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It changes only the look,
+// ?skin=tiger, wolf or cute: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It changes only the look,
 // so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
-const playerSkin = ['tiger', 'wolf'].includes(askedSkin) ? askedSkin : 'plain';
+const playerSkin = ['tiger', 'wolf', 'cute'].includes(askedSkin) ? askedSkin : 'plain';
 // ?update=none: this page never takes another version by itself, not on the title screen, at Play again or Start over, or
 // for a Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start
 // still goes through the launcher.
