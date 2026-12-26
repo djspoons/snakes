@@ -226,6 +226,10 @@ export function createScreens({
   pasteBox.querySelector('.x').innerHTML = SYM.close;
   unlockCard.querySelector('.x').innerHTML = SYM.close;
   unlockCard.querySelector('.u-share').innerHTML = `${SYM.share}<span>Share</span>`;
+  unlockCard.querySelector('.u-pickbtn').innerHTML = `${SYM.brush}<span>Pick</span>`;
+  unlockCard.querySelector('.u-back').innerHTML = `${SYM.again}<span>Pick again</span>`;
+  unlockCard.querySelector('.u-keep').innerHTML = `${SYM.check}<span>Keep</span>`;
+  unlockCard.querySelector('.u-close').innerHTML = `${SYM.close}<span>Close</span>`;
   const charmPics = charmCard.querySelectorAll('.c-then .k');
   charmPics[0].innerHTML = SYM.snakesIcon;
   charmPics[1].innerHTML = SYM.paste;
@@ -281,8 +285,12 @@ export function createScreens({
       // ✕, or a tap outside the card. A friend's egg arriving in the Home Screen app closes only by its OK, and the egg
       // page in a tab never closes.
       if (card === charmCard && (!card.classList.contains('tab') || card.classList.contains('page'))) return;
-      // "Your egg!" closes by its OK, so the egg's wobble and Share aren't lost to a stray tap.
-      if (card === unlockCard && card.classList.contains('done')) return;
+      // "Keep this color?" asks before something that can't be undone: a tap outside goes back a step, to the colors
+      // (docs/design.md, Are you sure?).
+      if (card === unlockCard && card.classList.contains('sure')) {
+        if (e.target === card) pickAgain();
+        return;
+      }
       if (e.target === card || e.target.closest('.x')) card.close();
     });
   }
@@ -378,15 +386,20 @@ export function createScreens({
     unlockEgg.innerHTML = eggSvg(pickedColour(pick.hue, pick.light));
   };
   unlockCard.querySelector('.u-pickbtn').addEventListener('click', () => showSure());
-  unlockCard.querySelector('.u-back').addEventListener('click', () => {
+  const pickAgain = () => {
     unlockStage('pick', 'You’ve unlocked an egg!');
     drawPick();
-  });
+  };
+  unlockCard.querySelector('.u-back').addEventListener('click', () => pickAgain());
   unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColour(pickedColour(pick.hue, pick.light)));
   unlockCard.querySelector('.u-share').addEventListener('click', () => onShareCharm());
-  unlockCard.querySelector('.u-ok').addEventListener('click', () => unlockCard.close());
-  // Nor does Escape close "Your egg!": only OK.
-  unlockCard.addEventListener('cancel', (e) => unlockCard.classList.contains('done') && e.preventDefault());
+  unlockCard.querySelector('.u-close').addEventListener('click', () => unlockCard.close());
+  // Escape does what a tap outside does: on "Keep this color?" it goes back to the colors; elsewhere it closes the card.
+  unlockCard.addEventListener('cancel', (e) => {
+    if (!unlockCard.classList.contains('sure')) return;
+    e.preventDefault();
+    pickAgain();
+  });
 
   // Your own egg in its nest shares it.
   shelfEl.querySelector('.own').addEventListener('click', () => {

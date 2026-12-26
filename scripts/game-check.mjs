@@ -1449,8 +1449,9 @@ try {
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
   //     unlock ribbon under the Best, as wide as it, with Paste; below it there's no ribbon, and in a browser tab neither. The unlock
-  //     card's Pick waits for a colour; closing before Keep keeps nothing; ↺ goes back to the picker; Keep keeps the
-  //     egg with a fresh tag, shows "Your egg!", and puts it in its nest. Tapping it, or Share on the card, shares its
+  //     card opens on a random colour; closing before Keep keeps nothing; Pick again, a tap outside or Escape on "Keep
+  //     this color?" goes back to the picker; Keep keeps the egg with a fresh tag, shows "Your egg!" (Close, a green
+  //     Share), and puts it in its nest. Tapping it, or Share on the card, shares its
   //     Charm link (the published address) and counts charm-shared, or copies the link where there's no Share sheet.
   //     ?best=N unlocks it for trying, and like every testing aid keeps nothing.
   {
@@ -1509,19 +1510,32 @@ try {
     ok(tapped.hue !== 90 && agrees(tapped), `a tap on each slider changes the colour, and the egg and knobs follow (hue ${tapped.hue}, light ${tapped.light})`);
     await app.page.click('#unlock .u-pickbtn');
     ok((await visible(app.page, '#unlock .u-keep')) && (await app.page.evaluate(() => document.querySelector('#unlock h2').textContent)) === 'Keep this color?', 'Pick asks "Keep this color?" (American spelling, as all Player-facing words)');
+    // Each of the card's buttons has a picture and a word inside it (docs/design.md, Buttons); "Keep this color?" has no ✕.
+    const words = () => app.page.evaluate(() => [...document.querySelectorAll('#unlock .c-btn')].filter((b) => b.getClientRects().length)
+      .map((b) => (b.querySelector('svg') ? '' : 'NO PICTURE ') + b.textContent.trim()).join(' | '));
+    ok((await words()) === 'Pick again | Keep' && !(await visible(app.page, '#unlock .x')), `"Keep this color?" has ↻ Pick again and Keep, each with its picture, and no ✕ (${await words()})`);
     await app.page.click('#unlock .u-back');
-    ok(await visible(app.page, '#unlock .u-hue'), '↺ goes back to the picker');
+    ok(await visible(app.page, '#unlock .u-hue'), 'Pick again goes back to the picker');
+    ok((await words()) === 'Pick' && (await visible(app.page, '#unlock .x')), `the picker has Pick, with its paintbrush, and the ✕ (${await words()})`);
+    await app.page.click('#unlock .u-pickbtn');
+    await app.page.mouse.click(15, H / 2);
+    ok((await opened(app.page)) && (await visible(app.page, '#unlock .u-hue')), 'a tap outside "Keep this color?" goes back a step, to the picker, and keeps nothing');
+    await app.page.click('#unlock .u-pickbtn');
+    await app.page.keyboard.press('Escape');
+    ok((await opened(app.page)) && (await visible(app.page, '#unlock .u-hue')) && (await kept(app.page)) === null, 'and so does Escape');
     await app.page.click('#unlock .u-pickbtn');
     await app.page.click('#unlock .u-keep');
     const own = (await kept(app.page))?.own;
     ok(/^[0-9a-f]{6}$/.test(own?.colour ?? '') && /^[a-z0-9]{6}$/.test(own?.tag ?? ''), `Keep keeps the egg, its colour and a fresh tag (${JSON.stringify(own)})`);
     ok((await visible(app.page, '#unlock .u-share')) && /Your egg/.test(await app.page.evaluate(() => document.querySelector('#unlock h2').textContent)), 'and shows "Your egg!" with Share');
+    ok((await words()) === 'Close | Share' && (await app.page.evaluate(() => document.querySelector('#unlock .u-share').classList.contains('go'))),
+      `"Your egg!" has Close on the left and a green Share on the right (${await words()})`);
     await app.page.click('#unlock .u-share');
     ok(await until(app.page, (link) => window.__shared.some((d) => d.url === link), charmLink(own)), 'Share there shares its Charm link');
     ok(await arrives(app.sent, 'charm-shared'), 'and counts charm-shared');
-    await app.page.click('#unlock .u-ok');
+    await app.page.click('#unlock .u-close');
     ok(!(await opened(app.page)) && !(await visible(app.page, '#title .t-unlock')) && (await visible(app.page, '#title .t-shelf .own .egg')),
-      'after OK, the egg sits in its nest, and the ribbon is gone');
+      'after Close, the egg sits in its nest, and the ribbon is gone');
     await app.page.evaluate(() => (window.__shared = []));
     await app.page.click('#title .t-shelf .own');
     ok(await until(app.page, (link) => window.__shared.some((d) => d.url === link && /egg/.test(d.text)), charmLink(own)), 'tapping your own egg shares its Charm link');
@@ -1553,10 +1567,10 @@ try {
     ok((await darkEnd()) !== startDark, `the arrow keys move the hue, and the darker-to-lighter strip's dark end follows it (${startDark} → ${await darkEnd()})`);
     await aid.page.click('#unlock .u-pickbtn');
     await aid.page.click('#unlock .u-keep');
-    await aid.page.keyboard.press('Escape');
-    ok(await opened(aid.page), 'Escape doesn\'t close "Your egg!": only OK does');
     ok((await visible(aid.page, '#unlock .u-share')) && (await kept(aid.page)) === null && (await aid.page.evaluate(() => localStorage.getItem('snakes.bestScore'))) === null,
-      'and the egg made there is kept only while the page is open: nothing is saved');
+      'the egg made there is kept only while the page is open: nothing is saved');
+    await aid.page.keyboard.press('Escape');
+    ok(!(await opened(aid.page)) && (await visible(aid.page, '#title .t-shelf .own .egg')), 'Escape closes "Your egg!", as Close does, and the egg is in its nest');
     await aid.ctx.close();
   }
 

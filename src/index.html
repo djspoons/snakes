@@ -480,6 +480,8 @@
   #unlock.done h2 { padding: 0; }
   #unlock.done .x { display: none; }
   #unlock:not(.pick) .u-pick, #unlock:not(.sure) .u-sure, #unlock:not(.done) .u-done { display: none; }
+  /* Only the picker has the corner ✕ (Close): "Keep this color?" has Pick again, and "Your egg!" its own Close. */
+  #unlock:not(.pick) > .t-card > .x { display: none; }
   .u-strip { position: relative; height: min(12vmin, 60px); margin: 0 min(5vmin, 26px); border-radius: 999px; touch-action: none;
     cursor: pointer; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.2);
     background: linear-gradient(90deg, #ee2b2b, #eebc2b, #8dee2b, #2bee5c, #2beeee, #2b5cee, #8d2bee, #ee2bbc, #ee2b2b); }
@@ -670,14 +672,14 @@
     <div class="u-pick">
       <div class="u-strip u-hue" role="slider" tabindex="0" aria-label="Color" aria-valuemin="0" aria-valuemax="359"><div class="u-knob"></div></div>
       <div class="u-strip u-light" role="slider" tabindex="0" aria-label="Darker or lighter" aria-valuemin="0" aria-valuemax="100"><div class="u-knob"></div></div>
-      <div class="u-acts"><button class="c-btn go u-pickbtn">Pick</button></div>
+      <div class="u-acts"><button class="c-btn go u-pickbtn"></button></div>
     </div>
     <div class="u-sure">
-      <div class="u-acts"><button class="c-btn u-back" aria-label="Pick again">↺</button><button class="c-btn go u-keep">✓ Keep</button></div>
+      <div class="u-acts"><button class="c-btn u-back"></button><button class="c-btn go u-keep"></button></div>
     </div>
     <div class="u-done">
       <p>It’s on your shelf. Tap it any time to send it to a friend.</p>
-      <div class="u-acts"><button class="c-btn u-share"></button><button class="c-btn go u-ok">OK</button></div>
+      <div class="u-acts"><button class="c-btn u-close"></button><button class="c-btn go u-share"></button></div>
       <span class="u-copied" role="status" hidden>Link copied!</span>
     </div>
   </div>
