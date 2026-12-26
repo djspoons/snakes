@@ -165,7 +165,7 @@
   #exit[open] { display: flex; align-items: center; justify-content: center; }
   #exit::backdrop { background: transparent; }
   #exit .t-card { width: min(100vw - 32px, 420px); padding-left: 16px; padding-right: 16px; font-size: 17px; text-align: center; }
-  #exit h2 { padding: 0; }
+  #exit h2 { padding: 0; margin: 0; }
   #exit .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
   #exit .pbtn { gap: 8px; font-size: 20px; padding: 10px 18px 10px 14px; box-shadow: 0 4px 0 #2a7434; }
   #exit .pbtn.exit { background: #c9463f; box-shadow: 0 4px 0 #8e2f2a; }
@@ -548,7 +548,6 @@
 <dialog id="exit" aria-label="Exit this Game?">
   <div class="t-card" tabindex="-1" autofocus>
     <h2>Exit this Game?</h2>
-    <p>Next time starts at Round 1.<br>Your Best Score is safe.</p>
     <div class="acts"><button class="pbtn exit"></button><button class="pbtn resume"></button></div>
   </div>
 </dialog>

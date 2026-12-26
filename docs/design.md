@@ -99,7 +99,8 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
 **Are you sure?** Ask only when it can't be undone, and ask with a card, never a second tap on the same button.
 
 - The title asks with the button's own verb, and both answers are verbs: "Exit this Game?" has Exit and Keep playing.
-- Say what goes and what's safe: the next Game starts at Round 1, and the Best Score stays.
+- The question is enough when it's plain what goes, as with leaving a Game. Add a line only for something a kid wouldn't
+  guess.
 - A tap outside, or Escape, goes back a step.
 - The card has no timer, and its Exit sits clear of the button that opened it, so a double tap can't leave the Game.
 - "Exit this Game?" takes the pause screen's place, over the dimmed Arena.
