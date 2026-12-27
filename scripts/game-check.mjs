@@ -11,7 +11,7 @@
 // plays the Round again, saving nothing (spec 6.5, 7, 8.9), receiving Charms (spec 8.11), and
 // the settings card (spec 8.12).
 //   node scripts/game-check.mjs
-//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default: one fewer than the processors, up to 3)
+//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default: half the processors)
 //   GAME_CHECK_TIMES=1    also print how long each block took, on stderr
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -80,9 +80,9 @@ const origin = `http://localhost:${server.address().port}`;
 // Each block of checks below is a job, and up to JOBS of them run at once, each in its own browser contexts: most of
 // a block's time is spent waiting on the game's own clocks (a Round's clear, the score card counting up), so running
 // them side by side shortens the check without making any one of them faster. Each job's lines are held and printed
-// together, in the order the blocks are written. One fewer at once than there are processors, up to 3 (a GitHub
-// runner has 4, and 4 at once overloaded it); GAME_CHECK_JOBS=1 runs them one at a time.
-const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || Math.min(availableParallelism() - 1, 3) || 1);
+// together, in the order the blocks are written. Half as many at once as there are processors: each page draws in
+// software, and a GitHub runner (4 processors) timed out with 3 or 4 at once. GAME_CHECK_JOBS=1 runs them one at a time.
+const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || Math.max(1, Math.floor(availableParallelism() / 2)));
 let failed = false;
 const jobLog = new AsyncLocalStorage(); // the running job's { lines, browser }
 const ok = (cond, what) => {
