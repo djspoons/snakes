@@ -11,7 +11,7 @@
 // plays the Round again, saving nothing (spec 6.5, 7, 8.9), receiving Charms (spec 8.11), and
 // the settings card (spec 8.12).
 //   node scripts/game-check.mjs
-//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default: the processors, up to 4)
+//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default: one fewer than the processors, up to 3)
 //   GAME_CHECK_TIMES=1    also print how long each block took, on stderr
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
@@ -80,9 +80,9 @@ const origin = `http://localhost:${server.address().port}`;
 // Each block of checks below is a job, and up to JOBS of them run at once, each in its own browser contexts: most of
 // a block's time is spent waiting on the game's own clocks (a Round's clear, the score card counting up), so running
 // them side by side shortens the check without making any one of them faster. Each job's lines are held and printed
-// together, in the order the blocks are written. As many at once as there are processors, up to 4 (a GitHub runner
-// has 4); GAME_CHECK_JOBS=1 runs them one at a time.
-const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || Math.min(availableParallelism(), 4));
+// together, in the order the blocks are written. One fewer at once than there are processors, up to 3 (a GitHub
+// runner has 4, and 4 at once overloaded it); GAME_CHECK_JOBS=1 runs them one at a time.
+const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || Math.min(availableParallelism() - 1, 3) || 1);
 let failed = false;
 const jobLog = new AsyncLocalStorage(); // the running job's { lines, browser }
 const ok = (cond, what) => {
@@ -110,13 +110,15 @@ async function runJobs() {
     while (next < jobs.length) {
       const i = next++;
       const t0 = Date.now();
-      await jobLog.run({ lines: logs[i], browser }, async () => {
+      const contexts = [];
+      await jobLog.run({ lines: logs[i], browser, contexts }, async () => {
         try {
           await jobs[i]();
         } catch (err) {
           ok(false, `the checks stopped: ${err.message}`);
         }
       });
+      await Promise.all(contexts.map((c) => c.close().catch(() => {})));
       done[i] = true;
       if (process.env.GAME_CHECK_TIMES) console.error(`job ${i + 1}: ${((Date.now() - t0) / 1000).toFixed(0)} s, ${logs[i][0] ?? ''}`);
       flush();
@@ -131,6 +133,13 @@ const H = 820; // an iPad Air in landscape
 // bottleneck. Outside a job, the first one.
 const browsers = [];
 const browserNow = () => jobLog.getStore()?.browser ?? browsers[0];
+// A browser context for the running job, closed when the job ends if the job didn't close it (as when a check throws),
+// so a page left running doesn't slow the jobs after it.
+async function newContext(opts) {
+  const ctx = await browserNow().newContext(opts);
+  jobLog.getStore()?.contexts.push(ctx);
+  return ctx;
+}
 const errors = [];
 // Requests to GoatCounter from pages served here, on localhost: there must be none (spec 16).
 const stray = [];
@@ -139,7 +148,7 @@ const stray = [];
 // it. opts.title: stay on the title screen. opts.app: as the Home Screen app. opts.setup: a script run in the page
 // before the game's own. Any other opts go to the browser context.
 async function fresh(search = '', { title = false, app = false, setup = null, ...opts } = {}) {
-  const ctx = await browserNow().newContext({ viewport: { width: W, height: H }, ...opts });
+  const ctx = await newContext({ viewport: { width: W, height: H }, ...opts });
   await ctx.route(/goatcounter\.com/, (route) => {
     stray.push(route.request().url());
     return route.fulfill({ status: 204 });
@@ -281,7 +290,7 @@ const nextRoundWaits = (page) => waitFor(page, () => window.__game.state === 'wa
 // GoatCounter is answered, and recorded in `sent` as its site ('snakes' or 'snakes-preview') and its query
 // parameters: p is the Count's name. opts as for fresh(), but it stays on the title screen unless opts.play.
 async function onPages(path = 'game/', { app = false, setup = null, play = false, ...opts } = {}) {
-  const ctx = await browserNow().newContext({ viewport: { width: W, height: H }, ...opts });
+  const ctx = await newContext({ viewport: { width: W, height: H }, ...opts });
   if (app) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   if (setup) await ctx.addInitScript(setup);
   await ctx.route(/^https:\/\/djspoons\.github\.io\/snakes\//, (route) => {
