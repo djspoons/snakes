@@ -833,7 +833,101 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null, breaks = {} }) {
+
+// ---- PROTOTYPE, issue 270 (a fin and spikes on the back), not for merging. ?back=fin|spikes puts them on the
+// Player's Snake (?backall=1: on every Snake, for the frame rate in a Swarm or a Giant Round).
+//   ?backstyle=up (standing shapes) | painted (drawn on the back instead) | both (standing, with their outline painted under them)
+//   ?backcross=fold (where the body crosses over them, they fold back flat) | lift (the stretch over them rises
+//     higher) | none (they poke through, to show the problem)
+//   ?backbend=bend (the fin bends with the body) | rigid (it keeps its shape, set by the body at its middle)
+//   ?backlight=true (lit as the game lights everything) | up (lit as if they faced up, like the top of the back)
+//   ?finat=<share of the body's length from the head to the fin's front, default 0.3>
+// Built on the CPU each frame as small grids, one per fin or spike, laid along the drawn body's spine.
+export const PROTO_BACK = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '');
+  const kind = q.get('back');
+  if (!kind) return null;
+  return {
+    kind, style: q.get('backstyle') ?? 'up', cross: q.get('backcross') ?? 'fold', bend: q.get('backbend') ?? 'bend',
+    finAt: +(q.get('finat') ?? 0.3), light: q.get('backlight') ?? 'true', all: q.get('backall') === '1',
+  };
+})();
+// sizes in body radii: the fin's base along the spine and height; each spike's base and height, and the gap between
+const FIN = { B: 2.8, H: 2.4, T: 0.22, TIP: 1.12 }, SPIKE = { B: 1.9, H: 2.4, T: 0.18, TIP: 1.35, GAP: 2.3 };
+const SPIKE_FROM = 2.6; // hr behind the head's centre: the first spike, well behind the collar (COLLAR 1.2 hr)
+// a piece's shape at (u along it 0..1, f up it 0..1): s along the spine from its front, z up from the spine's top,
+// w across (a half thickness, or for painted pieces an arc round the tube), all in body radii; edge: how far from its
+// rim, for the ink and the spikes' yellow
+function finAt(u, f) {
+  const { B, H, T, TIP } = FIN, tip = B * TIP;
+  const le = tip * f ** 1.6, te = B + (tip - B) * f ** 3;
+  const s = le + u * (te - le), edge = Math.min(s - le, te - s) * (1 - 0.3 * f);
+  return { s, z: -0.3 + f * (H + 0.3), w: T * Math.sqrt(Math.max(0, 1 - 0.9 * f)) * Math.sqrt(Math.sin(Math.PI * u)), edge };
+}
+function spikeAt(u, f, k) {
+  const { B, H, T, TIP } = SPIKE, tip = B * TIP;
+  const le = tip * f, te = B + (tip - B) * f;
+  const s = le + u * (te - le);
+  return { s: s * k, z: (-0.25 + f * (H + 0.25)) * k, w: T * k * Math.sqrt(Math.max(0, 1 - 0.9 * f)) * Math.sqrt(Math.sin(Math.PI * u)), edge: Math.min(s - le, te - s) * k };
+}
+// painted: the fin's outline pressed flat over one side of the back; a spike as a diamond on the spine
+function paintFinAt(u, f) {
+  const p = finAt(u, f);
+  return { s: p.s, z: 0, w: 0.12 + f * 1.35, edge: p.edge, flat: true };
+}
+function paintSpikeAt(u, f, k) {
+  const L = SPIKE.B * 1.1 * k, s = u * L, half = 0.55 * k * Math.sin(Math.PI * u) ** 0.8;
+  const w = (f * 2 - 1) * half;
+  return { s, z: 0, w, edge: Math.max(0, half - Math.abs(w)) * 1.1, flat: true };
+}
+const BACK_V = `
+in vec3 aPos; in vec3 aNormal; in vec2 aEdge;
+out vec3 vN; out vec2 vEdge; out float vView;
+${PROJECT}${DEPTH}
+void main() {
+  vN = aNormal; vEdge = aEdge; vView = aPos.y * ${KS} + aPos.z;
+  gl_Position = vec4(screenOf(aPos), depthOf(aPos), 1.0);
+}`;
+// vEdge: (how far from the rim, in body radii; 0 fin, 1 spike)
+const BACK_F = `
+precision highp float;
+in vec3 vN; in vec2 vEdge;
+uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk; uniform float uLightUp;
+out vec4 finalColor;
+${LIGHT}
+void main() {
+  vec3 col;
+  if (vEdge.y > 1.5) col = vEdge.x < 0.09 ? uInk : uBack * 0.55; // the fin, painted
+  else if (vEdge.y < 0.5) col = vEdge.x < 0.07 ? uInk : uBack;
+  else col = vEdge.x < 0.06 ? uInk : vEdge.x < 0.28 ? vec3(0.98, 0.83, 0.2) : vec3(0.86, 0.17, 0.13);
+  vec3 n = normalize(vN);
+  if (uLightUp > 0.5) n = normalize(n + vec3(0.0, 0.3, 1.6));
+  finalColor = vec4(lit(col, n), 1.0);
+}`;
+const FIN_GRID = [14, 10], SPIKE_GRID = [4, 4], PAINT_GRID = [14, 6];
+const BACK_STRIDE = 8; // floats a vertex: x, y, z, normal x, y, z, edge, kind
+function protoBackPieces(back, s, r, hr, len) {
+  if (back.style === 'both') return [...protoBackPieces({ ...back, style: 'painted' }, s, r, hr, len), ...protoBackPieces({ ...back, style: 'up' }, s, r, hr, len)];
+  const out = [];
+  const painted = back.style === 'painted';
+  if (back.kind === 'fin' || back.kind === 'both') {
+    // its front a share of the body's length from the head, never nearer than the spikes start
+    const d0 = Math.max(hr * SPIKE_FROM, back.finAt * len);
+    if (d0 + FIN.B * FIN.TIP * r < len - r) out.push({ kind: painted ? 2 : 0, d0, k: 1, grid: painted ? PAINT_GRID : FIN_GRID, at: painted ? paintFinAt : finAt, len: FIN.B * FIN.TIP, H: FIN.H, painted });
+  }
+  if (back.kind === 'spikes' || back.kind === 'both') {
+    // from SPIKE_FROM hr behind the head to the last stretch before the tail, smaller toward the tail
+    const from = hr * SPIKE_FROM, to = len - 2.5 * r;
+    for (let d0 = from; d0 < to; d0 += SPIKE.GAP * r) {
+      const k = 1 - 0.55 * ((d0 - from) / Math.max(1, to - from));
+      out.push({ kind: 1, d0, k, grid: painted ? PAINT_GRID.map((g) => Math.ceil(g / 2)) : SPIKE_GRID, at: painted ? paintSpikeAt : spikeAt, len: SPIKE.B * SPIKE.TIP * k, H: SPIKE.H * k, painted });
+    }
+  }
+  return out;
+}
+// ---- end of the prototype's own block
+
+export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null, breaks = {}, back = PROTO_BACK }) {
   // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14); `skins` is what
   // loadSkins gives. A Skin's textures and head model are made once, when a Snake first wears it.
   // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
@@ -937,6 +1031,22 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     shadow.cullable = false;
     shadowLayer.addChild(shadow, headShadow);
     shadow.visible = headShadow.visible = false;
+    // PROTOTYPE, issue 270: the fin and spikes, rebuilt each frame
+    const backBuf = new Buffer({ data: new Float32Array(BACK_STRIDE * 3), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+    const backIdx = new Buffer({ data: new Uint32Array([0, 0, 0]), usage: BufferUsage.INDEX | BufferUsage.COPY_DST });
+    const backGeo = new Geometry({
+      attributes: {
+        aPos: { buffer: backBuf, format: 'float32x3', stride: BACK_STRIDE * 4, offset: 0 },
+        aNormal: { buffer: backBuf, format: 'float32x3', stride: BACK_STRIDE * 4, offset: 12 },
+        aEdge: { buffer: backBuf, format: 'float32x2', stride: BACK_STRIDE * 4, offset: 24 },
+      },
+      indexBuffer: backIdx,
+    });
+    const backMesh = new Mesh({ geometry: backGeo, shader: Shader.from({ gl: { vertex: BACK_V, fragment: BACK_F }, resources: { c: colors, d: bodyD, l: new UniformGroup({ uLightUp: f32(back?.light === 'up' ? 1 : 0) }) } }) });
+    backMesh.state = solid();
+    backMesh.cullable = false;
+    backMesh.visible = false;
+    c.addChild(backMesh);
     let on = null, shown = false; // the Skin it wears now; whether its pieces outside its container show
     // what render.js hides when the Snake is off screen: the pieces that live outside its container
     const under = {
@@ -959,7 +1069,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       v.look = -1;
     };
     const v = {
-      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU },
+      c, jaw: under, wear, skin: null, meshes: null, back: backMesh, backBuf, backIdx, bsig: null, bfold: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU },
       inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
@@ -1085,6 +1195,8 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       headLift = Math.max(headLift, headOverBody(X, Y, L, D, Rr, n, s.x, s.y, v.ha, hr));
       neckUp(L, D, n, headLift, hr);
     }
+    v.n = n;
+    protoBackLift(v, s, r, hr, len, stepD); // PROTOTYPE, issue 270
     const RH = r * TALL, LIFTH = breaks.bump ? 0 : r * LIFT;
     for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
     crossingShade(X, Y, Z, L, Rr, n, r, stepD, v.SH);
@@ -1132,6 +1244,125 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     for (const d of [v.u.bodyD, v.u.headD]) { d.uniforms.uRefY = s.y; d.uniforms.uSpan = span; }
     v.u.jawFarD.uniforms.uRefY = s.y;
     v.u.jawFarD.uniforms.uSpan = hr * 4;
+    protoBack(v, s, r, hr, len, stepD, dt); // PROTOTYPE, issue 270
+  }
+  // PROTOTYPE, issue 270: the fin and spikes for one Snake, laid along its drawn spine; folded back flat where the
+  // body above (or the head) leaves them no room, if back.cross is 'fold' or 'lift'
+  function protoBackLift(v, s, r, hr, len, stepD) {
+    if (!back || back.cross !== 'lift' || !(s.isPlayer || back.all)) return;
+    const { X, Y, L, Rr, n } = v, RH = r * TALL, gap = Math.ceil((r * 6) / stepD), reach = r * 2.1;
+    const need = (v.bneed && v.bneed.length >= n) ? v.bneed : (v.bneed = new Float32Array(Math.ceil(n * 1.5)));
+    need.fill(0, 0, n);
+    for (const p of protoBackPieces(back, s, r, hr, len)) {
+      if (p.painted) continue;
+      for (let ss = 0; ss <= p.len; ss += 0.5) {
+        const j = Math.min(n - 1, Math.round((p.d0 + ss * r) / stepD));
+        const extra = (2 * RH * (Rr[j] / r) + (p.H + 0.2) * r) / (LIFT * r);
+        cellsAround(X[j], Y[j], (i) => {
+          if (i > j - gap) return;
+          const dd = Math.hypot(X[i] - X[j], Y[i] - Y[j]);
+          if (dd >= reach) return;
+          const k = Math.min(1, (1 - dd / reach) * 1.6);
+          need[i] = Math.max(need[i], (L[j] + extra) * k);
+        });
+      }
+    }
+    const W = Math.ceil(gap * 0.7), t = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let m = 0; for (let k = Math.max(0, i - W); k <= Math.min(n - 1, i + W); k++) m = Math.max(m, need[k] * (1 - Math.abs(k - i) / (W + 1))); t[i] = m; }
+    for (let it = 0; it < 3; it++) for (let i = 1; i < n - 1; i++) need[i] = (t[i - 1] + 2 * t[i] + t[i + 1]) / 4, t[i] = need[i];
+    for (let i = 0; i < n; i++) L[i] = Math.max(L[i], t[i]);
+  }
+  function protoBack(v, s, r, hr, len, stepD, dt) {
+    const mesh = v.back;
+    const on = !!back && (s.isPlayer || back.all);
+    mesh.visible = on;
+    if (!on) return;
+    const { X, Y, Z, Rr, n } = v, RH = r * TALL, gap = Math.ceil((r * 6) / stepD);
+    const pieces = protoBackPieces(back, s, r, hr, len);
+    // the body at a distance d from the head: where, which way toward the tail, the tube's middle height, its radius
+    const fr = { x: 0, y: 0, tx: 1, ty: 0, z: 0, rr: r };
+    const frame = (d) => {
+      const fi = Math.max(0, Math.min(n - 1.001, d / stepD)), i = Math.floor(fi), t = fi - i;
+      fr.x = X[i] + (X[i + 1] - X[i]) * t; fr.y = Y[i] + (Y[i + 1] - Y[i]) * t;
+      fr.z = Z[i] + (Z[i + 1] - Z[i]) * t; fr.rr = Rr[i] + (Rr[i + 1] - Rr[i]) * t;
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 2);
+      let tx = X[b] - X[a], ty = Y[b] - Y[a];
+      const tl = Math.hypot(tx, ty) || 1;
+      fr.tx = tx / tl; fr.ty = ty / tl;
+      return fr;
+    };
+    // how many vertices, and the triangles, for this set of pieces (rebuilt only when the set changes)
+    const sig = pieces.map((p) => p.grid.join('x') + (p.painted ? 'p' : '')).join(',');
+    let nv = 0;
+    for (const p of pieces) p.base = nv, nv += (p.grid[0] + 1) * (p.grid[1] + 1) * (p.painted ? 1 : 2);
+    if (sig !== v.bsig) {
+      v.bsig = sig;
+      const I = [];
+      for (const p of pieces) {
+        const [nu, nf] = p.grid, row = nu + 1, sheet = row * (nf + 1);
+        for (let sd = 0; sd < (p.painted ? 1 : 2); sd++) for (let j = 0; j < nf; j++) for (let i = 0; i < nu; i++) {
+          const q = p.base + sd * sheet + j * row + i;
+          I.push(q, q + 1, q + row, q + 1, q + row + 1, q + row);
+        }
+      }
+      v.backIdx.data = new Uint32Array(I.length ? I : [0, 0, 0]);
+      v.backBuf.data = new Float32Array(Math.max(1, nv) * BACK_STRIDE);
+      v.bfold = new Float32Array(pieces.length);
+    }
+    const F = v.backBuf.data;
+    pieces.forEach((p, pi) => {
+      // room above it: the lowest underside of any stretch well ahead of it (or the head) over its base
+      let clear = Infinity;
+      if (!p.painted && back.cross !== 'none') {
+        for (let ss = 0; ss <= p.len; ss += 0.4) {
+          const j = Math.min(n - 1, Math.round((p.d0 + ss * r) / stepD)), top = Z[j] + RH * (Rr[j] / r);
+          cellsAround(X[j], Y[j], (i) => {
+            if (i > j - gap) return;
+            if (Math.hypot(X[i] - X[j], Y[i] - Y[j]) < Rr[i] * 1.05 + 0.3 * r) clear = Math.min(clear, Z[i] - RH * (Rr[i] / r) - top);
+          });
+          if (j > gap && Math.hypot(s.x - X[j], s.y - Y[j]) < hr * 1.4) clear = Math.min(clear, v.HZ - top);
+        }
+      }
+      const room = clear / r - 0.15, want = room >= p.H ? 0 : Math.acos(Math.max(0, Math.min(1, room / p.H)));
+      // down at once, back up over about 0.1 s
+      v.bfold[pi] = want >= v.bfold[pi] ? want : v.bfold[pi] + (want - v.bfold[pi]) * Math.min(1, dt / 0.1);
+      const a = v.bfold[pi], ca = Math.cos(a), sa = Math.sin(a);
+      const [nu, nf] = p.grid, row = nu + 1, sheet = row * (nf + 1);
+      const mid = frame(p.d0 + (p.len / 2) * r), m = { ...mid };
+      for (let sd = 0; sd < (p.painted ? 1 : 2); sd++) {
+        const side = sd ? -1 : 1;
+        for (let j = 0; j <= nf; j++) for (let i = 0; i <= nu; i++) {
+          const q = (p.base + sd * sheet + j * row + i) * BACK_STRIDE;
+          const g = p.at(i / nu, j / nf, p.k); // (a small object a vertex: fine for a prototype)
+          let x, y, z, ox, oy, oz;
+          if (p.painted) {
+            const b = frame(p.d0 + g.s * r), nx = -b.ty, ny = b.tx, rh = RH * (b.rr / r), phi = (g.w * r) / b.rr;
+            x = b.x + nx * Math.sin(phi) * b.rr; y = b.y + ny * Math.sin(phi) * b.rr; z = b.z + Math.cos(phi) * rh + 0.03 * r;
+            ox = nx * Math.sin(phi); oy = ny * Math.sin(phi); oz = Math.cos(phi);
+          } else {
+            const ss = g.s + Math.max(0, g.z) * sa, zz = g.z * ca + 0.12 * sa * smooth(g.z / 0.5);
+            const b = back.bend === 'rigid' ? m : frame(p.d0 + ss * r), nx = -b.ty, ny = b.tx, w = g.w * side * r;
+            const along = back.bend === 'rigid' ? (ss - p.len / 2) * r : 0;
+            x = b.x + b.tx * along + nx * w; y = b.y + b.ty * along + ny * w;
+            z = b.z + RH * (b.rr / r) + zz * r;
+            ox = nx * side; oy = ny * side; oz = 0.2;
+          }
+          F[q] = x; F[q + 1] = y; F[q + 2] = z; F[q + 3] = ox; F[q + 4] = oy; F[q + 5] = oz; F[q + 6] = g.edge; F[q + 7] = p.kind;
+        }
+        // normals across the grid, turned to face out
+        for (let j = 0; j <= nf; j++) for (let i = 0; i <= nu; i++) {
+          const at = (ii, jj) => (p.base + sd * sheet + Math.max(0, Math.min(nf, jj)) * row + Math.max(0, Math.min(nu, ii))) * BACK_STRIDE;
+          const a1 = at(i + 1, j), a0 = at(i - 1, j), b1 = at(i, j + 1), b0 = at(i, j - 1), q = at(i, j);
+          const ux = F[a1] - F[a0], uy = F[a1 + 1] - F[a0 + 1], uz = F[a1 + 2] - F[a0 + 2];
+          const fx = F[b1] - F[b0], fy = F[b1 + 1] - F[b0 + 1], fz = F[b1 + 2] - F[b0 + 2];
+          let cx = uy * fz - uz * fy, cy = uz * fx - ux * fz, cz = ux * fy - uy * fx, cl = Math.hypot(cx, cy, cz);
+          if (cl < 1e-6) { cx = F[q + 3]; cy = F[q + 4]; cz = F[q + 5]; cl = Math.hypot(cx, cy, cz) || 1; }
+          if (cx * F[q + 3] + cy * F[q + 4] + cz * F[q + 5] < 0) cl = -cl;
+          F[q + 3] = cx / cl; F[q + 4] = cy / cl; F[q + 5] = cz / cl;
+        }
+      }
+    });
+    v.backBuf.update();
   }
 
   // Where the effects go on the model: the middle of the drawn mouth, raised with the head, on the screen (the
