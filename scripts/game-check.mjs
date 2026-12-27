@@ -11,13 +11,16 @@
 // plays the Round again, saving nothing (spec 6.5, 7, 8.9), receiving Charms (spec 8.11), and
 // the settings card (spec 8.12).
 //   node scripts/game-check.mjs
+//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default: the processors, up to 4)
+//   GAME_CHECK_TIMES=1    also print how long each block took, on stderr
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
 // Arena. Temporary files go under $TMPDIR.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
@@ -74,15 +77,60 @@ await new Promise((r) => server.listen(0, 'localhost', r));
 const origin = `http://localhost:${server.address().port}`;
 
 // ---- the checks
+// Each block of checks below is a job, and up to JOBS of them run at once, each in its own browser contexts: most of
+// a block's time is spent waiting on the game's own clocks (a Round's clear, the score card counting up), so running
+// them side by side shortens the check without making any one of them faster. Each job's lines are held and printed
+// together, in the order the blocks are written. As many at once as there are processors, up to 4 (a GitHub runner
+// has 4); GAME_CHECK_JOBS=1 runs them one at a time.
+const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || Math.min(availableParallelism(), 4));
 let failed = false;
+const jobLog = new AsyncLocalStorage(); // the running job's { lines, browser }
 const ok = (cond, what) => {
-  console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`);
+  const line = `${cond ? 'ok  ' : 'FAIL'} ${what}`;
+  const lines = jobLog.getStore()?.lines;
+  if (lines) lines.push(line);
+  else console.log(line);
   if (!cond) failed = true;
 };
+const jobs = [];
+const job = (fn) => jobs.push(fn);
+// Runs every job, JOBS at a time, and prints each one's lines once it and every job before it have finished. A job
+// that throws fails, and the others go on.
+async function runJobs() {
+  const logs = jobs.map(() => []);
+  const done = jobs.map(() => null);
+  let next = 0;
+  let printed = 0;
+  const flush = () => {
+    while (printed < jobs.length && done[printed]) for (const line of logs[printed++]) console.log(line);
+  };
+  const worker = async () => {
+    const browser = await chromium.launch();
+    browsers.push(browser);
+    while (next < jobs.length) {
+      const i = next++;
+      const t0 = Date.now();
+      await jobLog.run({ lines: logs[i], browser }, async () => {
+        try {
+          await jobs[i]();
+        } catch (err) {
+          ok(false, `the checks stopped: ${err.message}`);
+        }
+      });
+      done[i] = true;
+      if (process.env.GAME_CHECK_TIMES) console.error(`job ${i + 1}: ${((Date.now() - t0) / 1000).toFixed(0)} s, ${logs[i][0] ?? ''}`);
+      flush();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(JOBS, jobs.length) }, worker));
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const W = 1180;
 const H = 820; // an iPad Air in landscape
-const browser = await chromium.launch();
+// Each worker running jobs has a browser of its own: one browser draws every page in one process, which would be the
+// bottleneck. Outside a job, the first one.
+const browsers = [];
+const browserNow = () => jobLog.getStore()?.browser ?? browsers[0];
 const errors = [];
 // Requests to GoatCounter from pages served here, on localhost: there must be none (spec 16).
 const stray = [];
@@ -91,7 +139,7 @@ const stray = [];
 // it. opts.title: stay on the title screen. opts.app: as the Home Screen app. opts.setup: a script run in the page
 // before the game's own. Any other opts go to the browser context.
 async function fresh(search = '', { title = false, app = false, setup = null, ...opts } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...opts });
+  const ctx = await browserNow().newContext({ viewport: { width: W, height: H }, ...opts });
   await ctx.route(/goatcounter\.com/, (route) => {
     stray.push(route.request().url());
     return route.fulfill({ status: 204 });
@@ -233,7 +281,7 @@ const nextRoundWaits = (page) => waitFor(page, () => window.__game.state === 'wa
 // GoatCounter is answered, and recorded in `sent` as its site ('snakes' or 'snakes-preview') and its query
 // parameters: p is the Count's name. opts as for fresh(), but it stays on the title screen unless opts.play.
 async function onPages(path = 'game/', { app = false, setup = null, play = false, ...opts } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...opts });
+  const ctx = await browserNow().newContext({ viewport: { width: W, height: H }, ...opts });
   if (app) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   if (setup) await ctx.addInitScript(setup);
   await ctx.route(/^https:\/\/djspoons\.github\.io\/snakes\//, (route) => {
@@ -270,7 +318,7 @@ try {
   // 1. The first touch starts the Round and steers. Paused while playing, a new touch on the Arena resumes, and
   //    dragging it steers at once. Every Round starts with the Snake heading right (spec 4.8), so steering is
   //    checked by turning it round.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     await page.mouse.move(...LEFT);
     await page.mouse.down();
@@ -286,11 +334,11 @@ try {
     ok(await turnsTo(page, 1), 'the touch that resumed steers: the Snake follows the drag');
     await page.mouse.up();
     await ctx.close();
-  }
+  });
 
   // 2. A finger on the glass when the pause began stays forgotten, even held through ▶, which resumes a
   //    playing Round. Two fingers at once need real touches (Chromium's DevTools protocol).
-  {
+  job(async () => {
     const { ctx, page } = await fresh('', { hasTouch: true });
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
@@ -310,10 +358,10 @@ try {
     ok((await heading(page)) < -0.9, 'the finger held since before the pause still does not steer');
     await touch('touchEnd', []);
     await ctx.close();
-  }
+  });
 
   // 3. Paused before the first touch, a touch on the Arena goes back to waiting; only a later touch starts.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     await pauseButton(page);
     ok((await state(page)) === 'paused', '⏸ pauses a Round waiting for its first touch');
@@ -328,10 +376,10 @@ try {
     ok((await state(page)) === 'playing', 'the next new touch starts the Round');
     await page.mouse.up();
     await ctx.close();
-  }
+  });
 
   // 4. The same with ▶.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     await pauseButton(page);
     await keepPlaying(page);
@@ -343,35 +391,37 @@ try {
     ok((await state(page)) === 'playing', 'a new touch then starts the Round');
     await page.mouse.up();
     await ctx.close();
-  }
+  });
 
   // 5. Best Score (spec 7 and 14): an ordinary Game saves it at a clear and at its end; a Game started with a
   //    testing aid never does, ?round=1 included, and no Game in a Preview Build does. To be quick, the check reaches into the page: it sets the
   //    Snake's Length to the Goal Length to clear a Round, and marks the Snake dead to end the Game.
-  {
+  //    Each Game is a job of its own, since each takes a while.
+  job(async () => {
     const ordinary = await bestScore('');
     const saved = ordinary.afterClear;
     ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
-    // ?look=old changes only how Snakes are drawn (spec 14), so its Game saves as usual
-    const old = await bestScore('?look=old');
-    ok(old.afterClear?.score === old.cleared && old.afterEnd?.score === old.final && old.final > 0, '?look=old: the Game saves its Best Score as usual');
-    // and so does ?skin= (spec 14)
-    for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm']) {
+  });
+  // ?look=old changes only how Snakes are drawn (spec 14), so its Game saves as usual, and so does ?skin= (spec 14)
+  for (const search of ['?look=old', '?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm']) {
+    job(async () => {
       const it = await bestScore(search);
       ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);
-    }
-    for (const search of ['?round=1', '?round=2', '?sim=good', '?sim=expert', 'preview/']) {
+    });
+  }
+  for (const search of ['?round=1', '?round=2', '?sim=good', '?sim=expert', 'preview/']) {
+    job(async () => {
       const aid = await bestScore(search);
       ok(aid.cleared > 0 && aid.afterClear === null, `${search}: no Best Score saved at a clear`);
       ok(aid.afterEnd === null, `${search}: none saved at the Game end either`);
-    }
+    });
   }
 
   // 6. A Special Round (spec 6.2, 6.5, 7): it ends at its bell or at a death, scores the Length grown either way,
   //    saves a new Best Score as a clear does, and the Game goes on. An ordinary Game is played to the first
   //    Special Round by clearing the Rounds before it.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.bestScore')));
     let n = 1;
@@ -392,8 +442,8 @@ try {
     await nextRoundWaits(page);
     ok(await page.evaluate((m) => window.__game.cur.n === m && !window.__game.game.over, n + 1), 'and the Game goes on to the next Round');
     await ctx.close();
-  }
-  {
+  });
+  job(async () => {
     // ?round=8 starts at a Special Round (a Feast).
     const { ctx, page } = await fresh('?round=8');
     await startRound(page);
@@ -408,10 +458,10 @@ try {
     await nextRoundWaits(page);
     ok(await page.evaluate(() => window.__game.cur.n === 9), 'and the Game goes on to the next Round');
     await ctx.close();
-  }
+  });
 
   // 7. A Preview Build names its pull request in the version corner (spec 14), shown at the start of a Game.
-  {
+  job(async () => {
     const { ctx, page } = await fresh('preview/');
     const corner = await page.evaluate(() => {
       const el = document.getElementById('version');
@@ -419,11 +469,11 @@ try {
     });
     ok(corner === 'PR 7 vdev', `a Preview Build names its pull request in the version corner (${corner})`);
     await ctx.close();
-  }
+  });
 
   // 8. Diagnostics mode (spec 14): a triple tap on the Round badge shows the frame rate, and the device keeps it on
   //    until another triple tap. The taps also reach the Arena: the first starts the waiting Round.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     const shown = () => page.evaluate(() => !document.getElementById('diag').hidden);
     const tapThrice = async ([x, y]) => {
@@ -455,12 +505,12 @@ try {
     await reload();
     ok(!(await shown()), 'and it stays off');
     await ctx.close();
-  }
+  });
 
   // 9. Diagnostics mode (spec 14, issue 108): the frame rate in the left third of the screen, and while the game is
   //    still (waiting for the first touch, or paused) this launch's start-up times in the right third, counted from
   //    the page opening here since no launcher opened it. While playing, only the frame rate shows.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     await page.evaluate(() => localStorage.setItem('snakes.diagnostics', '1')); // as a triple tap leaves it
     await page.reload();
@@ -493,12 +543,12 @@ try {
     await pauseButton(page);
     ok(await until(page, () => !document.getElementById('diag-startup').hidden), 'paused: the start-up times show again');
     await ctx.close();
-  }
+  });
 
   // 9b. The crossing recorder (spec 14, issue 200): in Diagnostics mode, a Round where no head crosses a body without
   //     a Bite keeps nothing; once a crossing is kept, Share crossing shows under the frame rate, only in Diagnostics
   //     mode, and where files can't be shared it copies the newest record.
-  {
+  job(async () => {
     const { ctx, page } = await fresh('', { permissions: ['clipboard-read', 'clipboard-write'] });
     const button = () => page.evaluate(() => !document.getElementById('diag-crossing').hidden);
     const kept = () => page.evaluate(() => localStorage.getItem('snakes.crossings'));
@@ -526,11 +576,11 @@ try {
     await waitFor(page, () => window.__game?.state === 'title');
     ok(!(await button()), 'with Diagnostics mode off, it never shows');
     await ctx.close();
-  }
+  });
 
   // 10. The end of a Round ends every ability (spec 4.10): a clear, and a death that ends the Game, with every
   //     Snake given both abilities just before.
-  {
+  job(async () => {
     const giveAll = (page) =>
       page.evaluate(() => {
         for (const s of window.__game.world.snakes) s.abilities = { speed: 30, magnet: 30 };
@@ -551,12 +601,12 @@ try {
     await waitFor(page, () => window.__game.state === 'over');
     ok((await anyLeft(page)) === 0, 'a failed Round ends every ability, behind the end screen');
     await ctx.close();
-  }
+  });
 
   // 11. The title screen (spec 8.10, issue 51). A cold start opens it, over Round 1's Arena. A touch anywhere but its
   //     buttons does nothing, and neither does turning the iPad. Play fades into Round 1 waiting for its first touch,
   //     with the drawn hand and the version number.
-  {
+  job(async () => {
     const { ctx, page } = await fresh('', { title: true });
     const showing = (sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && !el.hidden && el.getClientRects().length > 0; }, sel);
     ok((await state(page)) === 'title' && (await showing('#title')), 'a cold start opens the title screen');
@@ -591,11 +641,11 @@ try {
     await startRound(page);
     ok((await state(page)) === 'playing', 'and a new touch starts it');
     await ctx.close();
-  }
+  });
 
   // 12. The slot (spec 8.10): the Best Score shows only in the Home Screen app. A browser tab keeps its Best stored but
   //     doesn't show it.
-  {
+  job(async () => {
     const stored = () => localStorage.setItem('snakes.bestScore', JSON.stringify({ format: 1, score: 4321, round: 7 }));
     const slot = async (opts) => {
       const { ctx, page } = await fresh('', { title: true, ...opts });
@@ -614,11 +664,11 @@ try {
     ok(tab.text === '' && JSON.parse(tab.kept)?.score === 4321, 'in a browser tab on a laptop, the slot is empty and the Best stays stored');
     const none = await slot({ app: true });
     ok(none.text === '', 'in the Home Screen app with no Best yet, the slot is empty');
-  }
+  });
 
   // 13. Share (spec 8.10) sends the published game's address and a short phrase, nothing else, even from a
   //     Preview Build with a testing aid in the address. With no Share sheet, it copies the address and says so.
-  {
+  job(async () => {
     const SENT = { text: 'Play Snakes!', url: 'https://djspoons.github.io/snakes/game/?from=share' };
     const recordShare = () => {
       window.__shared = [];
@@ -676,12 +726,12 @@ try {
       'closing the Share sheet without sharing copies nothing'
     );
     await x.ctx.close();
-  }
+  });
 
   // 14. The About card (spec 8.10) opens from the title screen, shows What's new (issue 169), links the game's site, the
   //     licenses and the repository, and closes with Close, a tap outside it or Escape. About and Play answer the keyboard
   //     too, Enter and Space, and while the card is open nothing behind it can be reached (Copilot on #126).
-  {
+  job(async () => {
     const { ctx, page } = await fresh('', { title: true });
     const open = () => page.evaluate(() => document.getElementById('about').open);
     await page.click('#t-about button');
@@ -740,11 +790,11 @@ try {
     await k.page.keyboard.press('Space');
     ok(await until(k.page, () => window.__game.state === 'waiting'), 'Space presses Play');
     await k.ctx.close();
-  }
+  });
 
   // 15. Where a Game leads back to the title screen (spec 8.6, 8.9): Exit on the end screen, and Exit while paused,
   //     which asks first. With ?round=, Exit starts the Game straight away, as the first Game did.
-  {
+  job(async () => {
     const endGame = async (page) => {
       await startRound(page);
       await lastLife(page);
@@ -766,10 +816,10 @@ try {
     await endGame(r.page);
     ok(await until(r.page, () => window.__game.state === 'waiting' && window.__game.cur.n === 2), '?round=2: Exit starts the Game at Round 2, with no title screen');
     await r.ctx.close();
-  }
+  });
 
   // 15b. "Exit this Game?" (spec 8.6): every way off the card but its Exit keeps the Game.
-  {
+  job(async () => {
     const { ctx, page } = await fresh();
     const asking = (page) => page.evaluate(() => document.getElementById('exit').open);
     const pauseShows = async (page) => (await page.isVisible('#center .exit')) && (await state(page)) === 'paused' && !(await asking(page));
@@ -788,11 +838,11 @@ try {
     await page.click('#exit.ready .resume');
     ok((await until(page, playing)) && !(await asking(page)), 'Keep playing on the card goes straight back to the Round');
     await ctx.close();
-  }
+  });
 
   // 16. Diagnostics mode on the title screen (spec 14): a triple tap on "Snakes" turns it on, and the start-up times
   //     show there, since the game is still.
-  {
+  job(async () => {
     const { ctx, page } = await fresh('', { title: true });
     const b = await page.locator('#title .t-name').boundingBox();
     for (let i = 0; i < 3; i++) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
@@ -800,12 +850,12 @@ try {
     ok(await until(page, () => !document.getElementById('diag-startup').hidden), 'and the start-up times show on the title screen');
     ok((await state(page)) === 'title', 'the taps leave the title screen as it is');
     await ctx.close();
-  }
+  });
 
   // 17. Counts (spec 16): what's sent to GoatCounter, to which site, and with what. Only pages at the published
   //     addresses send them, never with a testing aid; a launch counts once per browsing session; a shared link's
   //     marker counts once and leaves the address.
-  {
+  job(async () => {
     const { ctx, page, sent, names } = await onPages('game/?x=1');
     ok(await arrives(sent, 'launch-browser'), 'a launch in a browser tab is counted as launch-browser');
     const launch = sent.find((c) => c.p === 'launch-browser');
@@ -836,8 +886,8 @@ try {
     ok(await arrives(sent, 'game-ended-round-1'), 'failing Round 1 with no Life left counts game-ended-round-1');
     ok(names().filter((n) => n === 'game-started').length === 2, 'each Game started counts once');
     await ctx.close();
-  }
-  {
+  });
+  job(async () => {
     const a = await onPages('game/', { app: true });
     ok(await arrives(a.sent, 'launch-app'), 'a launch in the Home Screen app is counted as launch-app');
     await a.ctx.close();
@@ -860,8 +910,8 @@ try {
       }
       await t.ctx.close();
     }
-  }
-  {
+  });
+  job(async () => {
     // Share counts once it's shared, not when the Share sheet is closed without sharing.
     const sheet = () => {
       window.__share = 'ok';
@@ -887,8 +937,8 @@ try {
     await settle();
     ok(s.names().filter((n) => n === 'shared-link-opened').length === 1, 'so a reload does not count it again');
     await s.ctx.close();
-  }
-  {
+  });
+  job(async () => {
     // Offline, a Count is not sent, and not kept: nothing tries the network then (spec 10), and nothing goes once the
     // connection comes back. Diagnostics mode says whether Counts are sent.
     // The counting line is the readout's last: the drawing times' line comes before it once a frame has been measured.
@@ -910,13 +960,13 @@ try {
     const localLine = await local.page.evaluate(() => document.getElementById('diag').textContent.split('\n').at(-1));
     ok(localLine === 'counting off', `away from GitHub Pages, Diagnostics mode says counting is off (${localLine})`);
     await local.ctx.close();
-  }
+  });
 
   // 18. The Round start's drawn demos (spec 8.5, issue 50): Round 1's hand alone; in Round 2, Boost: a second hand
   //     held beside the dragging one; nothing from Round 3. For a mouse or trackpad, an arrow pointer in place of the
   //     dragging hand and the Space key in place of the second. They hide while paused, come back while the Round
   //     still waits, and go at the first touch.
-  {
+  job(async () => {
     // Which demos show, as e.g. 'hand hand2': the dragging hand ('hand', or 'arrow' where the arrow pointer is
     // drawn), the second hand ('hand2') and the Space key ('key').
     const demos = (page) => page.evaluate(() => ['hand', 'hand2', 'key']
@@ -975,14 +1025,14 @@ try {
     ok(await until(r.page, () => !document.getElementById('key').hidden), 'back to waiting, they come back, with the Space key after the mouse');
     ok((await demos(r.page)) === 'arrow key', `the arrow pointer and the Space key (${await demos(r.page)})`);
     await r.ctx.close();
-  }
+  });
 
   // 19. The slot's install steps (spec 8.10, issue 142). In a browser tab where the game can be installed, the slot says
   //     what installing gives and has a button: on an iPad it opens the steps card, which names the buttons to tap and
   //     closes like About. In the Home Screen app it never shows, even with no Best. On Android, once the browser offers
   //     its own install prompt, the button opens that instead, once; if it installs, the slot says to open it from the
   //     Home Screen, and if not, the button opens the steps. Opening them is counted once per browsing session (spec 16).
-  {
+  job(async () => {
     const iPad = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
       setup: () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }) };
     const android = { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' };
@@ -1036,7 +1086,7 @@ try {
     await settle();
     ok(counted.names().filter((n) => n === 'install-opened').length === 1, 'once per browsing session');
     await counted.ctx.close();
-  }
+  });
 
   // 20. Lives (spec 6.5, 7, 8.4, 8.5, 8.7, 8.9; issue 124). A failure with a Life left spends it and shows the "life
   //     lost" card, not the end screen, then the same Round comes again, waiting; a retry of the first Round shows the
@@ -1045,7 +1095,7 @@ try {
   //     the Lives earned before N.
   const strip = (page) => page.evaluate(() => Number(document.querySelector('#lives .n').textContent));
   const lives = (page) => page.evaluate(() => window.__game.game.lives);
-  {
+  job(async () => {
     const showing = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && !el.hidden && el.getClientRects().length > 0; }, sel);
     const read = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.bestScore')));
     const { ctx, page } = await fresh();
@@ -1082,8 +1132,8 @@ try {
     const saved = await read(page);
     ok((await showing(page, '#end')) && saved?.score === score && saved?.round === 2, `the failure after the last Life ends the Game, which saves the Best with its Round (${JSON.stringify(saved)})`);
     await ctx.close();
-  }
-  {
+  });
+  job(async () => {
     // A time out with a Life left: the card has the clock, and the timed Round comes again.
     const { ctx, page } = await fresh('?round=9');
     await startRound(page);
@@ -1092,8 +1142,8 @@ try {
     await nextRoundWaits(page);
     ok(await page.evaluate(() => window.__game.cur.n === 9 && !window.__game.game.over), 'and the Round comes again');
     await ctx.close();
-  }
-  {
+  });
+  job(async () => {
     // A Round that's a multiple of LIFE_EVERY earns a Life on its card; ?round=N starts with those earned before N.
     const { ctx, page } = await fresh(`?round=${LIFE_EVERY}`);
     ok((await lives(page)) === LIVES_START, `?round=${LIFE_EVERY} starts with ${LIVES_START} Lives: none earned before it`);
@@ -1107,7 +1157,7 @@ try {
     const later = await fresh(`?round=${2 * LIFE_EVERY + 1}`);
     ok((await lives(later.page)) === LIVES_START + 2 && (await strip(later.page)) === LIVES_START + 2, `?round=${2 * LIFE_EVERY + 1} starts with ${LIVES_START + 2} Lives`);
     await later.ctx.close();
-  }
+  });
 
   // 21. Receiving Charms (spec 8.11, issue 164). In the Home Screen app, a Charm link's new egg arrives with a card and
   //     only Add egg, then stands on the shelf and is kept; the same link again arrives silently, and your own egg is
@@ -1116,19 +1166,19 @@ try {
   //     link, then the two pictures; on Android, adding Snakes first), and never a shelf. A testing aid or a Preview Build keeps nothing. Paste reads the clipboard, or where the browser
   //     refuses, opens a box to paste into. The Charm page forwards to the game keeping its fragment, and the marker
   //     counts charm-link-opened once and leaves the address.
-  {
-    const PINK = { colour: 'ff5d8f', tag: 'k3x9q2' };
-    const BLUE = { colour: '4cc9f0', tag: 'b1u3e0' };
-    const hash = (egg) => charmLink(egg).slice(charmLink(egg).indexOf('#'));
-    const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.charms')));
-    const visible = (page, sel) => page.evaluate((q) => {
-      const el = document.querySelector(q);
-      return el?.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
-    }, sel);
-    const cardOpen = (page) => page.evaluate(() => document.getElementById('charm').open);
-    const shelfEggs = (page) => page.evaluate(() => document.querySelectorAll('#title .t-shelf .eggs .egg').length);
-    const toast = (page) => page.evaluate(() => { const t = document.querySelector('#title .t-toast'); return t.hidden ? '' : t.textContent; });
-
+  const PINK = { colour: 'ff5d8f', tag: 'k3x9q2' };
+  const BLUE = { colour: '4cc9f0', tag: 'b1u3e0' };
+  const hash = (egg) => charmLink(egg).slice(charmLink(egg).indexOf('#'));
+  const kept = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.charms')));
+  const visible = (page, sel) => page.evaluate((q) => {
+    const el = document.querySelector(q);
+    return el?.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+  }, sel);
+  const cardOpen = (page) => page.evaluate(() => document.getElementById('charm').open);
+  const shelfEggs = (page) => page.evaluate(() => document.querySelectorAll('#title .t-shelf .eggs .egg').length);
+  const toast = (page) => page.evaluate(() => { const t = document.querySelector('#title .t-toast'); return t.hidden ? '' : t.textContent; });
+  // Each part below is a job of its own.
+  job(async () => {
     const app = await fresh('' + hash(PINK), { title: true, app: true });
     await waitFor(app.page, () => document.getElementById('charm').open);
     ok((await visible(app.page, '#charm .c-what')), 'the card says, under the egg, what eggs are for');
@@ -1171,6 +1221,8 @@ try {
     ok((await unreadable.page.evaluate(() => localStorage.getItem('snakes.charms'))) === '{"format": 9}', 'a value this version can\'t read is left untouched');
     await unreadable.ctx.close();
 
+  });
+  job(async () => {
     const iPad = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
       setup: () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }) };
     const tab = await fresh(hash(PINK), { title: true, ...iPad, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -1240,6 +1292,8 @@ try {
       'where copying fails, the link shows in a box to copy by hand, with the two pictures');
     await noClip.ctx.close();
 
+  });
+  job(async () => {
     // On Android a tapped link opens the installed app, so a tab means Snakes most likely isn't installed. The tab and
     // the app share storage, so the egg the tab saved is waiting in the app, which shows its card once.
     const android = { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' };
@@ -1264,6 +1318,8 @@ try {
     ok(!(await cardOpen(droidApp)), 'so the next launch shows no card');
     await droid.ctx.close();
 
+  });
+  job(async () => {
     const laptop = await fresh(hash(PINK), { title: true });
     await waitFor(laptop.page, () => document.getElementById('charm').open);
     ok((await visible(laptop.page, '#charm .c-copy')) && !(await visible(laptop.page, '#charm .c-get-elsewhere')) && !(await visible(laptop.page, '#charm .c-add'))
@@ -1304,6 +1360,8 @@ try {
     ok((await kept(pv.page)) === null && (await shelfEggs(pv.page)) === 1, 'a Preview Build receives the egg while it is open, but keeps nothing');
     await pv.ctx.close();
 
+  });
+  job(async () => {
     // Paste: the clipboard where the browser lets the page read it; otherwise the box.
     // Paste always shows in the Home Screen app, even with nothing on the shelf, since a tab's card sends every kid to it.
     const p = await fresh('', { title: true, app: true, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -1397,6 +1455,8 @@ try {
     await p.ctx.setOffline(false);
     await p.ctx.close();
 
+  });
+  job(async () => {
     // The Charm page forwards to the game, fragment and all; the marker counts once and leaves the address.
     const c = await onPages('game/charm/egg/?from=charm' + hash(PINK), { app: true });
     ok(await arrives(c.sent, 'charm-link-opened'), 'opening a Charm link counts charm-link-opened');
@@ -1408,12 +1468,12 @@ try {
     await settle();
     ok(c.names().filter((n) => n === 'charm-link-opened').length === 1, 'so a reload does not count it again');
     await c.ctx.close();
-  }
+  });
 
   // 22. The settings card (spec 8.12, issue 263): opens from the title screen like About, in a browser tab too. A tap checks a
   //     steering; Save, its only way out (or Escape), keeps it. The choice is stored, counted only when it changes, and
   //     steers the Snake. A Preview Build and a testing aid use a choice but never store it.
-  {
+  job(async () => {
     const open = (page) => page.evaluate(() => document.getElementById('settings').open);
     const picked = (page) => page.evaluate(() => [...document.querySelectorAll('#settings .s-pick[aria-pressed="true"]')].map((b) => b.textContent.trim()).join());
     const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('snakes.settings')));
@@ -1470,7 +1530,9 @@ try {
       ok((await picked(p.page)) === 'Joystick' && (await stored(p.page)) === null, `${what} takes the choice but does not store it`);
       await p.ctx.close();
     }
-  }
+  });
+
+  await runJobs();
 
   ok(stray.length === 0, `no page served from localhost sends a Count${stray.length ? ': ' + stray.join(' ') : ''}`);
 
@@ -1479,7 +1541,7 @@ try {
   console.log('FAIL', err.message);
   failed = true;
 }
-await browser.close();
+await Promise.all(browsers.map((b) => b.close()));
 server.close();
 console.log(failed ? 'Game check FAILED' : 'Game check passed');
 process.exit(failed ? 1 : 0);
