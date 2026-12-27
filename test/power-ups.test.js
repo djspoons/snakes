@@ -62,7 +62,7 @@ describe('where and how many (spec 4.10)', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const w = createWorld(handRound({ bots: [{ skill: 'passive', count: 30, length: [5, 5] }], powerUps: KINDS }), seed);
       for (const p of w.powerUps) {
-        assert.ok(Math.hypot(p.x, p.y) <= w.R - POWER_UP_WALL_GAP, `seed ${seed}: ${Math.hypot(p.x, p.y).toFixed(0)} from the centre`);
+        assert.ok(Math.hypot(p.x, p.y) <= w.R - POWER_UP_WALL_GAP, `seed ${seed}: ${Math.hypot(p.x, p.y).toFixed(0)} from the center`);
         for (const s of w.snakes) assert.ok(Math.hypot(p.x - s.x, p.y - s.y) >= POWER_UP_CLEAR_HEADS, `seed ${seed}: near a head`);
       }
     }

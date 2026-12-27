@@ -49,7 +49,7 @@ function drive({ angle, boost, mode, AL, BL, aIsBot, superSpeed = false }) {
     step(w, DT, ctl);
     const t = B.trail;
     for (let i = i0; i < t.n - 1; i++) {
-      if (segmentsCross(ax, ay, A.x, A.y, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) return `step ${k}: head path crossed the body centre line at trail point ${i}`;
+      if (segmentsCross(ax, ay, A.x, A.y, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) return `step ${k}: head path crossed the body center line at trail point ${i}`;
     }
     for (const e of events(w, 'bounce')) {
       if (e.snake === A) {
@@ -182,7 +182,7 @@ export function countCrossings(round, seed, secs) {
 }
 
 describe('never pass through: whole simulated Rounds (spec 12)', () => {
-  test('no head crosses a longer body\'s centre line in Rounds 1–12 (30 s each)', () => {
+  test('no head crosses a longer body\'s center line in Rounds 1–12 (30 s each)', () => {
     const all = [];
     let pairs = 0;
     let longer = 0;

@@ -46,7 +46,7 @@ const same = (a, b) => deltaE(a, b) < T.same;
 
 // ---- the body pattern, as the game draws it
 const UNIT = W / PERIOD; // pixels a unit along the body
-const on = (grey, i) => grey[i] > 127;
+const on = (gray, i) => gray[i] > 127;
 // which layer shows at a pixel: the last one on, or -1 where none is, so the plain color shows
 const topOn = (layers, i) => { for (let j = layers.length - 1; j >= 0; j--) if (on(layers[j], i)) return j; return -1; };
 // the pictures' colors, by name: a region's plain color, or 'backPattern 2' for the back's third

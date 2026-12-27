@@ -524,7 +524,7 @@ describe('Bounce side (spec 4.6)', () => {
   ];
   for (const c of cases) {
     for (const [AL, BL] of [[10, 150], [40, 40]]) {
-      test(`a head that crossed the centre line during the step is pushed back to its own side (${c.name}, ${AL} into ${BL})`, () => {
+      test(`a head that crossed the center line during the step is pushed back to its own side (${c.name}, ${AL} into ${BL})`, () => {
         const w = scene();
         const B = bots(w)[0];
         place(B, { x: 200, y: 0, angle: 0, L: BL });

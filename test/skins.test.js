@@ -14,7 +14,7 @@ const root = new URL('../skins/', import.meta.url);
 const names = readdirSync(root);
 const json = (name) => JSON.parse(readFileSync(new URL(`${name}/skin.json`, root), 'utf8'));
 const picture = (name, file) => PNG.sync.read(readFileSync(new URL(`${name}/${file}`, root)));
-const grey = (png) => Uint8Array.from({ length: png.width * png.height }, (_, i) => png.data[i * 4]);
+const gray = (png) => Uint8Array.from({ length: png.width * png.height }, (_, i) => png.data[i * 4]);
 
 describe('Skin folders (spec 8.2)', () => {
   test('there is a Plain Skin', () => assert.ok(names.includes('plain')));
@@ -31,9 +31,9 @@ describe('Skin folders (spec 8.2)', () => {
         assert.equal(png.height, h, file);
         // each layer fully on or off, but for up to 2 pixels of smoothing: no run of gray is longer both ways
         for (const l of layersOf(png.data)) {
-          const grey = (x, y) => { const v = l[((y + h) % h) * w + ((x + w) % w)]; return v > 0 && v < 255; };
+          const gray = (x, y) => { const v = l[((y + h) % h) * w + ((x + w) % w)]; return v > 0 && v < 255; };
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const block = [0, 1, 2].every((dy) => [0, 1, 2].every((dx) => grey(x + dx, y + dy)));
+            const block = [0, 1, 2].every((dy) => [0, 1, 2].every((dx) => gray(x + dx, y + dy)));
             assert.ok(!block, `${file}: soft shading at (${x}, ${y})`);
           }
         }
@@ -59,7 +59,7 @@ describe('Plain (spec 8.2)', () => {
   }
 
   test('its body pattern: back bands every 34 units, 23 belly scales to a repeat', () => {
-    const g = grey(picture('plain', 'body.png'));
+    const g = gray(picture('plain', 'body.png'));
     const U = BODY_W / PERIOD;
     const backRow = 10, bellyRow = BODY_H / 2;
     const on = (x, y) => g[y * BODY_W + Math.floor(x * U)] > 127;
@@ -82,7 +82,7 @@ describe('Tiger (spec 8.2)', () => {
   });
 
   test('its body pattern: 10 belly scales to a repeat, and 8 back stripes up from each flank (with 2 more on the spine alone, 18 in all)', () => {
-    const g = grey(picture('tiger', 'body.png'));
+    const g = gray(picture('tiger', 'body.png'));
     const runs = (y) => { let n = 0; for (let x = 0; x < BODY_W; x++) if (g[y * BODY_W + x] > 127 && !(g[y * BODY_W + ((x + BODY_W - 1) % BODY_W)] > 127)) n++; return n; };
     assert.equal(runs(BODY_H / 2), 10);
     // a flank's stripes start at its belly edge: just above and just below the belly, taking turns
@@ -92,7 +92,7 @@ describe('Tiger (spec 8.2)', () => {
   });
 
   test('its head pattern is blank behind the head-neck band (u < -0.55)', () => {
-    const g = grey(picture('tiger', 'head.png'));
+    const g = gray(picture('tiger', 'head.png'));
     const x0 = Math.floor(((-0.55 - -1.3) / 2.8) * HEAD_N) - 1;
     for (let y = 0; y < HEAD_N; y++) for (let x = 0; x < x0; x++) assert.equal(g[y * HEAD_N + x], 0, `(${x}, ${y})`);
     assert.ok(g.some((v) => v > 127), 'and has a pattern');
@@ -105,7 +105,7 @@ describe('Wolf (spec 8.2)', () => {
   });
 
   test('its stripe runs the whole body, and on over the back of the head to a point', () => {
-    const body = grey(picture('wolf', 'body.png')), head = grey(picture('wolf', 'head.png'));
+    const body = gray(picture('wolf', 'body.png')), head = gray(picture('wolf', 'head.png'));
     for (let x = 0; x < BODY_W; x++) for (const y of [0, BODY_H - 1]) assert.ok(body[y * BODY_W + x] > 127, `the spine at ${x}`);
     const width = (u) => { const x = Math.floor(((u + 1.3) / 2.8) * HEAD_N); let n = 0; for (let y = 0; y < HEAD_N; y++) if (head[y * HEAD_N + x] > 127) n++; return n; };
     assert.ok(width(-0.9) > width(-0.5) && width(-0.5) > 0, 'narrowing forward');
@@ -240,7 +240,7 @@ describe('the front map (spec 8.2, rule 15)', () => {
   });
 
   test('Plain: each back band begins at 34 or 102 units', () => {
-    const f = frontMap([grey(picture('plain', 'body.png'))]);
+    const f = frontMap([gray(picture('plain', 'body.png'))]);
     for (const [x, want] of [[50, 34], [120, 102]]) assert.ok(Math.abs(units(at(f, Math.floor(x * U), 5)) - want) < HALF_STEP, `band at ${x}`);
   });
 });

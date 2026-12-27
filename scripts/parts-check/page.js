@@ -38,9 +38,9 @@ function testSkin(name) {
   g.fillStyle = '#fff';
   const belly = [Math.round(BODY_H * (0.5 - BELLY_HALF)), Math.round(BODY_H * (0.5 + BELLY_HALF))];
   for (const from of [10, 55, 100]) { g.fillRect(Math.round(from * U), 0, Math.round(18 * U), belly[0]); g.fillRect(Math.round(from * U), belly[1], Math.round(18 * U), BODY_H - belly[1]); }
-  const d = g.getImageData(0, 0, BODY_W, BODY_H).data, grey = new Uint8Array(BODY_W * BODY_H);
-  for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4];
-  const f = frontMap([grey]), front = document.createElement('canvas');
+  const d = g.getImageData(0, 0, BODY_W, BODY_H).data, gray = new Uint8Array(BODY_W * BODY_H);
+  for (let i = 0; i < gray.length; i++) gray[i] = d[i * 4];
+  const f = frontMap([gray]), front = document.createElement('canvas');
   front.width = BODY_W; front.height = BODY_H;
   const fg = front.getContext('2d'), im = fg.createImageData(BODY_W, BODY_H);
   for (let i = 0; i < f.length; i++) im.data.set([f[i], f[i], f[i], 255], i * 4);

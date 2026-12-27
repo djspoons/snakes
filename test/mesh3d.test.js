@@ -27,9 +27,9 @@ function stretches(angles, r = 10, step = 2, len = 150) {
   const n = pts.length, X = new Float32Array(n), Y = new Float32Array(n), out = new Float32Array(n);
   pts.forEach(([x, y], i) => ((X[i] = x), (Y[i] = y)));
   crossingLift(X, Y, n, r, step, out);
-  const atCentre = [];
-  for (let i = 0; i < n; i++) if (Math.hypot(X[i], Y[i]) < step * 0.75) atCentre.push(out[i]);
-  return atCentre;
+  const atCenter = [];
+  for (let i = 0; i < n; i++) if (Math.hypot(X[i], Y[i]) < step * 0.75) atCenter.push(out[i]);
+  return atCenter;
 }
 
 describe('crossings stack (spec 8.2)', () => {
