@@ -73,9 +73,9 @@ function envelope(s, d, sway, wave) {
 const phases = new WeakMap(); // Snake → { ground, phase }: how far its head had come, and the wave's phase there
 
 // The wave's phase at the head. It moves on by 2π per wave of ground the head covers, so a spot the body
-// slides over keeps its phase. It's kept per Snake, not worked out from the whole distance travelled, so a
+// slides over keeps its phase. It's kept per Snake, not worked out from the whole distance traveled, so a
 // change of wave length (eating, a Bite) bends the body only a little, more toward the tail, instead of
-// jumping by a share of every wave the Snake has ever travelled.
+// jumping by a share of every wave the Snake has ever traveled.
 function headPhase(s, wave) {
   // How far along its path the head is: trail point i was the (pushed − 1 − i)th laid down.
   const t = s.trail;

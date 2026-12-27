@@ -129,7 +129,7 @@ async function main() {
     }
   });
   const wallMin = (Date.now() - t0) / 60000;
-  // Each variant's results under the keys summarise reads: `n|skill|i`.
+  // Each variant's results under the keys summarize reads: `n|skill|i`.
   const resultsOf = (variant) => new Map([...all].filter(([k]) => k.startsWith(`${variant}|`)).map(([k, v]) => [k.slice(variant.length + 1), v]));
   const results = resultsOf('with');
 
@@ -137,7 +137,7 @@ async function main() {
   // estimated, and every Round scored, against the table play will read once it is written. --keep-table judges
   // against the table as play reads it now, and leaves it alone.
   if (!opt.keep) measureInto(table, rounds, opt, results);
-  const rows = rounds.map((r) => summarise(r, table, opt, results));
+  const rows = rounds.map((r) => summarize(r, table, opt, results));
   for (const row of rows) printRow(row);
   printScores(rows);
   // --compare: the same Rounds with no Power-ups, against their own Target Times, never written.
@@ -145,7 +145,7 @@ async function main() {
   if (opt.compare) {
     const resultsNone = resultsOf('none');
     measureInto(tableNone, roundsNone, opt, resultsNone);
-    none = { rows: roundsNone.map((r) => summarise(r, tableNone, opt, resultsNone)), before, after: targetTimesOf(tableNone) };
+    none = { rows: roundsNone.map((r) => summarize(r, tableNone, opt, resultsNone)), before, after: targetTimesOf(tableNone) };
     for (const line of comparisonChecks(rows, none.rows).lines) console.log(line);
   }
 
@@ -194,7 +194,7 @@ const goalOf = (r) => r.goalLength ?? r.botLimitBase; // a Special Round's botLi
 const runsOf = (round, skill, opt, results) => Array.from({ length: opt.runs }, (_, i) => results.get(`${round.round}|${skill}|${i}`));
 // The Good Simulated Player's clear times (the run is the same with or without a time limit).
 const goodClearTimes = (round, opt, results) => runsOf(round, 'good', opt, results).filter((r) => r.outcome === 'cleared').map((r) => r.time);
-function summarise(round, table, opt, results) {
+function summarize(round, table, opt, results) {
   const runs = opt.runs;
   const special = round.kind !== 'regular';
   const get = (skill) => runsOf(round, skill, opt, results);

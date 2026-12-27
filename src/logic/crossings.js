@@ -4,7 +4,7 @@
 // The crossing recorder (spec 14, Diagnostics mode; issue 200): catches a head that crossed another Snake's body
 // with nothing happening between the two, keeps the Round so far so it can be replayed exactly, and replays it.
 //
-// - A catch: after a step, a head whose path in that step crossed the centre line of another live Snake's body (its
+// - A catch: after a step, a head whose path in that step crossed the center line of another live Snake's body (its
 //   trail, from the head to the end of the body). Either a longer head over a body it should have Bitten (outside the
 //   Bite immunity near a cut, spec 4.6), or a shorter (or equally long) head through a longer body, which must never
 //   happen. A Bite cuts the body where the head hits it, so a head that Bites doesn't cross what's left; a Head-on

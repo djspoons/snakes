@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { crossingLift, headOverBody, neckUp, TAIL_REACH } from '../src/app/mesh3d.js';
 
 // A trail (head first) of straight stretches through (0, 0) at the given angles, joined by wide half circles far
-// from the centre, with points `step` apart. Returns the trail and each stretch's lift where it passes the centre.
+// from the center, with points `step` apart. Returns the trail and each stretch's lift where it passes the center.
 function stretches(angles, r = 10, step = 2, len = 150) {
   const pts = [];
   const line = (a) => {
@@ -27,9 +27,9 @@ function stretches(angles, r = 10, step = 2, len = 150) {
   const n = pts.length, X = new Float32Array(n), Y = new Float32Array(n), out = new Float32Array(n);
   pts.forEach(([x, y], i) => ((X[i] = x), (Y[i] = y)));
   crossingLift(X, Y, n, r, step, out);
-  const atCentre = [];
-  for (let i = 0; i < n; i++) if (Math.hypot(X[i], Y[i]) < step * 0.75) atCentre.push(out[i]);
-  return atCentre;
+  const atCenter = [];
+  for (let i = 0; i < n; i++) if (Math.hypot(X[i], Y[i]) < step * 0.75) atCenter.push(out[i]);
+  return atCenter;
 }
 
 describe('crossings stack (spec 8.2)', () => {

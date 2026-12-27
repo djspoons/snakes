@@ -37,11 +37,11 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: the Parts it is made of and the patterns and colours painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colours, as **Tiger**, **Wolf**, **Cute**, **Eagle** and **Hummingbird** do, or take the Snake's own colour, as **Plain** does. Plain is worn by every Snake; the others are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colors painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colors, as **Tiger**, **Wolf**, **Cute**, **Eagle** and **Hummingbird** do, or take the Snake's own color, as **Plain** does. Plain is worn by every Snake; the others are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Pattern piece**:
-A patch of a Skin's pattern that hangs together, whatever its colours: a stripe, a scale, or a heart with its outline. Patches that touch are one Pattern piece. The plain collar behind the head hides a Pattern piece whole or not at all.
+A patch of a Skin's pattern that hangs together, whatever its colors: a stripe, a scale, or a heart with its outline. Patches that touch are one Pattern piece. The plain collar behind the head hides a Pattern piece whole or not at all.
 _Avoid_: Mark, spot, blotch, piece (alone, where it could mean Food)
 
 **Part**:
@@ -58,7 +58,7 @@ _Avoid_: Skin library (it holds Parts, not Skins), parts bin, asset pack
 
 **Seam**:
 A line where two parts of one Snake are joined, such as the head and neck, the mouth line, or an ear on the head. A **fixed** Seam (every Seam of a fixed Part is one) never moves on either part; a **sliding** Seam may move over a part, as the head's back rim moves over the neck when the head turns. Seams belong to the model, never to a Skin.
-_Avoid_: Join, joint (a joint is what a fixed Part turns on), edge (an edge is any line where colour or shading jumps)
+_Avoid_: Join, joint (a joint is what a fixed Part turns on), edge (an edge is any line where color or shading jumps)
 
 **Seam list**:
 The record, made by checking the model in motion, of every Seam: its two parts, whether it is fixed or sliding, and for a sliding Seam the band on each part it can slide over. Skins are checked against it, so a Skin never has to guess where a Seam goes.
@@ -109,7 +109,7 @@ One play from the first Round until the Player's Snake fails a regular Round wit
 _Avoid_: Session, match, run
 
 **Life**:
-A spare go at a regular Round the Player failed: the Round starts again, fresh, instead of the Game ending. A Game starts with 2 in reserve and earns more as it goes, and failing spends one at once. Its symbol is a tiny Snake in the Player's colour. Plural **Lives**.
+A spare go at a regular Round the Player failed: the Round starts again, fresh, instead of the Game ending. A Game starts with 2 in reserve and earns more as it goes, and failing spends one at once. Its symbol is a tiny Snake in the Player's color. Plural **Lives**.
 _Avoid_: Heart, health, continue
 
 **Round**:
@@ -145,7 +145,7 @@ The highest Score any Game has reached on this device, kept together with the Ro
 _Avoid_: High score, record
 
 **Charm**:
-A small thing one Player makes and sends to a friend by link, which shows on the title screen and does nothing else. The first and only kind is a snake egg in a colour the Player picks, unlocked by a high enough Best Score. A Player's own Charm sits in a nest on the shelf; friends' Charms line up beside it.
+A small thing one Player makes and sends to a friend by link, which shows on the title screen and does nothing else. The first and only kind is a snake egg in a color the Player picks, unlocked by a high enough Best Score. A Player's own Charm sits in a nest on the shelf; friends' Charms line up beside it.
 _Avoid_: Gift, reward, sticker, badge, unlockable, customization (a broader thing: changing how the game looks)
 
 **Charm link**:

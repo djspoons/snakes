@@ -61,10 +61,10 @@ export const specialKind = (n) =>
 // measured targetTime: its Target Time is always estimated (spec 6.4, issue 123).
 export function roundSettings(table, n) {
   const row = table.rounds.find((r) => r.round === n);
-  if (row) return normalise({ ...row, fromFormula: false });
+  if (row) return normalize({ ...row, fromFormula: false });
   const r = formulaRound(table, n);
   if (r.kind === 'regular') r.targetTime = null;
-  return normalise({ ...r, fromFormula: true });
+  return normalize({ ...r, fromFormula: true });
 }
 
 // Target Time for play, in a regular Round: the measured one × calibration, or for a Round with none (every
@@ -93,7 +93,7 @@ export function measuredTargetTime(goodClearTimes) {
 }
 
 // Replacement Bots take the Length range of the Round's shortest Bot group (spec 4.7).
-function normalise(r) {
+function normalize(r) {
   const shortest = r.bots.reduce((a, g) => (g.length[1] < a.length[1] ? g : a));
   return { replaceLength: shortest.length, ...r };
 }

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The symbols (spec 8.1): one simple, original drawing per idea, as inline SVG in a 100×100 view box,
-// drawn in currentColor unless a colour is part of the idea.
+// drawn in currentColor unless a color is part of the idea.
 
 import { PLAYER_COLOR } from '../logic/rules.js';
 
 const svg = (body, cls = '') => `<svg class="sym ${cls}" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
-const ME = '#' + PLAYER_COLOR.toString(16).padStart(6, '0'); // the Player's colour (spec 5)
+const ME = '#' + PLAYER_COLOR.toString(16).padStart(6, '0'); // the Player's color (spec 5)
 
 // The drawn hand's outline, its fingertip at (44, 6). The settings card's pictures draw it too (steer-demo.js).
 export const HAND_PATH =
@@ -102,13 +102,13 @@ export const SYM = {
      <rect x="46" y="17" width="30" height="18" rx="9"/></g>`,
     'paste',
   ),
-  // Pick (making an egg, spec 8.11): a paintbrush, its tip dipped in colour
+  // Pick (making an egg, spec 8.11): a paintbrush, its tip dipped in color
   brush: svg(
     `<path d="M84 10 L44 54" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>
      <path d="M40 50 L52 62 C48 78 34 88 14 88 C14 70 22 56 40 50 Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>`,
     'brush',
   ),
-  // ↻ Pick again ("Keep this color?"): an arrow going round, back to the colours
+  // ↻ Pick again ("Keep this color?"): an arrow going round, back to the colors
   again: svg(
     `<path d="M80 50 A30 30 0 1 1 66 24" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
      <path d="M54 12 L72 22 L60 40" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -157,7 +157,7 @@ export const SYM = {
      <circle cx="47" cy="40" r="5" fill="#10131a"/><circle cx="75" cy="44" r="5" fill="#10131a"/>`,
     'giant',
   ),
-  // Lives: a tiny Snake in the Player's colour, its body in a wave and its head looking right (not a heart, which reads
+  // Lives: a tiny Snake in the Player's color, its body in a wave and its head looking right (not a heart, which reads
   // as health; #124)
   life: svg(
     `<path d="M9 74 C16 48 32 46 38 62 S58 80 68 54" fill="none" stroke="#b8860b" stroke-width="21" stroke-linecap="round"/>

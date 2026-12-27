@@ -32,7 +32,7 @@ Bots and the Simulated Player; `rounds.js` the Round table, the formula and Targ
 its Score and its Lives; `best.js` the Best Score; `charms.js` Charms: the Charm link's code, receiving and what's
 kept; `settings.js` what's kept from the settings card. In `src/app/`, `main.js` runs a Game; `render.js` draws with
 PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2), and `snake3d.js` the old drawing, for
-`?look=old`; `skins.js` works out a Skin's colours and front map, and `skin-folders.js` folds in each Skin's folder
+`?look=old`; `skins.js` works out a Skin's colors and front map, and `skin-folders.js` folds in each Skin's folder
 from `skins/<name>/` (`skin.json`, `body.png`, `head.png`) and loads its pictures; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `steer-demo.js` draws the settings card's pictures; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
@@ -78,7 +78,7 @@ published game.
 record from Share crossing and prints each head that crossed a body without a Bite.
 
 **Charm links by hand** (spec section 8.11): `node scripts/charm-link.mjs ff5d8f` prints a Charm link for an egg of that
-colour with a fresh tag; `--preview <N>` points it at pull request N's Preview Build, which receives eggs but keeps none, and
+color with a fresh tag; `--preview <N>` points it at pull request N's Preview Build, which receives eggs but keeps none, and
 `--as-app` adds `?as=app`, so a tab acts as the Home Screen app (spec section 14).
 
 **Diagnostics mode** (spec section 14): a triple tap on the Round badge in the top strip, or on "Snakes" on the
@@ -104,7 +104,7 @@ air,pixel`, `--scale 2`, `--no-insets`). Each shot is a PNG, with a WebP of it b
 screens. It runs each screen on a fake clock, so it takes the same pictures every time. Chromium isn't Safari, so it's
 for layout; check anything close on a real iPad or phone.
 
-**After changing a Skin,** or what its colours and pictures have to match (the floors, the Snake colours, the collar), run
+**After changing a Skin,** or what its colors and pictures have to match (the floors, the Snake colors, the collar), run
 the Skin checker:
 
 ```bash
@@ -113,7 +113,7 @@ npm run skin-check
 
 It checks every Skin in `skins/` against rules 10 to 15 (spec section 12) in a second or two, prints what fails and how to
 fix it, and writes a report with the faults marked to `skin-check-report/report.html`. CI runs it on every pull request and
-keeps the report when it fails. A new Part's colours go in `SHOWS` in `scripts/skin-check/check.js`; where Parts meet is in
+keeps the report when it fails. A new Part's colors go in `SHOWS` in `scripts/skin-check/check.js`; where Parts meet is in
 `scripts/seam-list.json`.
 
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true

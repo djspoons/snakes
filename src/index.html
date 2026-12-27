@@ -231,7 +231,7 @@
     90%, 100% { transform: translate(calc(-1 * min(30vw, 260px)), 0); box-shadow: 0 6px 0 #8a94a3; opacity: 0; }
   }
 
-  /* ---- end screen: one centred column, sized to fit the shorter side */
+  /* ---- end screen: one centered column, sized to fit the shorter side */
   #end { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
     background: rgba(4,6,9,0.45); pointer-events: auto; touch-action: none; }
   #end .col { display: flex; flex-direction: column; align-items: center; gap: min(3vmin, 22px);
@@ -281,7 +281,8 @@
   .t-pre, .t-post { font-size: min(7vmin, 32px); color: var(--ink); line-height: 1; }
   .t-name { font-size: min(27vmin, 160px); color: var(--me); line-height: 0.95; letter-spacing: -0.01em; }
   .t-play { grid-row: 2; }
-  .t-slot { grid-row: 3; margin-top: 16px; }
+  /* The slot is its own place, so it gets more than the 24px between places, like the owner's mock-up (issue 293). */
+  .t-slot { grid-row: 3; margin-top: 40px; }
   .t-slot:empty { display: none; }
   /* Wider than tall: the title, then one row of three columns (the slot, Play, and an empty one to balance the slot),
      so Play sits in the middle. The corner buttons sit beside the title, out of its way, unless Paste's hint shows. On
@@ -511,7 +512,7 @@
   #charm::backdrop, #pastebox::backdrop, #unlock::backdrop { background: transparent; }
   #charm .t-card, #unlock .t-card { text-align: center; }
   #charm .t-card, #pastebox .t-card, #unlock .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-  /* The unlock card (spec 8.11, Picking the colour): pick, then "Keep this colour?", then "Your egg!". */
+  /* The unlock card (spec 8.11, Picking the color): pick, then "Keep this color?", then "Your egg!". */
   #unlock:not(.pick) .u-pick, #unlock:not(.sure) .u-sure, #unlock:not(.done) .u-done { display: none; }
   .u-strip { position: relative; height: min(12vmin, 60px); margin: 0 min(5vmin, 26px); border-radius: 999px; touch-action: none;
     cursor: pointer; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.2);
@@ -604,6 +605,16 @@
   /* ---- version, small in a corner */
   #version { position: fixed; left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 10px); z-index: 6;
     font-size: 12px; font-weight: 600; color: var(--muted); opacity: 0.6; padding: 8px; pointer-events: none; }
+  /* Reduced motion (docs/design.md, Motion; issue 295): when the iPad asks for it, everything goes straight to where it
+     ends up. Every animation runs in a blink and stops, and every transition is instant: cards and screens appear and go
+     at once, nothing pops, bounces, wobbles, pulses or slides. The drawn hands that show how to steer and Boost stop at
+     one moment of their story instead, like the Settings drawings: the finger down, partway through the drag. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important;
+      animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }
+    #hand, #hand::before, #stick, #hand2, #hand2::before, #key { animation-duration: 2.2s !important;
+      animation-delay: -1.45s !important; animation-play-state: paused !important; }
+  }
 </style>
 </head>
 <body>

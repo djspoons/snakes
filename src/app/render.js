@@ -17,6 +17,12 @@ import { createMeshSnakes, K } from './mesh3d.js';
 import { loadSkins } from './skin-folders.js';
 import { timeToMouth } from '../logic/mouth.js';
 
+// When the iPad asks for reduced motion, what only decorates stays still: the Power-ups' breathing and glints, the
+// Remains' twinkle, the boost glow's flicker, the magnet's ripples, the ring round the waiting head and the Round-cleared
+// sparkles (docs/design.md, Motion; issue 295). Play itself, and the quick flash where something is eaten, still move.
+const stillMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const still = () => !!stillMq?.matches;
+
 function canvasTex(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -340,7 +346,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       sp.visible = f.x > view.x0 && f.x < view.x1 && f.y > view.y0 && f.y < view.y1;
       if (f.kind === REMAINS && sp.visible) {
         const fade = Math.min(1, (REMAINS_LIFE - f.age) / REMAINS_FADE);
-        sp.alpha = (0.75 + 0.25 * Math.sin(time * 6 + i)) * fade;
+        sp.alpha = (still() ? 0.9 : 0.75 + 0.25 * Math.sin(time * 6 + i)) * fade;
       }
     }
   }
@@ -375,12 +381,13 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       if (!pv.c.visible) continue;
       const tex = POWER_TEX[p.kind];
       if (pv.pic.texture !== tex) pv.pic.texture = tex;
-      const breathe = 1 + 0.07 * Math.sin(time * 4.5 + i * 1.7);
+      const calm = still();
+      const breathe = calm ? 1 : 1 + 0.07 * Math.sin(time * 4.5 + i * 1.7);
       pv.c.position.set(p.x, p.y);
       const size = POWER_SIZE[p.kind] * breathe;
       pv.pic.scale.set((POWER_UP_R * 2.2 * size) / tex.width);
       pv.halo.scale.set((POWER_UP_R * 3.6 * size) / 64);
-      pv.halo.alpha = 0.3 + 0.12 * Math.sin(time * 4.5 + i * 1.7);
+      pv.halo.alpha = calm ? 0.36 : 0.3 + 0.12 * Math.sin(time * 4.5 + i * 1.7);
       // Three glints, each popping up at a new spot on the drawing every 0.9 s.
       for (let k = 0; k < pv.stars.length; k++) {
         const st = pv.stars[k];
@@ -393,7 +400,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
         const size = Math.sin(f * Math.PI);
         st.scale.set((POWER_UP_R * 0.55 * size) / 32);
         st.rotation = f * 0.8;
-        st.alpha = 0.9 * size;
+        st.alpha = calm ? 0 : 0.9 * size;
       }
     }
   }
@@ -493,14 +500,14 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       abilityLayer.addChild(v.ring);
     }
     const R = magnetReach(s);
-    v.ring.position.set(s.x, s.y - K * S3.headZ(v.v3)); // centred on the drawn (raised) head
+    v.ring.position.set(s.x, s.y - K * S3.headZ(v.v3)); // centered on the drawn (raised) head
     const [glow, ...ripples] = v.ring.children;
     glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
     for (let k = 0; k < RIPPLES; k++) {
-      const t = time / RIPPLE_TIME + k / RIPPLES;
+      const t = (still() ? 0.5 : time / RIPPLE_TIME) + k / RIPPLES; // still: the ripples rest, evenly spaced
       const ph = t % 1; // 0 at the reach .. 1 at the head
-      // Colour by the order the ripples set off in, so blue and red strictly take turns (with an odd number
-      // of ripples, a colour per ripple would put two blues together once a cycle).
+      // Color by the order the ripples set off in, so blue and red strictly take turns (with an odd number
+      // of ripples, a color per ripple would put two blues together once a cycle).
       ripples[k].tint = (Math.floor(t) * RIPPLES - k) % 2 ? MAGNET_RED : MAGNET_BLUE;
       const rr = R * 1.1 * (1 - ph) + headRadius(s) * ph;
       ripples[k].scale.set((rr * 2) / (128 * 0.88));
@@ -516,7 +523,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
   const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin, everyone: skinAll });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
-  // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
+  // (spec 8.2). Drawing only: the game still pulls it toward the head's center.
   let pullW = null, pullS = null, pullV = null;
   const mouth = [0, 0];
   // the pieces being pulled, kept while the mouth is worked out and bent once the head is drawn this frame
@@ -585,8 +592,8 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       g.position.set(at[0], at[1]);
       g.scale.set((r * 5 * taperAt(s, k * gap)) / 64);
       g.tint = s.color;
-      // over the model, centred on its drawn body, about half as strong as the old glow under it (spec 8.2)
-      g.alpha = (0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * (S3.mesh ? 0.5 : 1);
+      // over the model, centered on its drawn body, about half as strong as the old glow under it (spec 8.2)
+      g.alpha = (still() ? 0.7 : 0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * (S3.mesh ? 0.5 : 1);
     }
     // Length as a number above the head, so size decides can be read at a glance. Same size on screen
     // at any zoom, a little bigger for a wider Snake.
@@ -742,8 +749,9 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }
     },
-    // Sparkles burst off the Player's Snake in its colour: the Round-cleared moment.
+    // Sparkles burst off the Player's Snake in its color: the Round-cleared moment.
     sparkle(w) {
+      if (still()) return;
       const s = w.player;
       const len = bodyLength(s.L);
       const light = mix(s.color, 0xffffff, 0.5);
@@ -816,7 +824,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       // Waiting for a touch (Round start, paused): a pulsing ring around the Player's head, same size on screen.
       hint.visible = !!opts.ring && p.alive && opts.player !== false;
       if (hint.visible) {
-        const pr = Math.max(headRadius(p) + 14, 34 / cam.zoom) + (10 / cam.zoom) * Math.sin(time * 4);
+        const pr = Math.max(headRadius(p) + 14, 34 / cam.zoom) + (still() ? 0 : (10 / cam.zoom) * Math.sin(time * 4));
         hint.clear().circle(p.x, p.y, pr).stroke({ width: 5 / cam.zoom, color: 0xffffff, alpha: 0.7 });
       }
       const frac = Math.max(0, Math.min(1, p.boostBudget / BOOST_MAX));

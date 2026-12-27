@@ -10,7 +10,7 @@
 //     'ios-other'   another browser on an iPad or iPhone (Chrome, Edge, Firefox…): general steps
 //     'android'     a browser on Android that installs from the game's manifest (canInstall: it has
 //                   BeforeInstallPromptEvent, so the page links one, spec 10): the browser's menu, or its own prompt
-//     null          the Home Screen app already, a laptop, Firefox on Android, or anything not recognised: no steps
+//     null          the Home Screen app already, a laptop, Firefox on Android, or anything not recognized: no steps
 //   INSTALL[guide]  what the slot's button and the steps card say: { button, title, steps: [{ sym, html }] }, where
 //                   sym names a drawing in symbols.js (the button to look for), or null
 //

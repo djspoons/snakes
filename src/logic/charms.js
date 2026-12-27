@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Charms (spec 8.11): a snake egg a Player colours and sends to friends by link. This module is the part with no
+// Charms (spec 8.11): a snake egg a Player colors and sends to friends by link. This module is the part with no
 // screen: the tuned numbers, the Charm link's code, receiving an egg onto the shelf, and keeping Charms in storage.
 // Storage is passed in, so this runs in Node too.
 //
-// An egg is { colour, tag }: six lowercase hex digits, and six random characters from a–z and 0–9. The same tag
+// An egg is { color, tag }: six lowercase hex digits, and six random characters from a–z and 0–9. The same tag
 // means the same egg.
 //
-// The Charm link's code is the text `1.egg.<colour>.<tag>` written as base64url with no padding: `1` is the format,
+// The Charm link's code is the text `1.egg.<color>.<tag>` written as base64url with no padding: `1` is the format,
 // `egg` the kind. It's obfuscated so a kid can't read or edit it, not secure.
 //
 // What's kept, as JSON under one localStorage key: { format: 1, own: egg or null, received: [egg, …], unseen: [tag, …] },
-// received oldest first. unseen (left out when empty) holds the tags of eggs a browser tab saved that the Home Screen
+// received oldest first. Older saves spell an egg's color `colour`; both are read, and `color` is written. unseen (left out when empty) holds the tags of eggs a browser tab saved that the Home Screen
 // app hasn't shown its card for yet (on Android they share storage); a version that doesn't know it reads the rest. A value this version can't read is left untouched: shown as no Charms and never overwritten, as for
 // the Best Score (src/logic/best.js).
 
@@ -28,7 +28,7 @@ const KIND = 'egg';
 // version it builds, to stand for a newer Snakes.
 export const READ_FORMATS = new Set([CODE_FORMAT]);
 const SHAPE = /^([1-9]\d*)\.([a-z]+)(\.|$)/;
-const COLOUR = /^[0-9a-f]{6}$/;
+const COLOR = /^[0-9a-f]{6}$/;
 const TAG = /^[a-z0-9]{6}$/;
 const TAG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -36,7 +36,7 @@ const TAG_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 export const CHARM_PAGE = 'https://djspoons.github.io/snakes/game/charm/egg/';
 
 export const isEgg = (e) =>
-  !!e && typeof e === 'object' && typeof e.colour === 'string' && typeof e.tag === 'string' && COLOUR.test(e.colour) && TAG.test(e.tag);
+  !!e && typeof e === 'object' && typeof e.color === 'string' && typeof e.tag === 'string' && COLOR.test(e.color) && TAG.test(e.tag);
 
 // Unlocking follows the Best Score alone: a Best never drops, so once unlocked, it stays unlocked.
 export const charmUnlocked = (bestScore) => bestScore >= CHARM_UNLOCK_BEST;
@@ -52,12 +52,12 @@ const toBase64url = (text) => btoa(text).replace(/\+/g, '-').replace(/\//g, '_')
 
 export function encodeCharm(egg) {
   if (!isEgg(egg)) throw new Error('not an egg: ' + JSON.stringify(egg));
-  return toBase64url(`${CODE_FORMAT}.${KIND}.${egg.colour}.${egg.tag}`);
+  return toBase64url(`${CODE_FORMAT}.${KIND}.${egg.color}.${egg.tag}`);
 }
 
 // What a code holds: { egg }; { newer: true, code } for a Charm in a format or of a kind this version doesn't know,
 // which a newer Snakes may read; or { bad: true } for anything else: not base64url, not shaped like a Charm, an older
-// format, or an egg with a bad colour or tag.
+// format, or an egg with a bad color or tag.
 export function readCharm(code) {
   if (typeof code !== 'string' || !/^[A-Za-z0-9_-]+$/.test(code)) return { bad: true };
   let text;
@@ -74,7 +74,7 @@ export function readCharm(code) {
     return Number(format) >= newest ? { newer: true, code } : { bad: true };
   }
   const parts = text.split('.');
-  const egg = { colour: parts[2], tag: parts[3] };
+  const egg = { color: parts[2], tag: parts[3] };
   return parts.length === 4 && isEgg(egg) ? { egg } : { bad: true };
 }
 
@@ -126,7 +126,7 @@ export const noCharms = () => ({ own: null, received: [], unseen: [] });
 export function receiveCharm(charms, egg) {
   if (charms.own && charms.own.tag === egg.tag) return { charms, result: 'own' };
   if (charms.received.some((e) => e.tag === egg.tag)) return { charms, result: 'again' };
-  const received = [...charms.received, { colour: egg.colour, tag: egg.tag }].slice(-CHARM_SHELF_MAX);
+  const received = [...charms.received, { color: egg.color, tag: egg.tag }].slice(-CHARM_SHELF_MAX);
   return { charms: { ...charms, received }, result: 'new' };
 }
 
@@ -142,11 +142,13 @@ export function loadCharms(storage) {
   if (raw == null) return { ...noCharms(), known: true };
   try {
     const v = JSON.parse(raw);
-    if (v && v.format === CHARMS_FORMAT && (v.own === null || isEgg(v.own)) && Array.isArray(v.received) && v.received.every(isEgg)) {
-      const egg = (e) => ({ colour: e.colour, tag: e.tag });
-      const tags = new Set(v.received.map((e) => e.tag));
+    // Saves from before American spelling call an egg's color `colour`: read either, write `color`.
+    const egg = (e) => (e && typeof e === 'object' ? { color: e.color ?? e.colour, tag: e.tag } : e);
+    const own = v?.own === null ? null : egg(v?.own), received = Array.isArray(v?.received) ? v.received.map(egg) : null;
+    if (v && v.format === CHARMS_FORMAT && (own === null || isEgg(own)) && received?.every(isEgg)) {
+      const tags = new Set(received.map((e) => e.tag));
       const unseen = Array.isArray(v.unseen) ? v.unseen.filter((t) => tags.has(t)) : [];
-      return { own: v.own && egg(v.own), received: v.received.map(egg), unseen, known: true };
+      return { own, received, unseen, known: true };
     }
   } catch {
     // not JSON: fall through
@@ -168,12 +170,12 @@ export function saveCharms(storage, charms) {
   }
 }
 
-// The colour picker (spec 8.11, Picking the colour): a strip of hues and, below it, a strip from darker through the
+// The color picker (spec 8.11, Picking the color): a strip of hues and, below it, a strip from darker through the
 // hue to lighter. hue: 0–360; light: 0 (darkest) to 1 (lightest), the hue itself at 0.5. Returns six hex digits. The
 // darkest end stops short of black, so an egg's patches still show against its dark shell.
 const PICK_DARK = [0x20, 0x20, 0x20];
 const PICK_LIGHT = [0xff, 0xff, 0xff];
-export function pickedColour(hue, light) {
+export function pickedColor(hue, light) {
   const h = ((Number(hue) % 360) + 360) % 360;
   const l = Math.min(1, Math.max(0, Number(light)));
   // The hue at saturation 85%, lightness 55%.
@@ -185,15 +187,15 @@ export function pickedColour(hue, light) {
   return mid.map((c, i) => Math.round(c + (to[i] - c) * t).toString(16).padStart(2, '0')).join('');
 }
 
-// Keeping the Player's own egg (spec 8.11, After Keep): colour (six hex digits) with a fresh tag, one no friend's egg
-// on the shelf has. Returns a new value; a Player who already has an egg keeps it, since its colour is fixed once kept.
+// Keeping the Player's own egg (spec 8.11, After Keep): color (six hex digits) with a fresh tag, one no friend's egg
+// on the shelf has. Returns a new value; a Player who already has an egg keeps it, since its color is fixed once kept.
 // random: a function like Math.random.
-export function keepOwn(charms, colour, random = Math.random) {
+export function keepOwn(charms, color, random = Math.random) {
   if (charms.own) return charms;
   let tag;
   do tag = newTag(random);
   while (charms.received.some((e) => e.tag === tag));
-  const own = { colour, tag };
-  if (!isEgg(own)) throw new Error('not a colour: ' + JSON.stringify(colour));
+  const own = { color, tag };
+  if (!isEgg(own)) throw new Error('not a color: ' + JSON.stringify(color));
   return { ...charms, own };
 }

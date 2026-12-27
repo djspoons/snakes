@@ -22,7 +22,7 @@ Add them to either address. None of them but `?look=old` and `?skin=` saves a Be
 | `?screen=<name>` | Opens one screen and holds it, with a picker in the corner (◀ ▶) to step through the rest. `&bar=0` hides the picker. Names are in `src/app/screenshow.js`. | Checking how a screen looks, on the iPad and the phone and both ways round, without playing to it. The Preview comment links the changed ones. |
 | `?round=N` | Skips the title screen and starts at Round N. | Playing a later Round, a Special Round (4, 8, 12…), or how a timed Round feels. |
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
-| `?best=N` | The title screen takes N as the Best Score: its slot, and at 500 or more, the "You've unlocked an egg!" ribbon under it. | Trying the unlock, the colour picker and sharing your egg without playing to a Best of 500. With `?as=app` on a Preview Build: `?as=app&best=600`. |
+| `?best=N` | The title screen takes N as the Best Score: its slot, and at 500 or more, the "You've unlocked an egg!" ribbon under it. | Trying the unlock, the color picker and sharing your egg without playing to a Best of 500. With `?as=app` on a Preview Build: `?as=app&best=600`. |
 | `?look=old` | Draws every Snake the old way, as before the 3D model. Unlike the aids above, it changes only the look: the Game saves its Best Score and Charms and sends its Counts as usual. Goes away a week after the model is live. | Comparing the 3D model with the old drawing, on the same Round. |
 | `?skin=tiger\|wolf\|cute\|eagle\|humm` | Puts that hidden Skin on the Player's Snake; Bots keep Plain. Like `?look=old`, it changes only the look and saves as usual. | Trying Tiger, Wolf, Cute, Eagle or Hummingbird in play, and checking the frame rate with it (`?skin=tiger&round=4` for a Swarm). |
 | `?skinall=1` | With `?skin=`, every Snake wears that Skin, Bots too. Changes only the look. | Checking the frame rate with a Skin's Parts, such as a tail end, on every Snake (`?skin=cute&skinall=1&round=4` for a Swarm). |
@@ -36,7 +36,7 @@ the frame rate, how long the Snakes take to place and draw, and the start-up tim
 
 ## Charm links
 
-`node scripts/charm-link.mjs <colour>` prints a Charm link for an egg of that colour, with a fresh tag each run.
+`node scripts/charm-link.mjs <color>` prints a Charm link for an egg of that color, with a fresh tag each run.
 - `--preview <N>` points it at pull request N's Preview Build.
 - `--as-app` adds `?as=app`, so the egg arrives as it would in the Home Screen app.
 
