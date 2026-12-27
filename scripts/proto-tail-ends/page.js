@@ -28,14 +28,15 @@ const SCENES = [
   { name: 'tour', secs: 7, snakes: () => [scripted({ L: 30, script: (t) => ({
     turn: t < 0.6 ? 0 : t < 1.6 ? 1 : t < 2.2 ? 0 : t < 2.3 ? 0 : t < 3.6 ? -1 : t < 4.8 ? 0.6 * Math.sin((t - 3.6) * 6) : -1,
     bounce: once(t, 2.2) ? deg(90) : 0 }) })] },
+  // (its script's clock runs 1.6 × as fast: it opens its mouth 0.3 s before its head reaches the tail's hit area, at about 1.53 s, as the game would)
   // a bigger Bot (orange) catches the Player's small Snake from behind, faster (as with Boost)
   { name: 'attack', secs: 3.5, snakes: () => [
     scripted({ L: 25, x: 0, y: 0, prio: 2, script: (t) => ({ turn: 0.12 * Math.sin(t * 2) }) }),
-    fast(scripted({ L: 70, x: -420, y: 0, prio: 1, script: () => ({}) }), 1.6),
+    fast(scripted({ L: 70, x: -420, y: 0, prio: 1, script: (t) => ({ want: t > 2.45 }) }), 1.6),
   ] },
   { name: 'attack-longer-on-top', secs: 3.5, snakes: () => [
     scripted({ L: 25, x: 0, y: 0, prio: 1, script: (t) => ({ turn: 0.12 * Math.sin(t * 2) }) }),
-    fast(scripted({ L: 70, x: -420, y: 0, prio: 2, script: () => ({}) }), 1.6),
+    fast(scripted({ L: 70, x: -420, y: 0, prio: 2, script: (t) => ({ want: t > 2.45 }) }), 1.6),
   ] },
   { name: 'tail-under', secs: 5, snakes: () => [scripted({ L: 40, script: (t) => ({ turn: t < 0.2 ? 0 : 1 }) })] },
 ];
