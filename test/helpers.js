@@ -59,13 +59,13 @@ function reset(s, L, x, y, angle) {
 }
 
 // Puts a Snake's head at (x, y) heading `angle`, its body laid straight behind it, trail points 4 apart
-// starting 4 behind the head (as a new Snake's body is laid out). `travelled`: how far the head has already
+// starting 4 behind the head (as a new Snake's body is laid out). `traveled`: how far the head has already
 // come along that line, as if the Snake had been moving straight for a while.
-export function place(s, { x, y, angle = 0, L, travelled = 0 }) {
+export function place(s, { x, y, angle = 0, L, traveled = 0 }) {
   reset(s, L, x, y, angle);
   const t = new Trail(1024);
   const n = Math.ceil(bodyLength(L) / SP) + 1;
-  for (let i = n - 1 + Math.round(travelled / SP); i >= 0; i--) {
+  for (let i = n - 1 + Math.round(traveled / SP); i >= 0; i--) {
     t.push(x - Math.cos(angle) * SP * (i + 1), y - Math.sin(angle) * SP * (i + 1));
     t.trim(n);
   }
@@ -81,13 +81,13 @@ export function setLength(s, L) {
 
 // Puts a Snake's body along a path given head first as a function of arc length d (0 = head):
 // path(d) -> [x, y]. Trail points are at d = 4, 8, 12, ...
-// `travelled`: how far the head has already come along the path (path(d) for d past the tail is where it was).
-export function placeAlong(s, { L, path, angle, travelled = 0 }) {
+// `traveled`: how far the head has already come along the path (path(d) for d past the tail is where it was).
+export function placeAlong(s, { L, path, angle, traveled = 0 }) {
   const [x, y] = path(0);
   reset(s, L, x, y, angle);
   const t = new Trail(1024);
   const n = Math.ceil(bodyLength(L) / SP) + 1;
-  for (let i = n - 1 + Math.round(travelled / SP); i >= 0; i--) {
+  for (let i = n - 1 + Math.round(traveled / SP); i >= 0; i--) {
     const [px, py] = path(SP * (i + 1));
     t.push(px, py);
     t.trim(n);

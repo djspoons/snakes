@@ -48,7 +48,7 @@ export async function loadSkins() {
     g.drawImage(img, 0, 0, w, h);
     return c;
   };
-  // a picture's layers; a greyscale one is left with its one layer in red alone, as the model reads them
+  // a picture's layers; a grayscale one is left with its one layer in red alone, as the model reads them
   const layered = (c) => {
     const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), layers = layersOf(im.data);
     if (layers.length === 1) {

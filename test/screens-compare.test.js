@@ -19,7 +19,7 @@ const VIEWS = [
   { id: 'air-landscape', label: 'iPad Air (5th gen) landscape', w: 6, h: 4 },
 ];
 
-// A run of `npm run screens`, as screens.mjs writes it: { name: { view id: grey level } }, one flat image per view.
+// A run of `npm run screens`, as screens.mjs writes it: { name: { view id: gray level } }, one flat image per view.
 // A level can also be { level, w, h }, for an image of another size than its view. With `webp`, each PNG also gets a
 // stand-in WebP beside it, as screens.mjs writes them: its bytes name the shot, so a test can tell which was published.
 function run(dir, shots, { webp = false } = {}) {

@@ -19,7 +19,7 @@ Every change takes the same six steps:
 ## 1. Settle the questions
 
 Before writing code, get every question about what the game should do answered by the owner. Done when
-nothing about the behaviour is left to guess, and each answer is written down on an issue.
+nothing about the behavior is left to guess, and each answer is written down on an issue.
 
 | The change | Issue |
 | --- | --- |
@@ -49,6 +49,9 @@ decides otherwise.
 - A fix that brings the code back to the spec leaves the spec alone, unless the spec was unclear: then
   clarify it too (as [#47](https://github.com/djspoons/snakes/pull/47) did for `?round=1`).
 - A new or renamed word goes into `CONTEXT.md` in the same pull request, and code uses the same word.
+- Write American spelling (color, center, gray, behavior) on screen, in docs and in comments. Names in code use it too. A
+  saved name that changes spelling is still read in its old spelling, as eggs kept in `localStorage` with `colour`
+  are, so older saves still load.
 - `research/` is a record. Reports and surveys keep the date they were written; write a new one rather
   than editing an old one.
 
@@ -78,7 +81,7 @@ Every change, however small, goes through a pull request to `main`.
 - **Branch:** one per issue.
 - **Title:** what changes, in the imperative, from the Player's side where there is one ("Keep the touch
   that resumes, and keep waiting Rounds waiting"). Squash merging makes it the commit subject on `main`.
-- **Body:** `Fixes #N`, then **Summary** (one bullet per behaviour, naming the file), then **What's new**, then
+- **Body:** `Fixes #N`, then **Summary** (one bullet per behavior, naming the file), then **What's new**, then
   **Screens** if it gets a Preview Build, then **Regression test** or **Testing** (what proves it, and what you ran).
 - **What's new:** a `## What's new` section quoting the line the pull request adds to `src/app/changes.js`, or
   "None" when it adds none (*Keep the spec true*, above, says which changes get a line). The owner approves the wording at review.

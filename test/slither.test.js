@@ -141,7 +141,7 @@ test('every bend of the drawn body is at most 1.7 × as tight as the turning cir
       const { wave } = slitherSize(snake);
       const looks = 24;
       for (let look = 0; look < looks; look++) {
-        placeAlong(snake, { L, path, angle: 0, travelled: (look * wave) / looks });
+        placeAlong(snake, { L, path, angle: 0, traveled: (look * wave) / looks });
         const [most, at] = sharpest(snake);
         assert.ok(most <= tight * 1.7, `Length ${L}, ${name}, look ${look}: bends at ${most} at ${at}, tighter than ${tight}`);
       }
@@ -168,10 +168,10 @@ test('the wave is pinned to the ground: a spot the body slides over keeps its sw
 test('growing or shrinking by one Length doesn\'t jump the wave, however far the Snake has come (spec 8.2)', () => {
   // A new Length gives a new wave length, so the body eases a little, more the further back from the head
   // (the tail tip by about a tenth of the sway). But the front of the body, from the neck to a wave past
-  // the ramp, must stay nearly put, not be thrown across its sway by a share of every wave travelled.
+  // the ramp, must stay nearly put, not be thrown across its sway by a share of every wave traveled.
   for (const dL of [1, -1]) {
     const s = solo(120).player;
-    place(s, { x: 0, y: 0, angle: 0, L: 120, travelled: 50000 });
+    place(s, { x: 0, y: 0, angle: 0, L: 120, traveled: 50000 });
     const { wave } = slitherSize(s);
     const front = along(s).filter((d) => d <= NECK * headRadius(s) + (SLITHER_RAMP + 1) * wave);
     const before = front.map((d) => slitherPoint(s, d));
