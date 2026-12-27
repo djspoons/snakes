@@ -438,7 +438,7 @@ Object.assign(PARTS, {
 // ---- tail ends (issue 267): a rigid piece lying flat on the floor behind the tail's tip, which a Skin may pick from the
 // Parts library like any other Part. Each is built in the tail's own frame, in body radii: x along the way the tail
 // points, away from the body, from the tip; y to the side; z up from the middle of the tube at the tip. All are TAIL_W
-// body radii each side of the middle: 2 body widths across. Each returns where its shadow's middle is along x.
+// body radii each side of the middle: 2 body widths across.
 export const TAIL_W = 2;
 // how near a stretch of body passing a tail end's middle line must be to rise over it: a whole level up once it would
 // reach half its radius over the tail end's edge, starting from where it would just touch it, with a little to spare
@@ -467,7 +467,6 @@ const TAIL_ENDS = {
       color: (p) => (p.rho < 0.16 ? 1 : p.rho < 0.6 ? TAIL_HEART.inner : TAIL_HEART.outer),
       line: (p) => (p.rho > 0.93 || Math.abs(p.rho - 0.6) < 0.035 ? 0 : 99), id: 15,
     });
-    return w;
   },
   // broad flukes like a whale's tail (Shark): joined in the middle, a notch in the middle of the back edge, swept back
   // to pointed tips, thin, with an ink edge, in the back color
@@ -481,7 +480,6 @@ const TAIL_ENDS = {
       p.edge = Math.abs(Math.sin(b * Math.PI * 2)) < 0.3 || k > 0.96;
       return p;
     }, 60, 40, { color: () => 1, line: (p) => (p.edge ? 0 : 99), id: 15 });
-    return 0.6 * W;
   },
 };
 export const TAIL_END_IDS = Object.keys(TAIL_ENDS);
@@ -523,7 +521,7 @@ function headGeometries(skin) {
   return g;
 }
 
-// A Skin's tail end, built once for each Skin: its geometry, where its shadow's middle is, and the model (for the
+// A Skin's tail end, built once for each Skin: its geometry, how far it reaches past the tip, and the model (for the
 // checker); null if it has none. A Skin picks at most one.
 const tails = new Map();
 export function tailEnd(skin) {
@@ -535,10 +533,10 @@ export function tailEnd(skin) {
     const m = new Model();
     m.fixed = true;
     m.skin = skin;
-    const mid = TAIL_ENDS[picks[0].id](m);
+    TAIL_ENDS[picks[0].id](m);
     let reach = 0; // how far it reaches out behind the tip, in body radii
     for (let k = 0; k < m.P.length; k += 3) reach = Math.max(reach, m.P[k]);
-    t = { id: picks[0].id, geo: m.geometry(1), mid, reach, model: m };
+    t = { id: picks[0].id, geo: m.geometry(1), reach, model: m };
   }
   tails.set(skin.name, t);
   return t;
@@ -760,6 +758,36 @@ void main() {
   vN = vec3(ca * n.x - sa * n.y, sa * n.x + ca * n.y, n.z);
   vColor = aColor; vRole = aRole; vLine = aLine; vPat = 0.0; vId = aId; vView = p.y * ${KS} + p.z; vHeadUV = vec2(0.0);
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
+}`;
+
+// a tail end's shadow: its own model, posed as TAIL_V poses it, flattened onto the floor and moved off down and to the
+// right by uAt (x, y), as the body's is. It fades out where the surface turns to the side, at its rim, so its edge is
+// soft, and any tail end's shadow has its shape.
+const TAIL_SHADOW_V = `
+in vec3 aPos; in vec3 aNormal;
+uniform vec4 uTail; uniform vec4 uTail2; uniform vec4 uAt;
+out float vA;
+${PROJECT}
+void main() {
+  float c = cos(uTail2.y), s = sin(uTail2.y);
+  vec3 q = vec3(aPos.x * c - aPos.z * s, aPos.y, aPos.x * s + aPos.z * c), n = vec3(aNormal.x * c - aNormal.z * s, aNormal.y, aNormal.x * s + aNormal.z * c);
+  float ca = cos(uTail.z), sa = sin(uTail.z), r = uTail.w;
+  vec2 side = vec2(ca * n.x - sa * n.y, sa * n.x + ca * n.y);
+  float edge = 1.0 - abs(n.z);
+  // pushed out a little at the rim, where it fades, so the soft edge lies round the shape rather than inside it
+  vec2 p = uTail.xy + vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y) * r + (length(side) > 1e-4 ? normalize(side) : vec2(0.0)) * edge * r * 0.35 + uAt.xy;
+  vA = 1.0 - edge;
+  gl_Position = vec4(screenOf(vec3(p, 0.0)), 0.98, 1.0);
+}`;
+const TAIL_SHADOW_F = `
+#version 300 es
+precision highp float;
+in float vA;
+out vec4 finalColor;
+void main() {
+  float a = 0.3 * smoothstep(0.0, 0.7, vA);
+  finalColor = vec4(0.0, 0.0, 0.0, a);
+  gl_FragDepth = ${SHADOW_DEPTH.toFixed(3)} + (0.3 - a) * 0.03; // the darker, the nearer, as the body's shadow
 }`;
 
 // ---- the drawn body: bends, the collar, head-on Bounces, the crossing bump
@@ -1045,9 +1073,9 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const headShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: HEAD_SHADOW_V, fragment: HEAD_SHADOW_F }, resources: { s: headShadowU } }) });
     headShadow.state = shadowState;
     headShadow.cullable = false;
-    // a tail end's shadow: a soft oval like the head's
+    // a tail end's shadow, in its shape: its geometry is the tail end's of the Skin worn (wear, below)
     const tailShadowU = new UniformGroup({ uAt: { value: new Float32Array(4), type: 'vec4<f32>' } });
-    const tailShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: HEAD_SHADOW_V, fragment: HEAD_SHADOW_F }, resources: { s: tailShadowU } }) });
+    const tailShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: TAIL_SHADOW_V, fragment: TAIL_SHADOW_F }, resources: { t: tailU, s: tailShadowU } }) });
     tailShadow.state = shadowState;
     tailShadow.cullable = false;
     const shadow = new Mesh({ geometry: shadowGeo, shader: Shader.from({ gl: { vertex: SHADOW_V, fragment: SHADOW_F }, resources: {} }) });
@@ -1073,6 +1101,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       if (on.tail) c.addChildAt(on.tail, 3);
       jawLayer.addChildAt(on.jaw, at);
       on.jaw.visible = shown;
+      if (on.tail) tailShadow.geometry = kit(name).tail.geo;
       tailShadow.visible = shown && !!on.tail;
       v.skin = name;
       v.meshes = on;
@@ -1297,10 +1326,9 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const tu = v.u.tail.uniforms, a = v.ta;
     tu.uTail[0] = X[e]; tu.uTail[1] = Y[e]; tu.uTail[2] = a; tu.uTail[3] = r;
     tu.uTail2[0] = Z[e]; tu.uTail2[1] = pitch;
-    // its shadow: a soft oval under its middle, off down and to the right as the body's is
+    // its shadow falls off down and to the right as the body's does, farther the higher the tail is
     const ho = 0.3 + L[e] * 1.3 * (LIFT / 1.9), hs = v.u.tailShadow.uniforms.uAt;
-    hs[0] = X[e] + Math.cos(a) * tail.mid * r + r * ho * 0.5; hs[1] = Y[e] + Math.sin(a) * tail.mid * r + r * (0.55 + ho); hs[2] = a;
-    hs[3] = r * TAIL_W * 0.85;
+    hs[0] = r * ho * 0.5; hs[1] = r * (0.55 + ho);
   }
 
   // Where the effects go on the model: the middle of the drawn mouth, raised with the head, on the screen (the
