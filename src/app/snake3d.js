@@ -5,13 +5,13 @@
 // from the bottom of the screen: its back lifted up the screen, its belly dropped below it, an ink outline and a soft
 // shadow on the floor.
 //
-// - A Skin says how a Snake looks (CONTEXT.md). Every Snake wears one; Plain, in the Snake's own colour, is the only
-//   one so far. A new Skin is data here: its colours and its back's pattern.
-// - The body is one mesh per Snake, from one small texture per Skin and colour, built in pieces from tail to head, so
+// - A Skin says how a Snake looks (CONTEXT.md). Every Snake wears one; Plain, in the Snake's own color, is the only
+//   one so far. A new Skin is data here: its colors and its back's pattern.
+// - The body is one mesh per Snake, from one small texture per Skin and color, built in pieces from tail to head, so
 //   where a Snake crosses itself the part nearer the head goes over. The neck is a second mesh, so the lower jaw goes
 //   under it and the upper head over it.
 // - The head is baked once per Skin into one texture: DIRS directions × OPENS mouth openings, each part (lower jaw,
-//   upper head) as a details picture plus a grey picture tinted with the Skin's colours, so any colour costs nothing
+//   upper head) as a details picture plus a gray picture tinted with the Skin's colors, so any color costs nothing
 //   more. The pupils are drawn live over it, so they can look where the Snake wants to go.
 
 import { Container, Mesh, MeshGeometry, Sprite, Texture, Rectangle } from 'pixi.js';
@@ -31,8 +31,8 @@ const css = (c, a = 1) => `rgba(${c.map((v) => Math.max(0, Math.min(255, Math.ro
 const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-// ---- Skins: how a Snake looks. `colors` gives the back and belly from the Snake's colour (or the Skin's own, which
-// a Skin may set for all of a Snake's colours); `pat` the back's pattern.
+// ---- Skins: how a Snake looks. `colors` gives the back and belly from the Snake's color (or the Skin's own, which
+// a Skin may set for all of a Snake's colors); `pat` the back's pattern.
 export const SKINS = {
   plain: { pat: 'bands', colors: (c) => { const back = rgb(c); return { back, belly: mixc(back, [255, 255, 255], 0.45) }; } },
 };
@@ -90,7 +90,7 @@ function chaikin(pts, n) { for (let it = 0; it < n; it++) { const o = []; for (l
 const HEAD_RING = chaikin(HEAD_OUTLINE, 3);
 
 // a point on the upper head, at (u, v) in head radii (u forward, v across) and dz pixels down from its top, for a
-// head of radius hr facing (ca, sa) with the mouth this open; relative to the head's centre
+// head of radius hr facing (ca, sa) with the mouth this open; relative to the head's center
 function upperAt(hr, ca, sa, open, u, v, dz = 0) {
   const HINGE = -0.55, th = open * 0.62, bob = -open * 0.12 * hr, UT = hr * 0.5, RID = hr * 0.5;
   dz -= RID * Math.max(0, 1 - Math.abs(v)) * Math.max(0, Math.min(1, (1.42 - u) / 0.6, (u + 1.25) / 0.4));
@@ -99,7 +99,7 @@ function upperAt(hr, ca, sa, open, u, v, dz = 0) {
 }
 // where the pupils sit in the eye (u, ±v), and how far they move toward where the Snake wants to go
 const PUPIL_U = 0.18, PUPIL_V = 0.76, LOOK_U = 0.1, LOOK_V = 0.13;
-// the middle of the mouth, ahead of the head's centre, × head radius
+// the middle of the mouth, ahead of the head's center, × head radius
 export const MOUTH = 0.55;
 
 // hr: the head's drawing radius; between() switches to the upper head's canvas and returns its context
@@ -121,7 +121,7 @@ function drawHead(ctx, p, hr, a, open, between) {
     smooth(shape.map(([u, v]) => F(u, v, 0))); ctx.lineWidth = 2.4 * lw; ctx.stroke(); ctx.fillStyle = top; ctx.fill();
   };
   const tooth = (b1, b2, t) => { ctx.beginPath(); ctx.moveTo(...b1); ctx.lineTo(...t); ctx.lineTo(...b2); ctx.closePath(); ctx.fillStyle = '#fff8e8'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2 * lw; ctx.stroke(); };
-  // lower jaw: a plain wall in the belly colour (no scales: they didn't sit right on it); its top is the mouth while open
+  // lower jaw: a plain wall in the belly color (no scales: they didn't sit right on it); its top is the mouth while open
   solid(JAW_OUTLINE, Lw, JT, p.belly, '#7a1024', null);
   smooth([[0, 0.25], [0.8, 0.15], [0.95, 0], [0.8, -0.15], [0, -0.25]].map(([u, v]) => Lw(u, v))); ctx.fillStyle = '#e0607a'; ctx.fill();
   for (const [u, v] of [[0.95, 0.4], [0.6, 0.6], [0.95, -0.4], [0.6, -0.6]]) tooth(Lw(u - 0.08, v), Lw(u + 0.08, v * 0.94), Lw(u, v * 0.9, -hr * 0.2));
@@ -174,7 +174,7 @@ function bakeHeads(skin) {
   };
   let k = 0;
   const put = (c) => { ag.drawImage(c, (k % COLS) * CELL, Math.floor(k / COLS) * CELL); k++; };
-  // the tint layer: where the white and black renders differ, grey (the white render) with that much opacity
+  // the tint layer: where the white and black renders differ, gray (the white render) with that much opacity
   const split = (wC, kC) => {
     const W = wC.getContext('2d').getImageData(0, 0, CELL, CELL);
     const K = kC.getContext('2d').getImageData(0, 0, CELL, CELL);
@@ -217,7 +217,7 @@ function pupilTex() {
 
 // ---- drawing Snakes. jawLayer: the layer every lower jaw goes in, under every body and under Food.
 export function createSnakes3D({ jawLayer }) {
-  const atlases = new Map(); // Skin and colour → body texture and colours
+  const atlases = new Map(); // Skin and color → body texture and colors
   const heads = new Map(); // Skin → baked head frames
   // the Skin a Snake wears: Plain, until Snakes can wear others
   const skinOf = (s) => (s.skin && Object.hasOwn(SKINS, s.skin) ? s.skin : 'plain');
@@ -350,7 +350,7 @@ export function createSnakes3D({ jawLayer }) {
 }
 
 // Sharp corners in the trail (a Bounce turns the head at once) drawn as curves: points within about a body width
-// of a corner are pulled toward their neighbours' middle a few times. Drawing only; the trail is unchanged.
+// of a corner are pulled toward their neighbors' middle a few times. Drawing only; the trail is unchanged.
 const nearCorner = [];
 function roundCorners(pts, n, r, stepD) {
   const W = Math.max(2, Math.ceil((r * 1.6) / stepD));

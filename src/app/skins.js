@@ -4,10 +4,10 @@
 // Skins (spec 8.2): each is a folder, skins/<name>/, with skin.json and two pictures, body.png and head.png. The
 // build folds them into main.js (the pictures as data URLs), so offline play is as before.
 //
-// - skinColors: a Skin's colours for a Snake of a given colour. Each is fixed ("#rrggbb", or "ink", "white",
-//   "black"), or the Snake's own colour mixed toward those in turn, each by a set amount. A region's pattern colours
+// - skinColors: a Skin's colors for a Snake of a given color. Each is fixed ("#rrggbb", or "ink", "white",
+//   "black"), or the Snake's own color mixed toward those in turn, each by a set amount. A region's pattern colors
 //   are a list of up to three.
-// - layersOf: a picture's layers, one for each pattern colour it may show.
+// - layersOf: a picture's layers, one for each pattern color it may show.
 // - frontMap: from the body pattern, where each of its pieces begins along the body, so the collar can hide a
 //   piece whole (rule 15). Worked out here, at load; a Skin never supplies it.
 //
@@ -27,8 +27,8 @@ const NAMED = { ink: INK, white: [255, 255, 255], black: [0, 0, 0] };
 const hex = (s) => NAMED[s] ?? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
-// The Skin's colours, 0..255, for a Snake whose own colour is `color` (0xrrggbb). The pattern colours of the back, the
-// belly and the head are lists, one colour a layer; a Skin with one may give it alone, and a head with none takes the
+// The Skin's colors, 0..255, for a Snake whose own color is `color` (0xrrggbb). The pattern colors of the back, the
+// belly and the head are lists, one color a layer; a Skin with one may give it alone, and a head with none takes the
 // back's.
 export const PATTERNS = ['backPattern', 'bellyPattern', 'headPattern'];
 export function skinColors(skin, color) {
@@ -40,8 +40,8 @@ export function skinColors(skin, color) {
   return out;
 }
 
-// A picture's layers, each as grey bytes, row by row, from its RGBA bytes: red, green and blue, for a region's first,
-// second and third pattern colour, each painted over the one before. A greyscale picture has one layer.
+// A picture's layers, each as gray bytes, row by row, from its RGBA bytes: red, green and blue, for a region's first,
+// second and third pattern color, each painted over the one before. A grayscale picture has one layer.
 export function layersOf(rgba) {
   const layers = [0, 1, 2].map((c) => Uint8Array.from({ length: rgba.length / 4 }, (_, i) => rgba[i * 4 + c]));
   const [r, g, b] = layers;
@@ -100,7 +100,7 @@ export function frontMap(layers, W = BODY_W, H = BODY_H) {
         if (on[q] && label[q] < 0) { label[q] = id; stack.push(q); }
       }
     }
-    // a stripe of several colours: each layer of it must be one by itself, or the collar could cut what's drawn inside
+    // a stripe of several colors: each layer of it must be one by itself, or the collar could cut what's drawn inside
     const inLayers = () => layers.every((l) => { const m = members.filter((p) => l[p]); return !m.length || isStripe(m, W, H); });
     if (isStripe(members, W, H) && inLayers()) starts.push({ stripe: true });
     // across the repeat's end: the part on the left begins where the part on the right does, a repeat earlier

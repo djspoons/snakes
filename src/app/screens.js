@@ -110,7 +110,7 @@ const NOTE_FADE = 600; // ms it takes to fade
 
 // Each egg wobbles at its own moment and pace, the same each time for the same egg: from its tag.
 // A well-mixed hash (FNV-1a, then a final avalanche), so tags a character apart get unrelated moments: a plain
-// running hash made neighbouring eggs wobble one after another, like a wave down the row.
+// running hash made neighboring eggs wobble one after another, like a wave down the row.
 function wobbleStyle(tag) {
   let h = 0x811c9dc5;
   for (const ch of tag) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
@@ -349,9 +349,9 @@ export function createScreens({
   charmCard.querySelector('.c-back').addEventListener('click', getSnakes);
   charmCard.querySelector('.c-copy').addEventListener('click', () => onCopyCharm());
   byHand.querySelector('textarea').addEventListener('focus', (e) => e.target.select());
-  // The unlock card: the picker, then "Keep this colour?", then "Your egg!" (spec 8.11, Picking the colour). Closing it
-  // before Keep keeps nothing. The colour lives here until Keep hands it to main.js.
-  // The picker opens on a random hue at its middle lightness, so the egg starts in a colour the sliders show and Pick
+  // The unlock card: the picker, then "Keep this color?", then "Your egg!" (spec 8.11, Picking the color). Closing it
+  // before Keep keeps nothing. The color lives here until Keep hands it to main.js.
+  // The picker opens on a random hue at its middle lightness, so the egg starts in a color the sliders show and Pick
   // works straight away.
   const freshPick = (random = Math.random) => ({ hue: Math.floor(random() * 360), light: 0.5 });
   let pick = { hue: 0, light: 0.5 }; // set afresh each time the card opens (no random draw here: it would shift the
@@ -428,7 +428,7 @@ export function createScreens({
   });
 
   // shelf: null for none (a browser tab, spec 8.10), or { own, received, unlock, paste }. unlock: the ribbon under the
-  // Best, "You've unlocked an egg!", until a colour is kept. The shelf shows only with an egg on it; paste shows the
+  // Best, "You've unlocked an egg!", until a color is kept. The shelf shows only with an egg on it; paste shows the
   // paste button, with its hint while there's no egg on it.
   const drawShelf = (shelf) => {
     const own = shelf?.own ?? null;
@@ -557,14 +557,14 @@ export function createScreens({
     setShelf(shelf) {
       drawShelf(shelf);
     },
-    // The unlock card, at the picker on a fresh random colour.
+    // The unlock card, at the picker on a fresh random color.
     showUnlock() {
       pick = freshPick();
       unlockStage('pick', 'You’ve unlocked an egg!');
       drawPick();
       if (!unlockCard.open) unlockCard.showModal();
     },
-    // For ?screen=: the picker with a colour chosen, or "Keep this colour?" for it.
+    // For ?screen=: the picker with a color chosen, or "Keep this color?" for it.
     showUnlockPicked(hue, light, sure = false) {
       pick = { hue, light };
       drawPick();

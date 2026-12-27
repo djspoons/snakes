@@ -633,7 +633,7 @@ try {
     const words = await page.evaluate(() => [...document.querySelectorAll('#title .t-head > div')].map((e) => e.textContent));
     ok(words.join(' / ') === 'The Game Where / Snakes / Eat Each Other', `the title reads "${words.join(' / ')}"`);
     // Where Play falls, on an iPad Air: in the middle when wider than tall, between a third and half of the way down
-    // when taller (the owner on #126). Its centre, as a fraction of the height.
+    // when taller (the owner on #126). Its center, as a fraction of the height.
     const playAt = () => page.evaluate(() => {
       const r = document.querySelector('.t-play button').getBoundingClientRect();
       return (r.top + r.height / 2) / innerHeight;
@@ -1217,7 +1217,7 @@ try {
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     ok(!(await cardOpen(app.page)) && /own egg/.test(await toast(app.page)) && (await kept(app.page)).received.length === 0, 'your own egg coming back is ignored, with a short line');
-    await app.page.goto(origin + '/#c=MS5lZ2cuRkY1RDhGLmszeDlxMg'); // 1.egg.FF5D8F.k3x9q2: a colour in capitals
+    await app.page.goto(origin + '/#c=MS5lZ2cuRkY1RDhGLmszeDlxMg'); // 1.egg.FF5D8F.k3x9q2: a color in capitals
     await app.page.reload();
     await waitFor(app.page, () => window.__game?.state === 'title');
     ok(/didn.t work/.test(await toast(app.page)) && !(await cardOpen(app.page)), 'a link the game can\'t read opens the title screen as usual, with a short line');
@@ -1553,7 +1553,7 @@ try {
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
   //     unlock ribbon under the Best, as wide as it, with Paste; below it there's no ribbon, and in a browser tab neither. The unlock
-  //     card opens on a random colour; closing before Keep keeps nothing; Pick again, a tap outside or Escape on "Keep
+  //     card opens on a random color; closing before Keep keeps nothing; Pick again, a tap outside or Escape on "Keep
   //     this color?" goes back to the picker; Keep keeps the egg with a fresh tag, shows "Your egg!" (Close, a green
   //     Share), and puts it in its nest. Tapping it, or Share on the card, shares its
   //     Charm link (the published address) and counts charm-shared, or copies the link where there's no Share sheet.
@@ -1594,7 +1594,7 @@ try {
       return { hue: Number(card.querySelector('.u-hue').getAttribute('aria-valuenow')), light: Number(card.querySelector('.u-light').getAttribute('aria-valuenow')),
         knobs: [hex(hk), hex(lk)], egg: card.querySelector('.c-egg').innerHTML, pick: !card.querySelector('.u-pickbtn').disabled };
     });
-    // The egg wears the lightness knob's colour; for a whole-number hue (as it opens), both knobs are exactly pickedColour's.
+    // The egg wears the lightness knob's color; for a whole-number hue (as it opens), both knobs are exactly pickedColour's.
     const agrees = (p) => p.egg.includes(p.knobs[1].slice(1)) && p.pick;
     const exact = (p) => p.knobs[0] === '#' + pickedColour(p.hue, 0.5) && p.knobs[1] === '#' + pickedColour(p.hue, p.light / 100);
     await app.page.evaluate(() => (Math.random = () => 0.5));

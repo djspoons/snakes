@@ -421,7 +421,7 @@ function bounce(w, A, B, i, m) {
   }
   nx /= d;
   ny /= d;
-  // If the head has already crossed the body's centre line during this step, the side it is on now is
+  // If the head has already crossed the body's center line during this step, the side it is on now is
   // the wrong one: mirror the push direction back to the side where the step began.
   const j = Math.min(i + 1, t.n - 1);
   const k = Math.max(i - 1, 0);
@@ -484,7 +484,7 @@ function bounce(w, A, B, i, m) {
   w.events.push({ type: 'bounce', snake: A, by: B, x: A.x, y: A.y });
 }
 
-// Whether moving A's head from (ox, oy) to where it is now crosses the centre line of the body of another
+// Whether moving A's head from (ox, oy) to where it is now crosses the center line of the body of another
 // Snake, past its neck, that A can't Bite (other than B, which it was pushed off).
 function pushCrosses(w, A, B, ox, oy) {
   const S = w.gridSnakes;

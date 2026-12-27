@@ -168,7 +168,7 @@ test('the wave is pinned to the ground: a spot the body slides over keeps its sw
 test('growing or shrinking by one Length doesn\'t jump the wave, however far the Snake has come (spec 8.2)', () => {
   // A new Length gives a new wave length, so the body eases a little, more the further back from the head
   // (the tail tip by about a tenth of the sway). But the front of the body, from the neck to a wave past
-  // the ramp, must stay nearly put, not be thrown across its sway by a share of every wave travelled.
+  // the ramp, must stay nearly put, not be thrown across its sway by a share of every wave traveled.
   for (const dL of [1, -1]) {
     const s = solo(120).player;
     place(s, { x: 0, y: 0, angle: 0, L: 120, travelled: 50000 });

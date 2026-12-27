@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { crossingLift, headOverBody, neckUp } from '../src/app/mesh3d.js';
 
 // A trail (head first) of straight stretches through (0, 0) at the given angles, joined by wide half circles far
-// from the centre, with points `step` apart. Returns the trail and each stretch's lift where it passes the centre.
+// from the center, with points `step` apart. Returns the trail and each stretch's lift where it passes the center.
 function stretches(angles, r = 10, step = 2, len = 150) {
   const pts = [];
   const line = (a) => {

@@ -129,7 +129,7 @@ async function main() {
     }
   });
   const wallMin = (Date.now() - t0) / 60000;
-  // Each variant's results under the keys summarise reads: `n|skill|i`.
+  // Each variant's results under the keys summarize reads: `n|skill|i`.
   const resultsOf = (variant) => new Map([...all].filter(([k]) => k.startsWith(`${variant}|`)).map(([k, v]) => [k.slice(variant.length + 1), v]));
   const results = resultsOf('with');
 

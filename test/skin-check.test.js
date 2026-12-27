@@ -15,8 +15,8 @@ const read = (name) => readSkin(SKINS + name);
 const seams = readSeams();
 const fails = (it, list = seams) => checkSkin(it, list).filter((r) => !r.pass).map((r) => r.rule);
 
-// A real Skin with some of its colours, Parts or pictures changed. `body` and `head` are
-// `(x, y, was)` giving a pixel's new grey in the first layer, or a list of them, one a layer.
+// A real Skin with some of its colors, Parts or pictures changed. `body` and `head` are
+// `(x, y, was)` giving a pixel's new gray in the first layer, or a list of them, one a layer.
 function changed(name, { colors, parts, body, head }) {
   const it = read(name);
   const paint = (layers, w, fs) => {
@@ -90,7 +90,7 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
     assert.deepEqual(fails(changed('tiger', { colors: { back: fixed(ARENA_TINT.giant + 0x202020) } })), [13]);
   });
 
-  // most of one half of the Snake in the pattern colour, nearly as dark as the floors; it starts clear of the collar
+  // most of one half of the Snake in the pattern color, nearly as dark as the floors; it starts clear of the collar
   const darkBlock = (from, to) => (x, y) => (y >= from && y < to && x >= 150 && x < 480 ? 255 : 0);
   test('rule 13: one dark side, with the other bright', () => {
     assert.deepEqual(fails(changed('plain', { colors: { bellyPattern: fixed(ARENA_TINT.giant + 0x202020) }, body: darkBlock(BODY_H / 2, 200) })), [13]);
@@ -99,7 +99,7 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
     assert.deepEqual(fails(changed('plain', { colors: { backPattern: fixed(ARENA_TINT.giant + 0x202020) }, body: darkBlock(4, 56) })), [13]);
   });
 
-  // ---- with several pattern colours
+  // ---- with several pattern colors
   const RED = { fixed: '#e02020' }, was = (x, y, w) => w;
   const plainWith = (more) => ({ backPattern: [read('plain').skin.colors.backPattern, ...more] });
   const rimStripe = (x, y) => (x < headX(-0.55) && y > 110 && y < 146 ? 255 : 0);

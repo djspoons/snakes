@@ -168,7 +168,7 @@ describe('the start grace (spec 4.8)', () => {
 });
 
 describe('what an Expert does beyond Good (spec 5, issue 123)', () => {
-  // An Expert or Good Bot at the centre heading +x, with no Food, past the start grace and with no blunders, and
+  // An Expert or Good Bot at the center heading +x, with no Food, past the start grace and with no blunders, and
   // the Player placed as each case needs. It returns the Bot's control after one decision.
   function decide(skill, player, { powerUps = [] } = {}) {
     const w = scene({ food: 0, powerUps: KINDS });

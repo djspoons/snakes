@@ -246,7 +246,7 @@ const titleBest = () => (bestAid !== null ? { score: bestAid, round: Math.max(1,
 
 // ---- Charms (spec 8.11)
 // The shelf: only in the Home Screen app, since a tab never shows what it saves (spec 8.10). Once the Best unlocks the
-// Player's egg, and until a colour is kept, the unlock ribbon shows under the Best. Paste always shows,
+// Player's egg, and until a color is kept, the unlock ribbon shows under the Best. Paste always shows,
 // even with nothing on the shelf, since a tab's Charm card sends every kid to it.
 const shelf = () => {
   if (!homeScreenApp || !charms.known) return null;
@@ -254,7 +254,7 @@ const shelf = () => {
   return { own: charms.own, received: charms.received, unlock, paste: true };
 };
 
-// The unlock card's Keep (spec 8.11): the Player's own egg, in colour with a fresh tag, kept for good. Another page may
+// The unlock card's Keep (spec 8.11): the Player's own egg, in color with a fresh tag, kept for good. Another page may
 // have kept eggs meanwhile (Android shares storage with the tab), so start from what's kept now.
 function keepColour(colour) {
   if (keepCharms) charms = loadCharms(storage);

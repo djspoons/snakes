@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Charms (spec 8.11): a snake egg a Player colours and sends to friends by link. This module is the part with no
+// Charms (spec 8.11): a snake egg a Player colors and sends to friends by link. This module is the part with no
 // screen: the tuned numbers, the Charm link's code, receiving an egg onto the shelf, and keeping Charms in storage.
 // Storage is passed in, so this runs in Node too.
 //
-// An egg is { colour, tag }: six lowercase hex digits, and six random characters from a–z and 0–9. The same tag
+// An egg is { color, tag }: six lowercase hex digits, and six random characters from a–z and 0–9. The same tag
 // means the same egg.
 //
 // The Charm link's code is the text `1.egg.<colour>.<tag>` written as base64url with no padding: `1` is the format,
@@ -57,7 +57,7 @@ export function encodeCharm(egg) {
 
 // What a code holds: { egg }; { newer: true, code } for a Charm in a format or of a kind this version doesn't know,
 // which a newer Snakes may read; or { bad: true } for anything else: not base64url, not shaped like a Charm, an older
-// format, or an egg with a bad colour or tag.
+// format, or an egg with a bad color or tag.
 export function readCharm(code) {
   if (typeof code !== 'string' || !/^[A-Za-z0-9_-]+$/.test(code)) return { bad: true };
   let text;
@@ -168,7 +168,7 @@ export function saveCharms(storage, charms) {
   }
 }
 
-// The colour picker (spec 8.11, Picking the colour): a strip of hues and, below it, a strip from darker through the
+// The color picker (spec 8.11, Picking the color): a strip of hues and, below it, a strip from darker through the
 // hue to lighter. hue: 0–360; light: 0 (darkest) to 1 (lightest), the hue itself at 0.5. Returns six hex digits. The
 // darkest end stops short of black, so an egg's patches still show against its dark shell.
 const PICK_DARK = [0x20, 0x20, 0x20];
@@ -185,8 +185,8 @@ export function pickedColour(hue, light) {
   return mid.map((c, i) => Math.round(c + (to[i] - c) * t).toString(16).padStart(2, '0')).join('');
 }
 
-// Keeping the Player's own egg (spec 8.11, After Keep): colour (six hex digits) with a fresh tag, one no friend's egg
-// on the shelf has. Returns a new value; a Player who already has an egg keeps it, since its colour is fixed once kept.
+// Keeping the Player's own egg (spec 8.11, After Keep): color (six hex digits) with a fresh tag, one no friend's egg
+// on the shelf has. Returns a new value; a Player who already has an egg keeps it, since its color is fixed once kept.
 // random: a function like Math.random.
 export function keepOwn(charms, colour, random = Math.random) {
   if (charms.own) return charms;

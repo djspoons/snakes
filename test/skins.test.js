@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Skins (spec 8.2): each Skin's folder, its colours, and the front map the build works out from its body pattern.
+// Skins (spec 8.2): each Skin's folder, its colors, and the front map the build works out from its body pattern.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ describe('Skin folders (spec 8.2)', () => {
         const png = picture(name, file);
         assert.equal(png.width, w, file);
         assert.equal(png.height, h, file);
-        // each layer fully on or off, but for up to 2 pixels of smoothing: no run of grey is longer both ways
+        // each layer fully on or off, but for up to 2 pixels of smoothing: no run of gray is longer both ways
         for (const l of layersOf(png.data)) {
           const grey = (x, y) => { const v = l[((y + h) % h) * w + ((x + w) % w)]; return v > 0 && v < 255; };
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -51,8 +51,8 @@ describe('Plain (spec 8.2)', () => {
       const c = skinColors(plain, color);
       const white = [255, 255, 255];
       assert.deepEqual(c.back, own);
-      assert.deepEqual(c.backPattern, [mix(own, white, 0.28)]); // banded with the colour mixed 28% with white
-      assert.deepEqual(c.belly, mix(own, white, 0.45)); // the colour mixed 45% with white
+      assert.deepEqual(c.backPattern, [mix(own, white, 0.28)]); // banded with the color mixed 28% with white
+      assert.deepEqual(c.belly, mix(own, white, 0.45)); // the color mixed 45% with white
       assert.deepEqual(c.bellyPattern, [mix(mix(own, white, 0.45), INK, 0.55)]); // thin ink scales
       assert.deepEqual(c.pupil, INK);
     });

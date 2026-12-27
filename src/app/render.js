@@ -493,14 +493,14 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       abilityLayer.addChild(v.ring);
     }
     const R = magnetReach(s);
-    v.ring.position.set(s.x, s.y - K * S3.headZ(v.v3)); // centred on the drawn (raised) head
+    v.ring.position.set(s.x, s.y - K * S3.headZ(v.v3)); // centered on the drawn (raised) head
     const [glow, ...ripples] = v.ring.children;
     glow.scale.set((R * 2.3) / 128); // the glow reaches a little past the reach, faint by then
     for (let k = 0; k < RIPPLES; k++) {
       const t = time / RIPPLE_TIME + k / RIPPLES;
       const ph = t % 1; // 0 at the reach .. 1 at the head
-      // Colour by the order the ripples set off in, so blue and red strictly take turns (with an odd number
-      // of ripples, a colour per ripple would put two blues together once a cycle).
+      // Color by the order the ripples set off in, so blue and red strictly take turns (with an odd number
+      // of ripples, a color per ripple would put two blues together once a cycle).
       ripples[k].tint = (Math.floor(t) * RIPPLES - k) % 2 ? MAGNET_RED : MAGNET_BLUE;
       const rr = R * 1.1 * (1 - ph) + headRadius(s) * ph;
       ripples[k].scale.set((rr * 2) / (128 * 0.88));
@@ -516,7 +516,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
   const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
-  // (spec 8.2). Drawing only: the game still pulls it toward the head's centre.
+  // (spec 8.2). Drawing only: the game still pulls it toward the head's center.
   let pullW = null, pullS = null, pullV = null;
   const mouth = [0, 0];
   // the pieces being pulled, kept while the mouth is worked out and bent once the head is drawn this frame
@@ -585,7 +585,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       g.position.set(at[0], at[1]);
       g.scale.set((r * 5 * taperAt(s, k * gap)) / 64);
       g.tint = s.color;
-      // over the model, centred on its drawn body, about half as strong as the old glow under it (spec 8.2)
+      // over the model, centered on its drawn body, about half as strong as the old glow under it (spec 8.2)
       g.alpha = (0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * (S3.mesh ? 0.5 : 1);
     }
     // Length as a number above the head, so size decides can be read at a glance. Same size on screen
@@ -742,7 +742,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }
     },
-    // Sparkles burst off the Player's Snake in its colour: the Round-cleared moment.
+    // Sparkles burst off the Player's Snake in its color: the Round-cleared moment.
     sparkle(w) {
       const s = w.player;
       const len = bodyLength(s.L);

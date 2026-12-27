@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Snakes drawn as solid 3D models (spec 8.2, 11): every Snake is the same model, wearing the Plain Skin (from its
-// folder, skins/plain/, by way of skin-folders.js) in its own colour; with
+// folder, skins/plain/, by way of skin-folders.js) in its own color; with
 // ?skin= the Player's wears a hidden one, Tiger or Wolf. The floor stays flat, seen from straight above; a point at a
 // height h above it is drawn K × h up the screen.
 //
@@ -16,7 +16,7 @@
 // - Each Snake has its own slice of the depth buffer, back to front in the order of section 8.2, so two Snakes
 //   never mix. Inside its slice depth sorts the Snake's own Parts.
 // - The lower jaw is drawn twice, so it goes under every other Snake (and under Food) but over its own body where
-//   it really is in front: once in colour, before Food, in a depth range behind every Snake; and once again in the
+//   it really is in front: once in color, before Food, in a depth range behind every Snake; and once again in the
 //   Snake's own slice, writing depth only, before the rest of the Snake.
 // - Shadows are soft ribbons on the floor, written to depth behind every Snake, so overlapping shadows don't darken
 //   each other.
@@ -31,7 +31,7 @@ import { skinColors, INK, PERIOD, BELLY_HALF, FRONT_PAD, PATTERN_U, PATTERN_V } 
 
 export const K = 0.65; // how far up the screen a unit of height is drawn
 export const HEAD_DRAWN = 1.3; // the head is drawn this × its hit radius (hr below is the drawn one)
-const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's centre
+const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's center
 const M = 16; // the tube's sides
 export const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
@@ -68,8 +68,8 @@ function skinTextures(pics) {
 }
 
 // ---- the head model and the Parts library, in head space (units of hr): u forward, v to the side, w up. Every
-// Part is a grid surface F(a, b) for a, b in 0..1. Each vertex: position, normal, a fixed colour or a colour role
-// (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 inside an ear, 8 an ear's outside, in the back colour), the
+// Part is a grid surface F(a, b) for a, b in 0..1. Each vertex: position, normal, a fixed color or a color role
+// (1 back, 2 belly, 3 eye white, 4 pupil, 5 nose, 6 iris, 7 inside an ear, 8 an ear's outside, in the back color), the
 // piece it is on (0 the lower jaw, 1 the upper head, which
 // opens), where the checker's old bend bends it (its own u, or a fixed Part's anchor), how far it is from the jaw
 // line, and which pupil it moves with (-1, 1, or 0 none).
@@ -91,7 +91,7 @@ class Model {
     this.groups = []; // each surface's vertices, for the parts-and-motion checker: { from, to, part, fixed, id }
     this.fixed = false; // whether the Part being built is a fixed Part (not the snout itself)
     this.carry = false; // whether the Part being built carries the head pattern on up from the head under it
-    this.skin = null; // the Skin the head is built for (a beak takes its colour)
+    this.skin = null; // the Skin the head is built for (a beak takes its color)
     this.eye = null; // the eye's ball radii and where its pupil sits on it (ahead, out), for the pupils' look
   }
   // id: which part each vertex is on, for the checker's pictures (PART_NAMES), a number or a function of (p, n)
@@ -194,7 +194,7 @@ const PARTS = {
   snout: (m) => snout(m, 1.3, 0.42, 1.15, 0.3),
   // the pointier snout (Tiger): a little longer, and narrower toward the tip
   'pointed-snout': (m) => snout(m, 1.36, 0.5, 1.2, 0.37),
-  // fangs down from the upper head, small teeth up from the jaw, in the same colour for every Skin
+  // fangs down from the upper head, small teeth up from the jaw, in the same color for every Skin
   teeth(m) {
     for (const sd of [-1, 1]) {
       m.surface(lathe((a) => [0.07 * (1 - a), -0.32 * a], [0.95, sd * 0.36, 0.13], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, anchor: 0.95, id: 6 });
@@ -212,7 +212,7 @@ const PARTS = {
       m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd, id: 10 });
     }
   },
-  // an almond eye (Wolf): a ball with a round iris and a big round pupil, under lids in the back colour that leave an
+  // an almond eye (Wolf): a ball with a round iris and a big round pupil, under lids in the back color that leave an
   // opening pointed at both ends, edged in ink. The iris turns under the lids, so it never spills over them.
   'almond-eye'(m) {
     const R = [0.33, 0.33, 0.2], LONG = 1.0, HIGH = 0.45; // the opening's half length and half height, as slopes
@@ -290,7 +290,7 @@ const PARTS = {
     }
   },
   // rounded ears (Tiger): a thin flattened cone, rounded at the top like a cat's, at the back of the head, tipped out
-  // and back; its front is the ear colour inside a rim of the back colour. It rides the upper head as the mouth opens.
+  // and back; its front is the ear color inside a rim of the back color. It rides the upper head as the mouth opens.
   'round-ears'(m) {
     const R0 = 0.32, H = 0.62, prof = (a) => [R0 * Math.sqrt(Math.max(0, 1 - a ** 2.2)), H * a];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -304,7 +304,7 @@ const PARTS = {
     }
   },
   // pointed ears (Wolf): at the rounded ears' place, taller, thicker and coming to a point. Each is a thick leaf
-  // cupped forward: its side edges curl toward the front, round the ear colour, and its tip leans forward.
+  // cupped forward: its side edges curl toward the front, round the ear color, and its tip leans forward.
   'pointed-ears'(m) {
     const R0 = 0.35, H = 0.8, THICK = 0.3, CUP = 0.3, LEAN = 0.1;
     const wide = (a) => R0 * Math.pow(Math.max(0, 1 - a), 0.75);
@@ -328,8 +328,8 @@ const PARTS = {
 
 // ---- head Parts for the kids' Skins (issue 268): a hooked beak and a needle, two crests, heart ears
 
-// A beak's colour is the Skin's own `beak` colour, which must be fixed: the head model is built once for each Skin, so a
-// colour that changes with the Snake's can't be built into it. Without one, the beak is in the head's colours.
+// A beak's color is the Skin's own `beak` color, which must be fixed: the head model is built once for each Skin, so a
+// color that changes with the Snake's can't be built into it. Without one, the beak is in the head's colors.
 function beakColour(m) {
   const c = m.skin?.colors?.beak;
   if (!c) return null;
@@ -339,7 +339,7 @@ function beakColour(m) {
 // A beak: the default upper head and jaw, but ahead of `from` × hr each narrows toward a point (`taper`), the upper one
 // flattening (`flat`) and dropping toward its tip, and hooking down in front of the jaw's tip (`hook`). `long` and
 // `jawLong`: how far out the upper head and the jaw reach; behind the middle both are the default snout's, so the head's
-// back is every Snake's. Ahead of `from` both are in the beak colour, if the Skin has one. It narrows smoothly all along,
+// back is every Snake's. Ahead of `from` both are in the beak color, if the Skin has one. It narrows smoothly all along,
 // with no crease round it: `ex` above 1 narrows slowly at first (a hooked beak), below 1 quickly, then runs on thin to
 // its point (a needle).
 function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, jawNarrow = 0.3 }) {
@@ -352,7 +352,7 @@ function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, 
     const w = (q[2] > 0 ? (q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2]) * (1 - flat * g(s)) : q[2] * 0.14) + 0.12 - hook * s ** 3;
     return [u, q[1] * wide, w];
   }, 0.8), 96, 48, { pat: true, color: (p, n) => {
-    // the mouth's roof, but for under a hooked tip, which shows the beak's colour as it hooks down
+    // the mouth's roof, but for under a hooked tip, which shows the beak's color as it hooks down
     if (n[2] < -0.55 && !(col && p[0] > tipU - 0.3)) return MOUTH_ROOF;
     return col && p[0] > from ? col : 1;
   }, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
@@ -364,7 +364,7 @@ function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, 
 }
 
 // A crest: five feathers fanned across the back of the head, each a leaf from a root set into the head, `L` × hr long
-// and `W` wide, `T` × W thick, along a direction `pitch` up from pointing back and `yaw` out to the side. Its colours are
+// and `W` wide, `T` × W thick, along a direction `pitch` up from pointing back and `yaw` out to the side. Its colors are
 // the crest's own, as drawn, whatever the Skin: `eagle`, pointed and dark brown with an orange vein and lighter barbs;
 // `plume`, round-tipped in blues and lilac in turn, each with a dark dot near its tip.
 const FEATHER = { brown: [86, 38, 26], barb: [150, 70, 40], vein: [214, 96, 40] };
@@ -398,7 +398,7 @@ function crest(m, kind, feather) {
 
 // Heart ears: a heart on each side of the back of the head, thick and rounded, set into the head, leaning back and
 // drooping out, its face turned forward, out and up so it shows from above and from the side. Its front is the ear
-// colour (7) with a small diamond of the back colour in the middle, its back the back colour (8), and an ink line runs
+// color (7) with a small diamond of the back color in the middle, its back the back color (8), and an ink line runs
 // round it between the two, like the outline of a painted heart.
 function heartEar(m, c, S, out, droop, back) {
   const up = nrm([-back, out * Math.sin(droop), Math.cos(droop)]), fw0 = [1, out * 0.7, 0.4], k0 = dot3(fw0, up);
@@ -420,7 +420,7 @@ function heartEar(m, c, S, out, droop, back) {
 
 Object.assign(PARTS, {
   // a hooked beak (Eagle): the upper head narrows ahead of the eyes and hooks down in front of the jaw's tip, the jaw
-  // narrowing under it as the lower beak, both in the beak colour
+  // narrowing under it as the lower beak, both in the beak color
   'hooked-beak': (m) => beak(m, { long: 1.42, jawLong: 1.16, from: 0.74, taper: 0.82, hook: 0.3 }),
   // a needle (Hummingbird): upper and lower halves narrowing together to a point 2.3 × hr out, straight. Past the head
   // box's 1.6 out, which holds for Parts on top of the head, not the snout
@@ -529,10 +529,10 @@ void main() {
   vView = p.y * ${KS} + p.z; // how near the camera, for the checker's depth picture
   gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
 }`;
-// a pattern over a colour: its three layers, each in its own colour, painted in order
+// a pattern over a color: its three layers, each in its own color, painted in order
 const PAINTED = `
 vec3 painted(vec3 col, mat3 pat, vec3 on) { return mix(mix(mix(col, pat[0], on.r), pat[1], on.g), pat[2], on.b); }`;
-// how much of each layer of the body pattern is on here (0..1): the back takes them in its pattern colours, the belly
+// how much of each layer of the body pattern is on here (0..1): the back takes them in its pattern colors, the belly
 // in its own. The collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
 export const BODY_PATTERN = `
 uniform sampler2D uTex; uniform sampler2D uFront; uniform float uCollar;
@@ -663,7 +663,7 @@ void main() {
   vec3 col = vRole < 0.5 ? vColor : vRole < 1.5 ? uBack : vRole < 2.5 ? uBelly : vRole < 3.5 ? uEye : vRole < 4.5 ? uPupil : uNose;
   // the iris and the ear only near their own roles: at a Part's very edge the role can stray past the last one
   if (abs(vRole - 6.0) < 0.25) col = uIris;
-  // an ear is the ear colour inside (7) and the back colour outside (8): next to each other, so that between the two
+  // an ear is the ear color inside (7) and the back color outside (8): next to each other, so that between the two
   // the role passes no other Part's
   else if (vRole > 6.75) col = vRole < 7.5 ? uEar : uBack;
   if (vPat > 0.5 && ((vRole > 0.5 && vRole < 1.5) || vRole > 7.5)) col = painted(col, uHeadPat, texture(uHeadTex, vHeadUV).rgb); // the head pattern
@@ -673,7 +673,7 @@ void main() {
 
 // ---- the drawn body: bends, the collar, head-on Bounces, the crossing bump
 
-// No bend drawn tighter than BEND_R body radii: a point that bends tighter is nudged toward its neighbours' middle,
+// No bend drawn tighter than BEND_R body radii: a point that bends tighter is nudged toward its neighbors' middle,
 // again and again, until none does. Points before `pin` (the collar) stay put. Drawing only.
 export function bendLimit(X, Y, n, r, pin = 1, rounds = 60) {
   const lim = (1 / (BEND_R * r)) * 1.05;
@@ -712,7 +712,7 @@ function cellsAround(x, y, fn, span = 1) {
   }
 }
 // How high the head must rise to go over its own body rather than into it: the trail lifts a stretch only where its
-// own points cross, but the head is wider than the body and its snout reaches 1.5 hr ahead of its centre. So it looks
+// own points cross, but the head is wider than the body and its snout reaches 1.5 hr ahead of its center. So it looks
 // along the whole head, from its back rim to its tip, for the body (well behind the neck) under it, by each place's
 // half width and the body's own radius there, and lifts the head a level above the highest it finds, as crossingLift
 // does. Uses crossingLift's grid.
@@ -873,7 +873,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   shadowState.blend = true;
   const f32 = (value) => ({ value, type: 'f32' });
   const v3 = (c) => ({ value: f3(c), type: 'vec3<f32>' });
-  const m3 = () => ({ value: new Float32Array(9), type: 'mat3x3<f32>' }); // a region's three pattern colours
+  const m3 = () => ({ value: new Float32Array(9), type: 'mat3x3<f32>' }); // a region's three pattern colors
   const depthU = () => new UniformGroup({ uSlice: f32(0.5), uHalf: f32(0.01), uRefY: f32(0), uSpan: f32(1000) });
 
   // instance attributes, read twice from one buffer: the point at the stretch's head end, and the next one
@@ -918,7 +918,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: probe ? probe.head : HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }), ...probeRes } });
       const upper = new Mesh({ geometry: geo.upper, shader: headShader(headD, 0) });
       const jawDepth = new Mesh({ geometry: geo.jaw, shader: headShader(headD, 1) }); // in the Snake's own slice, depth only
-      const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in colour, under Food and every Snake
+      const jaw = new Mesh({ geometry: geo.jaw, shader: headShader(jawFarD, 0) }); // in color, under Food and every Snake
       body.state = solid();
       upper.state = solid();
       jaw.state = solid();
@@ -986,7 +986,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     v.jaw.visible = false;
   }
 
-  // Depth slices, back to front in the order the views are given. The jaws' colour pass gets a matching slice in a
+  // Depth slices, back to front in the order the views are given. The jaws' color pass gets a matching slice in a
   // range behind every Snake (and in front of the shadows).
   function order(views) {
     const gap = 1.8 / SLICES, far = 0.04 / SLICES;

@@ -231,7 +231,7 @@
     90%, 100% { transform: translate(calc(-1 * min(30vw, 260px)), 0); box-shadow: 0 6px 0 #8a94a3; opacity: 0; }
   }
 
-  /* ---- end screen: one centred column, sized to fit the shorter side */
+  /* ---- end screen: one centered column, sized to fit the shorter side */
   #end { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
     background: rgba(4,6,9,0.45); pointer-events: auto; touch-action: none; }
   #end .col { display: flex; flex-direction: column; align-items: center; gap: min(3vmin, 22px);
@@ -511,7 +511,7 @@
   #charm::backdrop, #pastebox::backdrop, #unlock::backdrop { background: transparent; }
   #charm .t-card, #unlock .t-card { text-align: center; }
   #charm .t-card, #pastebox .t-card, #unlock .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-  /* The unlock card (spec 8.11, Picking the colour): pick, then "Keep this colour?", then "Your egg!". */
+  /* The unlock card (spec 8.11, Picking the color): pick, then "Keep this color?", then "Your egg!". */
   #unlock:not(.pick) .u-pick, #unlock:not(.sure) .u-sure, #unlock:not(.done) .u-done { display: none; }
   .u-strip { position: relative; height: min(12vmin, 60px); margin: 0 min(5vmin, 26px); border-radius: 999px; touch-action: none;
     cursor: pointer; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.2);

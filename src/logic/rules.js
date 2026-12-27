@@ -93,14 +93,14 @@ export const POWER_UP_MIN = 2; // … but at least this many
 export const POWER_UP_DELAY = 5; // seconds after one is eaten until the next appears
 export const POWER_UP_WALL_GAP = 200; // a Power-up appears at least this far inside the wall …
 export const POWER_UP_CLEAR_HEADS = 400; // … at least this far from every live Snake's head …
-export const POWER_UP_GAP = 600; // … and at least this far from every other Power-up, centre to centre
+export const POWER_UP_GAP = 600; // … and at least this far from every other Power-up, center to center
 export const SUPER_SPEED_MULT = 1.5; // speed with Super Speed = SPEED × this, and Boost multiplies on top
 export const SUPER_SPEED_TIME = 10; // seconds Super Speed lasts
 export const SUPER_MAGNET_REACH = 3; // with Super Magnet, the magnet reaches this many times as far …
 export const SUPER_MAGNET_PULL = 1.5; // … and pulls this many times as fast
 export const SUPER_MAGNET_TIME = 10; // seconds Super Magnet lasts
 
-// ---- colours (spec 5)
+// ---- colors (spec 5)
 export const PLAYER_COLOR = 0xffd23f; // the Player's Snake, always
 // Bots take these in turn.
 export const BOT_COLORS = [0x4cc9f0, 0xf72585, 0x7bd389, 0xff8c42, 0xb388ff, 0x2ec4b6, 0xff5d73, 0x9ad1ff, 0xe0aaff, 0x80ffdb];

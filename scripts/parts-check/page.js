@@ -3,7 +3,7 @@
 
 // The parts-and-motion checker (spec 12, rules 1 to 9), the page run.mjs opens. It plays the motion set on the game's
 // own model (mesh3d.js) with the test Skin, and for every checked frame draws five pictures of the same moment: the
-// flat colours, which Snake and part each pixel is (nearest surface and farthest), and how near the camera it is
+// flat colors, which Snake and part each pixel is (nearest surface and farthest), and how near the camera it is
 // (nearest and farthest). The rules are checked on those pictures, plus the head model posed as the game's head
 // shader poses it, for the rules about the head's own frame (5, 6, 9). window.__check(opts) runs it.
 
@@ -25,7 +25,7 @@ app.stage.addChild(world);
 shadowLayer.visible = false; // the pictures leave the floor bare
 const skins = await loadSkins();
 
-// ---- the test Skin: each part in its own flat colour, the body's pattern in bold stripes, no light (spec 12)
+// ---- the test Skin: each part in its own flat color, the body's pattern in bold stripes, no light (spec 12)
 export const TEST = { back: [40, 110, 235], stripe: [255, 220, 30], belly: [235, 235, 235] };
 const PC = [[0, 0, 0], TEST.back, [150, 90, 230], [120, 20, 40], [240, 140, 40], [200, 60, 60], [255, 255, 200], [255, 250, 190], [255, 255, 255], [255, 200, 0], [20, 20, 20], [60, 20, 20], [235, 40, 200], [235, 40, 200], [235, 40, 200]];
 // Its body pattern: three bold bars a repeat across the back, the belly plain; worn with Plain's head shapes as
@@ -141,7 +141,7 @@ const EYE_PARTS = [8, 9, 10];
 // ---- reading the pictures
 const pics = { C: new Uint8Array(W * H * 4), IF: new Uint8Array(W * H * 4), DF: new Uint8Array(W * H * 4), IB: new Uint8Array(W * H * 4), DB: new Uint8Array(W * H * 4) };
 const raw = new Uint8Array(W * H * 4);
-// the box round every Snake's pixels in the id picture; the floor's colour in the test Skin's picture
+// the box round every Snake's pixels in the id picture; the floor's color in the test Skin's picture
 const BOX = { x0: 0, y0: 0, x1: W - 1, y1: H - 1 }, FLOOR = [0x20, 0x20, 0x20, 255];
 function grabBox(out, fill) {
   const { x0, y0, x1, y1 } = BOX, w = x1 - x0 + 1, h = y1 - y0 + 1;
@@ -166,8 +166,8 @@ const dOf = (I, i) => I[i + 2] * 8; // distance from the head along the body
 function render(views, mode, far) {
   for (const v of views) v.u.probe.uniforms.uMode = mode + (far ? 10 : 0);
   app.renderer.background.color = mode === 1 ? 0x202020 : 0x000000;
-  // the farthest surface: depth test flipped, and the jaws' colour pass (behind every Snake) left out, their
-  // depth-only pass drawn in colour instead, so depth alone decides
+  // the farthest surface: depth test flipped, and the jaws' color pass (behind every Snake) left out, their
+  // depth-only pass drawn in color instead, so depth alone decides
   jawLayer.visible = !far;
   if (far) { gl.clearDepth(0); gl.depthFunc(gl.GREATER); }
   app.renderer.render(app.stage);
@@ -249,7 +249,7 @@ window.__check = async function (opts = {}) {
       const u = v.u;
       if (M.oneSlice) { u.bodyD.uniforms.uSlice = u.headD.uniforms.uSlice = 0.5; u.jawFarD.uniforms.uSlice = 0.96; }
     }
-    // the lab's jaw: drawn once, in colour, in its own Snake's depth slice
+    // the lab's jaw: drawn once, in color, in its own Snake's depth slice
     const labJaw = () => { if (M.labJaw) for (const v of views) for (const k of ['uSlice', 'uHalf', 'uSpan', 'uRefY']) v.u.jawFarD.uniforms[k] = v.u.headD.uniforms[k]; };
     const zoom = scene.zoom || 2.2, steps = Math.round(scene.secs * 60);
     const closedJaw = [];
@@ -499,7 +499,7 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
     if (deep > lim) fail(7, ax, ay, `a corner in the outline (${deep.toFixed(1)} px deep, limit ${lim.toFixed(1)})`, deep / lim);
   });
 
-  // rule 8: on the body, every pixel is one of the test Skin's own colours, except a pixel or two of smoothing where
+  // rule 8: on the body, every pixel is one of the test Skin's own colors, except a pixel or two of smoothing where
   // two of them meet
   const pure = [TEST.back, TEST.stripe, TEST.belly];
   const which = (i) => { let best = -1, bd = tol.mid; pure.forEach((c, k) => { const d = Math.abs(C[i] - c[0]) + Math.abs(C[i + 1] - c[1]) + Math.abs(C[i + 2] - c[2]); if (d < bd) { bd = d; best = k; } }); return best; };

@@ -512,7 +512,7 @@ describe('Bite immunity (spec 4.6)', () => {
 });
 
 describe('Bounce side (spec 4.6)', () => {
-  // The head starts a step just short of the body's centre line and its move takes it across: the
+  // The head starts a step just short of the body's center line and its move takes it across: the
   // side it came from is where the step began, so it must end the step there.
   const cases = [
     { name: 'Boosting straight across', y0: -2, x0: 0, angle: deg(90), boost: true },

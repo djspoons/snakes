@@ -14,5 +14,5 @@ owner decides and merges.
   touches before writing code.
 - **Design:** read [`docs/design.md`](docs/design.md) before you add or change a screen, a card, a button or any words
   on screen. It has the words and picture for every button, how a card closes, and the check a changed screen passes.
-- **Words:** [`CONTEXT.md`](CONTEXT.md). Use its capitalised terms in code, docs, issues and pull requests.
+- **Words:** [`CONTEXT.md`](CONTEXT.md). Use its capitalized terms in code, docs, issues and pull requests.
 - **Commands and layout:** [`README.md`](README.md).

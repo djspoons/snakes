@@ -34,12 +34,12 @@ Snakes' interfaces, most stable first:
 4. **Internals:** a Bot's brain (`nextThink`, `want`, `p`), a Snake's trail and `immune` map, the spatial
    grids, and anything else `window.__game` exposes.
 
-Prefer the most stable interface that can observe the behaviour.
+Prefer the most stable interface that can observe the behavior.
 
 **Implementation-coupled test**:
-A test that fails when the code is rewritten without changing its behaviour, or that would still pass if
-the behaviour it names broke. The common case is a test that **mirrors the code**: its expected outcome
-was written by reading the implementation, not from a statement of behaviour (the spec, `CONTEXT.md`, an
+A test that fails when the code is rewritten without changing its behavior, or that would still pass if
+the behavior it names broke. The common case is a test that **mirrors the code**: its expected outcome
+was written by reading the implementation, not from a statement of behavior (the spec, `CONTEXT.md`, an
 issue's decision, what the Player would expect). The test for it: could you write the expected outcome
 without reading the code under test?
 
@@ -51,7 +51,7 @@ units/s, `SPEED` × `BOOST_MULT` with Boost", not "moves 150 units/s". A test th
 whenever a number is retuned.
 
 **Scenario**:
-The world a test sets up. Place what the behaviour needs with the helpers in `test/helpers.js` (`scene`,
+The world a test sets up. Place what the behavior needs with the helpers in `test/helpers.js` (`scene`,
 `place`, `placeAlong`), and drive Bots with `fixedBrain`, so the outcome follows from the rule alone. A
 test whose outcome depends on where its seed happened to put Bots and Food fails Survives: a change to
 spawning, to the Bots or to the order of random draws changes that Arena without changing the rule.
@@ -62,8 +62,8 @@ table as JSON), `run`, `events`, `remains`, `trailPoints`. Any test may use one.
 Snake's internals (`place` sets its trail, `immune` and `boostArmed`) lives in `test/helpers.js`, so a
 change to the internals is one edit there. Put new set-up there too, not in a test.
 
-**Behavioural dependency**:
-Code that contributes behaviour the test's outcome depends on: the Round table and the Bots' brains. A
+**Behavioral dependency**:
+Code that contributes behavior the test's outcome depends on: the Round table and the Bots' brains. A
 rule test (movement, Boost, the wall, collisions, Food and Remains) replaces them with stand-ins:
 `handRound` for the Round and `fixedBrain` for each Bot. It never uses the real table or real Bots,
 because retuning a Round or a Bot changes those outcomes without changing any rule. Bot tests use the real
@@ -119,15 +119,15 @@ own rules above.
 ## Checklist
 
 **Dealbreakers.** A test that fails either is rewritten or proposed for deletion.
-- **Detects**: it fails when the behaviour its name describes breaks.
-- **Survives**: it passes through any rewrite that keeps that behaviour, including retuning a named
+- **Detects**: it fails when the behavior its name describes breaks.
+- **Survives**: it passes through any rewrite that keeps that behavior, including retuning a named
   constant.
 
 **Tie-breakers**, for choosing among tests that pass both:
-- **Unique**: no other test checks the same behaviour, at any level: logic tests, whole-Round tests, page
+- **Unique**: no other test checks the same behavior, at any level: logic tests, whole-Round tests, page
   checks, the offline check. Between overlapping tests, keep the one on the more stable interface. A page
   check doesn't recheck what a logic test can observe.
-- **Legible**: its name states one behaviour and the spec section it comes from ("(spec 4.6)"), and its
+- **Legible**: its name states one behavior and the spec section it comes from ("(spec 4.6)"), and its
   body checks exactly that.
 - **Cheap**: fast, with little set-up. A logic test takes milliseconds; whole-Round tests and browser
   checks take seconds or minutes.
@@ -146,22 +146,22 @@ second), use a tolerance derived from the rules and explained in the test, such 
 - **Keep.**
 - **Rewrite** onto a more stable interface, onto named constants, or to check observable state instead of
   mirroring the code.
-- **Move** between logic tests, whole-Round tests and browser checks, to match what the behaviour needs.
+- **Move** between logic tests, whole-Round tests and browser checks, to match what the behavior needs.
 - **Merge.** Tests that check one rule against different inputs become one test that loops over named
   cases, so a failure names its case (as `for (const [AL, BL] of …)` does in `test/collisions.test.js`).
   Separate tests sharing a helper are fine when cases need different set-up.
-- **Delete**, naming the test that still covers the behaviour, or showing where the behaviour was removed.
-- **Propose deletion** of a test that fails the checklist, even when no other test covers its behaviour.
+- **Delete**, naming the test that still covers the behavior, or showing where the behavior was removed.
+- **Propose deletion** of a test that fails the checklist, even when no other test covers its behavior.
   The owner approves each one.
 
-Every rewrite, merge and deletion is backed by a **break-it check**: temporarily break the behaviour,
+Every rewrite, merge and deletion is backed by a **break-it check**: temporarily break the behavior,
 confirm the new or named test fails, then revert. For a named constant, break its use (drop it from the
 code that applies it), not its value. Record the break and the failing test in the commit message.
 
 ## A pass
 
 1. Pick one test file, or one browser check. For each test, find the tests elsewhere that check the same
-   behaviour (the other test files, the whole-Round tests, the browser checks), since Unique is judged
+   behavior (the other test files, the whole-Round tests, the browser checks), since Unique is judged
    across them.
 2. Write a **verdict table**: every test in the file, its action, and the checklist reason. A merge names
    the tests it absorbs; a deletion names its replacement.
@@ -178,7 +178,7 @@ One pass, one pull request.
 (`test/rules.test.js`) asserts the value of each of 30 constants. Each expected value is a copy of the
 source, so the test fails Survives on every retune, and it fails Detects for a misuse: if `world.js`
 stopped applying `GRACE`, the test would stay green. Delete it constant by constant, naming for each the
-behaviour test whose break-it check fails when that constant's use is dropped. Where no test covers a use
+behavior test whose break-it check fails when that constant's use is dropped. Where no test covers a use
 yet, write one first.
 
 **A number in a name → rewrite.** "a Good Bot doesn't attack in the first 3 s, and does after"
@@ -191,9 +191,9 @@ further" (`test/bots.test.js`) compares the rows of a table written in the test 
 Giving Passive the Good level's reaction time and aim in `PROFILES` leaves it green, so it fails Detects. The ordering is a rule
 (spec 5), so rewrite it to read each level's profile from `makeBrain` and compare those.
 
-**Content check posing as behaviour → split.** "Round N is the spec's row" (`test/rounds.test.js`)
+**Content check posing as behavior → split.** "Round N is the spec's row" (`test/rounds.test.js`)
 compares each table row, Target Times included, with a copy written in the test. Every `npm run
 round-sim` rewrites the Target Times and breaks it, so it fails Survives. The content part ("rounds.json
-loads with Rounds 1–10 and every field a row needs") stays a content check. The behaviour, that the table
+loads with Rounds 1–10 and every field a row needs") stays a content check. The behavior, that the table
 rows are what play gets, already has its own test: "roundSettings for Rounds 1–10 is the table row as
 written". Delete the copy, naming that test.
