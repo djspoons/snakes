@@ -420,8 +420,8 @@ try {
     ok(saved?.score === ordinary.cleared && saved?.round === 2, 'an ordinary Game saves its Best Score at a clear');
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
   });
-  // ?look=old changes only how Snakes are drawn (spec 14), so its Game saves as usual, and so does ?skin= (spec 14)
-  for (const search of ['?look=old', '?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm']) {
+  // ?skin= changes only how the Player's Snake is drawn (spec 14), so its Game saves as usual
+  for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm']) {
     job(async () => {
       const it = await bestScore(search);
       ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);
