@@ -138,7 +138,9 @@ The title screen has four places, each with one job:
 
 - Things in one place sit 6px to 16px apart. Different places are at least 24px apart.
 - Rows share the empty space: the biggest gap is at most twice the smallest. Set gaps from the screen's height, since a
-  phone is narrow but tall.
+  phone is narrow but tall. One exception: on the title screen, Play stays near the middle (between a third and half of
+  the way down upright), so the room under Play and the Best can be bigger than the gaps above
+  ([issue 293](https://github.com/djspoons/snakes/issues/293)).
 - Taller than wide, a screen is one column. Wider than tall, its rows sit side by side.
 - Things that come and go, like the shelf and the news, keep their room while hidden, so Play never moves.
 
@@ -168,7 +170,7 @@ it at its fullest and its emptiest. It's done when every answer is yes:
 
 1. Is there at most one green button, and is it the first thing you see?
 2. Does every button have a picture and a verb inside it, and a row in the table above?
-3. On the title screen, are different places at least 24px apart, with the biggest gap at most twice the smallest?
+3. On the title screen, are different places at least 24px apart, with the gaps above Play even? (Below Play may be bigger.)
 4. Is Play in the same spot at its fullest and its emptiest?
 5. Is every card wholly on the screen, with its buttons in view? Only About may have more to scroll to.
 
@@ -178,6 +180,5 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| The title screen on a phone | Gaps from 2px to 275px | None yet |
 | Reduced motion | Only the eggs, Paste link's wiggle and the Settings drawings stop | None yet |
 | Spelling | The spec, code and comments use British spelling. On-screen words are already American | None yet |
