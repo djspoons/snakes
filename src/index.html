@@ -294,8 +294,8 @@
     .t-name { font-size: min(21vmin, 160px); }
     #title .t-play button { font-size: min(9vmin, 52px); }
     /* In the app the shelf's room and Paste's hint take about 150px of the height, so on a phone on its side the
-       title gives way: it's whatever height is left once the rest and three 24px gaps fit. */
-    #title.app .t-name { font-size: min(21vmin, 160px, calc(100vh - 345px)); }
+       title gives way: it's whatever height is left once the rest and three 24px gaps fit, but never under 40px. */
+    #title.app .t-name { font-size: clamp(40px, 100vh - 345px, min(21vmin, 160px)); }
     .t-slot, .t-play { grid-row: 2; align-self: center; margin-top: 0; }
     .t-slot { grid-column: 1; } .t-play { grid-column: 2; }
     .t-slot:empty { display: block; }
