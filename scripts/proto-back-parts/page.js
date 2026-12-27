@@ -51,6 +51,9 @@ const SCENES = [
     scripted({ L: 60, x: 0, y: 0, prio: 0, script: (t) => ({ turn: 0.1 * Math.sin(t * 2) }) }),
     (() => { const b = scripted({ L: 120, x: 150 * 2.8 - 0.36 * bodyLength(60), y: -420, angle: Math.PI / 2, prio: 2, script: () => ({}) }); b.isPlayer = false; b.color = 0xff8c42; return b; })(),
   ] },
+  // two 90° Bounces close together (a U-turn), then turning hard back across its own body
+  { name: 'u-turn', secs: 4, snakes: () => [scripted({ L: 60, script: (t) => ({ bounce: once(t, 0.5) || once(t, 0.75) ? deg(90) : 0, turn: t > 0.8 ? 1 : 0 }) })] },
+  { name: 'u-turn-out', secs: 4, snakes: () => [scripted({ L: 60, script: (t) => ({ bounce: once(t, 0.5) || once(t, 0.75) ? deg(90) : 0, turn: t > 0.8 ? -1 : 0 }) })] },
   { name: 'tail-under', secs: 5, snakes: () => [scripted({ L: 40, script: (t) => ({ turn: t < 0.2 ? 0 : 1 }) })] },
 ];
 
@@ -144,7 +147,7 @@ window.__folds = ({ back, scene }) => {
     snakes.forEach((s, i) => { s.step(DT); S.step(views[i], s.want, DT); S.draw(views[i], s, DT); });
     const bf = views[0].bfold ?? [];
     let m = 0, k = -1;
-    bf.forEach((a, i) => { if (a > m) { m = a; k = i; } });
+    bf.forEach((a, i) => { if (a > 0.05 && k < 0) k = i; if (a > m) m = a; });
     out.push({ t: +((f + 1) / 60).toFixed(3), fold: +m.toFixed(2), piece: k });
   }
   return out;

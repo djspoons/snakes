@@ -841,6 +841,7 @@ function ribbonTemplate() {
 //     higher) | none (they poke through, to show the problem)
 //   ?backbend=bend (the fin bends with the body) | rigid (it keeps its shape, set by the body at its middle)
 //   ?backlight=true (lit as the game lights everything) | up (lit as if they faced up, like the top of the back)
+//   ?backreach=<body radii behind the head they may reach, default 20: the stretch nothing passes over when steering; all for the whole body>
 //   ?finat=<share of the body's length from the head to the fin's front, default 0.3>
 // Built on the CPU each frame as small grids, one per fin or spike, laid along the drawn body's spine.
 export const PROTO_BACK = (() => {
@@ -849,7 +850,7 @@ export const PROTO_BACK = (() => {
   if (!kind) return null;
   return {
     kind, style: q.get('backstyle') ?? 'up', cross: q.get('backcross') ?? 'fold', bend: q.get('backbend') ?? 'bend',
-    finAt: +(q.get('finat') ?? 0.3), light: q.get('backlight') ?? 'true', all: q.get('backall') === '1',
+    finAt: +(q.get('finat') ?? 0.3), light: q.get('backlight') ?? 'true', reach: q.get('backreach') === 'all' ? Infinity : +(q.get('backreach') ?? 20), all: q.get('backall') === '1',
   };
 })();
 // sizes in body radii: the fin's base along the spine and height; each spike's base and height, and the gap between
@@ -912,12 +913,13 @@ function protoBackPieces(back, s, r, hr, len) {
   const painted = back.style === 'painted';
   if (back.kind === 'fin' || back.kind === 'both') {
     // its front a share of the body's length from the head, never nearer than the spikes start
-    const d0 = Math.max(hr * SPIKE_FROM, back.finAt * len);
+    const reach = (back.reach ?? Infinity) * r;
+    const d0 = Math.max(hr * SPIKE_FROM, Math.min(back.finAt * len, reach - FIN.B * FIN.TIP * r));
     if (d0 + FIN.B * FIN.TIP * r < len - r) out.push({ kind: painted ? 2 : 0, d0, k: 1, grid: painted ? PAINT_GRID : FIN_GRID, at: painted ? paintFinAt : finAt, len: FIN.B * FIN.TIP, H: FIN.H, painted });
   }
   if (back.kind === 'spikes' || back.kind === 'both') {
     // from SPIKE_FROM hr behind the head to the last stretch before the tail, smaller toward the tail
-    const from = hr * SPIKE_FROM, to = len - 2.5 * r;
+    const from = hr * SPIKE_FROM, to = Math.min(len - 2.5 * r, (back.reach ?? Infinity) * r - SPIKE.B * SPIKE.TIP * r);
     for (let d0 = from; d0 < to; d0 += SPIKE.GAP * r) {
       const k = 1 - 0.55 * ((d0 - from) / Math.max(1, to - from));
       out.push({ kind: 1, d0, k, grid: painted ? PAINT_GRID.map((g) => Math.ceil(g / 2)) : SPIKE_GRID, at: painted ? paintSpikeAt : spikeAt, len: SPIKE.B * SPIKE.TIP * k, H: SPIKE.H * k, painted });
