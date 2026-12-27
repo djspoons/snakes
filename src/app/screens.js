@@ -17,6 +17,10 @@ const $ = (sel) => document.querySelector(sel);
 const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
+// When the iPad asks for reduced motion, things go straight to where they end up (docs/design.md, Motion; issue 295):
+// no number flies, no sparkles burst, and the CSS stops every animation and transition.
+const stillMq = matchMedia('(prefers-reduced-motion: reduce)');
+
 // Counts an element's number up from `from` to `to` over `ms`.
 function countUp(el, from, to, ms, prefix = '') {
   const t0 = performance.now();
@@ -31,6 +35,7 @@ function countUp(el, from, to, ms, prefix = '') {
 // A number flying from one element to another (into the Score, the crown or the strip's Lives). to: the target's
 // position, as getBoundingClientRect gives it; opts.scale and opts.opacity: how it lands. Removed after `ms`, then done().
 function fly(text, from, to, { scale = 0.8, opacity = 1, ms = 700, done = () => {} } = {}) {
+  if (stillMq.matches) return void setTimeout(done, ms); // nothing flies; what it lands on changes at the same moment
   const fl = document.createElement('div');
   fl.className = 'flyer';
   fl.textContent = text;
@@ -49,6 +54,7 @@ function fly(text, from, to, { scale = 0.8, opacity = 1, ms = 700, done = () => 
 
 // Sparkles bursting out of an element's middle (a new Best in the crown, a Life landing in the strip).
 function sparkle(el, n = 16, reach = 50) {
+  if (stillMq.matches) return;
   const c = el.getBoundingClientRect();
   for (let k = 0; k < n; k++) {
     const s = document.createElement('div');
