@@ -31,8 +31,7 @@ In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's 
 Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game,
 its Score and its Lives; `best.js` the Best Score; `charms.js` Charms: the Charm link's code, receiving and what's
 kept; `settings.js` what's kept from the settings card. In `src/app/`, `main.js` runs a Game; `render.js` draws with
-PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2), and `snake3d.js` the old drawing, for
-`?look=old`; `skins.js` works out a Skin's colors and front map, and `skin-folders.js` folds in each Skin's folder
+PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2); `skins.js` works out a Skin's colors and front map, and `skin-folders.js` folds in each Skin's folder
 from `skins/<name>/` (`skin.json`, `body.png`, `head.png`) and loads its pictures; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `steer-demo.js` draws the settings card's pictures; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
@@ -71,7 +70,7 @@ runs the logic tests.
 **Testing aids** (spec section 14): `?round=N` starts at Round N, with the Lives a Game would have earned by then, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
 and Exit on its end screen starts it the same way. `?screen=<name>` holds one screen, `?as=app` makes a tab act as the Home
-Screen app, and `?best=N` takes N as the Best on the title screen. `?skinall=1`, with `?skin=`, puts that Skin on every Snake, for the frame rate. `?look=old` draws Snakes the old way, as before the 3D model, and saves as usual. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
+Screen app, and `?best=N` takes N as the Best on the title screen. `?skinall=1`, with `?skin=`, puts that Skin on every Snake, for the frame rate. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
 published game.
 
 **Crossings caught on the iPad** (spec section 14, Diagnostics mode): `node scripts/replay-crossing.mjs <file>` replays a

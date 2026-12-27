@@ -22,7 +22,7 @@
 // - Shadows are soft ribbons on the floor, written to depth behind every Snake, so overlapping shadows don't darken
 //   each other.
 //
-// The interface is snake3d.js's (view, step, reset, draw), plus order(views) to hand out the depth slices and
+// The interface: view, step, reset and draw for each Snake, plus order(views) to hand out the depth slices and
 // mouthAt, headZ and bodyAt for the effects drawn on the model (spec 8.2, What's on top).
 
 import { Container, Geometry, Mesh, Shader, Buffer, BufferUsage, State, Texture, UniformGroup } from 'pixi.js';
@@ -1324,5 +1324,5 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     return out;
   }
 
-  return { view, draw, step, reset, order, mouthAt, headZ, bodyAt, mesh: true };
+  return { view, draw, step, reset, order, mouthAt, headZ, bodyAt };
 }

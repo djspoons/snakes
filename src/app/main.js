@@ -57,12 +57,8 @@ const asApp = params.get('as') === 'app';
 // without playing to it. Nothing is saved.
 const bestParam = Number(params.get('best'));
 const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >= 0 ? Math.min(bestParam, 9999999) : null;
-// ?look=old: every Snake drawn the old way, as before the 3D model, to compare during the switch (spec 14). It changes
-// only the look, so a Game played with it saves as usual. It goes, with the old drawing, a week after the model is live.
-const oldLook = params.get('look') === 'old';
 // ?skin=tiger, wolf, cute, eagle or humm: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It
-// changes only the look, so a Game played with it saves as usual. With ?look=old it does nothing. A ?screen= may put it
-// on too.
+// changes only the look, so a Game played with it saves as usual. A ?screen= may put it on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
 const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm'].includes(askedSkin) ? askedSkin : 'plain';
 // ?skinall=1, with ?skin=: every Snake wears that Skin, Bots too, for checking the frame rate with a Skin's Parts on
@@ -148,7 +144,7 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
-const R = await createRenderer(document.getElementById('game'), { oldLook, playerSkin, skinAll });
+const R = await createRenderer(document.getElementById('game'), { playerSkin, skinAll });
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({
