@@ -68,7 +68,7 @@ function fast(s, k) {
   return s;
 }
 const cache = new Map();
-window.__shot = async ({ skin = 'plain', back = null, scene, t, cam = 'tail', zoom = 2.6, color = null, finw = 0.6 }) => {
+window.__shot = async ({ skin = 'plain', back = null, scene, t, cam = 'tail', zoom = 2.6, color = null, finw = 0.5 }) => {
   PROTO_FIN.T = finw;
   const key = JSON.stringify([skin, back]);
   app.stage.removeChildren();

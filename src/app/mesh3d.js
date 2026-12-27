@@ -842,7 +842,7 @@ function ribbonTemplate() {
 //   ?backbend=bend (the fin bends with the body) | rigid (it keeps its shape, set by the body at its middle)
 //   ?backlight=true (lit as the game lights everything) | up (lit as if they faced up, like the top of the back)
 //   ?backreach=<body radii behind the head they may reach, default 20: the stretch nothing passes over when steering; all for the whole body>
-//   ?finw=<the fin's half thickness at its base, in body radii, default 0.6>
+//   ?finw=<the fin's half thickness at its base, in body radii, default 0.5>
 //   ?finat=<share of the body's length from the head to the fin's front; default: as close to the head as it goes>
 //   ?backshare=<share of the body's length the spikes may cover from the head, default 0.3; the smaller of this and backreach>
 // Built on the CPU each frame as small grids, one per fin or spike, laid along the drawn body's spine.
@@ -856,7 +856,7 @@ export const PROTO_BACK = (() => {
   };
 })();
 // sizes in body radii: the fin's base along the spine and height; each spike's base and height, and the gap between
-export const PROTO_FIN = { B: 2.8, H: 2.4, T: +(new URLSearchParams(globalThis.location?.search ?? '').get('finw') ?? 0.6), TIP: 1.12 }, FIN = PROTO_FIN, SPIKE = { B: 1.9, H: 2.4, T: 0.18, TIP: 1.35, GAP: 2.3 };
+export const PROTO_FIN = { B: 2.8, H: 2.4, T: +(new URLSearchParams(globalThis.location?.search ?? '').get('finw') ?? 0.5), TIP: 1.12 }, FIN = PROTO_FIN, SPIKE = { B: 1.9, H: 2.4, T: 0.18, TIP: 1.35, GAP: 2.3 };
 const SPIKE_FROM = 2.4; // hr behind the head's centre: the fin's front and the first spike, just behind where the top of the neck bends open with the mouth (HINGE - NECK_BEND = -2.3 hr)
 // a piece's shape at (u along it 0..1, f up it 0..1): s along the spine from its front, z up from the spine's top,
 // w across (a half thickness, or for painted pieces an arc round the tube), all in body radii; edge: how far from its
