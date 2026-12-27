@@ -49,9 +49,9 @@ decides otherwise.
 - A fix that brings the code back to the spec leaves the spec alone, unless the spec was unclear: then
   clarify it too (as [#47](https://github.com/djspoons/snakes/pull/47) did for `?round=1`).
 - A new or renamed word goes into `CONTEXT.md` in the same pull request, and code uses the same word.
-- Write American spelling (color, center, gray, behavior) on screen, in docs and in comments. Names in code can keep their
-  old spelling, and those that are saved must, such as the `colour` key of the eggs kept in `localStorage`, so older
-  saves still read.
+- Write American spelling (color, center, gray, behavior) on screen, in docs and in comments. Names in code use it too. A
+  saved name that changes spelling is still read in its old spelling, as eggs kept in `localStorage` with `colour`
+  are, so older saves still load.
 - `research/` is a record. Reports and surveys keep the date they were written; write a new one rather
   than editing an old one.
 

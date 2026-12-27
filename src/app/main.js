@@ -163,7 +163,7 @@ const screens = createScreens({
   onCopyCharm: () => copyCharm(),
   onArrived: () => arrived(),
   onUnlock: () => screens.showUnlock(),
-  onKeepColour: (colour) => keepColour(colour),
+  onKeepColor: (color) => keepColor(color),
   onShareCharm: () => shareCharm(),
 });
 
@@ -256,10 +256,10 @@ const shelf = () => {
 
 // The unlock card's Keep (spec 8.11): the Player's own egg, in color with a fresh tag, kept for good. Another page may
 // have kept eggs meanwhile (Android shares storage with the tab), so start from what's kept now.
-function keepColour(colour) {
+function keepColor(color) {
   if (keepCharms) charms = loadCharms(storage);
   if (!charms.known) return;
-  charms = { ...keepOwn(charms, colour), known: true };
+  charms = { ...keepOwn(charms, color), known: true };
   if (keepCharms) saveCharms(storage, charms);
   screens.setShelf(shelf());
   screens.showYourEgg(charms.own);

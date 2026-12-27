@@ -8,7 +8,7 @@
 import { playDemos } from './steer-demo.js';
 import { SYM, KIND_WORD } from './symbols.js';
 import { lengthGained } from '../logic/game.js';
-import { pickedColour } from '../logic/charms.js';
+import { pickedColor } from '../logic/charms.js';
 import { INSTALL, INSTALL_WHY, INSTALL_WHY_EGG, INSTALL_DONE } from './install.js';
 import { eggSvg, nestSvg } from './egg.js';
 import { WHATS_NEW } from './changes.js';
@@ -127,7 +127,7 @@ function wobbleStyle(tag) {
   const at = ((h >>> 8) % 1000) / 1000; // where in its pace it starts
   return `--wob:${pace.toFixed(1)}s;--wob-at:${(-at * pace).toFixed(2)}s`;
 }
-const wobblingEgg = (egg, style = '') => eggSvg(egg.colour, 'egg wob').replace('<svg ', `<svg style="${wobbleStyle(egg.tag)}${style}" `);
+const wobblingEgg = (egg, style = '') => eggSvg(egg.color, 'egg wob').replace('<svg ', `<svg style="${wobbleStyle(egg.tag)}${style}" `);
 
 // The words and picture of the buttons that show in more than one place (docs/design.md, Buttons).
 const KEEP_PLAYING = `${SYM.play}<span>Keep playing</span>`;
@@ -152,7 +152,7 @@ export function createScreens({
   onCopyCharm = () => {},
   onArrived = () => {},
   onUnlock = () => {},
-  onKeepColour = () => {},
+  onKeepColor = () => {},
   onShareCharm = () => {},
 }) {
   const strip = $('#strip');
@@ -369,18 +369,18 @@ export function createScreens({
     unlockCard.querySelector('.u-copied').hidden = true;
   };
   const drawPick = () => {
-    const colour = pickedColour(pick.hue, pick.light);
-    unlockEgg.innerHTML = eggSvg(colour);
+    const color = pickedColor(pick.hue, pick.light);
+    unlockEgg.innerHTML = eggSvg(color);
     const [hk, lk] = unlockCard.querySelectorAll('.u-knob');
     const lightStrip = unlockCard.querySelector('.u-light');
-    lightStrip.style.setProperty('--mid', '#' + pickedColour(pick.hue, 0.5));
-    lightStrip.style.setProperty('--dark', '#' + pickedColour(pick.hue, 0));
+    lightStrip.style.setProperty('--mid', '#' + pickedColor(pick.hue, 0.5));
+    lightStrip.style.setProperty('--dark', '#' + pickedColor(pick.hue, 0));
     unlockCard.querySelector('.u-hue').setAttribute('aria-valuenow', Math.round(pick.hue));
     lightStrip.setAttribute('aria-valuenow', Math.round(pick.light * 100));
     hk.style.left = `${(pick.hue / 360) * 100}%`;
     lk.style.left = `${pick.light * 100}%`;
-    hk.style.background = '#' + pickedColour(pick.hue, 0.5);
-    lk.style.background = '#' + colour;
+    hk.style.background = '#' + pickedColor(pick.hue, 0.5);
+    lk.style.background = '#' + color;
   };
   // A strip works by a tap or a drag: where the finger is along it sets the value. With a keyboard, the arrow keys
   // move it a step (Page Up and Down, a bigger one), Home and End to its ends.
@@ -411,7 +411,7 @@ export function createScreens({
   slide(unlockCard.querySelector('.u-light'), (t) => (pick.light = t), () => pick.light);
   const showSure = () => {
     unlockStage('sure', 'Keep this color?');
-    unlockEgg.innerHTML = eggSvg(pickedColour(pick.hue, pick.light));
+    unlockEgg.innerHTML = eggSvg(pickedColor(pick.hue, pick.light));
   };
   unlockCard.querySelector('.u-pickbtn').addEventListener('click', () => showSure());
   const pickAgain = () => {
@@ -419,7 +419,7 @@ export function createScreens({
     drawPick();
   };
   unlockCard.querySelector('.u-back').addEventListener('click', () => pickAgain());
-  unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColour(pickedColour(pick.hue, pick.light)));
+  unlockCard.querySelector('.u-keep').addEventListener('click', () => onKeepColor(pickedColor(pick.hue, pick.light)));
   unlockCard.querySelector('.u-share').addEventListener('click', () => onShareCharm());
   // Escape does what a tap outside does: on "Keep this color?" it goes back to the colors; elsewhere it closes the card.
   unlockCard.addEventListener('cancel', (e) => {

@@ -9,12 +9,12 @@
 import { charmLink, newTag, CHARM_PAGE } from '../src/logic/charms.js';
 
 const args = process.argv.slice(2);
-const colour = (args[0] ?? '').replace(/^#/, '').toLowerCase();
+const color = (args[0] ?? '').replace(/^#/, '').toLowerCase();
 const preview = args.includes('--preview') ? args[args.indexOf('--preview') + 1] : null;
-if (!/^[0-9a-f]{6}$/.test(colour) || (preview !== null && !/^[1-9]\d*$/.test(preview ?? ''))) {
+if (!/^[0-9a-f]{6}$/.test(color) || (preview !== null && !/^[1-9]\d*$/.test(preview ?? ''))) {
   console.error('Usage: node scripts/charm-link.mjs <color, six hex digits like ff5d8f> [--preview <pull request number>]');
   process.exit(1);
 }
 const page = preview === null ? CHARM_PAGE : CHARM_PAGE.replace('/game/charm/', `/preview/pr${preview}/charm/`);
-const link = charmLink({ colour, tag: newTag() }, page);
+const link = charmLink({ color, tag: newTag() }, page);
 console.log(args.includes('--as-app') ? link.replace('?from=charm', '?from=charm&as=app') : link);

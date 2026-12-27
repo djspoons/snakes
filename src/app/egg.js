@@ -15,15 +15,15 @@ const BLACK = [0, 0, 0];
 let uid = 0;
 
 // An egg in color (six hex digits), as an SVG in a 100×120 view box that fills its box. cls: classes for the <svg>.
-export function eggSvg(colour, cls = 'egg') {
+export function eggSvg(color, cls = 'egg') {
   const id = 'egg' + ++uid;
   return (
     `<svg class="${cls}" viewBox="0 0 100 120" aria-hidden="true"><defs>` +
     `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="36" cy="32" r="96">` +
     `<stop offset="0" stop-color="#4d3f3a"/><stop offset="0.5" stop-color="#2a201d"/><stop offset="1" stop-color="#120d0c"/></radialGradient>` +
     `<radialGradient id="${id}s" gradientUnits="userSpaceOnUse" cx="36" cy="32" r="96">` +
-    `<stop offset="0" stop-color="${mix(colour, WHITE, 0.4)}"/><stop offset="0.4" stop-color="#${colour}"/>` +
-    `<stop offset="1" stop-color="${mix(colour, BLACK, 0.35)}"/></radialGradient></defs>` +
+    `<stop offset="0" stop-color="${mix(color, WHITE, 0.4)}"/><stop offset="0.4" stop-color="#${color}"/>` +
+    `<stop offset="1" stop-color="${mix(color, BLACK, 0.35)}"/></radialGradient></defs>` +
     `<path d="${SHAPE}" fill="url(#${id})" stroke="#fff" stroke-opacity="0.22" stroke-width="1.2"/>` +
     `<path d="${SPOTS}" fill="url(#${id}s)"/></svg>`
   );

@@ -33,9 +33,9 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 export const PATTERNS = ['backPattern', 'bellyPattern', 'headPattern'];
 export function skinColors(skin, color) {
   const own = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
-  const colour = (c) => (c.fixed ? hex(c.fixed) : c.own.reduce((col, [toward, k]) => mix(col, hex(toward), k), own));
+  const colorOf = (c) => (c.fixed ? hex(c.fixed) : c.own.reduce((col, [toward, k]) => mix(col, hex(toward), k), own));
   const out = {};
-  for (const [name, c] of Object.entries(skin.colors)) out[name] = PATTERNS.includes(name) ? [c].flat().map(colour) : colour(c);
+  for (const [name, c] of Object.entries(skin.colors)) out[name] = PATTERNS.includes(name) ? [c].flat().map(colorOf) : colorOf(c);
   out.headPattern ??= out.backPattern;
   return out;
 }

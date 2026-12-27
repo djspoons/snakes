@@ -92,7 +92,7 @@ export const MODELS = {
 const glc = (c) => `vec3(${c.map((x) => (x / 255).toFixed(4)).join(', ')})`;
 // mode 1 the test Skin, 2 ids (Snake, part, distance from the head / 8), 3 depth (how near the camera, 24 bits)
 const ENC = `
-vec4 depthColour(float view) {
+vec4 depthColor(float view) {
   float e = floor((view + 4096.0) * 64.0 + 0.5); float r = floor(e / 65536.0); float g = floor((e - r * 65536.0) / 256.0); float b = e - r * 65536.0 - g * 256.0;
   return vec4(r / 255.0, g / 255.0, b / 255.0, 1.0);
 }`;
@@ -105,7 +105,7 @@ out vec4 finalColor;
 ${BODY_PATTERN}${ENC}
 void main() {
   float mode = mod(uMode, 10.0);
-  if (mode > 2.5) { finalColor = depthColour(vView); return; }
+  if (mode > 2.5) { finalColor = depthColor(vView); return; }
   if (mode > 1.5) { finalColor = vec4(uSnake / 255.0, 1.0 / 255.0, clamp(floor(vD / 8.0 + 0.5), 0.0, 255.0) / 255.0, 1.0); return; }
   float on = patternOn(vUV).r;
 #ifdef FADE
@@ -120,7 +120,7 @@ in vec3 vN; in vec3 vColor; in float vRole; in float vLine; in float vPat; in ve
 uniform float uDepthOnly; uniform float uMode; uniform float uSnake;
 out vec4 finalColor;
 ${ENC}
-vec3 partColour(float id) {
+vec3 partColor(float id) {
 ${PC.map((c, k) => `  if (id < ${k}.5) return ${glc(c)};`).join('\n')}
   return vec3(0.5);
 }
@@ -128,9 +128,9 @@ void main() {
   // the jaw's depth-only pass stays depth only, except in the picture of the farthest surfaces (mode + 10)
   if (uDepthOnly > 0.5 && uMode < 9.5) { finalColor = vec4(0.0); return; }
   float mode = mod(uMode, 10.0), id = floor(vId + 0.5);
-  if (mode > 2.5) { finalColor = depthColour(vView); return; }
+  if (mode > 2.5) { finalColor = depthColor(vView); return; }
   if (mode > 1.5) { finalColor = vec4(uSnake / 255.0, id / 255.0, 0.0, 1.0); return; }
-  finalColor = vec4(partColour(id), 1.0);
+  finalColor = vec4(partColor(id), 1.0);
 }`,
 };
 

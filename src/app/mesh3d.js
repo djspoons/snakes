@@ -330,7 +330,7 @@ const PARTS = {
 
 // A beak's color is the Skin's own `beak` color, which must be fixed: the head model is built once for each Skin, so a
 // color that changes with the Snake's can't be built into it. Without one, the beak is in the head's colors.
-function beakColour(m) {
+function beakColor(m) {
   const c = m.skin?.colors?.beak;
   if (!c) return null;
   if (!c.fixed) throw new Error(`Skin ${m.skin.name}: a beak's color must be fixed`);
@@ -343,7 +343,7 @@ function beakColour(m) {
 // with no crease round it: `ex` above 1 narrows slowly at first (a hooked beak), below 1 quickly, then runs on thin to
 // its point (a needle).
 function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, jawNarrow = 0.3 }) {
-  const col = beakColour(m), tipU = long + 0.1, jawTip = jawLong + 0.12;
+  const col = beakColor(m), tipU = long + 0.1, jawTip = jawLong + 0.12;
   const sOf = (u, tip) => Math.min(1, Math.max(0, (u - from) / (tip - from)));
   const g = ex < 1 ? (s) => (1 - Math.exp(-7 * s * s)) / (1 - Math.exp(-7)) : (s) => s ** ex;
   m.surface(sph((q) => {

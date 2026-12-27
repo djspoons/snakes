@@ -18,10 +18,10 @@ import { charmLink } from '../logic/charms.js';
 
 const best = (score, round) => ({ score, round });
 // Friends' eggs for the shelf (spec 8.11): n of them, in a spread of colors, oldest first.
-const EGG_COLOURS = ['ff5d8f', '4cc9f0', '7bd389', 'ff8c42', '8b7bff', '2ec4b6', 'ffd23f', 'f2f2f2', 'ff4d4d', '9ad1ff'];
-const friends = (n) => Array.from({ length: n }, (_, i) => ({ colour: EGG_COLOURS[i % EGG_COLOURS.length], tag: `fr${String(i).padStart(4, '0')}` }));
+const EGG_COLORS = ['ff5d8f', '4cc9f0', '7bd389', 'ff8c42', '8b7bff', '2ec4b6', 'ffd23f', 'f2f2f2', 'ff4d4d', '9ad1ff'];
+const friends = (n) => Array.from({ length: n }, (_, i) => ({ color: EGG_COLORS[i % EGG_COLORS.length], tag: `fr${String(i).padStart(4, '0')}` }));
 // The Player's own egg (spec 8.11), and a shelf of n friends' eggs with it (the Best below has unlocked it).
-const OWN = { colour: '4cc9f0', tag: 'myegg1' };
+const OWN = { color: '4cc9f0', tag: 'myegg1' };
 const shelf = (n, own = OWN) => ({ own, received: friends(n), unlock: own === null, paste: true });
 const appTitle = (g, n, own = OWN) => g.title(best(1234, 9), null, shelf(n, own));
 const noBest = { score: 0, round: 0 };

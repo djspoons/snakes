@@ -23,16 +23,16 @@ import {
   receiveCharm,
   loadCharms,
   saveCharms,
-  pickedColour,
+  pickedColor,
   keepOwn,
 } from '../src/logic/charms.js';
 
-const PINK = { colour: 'ff5d8f', tag: 'k3x9q2' };
-const BLUE = { colour: '3fa9f5', tag: 'b7m2p4' };
+const PINK = { color: 'ff5d8f', tag: 'k3x9q2' };
+const BLUE = { color: '3fa9f5', tag: 'b7m2p4' };
 // base64url with no padding, from the text the spec gives.
 const code = (text) => Buffer.from(text).toString('base64url');
 // The n-th of many different friends' eggs.
-const friend = (n) => ({ colour: (0x100000 + n * 4099).toString(16).slice(-6), tag: 'f' + String(n).padStart(5, '0') });
+const friend = (n) => ({ color: (0x100000 + n * 4099).toString(16).slice(-6), tag: 'f' + String(n).padStart(5, '0') });
 
 describe('the Charm link (spec 8.11)', () => {
   test('the spec\'s example: 1.egg.ff5d8f.k3x9q2 travels as MS5lZ2cuZmY1ZDhmLmszeDlxMg, on the Charm page, marked from=charm', () => {
@@ -42,10 +42,10 @@ describe('the Charm link (spec 8.11)', () => {
   });
 
   test('any egg round-trips, base64url with no padding', () => {
-    for (const egg of [PINK, { colour: '000000', tag: '000000' }, { colour: 'ffffff', tag: 'zzzzzz' }, friend(7), { colour: 'fbff3e', tag: '9a0b1c' }]) {
+    for (const egg of [PINK, { color: '000000', tag: '000000' }, { color: 'ffffff', tag: 'zzzzzz' }, friend(7), { color: 'fbff3e', tag: '9a0b1c' }]) {
       const c = encodeCharm(egg);
       assert.match(c, /^[A-Za-z0-9_-]+$/);
-      assert.equal(c, code(`1.egg.${egg.colour}.${egg.tag}`));
+      assert.equal(c, code(`1.egg.${egg.color}.${egg.tag}`));
       assert.deepEqual(decodeCharm(c), egg);
     }
   });
@@ -148,18 +148,18 @@ describe('unlocking (spec 8.11)', () => {
 
 describe('making your own egg (spec 8.11)', () => {
   test('the picker: the hue itself in the middle of the lower strip, darker to its left and lighter to its right', () => {
-    assert.equal(pickedColour(0, 0.5), 'ee2b2b'); // red, at saturation 85% and lightness 55%
-    assert.equal(pickedColour(120, 0.5), '2bee2b'); // green
-    assert.match(pickedColour(217, 0.31), /^[0-9a-f]{6}$/);
-    assert.equal(pickedColour(0, 1), 'ffffff');
-    const darkest = pickedColour(0, 0);
+    assert.equal(pickedColor(0, 0.5), 'ee2b2b'); // red, at saturation 85% and lightness 55%
+    assert.equal(pickedColor(120, 0.5), '2bee2b'); // green
+    assert.match(pickedColor(217, 0.31), /^[0-9a-f]{6}$/);
+    assert.equal(pickedColor(0, 1), 'ffffff');
+    const darkest = pickedColor(0, 0);
     assert.notEqual(darkest, '000000', 'the darkest end stops short of black, so the patches still show');
-    assert.equal(pickedColour(360, 0.5), pickedColour(0, 0.5), 'the hue strip runs round to where it started');
+    assert.equal(pickedColor(360, 0.5), pickedColor(0, 0.5), 'the hue strip runs round to where it started');
   });
 
   test('keeping a color gives the egg a fresh tag, and its link round-trips', () => {
     const charms = keepOwn({ own: null, received: [PINK] }, '4cc9f0');
-    assert.equal(charms.own.colour, '4cc9f0');
+    assert.equal(charms.own.color, '4cc9f0');
     assert.match(charms.own.tag, /^[a-z0-9]{6}$/);
     assert.deepEqual(charms.received, [PINK], 'friends\' eggs stay');
     assert.deepEqual(charmInText(charmLink(charms.own)), { egg: charms.own });
@@ -174,7 +174,7 @@ describe('making your own egg (spec 8.11)', () => {
   });
 
   test('one egg: once kept, its color is fixed', () => {
-    const mine = { colour: '4cc9f0', tag: 'm1n3e0' };
+    const mine = { color: '4cc9f0', tag: 'm1n3e0' };
     const charms = { own: mine, received: [] };
     assert.equal(keepOwn(charms, 'ff0000'), charms);
   });
@@ -193,7 +193,7 @@ describe('receiving (spec 8.11)', () => {
 
   test('the same tag again changes nothing, whatever color it comes in', () => {
     const c = receiveCharm(noCharms(), PINK).charms;
-    for (const egg of [PINK, { ...PINK, colour: '00ff00' }]) {
+    for (const egg of [PINK, { ...PINK, color: '00ff00' }]) {
       const r = receiveCharm(c, egg);
       assert.equal(r.result, 'again');
       assert.deepEqual(r.charms, c);
@@ -254,6 +254,15 @@ describe('what\'s kept (spec 8.11)', () => {
     assert.deepEqual(loadCharms(s), { own: friend(9), received: [], unseen: [], known: true });
   });
 
+  test('a save from before American spelling, with each egg\'s "colour", reads the same, and is saved back with "color"', () => {
+    const old = (e) => ({ colour: e.color, tag: e.tag });
+    const s = store(JSON.stringify({ format: 1, own: old(friend(9)), received: [old(PINK), old(friend(1))], unseen: [PINK.tag] }));
+    const charms = loadCharms(s);
+    assert.deepEqual(charms, { own: friend(9), received: [PINK, friend(1)], unseen: [PINK.tag], known: true });
+    assert.equal(saveCharms(s, charms), true);
+    assert.deepEqual(JSON.parse(s.m.get(CHARMS_KEY)), { format: 1, own: friend(9), received: [PINK, friend(1)], unseen: [PINK.tag] });
+  });
+
   test('eggs a tab saved that the app hasn\'t shown yet are kept as unseen, by tag, and only while on the shelf', () => {
     const s = store();
     assert.equal(saveCharms(s, { own: null, received: [PINK, friend(1)], unseen: [PINK.tag, 'gone00'] }), true);
@@ -269,9 +278,9 @@ describe('what\'s kept (spec 8.11)', () => {
     'missing format': JSON.stringify({ own: null, received: [] }),
     'an unknown format': JSON.stringify({ format: 2, own: null, received: [], extra: 1 }),
     'received not a list': JSON.stringify({ format: 1, own: null, received: {} }),
-    'a received egg with a bad color': JSON.stringify({ format: 1, own: null, received: [{ colour: 'red', tag: 'k3x9q2' }] }),
-    'a bad own egg': JSON.stringify({ format: 1, own: { colour: 'ff5d8f' }, received: [] }),
-    'a color and tag that are numbers': JSON.stringify({ format: 1, own: null, received: [{ colour: 123456, tag: 123456 }] }),
+    'a received egg with a bad color': JSON.stringify({ format: 1, own: null, received: [{ color: 'red', tag: 'k3x9q2' }] }),
+    'a bad own egg': JSON.stringify({ format: 1, own: { color: 'ff5d8f' }, received: [] }),
+    'a color and tag that are numbers': JSON.stringify({ format: 1, own: null, received: [{ color: 123456, tag: 123456 }] }),
     'not JSON': '{format: 1,',
     'JSON null': 'null',
   };
