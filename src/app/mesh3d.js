@@ -842,7 +842,8 @@ function ribbonTemplate() {
 //   ?backbend=bend (the fin bends with the body) | rigid (it keeps its shape, set by the body at its middle)
 //   ?backlight=true (lit as the game lights everything) | up (lit as if they faced up, like the top of the back)
 //   ?backreach=<body radii behind the head they may reach, default 20: the stretch nothing passes over when steering; all for the whole body>
-//   ?finat=<share of the body's length from the head to the fin's front, default 0.3>
+//   ?finat=<share of the body's length from the head to the fin's front; default: as close to the head as it goes>
+//   ?backshare=<share of the body's length the spikes may cover from the head, default 0.3; the smaller of this and backreach>
 // Built on the CPU each frame as small grids, one per fin or spike, laid along the drawn body's spine.
 export const PROTO_BACK = (() => {
   const q = new URLSearchParams(globalThis.location?.search ?? '');
@@ -850,12 +851,12 @@ export const PROTO_BACK = (() => {
   if (!kind) return null;
   return {
     kind, style: q.get('backstyle') ?? 'up', cross: q.get('backcross') ?? 'fold', bend: q.get('backbend') ?? 'bend',
-    finAt: +(q.get('finat') ?? 0.3), light: q.get('backlight') ?? 'true', reach: q.get('backreach') === 'all' ? Infinity : +(q.get('backreach') ?? 20), all: q.get('backall') === '1',
+    finAt: +(q.get('finat') ?? 0), share: +(q.get('backshare') ?? 0.3), light: q.get('backlight') ?? 'true', reach: q.get('backreach') === 'all' ? Infinity : +(q.get('backreach') ?? 20), all: q.get('backall') === '1',
   };
 })();
 // sizes in body radii: the fin's base along the spine and height; each spike's base and height, and the gap between
 const FIN = { B: 2.8, H: 2.4, T: 0.22, TIP: 1.12 }, SPIKE = { B: 1.9, H: 2.4, T: 0.18, TIP: 1.35, GAP: 2.3 };
-const SPIKE_FROM = 2.6; // hr behind the head's centre: the first spike, well behind the collar (COLLAR 1.2 hr)
+const SPIKE_FROM = 2.4; // hr behind the head's centre: the fin's front and the first spike, just behind where the top of the neck bends open with the mouth (HINGE - NECK_BEND = -2.3 hr)
 // a piece's shape at (u along it 0..1, f up it 0..1): s along the spine from its front, z up from the spine's top,
 // w across (a half thickness, or for painted pieces an arc round the tube), all in body radii; edge: how far from its
 // rim, for the ink and the spikes' yellow
@@ -919,7 +920,7 @@ function protoBackPieces(back, s, r, hr, len) {
   }
   if (back.kind === 'spikes' || back.kind === 'both') {
     // from SPIKE_FROM hr behind the head to the last stretch before the tail, smaller toward the tail
-    const from = hr * SPIKE_FROM, to = Math.min(len - 2.5 * r, (back.reach ?? Infinity) * r - SPIKE.B * SPIKE.TIP * r);
+    const from = hr * SPIKE_FROM, to = Math.min(len - 2.5 * r, Math.min((back.reach ?? Infinity) * r, (back.share ?? 1) * len)); // (each spike's front inside that stretch)
     for (let d0 = from; d0 < to; d0 += SPIKE.GAP * r) {
       const k = 1 - 0.55 * ((d0 - from) / Math.max(1, to - from));
       out.push({ kind: 1, d0, k, grid: painted ? PAINT_GRID.map((g) => Math.ceil(g / 2)) : SPIKE_GRID, at: painted ? paintSpikeAt : spikeAt, len: SPIKE.B * SPIKE.TIP * k, H: SPIKE.H * k, painted });

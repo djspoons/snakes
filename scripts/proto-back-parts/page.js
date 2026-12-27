@@ -54,6 +54,7 @@ const SCENES = [
   // two 90° Bounces close together (a U-turn), then turning hard back across its own body
   { name: 'u-turn', secs: 4, snakes: () => [scripted({ L: 60, script: (t) => ({ bounce: once(t, 0.5) || once(t, 0.75) ? deg(90) : 0, turn: t > 0.8 ? 1 : 0 }) })] },
   { name: 'u-turn-out', secs: 4, snakes: () => [scripted({ L: 60, script: (t) => ({ bounce: once(t, 0.5) || once(t, 0.75) ? deg(90) : 0, turn: t > 0.8 ? -1 : 0 }) })] },
+  ...[10, 25, 60, 200].map((L) => ({ name: `size-${L}`, secs: 3, snakes: () => [scripted({ L, angle: deg(-25), script: (t) => ({ turn: 0.2 * Math.sin(t * 2), want: t > 1.6 && t < 2.2 }) })] })),
   { name: 'tail-under', secs: 5, snakes: () => [scripted({ L: 40, script: (t) => ({ turn: t < 0.2 ? 0 : 1 }) })] },
 ];
 
