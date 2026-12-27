@@ -8,7 +8,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, start, inGrace, FOOD, REMAINS } from '../src/logic/world.js';
-import { KINDS, has, endAbilities } from '../src/logic/power-ups.js';
+import { KINDS, ABILITY_TIME, has, endAbilities } from '../src/logic/power-ups.js';
 import { makeBrain, botControl } from '../src/logic/bots.js';
 import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
@@ -23,7 +23,7 @@ import {
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
 const STEP = SPEED * DT; // how far a head moves in a step without Boost
 const steps = (seconds) => Math.round(seconds / DT);
-const TIME = { speed: SUPER_SPEED_TIME, magnet: SUPER_MAGNET_TIME };
+const TIME = ABILITY_TIME;
 
 // A started hand Round with only the Player in it (the one Bot taken out), the Player at (x, y) heading
 // `angle`, and no Power-ups lying about. `round`: changes to the hand Round.
@@ -104,10 +104,11 @@ describe('where and how many (spec 4.10)', () => {
 
   test('of the Round\'s kinds, the one there are fewer of appears, at random on a tie', () => {
     const appeared = new Set();
+    const two = ['speed', 'magnet']; // a Round with two kinds
     for (let seed = 1; seed <= 20; seed++) {
-      const w = solo({ round: { powerUps: KINDS }, x: -1000, angle: Math.PI, seed });
+      const w = solo({ round: { powerUps: two }, x: -1000, angle: Math.PI, seed });
       // At the start: never more than one more of either kind.
-      const w0 = createWorld(handRound({ powerUps: KINDS }), seed);
+      const w0 = createWorld(handRound({ powerUps: two }), seed);
       const n = (list, k) => list.filter((p) => p.kind === k).length;
       assert.ok(Math.abs(n(w0.powerUps, 'speed') - n(w0.powerUps, 'magnet')) <= 1, `seed ${seed} at the start`);
       // Two Super Speeds lie in the Arena, and the Player eats a third: the next to appear is a Super Magnet.
@@ -374,11 +375,12 @@ describe('how long an ability lasts (spec 4.10)', () => {
     place(b, { x: H, y: 0, angle: 0, L: BL });
     const hd = (radiusFor(100) * HEAD_SCALE + radiusFor(BL)) * HIT_SCALE;
     place(w.player, { x: 0, y: -(hd + 0.4 * STEP), angle: Math.PI / 2, L: 100 });
-    for (const k of KINDS) giveAbility(b, k, Infinity);
+    const kinds = KINDS.filter((k) => k !== 'scales'); // Super Scales would stop the Bite
+    for (const k of kinds) giveAbility(b, k, Infinity);
     step(w, DT, NONE);
     assert.equal(events(w, 'bite').length, 1, 'a Bite');
     assert.ok(b.alive && b.L < BL, `bitten to ${b.L.toFixed(1)}`);
-    for (const k of KINDS) assert.ok(has(b, k), `${k} goes on`);
+    for (const k of kinds) assert.ok(has(b, k), `${k} goes on`);
   });
 });
 
