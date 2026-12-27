@@ -102,6 +102,18 @@ export const SYM = {
      <rect x="46" y="17" width="30" height="18" rx="9"/></g>`,
     'paste',
   ),
+  // Pick (making an egg, spec 8.11): a paintbrush, its tip dipped in colour
+  brush: svg(
+    `<path d="M84 10 L44 54" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>
+     <path d="M40 50 L52 62 C48 78 34 88 14 88 C14 70 22 56 40 50 Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>`,
+    'brush',
+  ),
+  // ↻ Pick again ("Keep this color?"): an arrow going round, back to the colours
+  again: svg(
+    `<path d="M80 50 A30 30 0 1 1 66 24" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+     <path d="M54 12 L72 22 L60 40" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`,
+    'again',
+  ),
   // ✕ Close: a card goes away and nothing changes
   close: svg(`<path d="M24 24 L76 76 M76 24 L24 76" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>`, 'close'),
   // ✓ Save and Add egg: what's picked or pasted is kept; also the check on the chosen pick
