@@ -424,9 +424,16 @@
   #title.app .t-head { margin-top: calc(min(2vh, 20px) + 58px); }
   .t-hint::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent;
     border-right-color: #e8edf2; border-left: 0; }
-  /* On a phone the hint wraps onto two lines, clear of Settings and About. */
-  @media (max-width: 599px) { .t-hint { width: max-content; max-width: calc(100vw - var(--sal) - var(--sar) - 264px); box-sizing: border-box;
-    top: 6px; padding: 6px 12px; border-radius: 18px; white-space: normal; font-size: 13px; line-height: 1.25; } }
+  /* On a phone there's no room beside Paste, between it and Settings, so the hint goes under the corner buttons, from
+     Share's left edge, pointing up at Paste, and in the app the title sits lower again to leave room for it. */
+  @media (max-width: 599px) {
+    .t-hint { left: -58px; top: calc(100% + 10px); width: max-content; max-width: calc(100vw - var(--sal) - var(--sar) - 32px); box-sizing: border-box;
+      padding: 6px 12px; border-radius: 16px; white-space: normal; font-size: 13px; line-height: 1.25; }
+    .t-hint::before { left: 73px; top: -7px; margin-top: 0; border: 7px solid transparent; border-bottom-color: #e8edf2; border-top: 0; }
+    #title.app .t-head { margin-top: calc(min(2vh, 20px) + 100px); }
+  }
+  /* "Link copied" shows where the hint is on a phone, so while it shows the hint steps aside. */
+  .t-share:has(.t-note:not([hidden])) ~ #t-paste .t-hint { visibility: hidden; }
   /* Now and then an egg gives a little wobble, each at its own moment; never when the iPad asks for reduced motion. */
   .wob { transform-origin: 50% 90%; animation: wob var(--wob, 5s) ease-in-out var(--wob-at, 0s) infinite; }
   @keyframes wob { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-8deg); } 88% { transform: rotate(7deg); }
