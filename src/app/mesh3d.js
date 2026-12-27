@@ -557,7 +557,7 @@ vec3 foxTip(vec3 col, float d, float ring) {
   float jag = 0.45 * abs(fract(around * 5.0 + 0.5) - 0.5) * 2.0;
   if ((d - uTipFrom) / uR0 < jag) return col;
   vec3 c2 = vec3(0.50, 0.82, 0.96);
-  vec2 sp = vec2(around * 6.2831853 * 0.62, (uTipEnd - d) / uR0 - 0.85);
+  vec2 sp = vec2(around * 6.2831853 * 0.62, (uTipEnd - d) / uR0 - 1.5);
   if (star5(sp.yx * vec2(-1.0, 1.0), 0.36, 0.45) < 0.0) c2 = vec3(0.12, 0.18, 0.62);
   return c2;
 }`;
@@ -863,9 +863,10 @@ export const PROTO_TAIL = (() => {
   const q = new URLSearchParams(globalThis.location?.search ?? '');
   const kind = q.get('tail');
   if (!kind) return null;
-  return { kind, pose: q.get('tailpose') ?? (kind === 'fin' ? 'up' : 'flat'), w: +(q.get('tailw') ?? 1.5), all: q.get('tailall') === '1' };
+  return { kind, pose: q.get('tailpose') ?? (kind === 'fin' ? 'up' : 'flat'), w: +(q.get('tailw') ?? 2), all: q.get('tailall') === '1' };
 })();
 let TAIL_X0 = -0.45; // its root, this far back inside the tube's tip (the heart sets its own)
+const FOX_LEN = 3.4, FOX_FLARE = 0.2; // the Fox's tip: how long, in body radii, and how much wider it flares
 const TAIL_BODY = 0.85, TAIL_CLOSE = 1.0; // with a tail end, the body tapers only to this × its radius, not 0.55, then closes over its last TAIL_CLOSE radii into the tail end
 const TAIL_HEART = { outer: [207, 47, 196], inner: [247, 154, 142] };
 // place a point built flat (x along, y side, z thickness) in the pose: lying flat, tipped up `TIP` at its root, or
@@ -905,10 +906,10 @@ function tailHeart(m, pose, w) {
 // the crescent fin (Shark): two lobes swept back from the root, the upper one `up` long and the lower `down` (in body
 // radii, the same both sides when lying flat), a thin section with an ink edge, in the back colour
 function tailFin(m, pose, up, down) {
-  const C0 = 1.0, T = 0.16;
+  const C0 = 1.25, T = 0.16;
   const F = (a, b) => {
     const s = a * 2 - 1, k = Math.abs(s), W = s > 0 ? up : down;
-    const xle = 1.05 * W * k ** 1.7, chord = C0 * (1 - k * k) ** 0.6 + 0.04;
+    const xle = 1.05 * W * k ** 1.7, chord = C0 * (1 - k ** 3) ** 0.55 + 0.06; // wide lobes, rounding off only near their tips
     const c = (1 - Math.cos(b * Math.PI * 2)) / 2, th = T * Math.sin(b * Math.PI * 2) * Math.sqrt(Math.max(0, 1 - k * k));
     const p = tailPose(pose, [xle + c * chord, s * W, th]);
     p.edge = Math.abs(Math.sin(b * Math.PI * 2)) < 0.3 || k > 0.96;
@@ -1176,7 +1177,11 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       Y[n] = at[1];
       D[n] = d;
       Rr[n] = r * taperAt(s, d);
-      if (tail && (s.isPlayer || tail.all) && tail.kind !== 'fox') { // PROTOTYPE, issue 267
+      if (tail && (s.isPlayer || tail.all) && tail.kind === 'fox') { // PROTOTYPE, issue 267: the Fox's tip flares out, then narrows to a brush point
+        const e = (len - d) / r; // body radii from the end
+        const base = 1 - (1 - Rr[n] / r) * ((1 - TAIL_BODY) / 0.45);
+        Rr[n] = r * (e < FOX_LEN ? (TAIL_BODY + FOX_FLARE * Math.sin(Math.PI * Math.min(1, e / FOX_LEN)) ** 0.7) * Math.sqrt(smooth(e / 1.6)) : base);
+      } else if (tail && (s.isPlayer || tail.all)) { // PROTOTYPE, issue 267
         Rr[n] = r * (1 - (1 - Rr[n] / r) * ((1 - TAIL_BODY) / 0.45)) * (1 - 0.6 * smooth((d - (len - TAIL_CLOSE * r)) / (TAIL_CLOSE * r)));
       }
       n++;
@@ -1271,7 +1276,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   // points, and tipping up and down with it where it crosses a body
   function protoTail(v, s, r, len, dt) {
     const on = !!tail && (s.isPlayer || tail.all), bu = v.u.body.uniforms;
-    bu.uTipFrom = on && tail.kind === 'fox' ? len - 1.7 * r : 1e9;
+    bu.uTipFrom = on && tail.kind === 'fox' ? len - 2.6 * r : 1e9;
     bu.uTipEnd = len;
     const mesh = v.meshes.tail;
     v.tailShadow.visible = false;

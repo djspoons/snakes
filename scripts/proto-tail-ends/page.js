@@ -28,9 +28,27 @@ const SCENES = [
   { name: 'tour', secs: 7, snakes: () => [scripted({ L: 30, script: (t) => ({
     turn: t < 0.6 ? 0 : t < 1.6 ? 1 : t < 2.2 ? 0 : t < 2.3 ? 0 : t < 3.6 ? -1 : t < 4.8 ? 0.6 * Math.sin((t - 3.6) * 6) : -1,
     bounce: once(t, 2.2) ? deg(90) : 0 }) })] },
+  // a bigger Bot (orange) catches the Player's small Snake from behind, faster (as with Boost)
+  { name: 'attack', secs: 3.5, snakes: () => [
+    scripted({ L: 25, x: 0, y: 0, prio: 2, script: (t) => ({ turn: 0.12 * Math.sin(t * 2) }) }),
+    fast(scripted({ L: 70, x: -420, y: 0, prio: 1, script: () => ({}) }), 1.6),
+  ] },
+  { name: 'attack-longer-on-top', secs: 3.5, snakes: () => [
+    scripted({ L: 25, x: 0, y: 0, prio: 1, script: (t) => ({ turn: 0.12 * Math.sin(t * 2) }) }),
+    fast(scripted({ L: 70, x: -420, y: 0, prio: 2, script: () => ({}) }), 1.6),
+  ] },
   { name: 'tail-under', secs: 5, snakes: () => [scripted({ L: 40, script: (t) => ({ turn: t < 0.2 ? 0 : 1 }) })] },
 ];
 
+// a Bot, moving `k` × as fast: its steps run k × as often
+function fast(s, k) {
+  const step = s.step;
+  let owe = 0;
+  s.isPlayer = false;
+  s.color = 0xff8c42;
+  s.step = (dt) => { owe += k; while (owe >= 1) { step(dt); owe -= 1; } };
+  return s;
+}
 const cache = new Map();
 window.__shot = async ({ skin = 'plain', tail = null, scene, t, cam = 'tail', zoom = 2.6, color = null }) => {
   const key = JSON.stringify([skin, tail]);
