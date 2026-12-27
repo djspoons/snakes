@@ -376,8 +376,9 @@
     border-radius: 50%; background: var(--me); color: #10131a; visibility: hidden; }
   .s-pick[aria-pressed="true"] { border-color: var(--me); background: #2a2a22; color: #fff; }
   .s-pick[aria-pressed="true"] .check { visibility: visible; }
-  /* Where the About or settings card is taller than the screen (a phone on its side), it scrolls inside itself. */
-  #about .t-card, #settings .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  /* Where the About or settings card is taller than the screen (a phone on its side), it scrolls inside itself. The install
+     steps fit on every screen we know of, but on a smaller one they scroll too, rather than run off the top. */
+  #about .t-card, #settings .t-card, #install .t-card { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
   /* The install steps: numbered, each with a drawing of the button to look for. */
   .t-card .steps { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: step; font-size: 1.15em; }
   .t-card .steps li { counter-increment: step; display: grid; grid-template-columns: 1.6em 2.4em 1fr; align-items: center;
