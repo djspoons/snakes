@@ -219,8 +219,8 @@ function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
   return { pass: !wrong.length, detail: wrong.join('; ') || `the neck and the head's back rim both show ${headRim.map((n) => css(colourOf(k, n))).join(' and ')}, and the neck's belly and the jaw ${css(k.belly)}`, picture: 'head', marks };
 }
 
-// The colours each Part shows where it meets the head: names from skin.json, or a fixed colour. A snout is a piece of
-// the head itself, with no seam.
+// The colours each Part shows where it meets the head (a tail end, the tail's tip): names from skin.json, or a fixed
+// colour. A snout is a piece of the head itself, with no seam.
 const SHOWS = {
   snout: [], 'pointed-snout': [],
   teeth: ['#fff8e8'], eye: ['eye'], nostrils: ['nose'],
@@ -228,6 +228,8 @@ const SHOWS = {
   'almond-eye': ['eye'], 'dog-nose': ['nose'], 'pointed-ears': ['back', 'ear'],
   'hooked-beak': [], 'needle-beak': [], 'heart-ears': ['back', 'ear'],
   'eagle-crest': ['#56261a', '#d66028', '#964628'], 'plume-crest': ['#2e42cd', '#cca4e6', '#70c4ec'],
+  // tail ends: where each meets the tail's tip
+  'heart-tail': ['#cf2fc4'], flukes: ['back'],
 };
 
 // Where a Part's colour differs from the head's, its seam must be one that never moves. The mouth line is the one

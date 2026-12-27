@@ -11,6 +11,7 @@
 // - The head is one model, sent to the GPU once and shared by every Snake. The vertex shader turns it to the
 //   heading, turns the upper head open on the hinge at its back, tips it with the neck's slope and lifts it with the
 //   neck, from a few numbers per head. The top of the neck just behind the head bends open with it. Its Parts (teeth, eyes, nostrils) are fixed Parts from the Parts library (below).
+// - A Skin may pick a tail end, a rigid flat Part placed behind the tail's tip each frame by a few numbers, as the head is.
 // - Where a Snake crosses itself, the part nearer the head rises over the part farther back (the crossing bump). A
 //   grid of cells as wide as the reach finds those places, rather than checking every pair of points.
 // - Each Snake has its own slice of the depth buffer, back to front in the order of section 8.2, so two Snakes
@@ -25,7 +26,7 @@
 // mouthAt, headZ and bodyAt for the effects drawn on the model (spec 8.2, What's on top).
 
 import { Container, Geometry, Mesh, Shader, Buffer, BufferUsage, State, Texture, UniformGroup } from 'pixi.js';
-import { slitherPoint, taperAt } from './slither.js';
+import { slitherPoint, taperAt, TAPER_TIP } from './slither.js';
 import { bodyLength, headRadius, MOUTH_OPEN, MOUTH_SHUT } from '../logic/rules.js';
 import { skinColors, INK, PERIOD, BELLY_HALF, FRONT_PAD, PATTERN_U, PATTERN_V } from './skins.js';
 
@@ -434,10 +435,58 @@ Object.assign(PARTS, {
   'heart-ears': (m) => { for (const sd of [-1, 1]) heartEar(m, [-0.76, sd * 0.5, 0.78], 0.46, sd, 0.65, 0.6); },
 });
 
-export const PART_IDS = Object.keys(PARTS); // what a Skin may pick (tests check every Skin's picks)
+// ---- tail ends (issue 267): a rigid piece lying flat on the floor behind the tail's tip, which a Skin may pick from the
+// Parts library like any other Part. Each is built in the tail's own frame, in body radii: x along the way the tail
+// points, away from the body, from the tip; y to the side; z up from the middle of the tube at the tip. All are TAIL_W
+// body radii each side of the middle: 2 body widths across. Each returns where its shadow's middle is along x.
+export const TAIL_W = 2;
+export const TAIL_BODY = 0.85, TAIL_CLOSE = 1.0; // with a tail end, the body tapers only to this × its radius, then closes over its last TAIL_CLOSE radii into it
+const TAIL_HEART = { outer: [207, 47, 196], inner: [247, 154, 142] }; // Cute's magenta and salmon
+const HEART = (t) => [Math.sin(t) ** 3, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16];
+const TAIL_ENDS = {
+  // a puffy heart (Cute), its point at the tail, magenta round a salmon heart, a dot of the back colour in the middle,
+  // ink round its rim and between the two hearts. Its point is sunk into the tube as far as it takes for the heart to
+  // come out of the tip as wide as the tube there.
+  'heart-tail'(m) {
+    const w = TAIL_W, T = 0.2;
+    let sunk = Infinity;
+    for (let k = 0; k <= 2000; k++) {
+      const [hx, hy] = HEART((k / 2000) * Math.PI * 2);
+      if (Math.abs(hx) * w >= 0.6) sunk = Math.min(sunk, (hy + 17 / 16) * w + TAIL_CLOSE / 2);
+    }
+    m.surface((a, b) => {
+      const [hx, hy] = HEART(b * Math.PI * 2), rho = Math.sin(Math.PI * a);
+      const z = Math.cos(Math.PI * a) * T * (0.4 + 0.6 * Math.sqrt(Math.max(0, 1 - rho * rho)));
+      const p = [(rho * hy + 17 / 16) * w - sunk, rho * hx * w, z]; // its point (hy −17/16) at the root, its middle line along the tail
+      p.rho = rho;
+      return p;
+    }, 40, 96, {
+      color: (p) => (p.rho < 0.16 ? 1 : p.rho < 0.6 ? TAIL_HEART.inner : TAIL_HEART.outer),
+      line: (p) => (p.rho > 0.93 || Math.abs(p.rho - 0.6) < 0.035 ? 0 : 99), id: 15,
+    });
+    return w;
+  },
+  // broad flukes like a whale's tail (Shark): joined in the middle, a notch in the middle of the back edge, swept back
+  // to pointed tips, thin, with an ink edge, in the back colour
+  flukes(m) {
+    const W = TAIL_W, C0 = 1.7, T = 0.18, X0 = -0.4;
+    m.surface((a, b) => {
+      const s = a * 2 - 1, k = Math.abs(s);
+      const xle = 0.75 * W * k * k, chord = C0 * (1 - k * k) ** 0.75 * (1 - 0.3 * Math.exp(-((k / 0.12) ** 2))) + 0.05;
+      const c = (1 - Math.cos(b * Math.PI * 2)) / 2, th = T * Math.sin(b * Math.PI * 2) * Math.sqrt(Math.max(0, 1 - k * k));
+      const p = [X0 + xle + c * chord, s * W, th];
+      p.edge = Math.abs(Math.sin(b * Math.PI * 2)) < 0.3 || k > 0.96;
+      return p;
+    }, 60, 40, { color: () => 1, line: (p) => (p.edge ? 0 : 99), id: 15 });
+    return 0.6 * W;
+  },
+};
+export const TAIL_END_IDS = Object.keys(TAIL_ENDS);
+
+export const PART_IDS = [...Object.keys(PARTS), ...TAIL_END_IDS]; // what a Skin may pick (tests check every Skin's picks)
 export const PARTS_LIBRARY = PARTS; // the checker adds its rule-breaking Parts to it, for its own test Skins
 // what each vertex's id means in the checker's pictures (0 the floor, 1 the body)
-export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat', 'crest'];
+export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat', 'crest', 'tail end'];
 export const SNOUTS = ['snout', 'pointed-snout', 'hooked-beak', 'needle-beak']; // a snout is a piece of the head itself
 // a Skin's head model as built, in head space (the checker poses it as HEAD_V does)
 export const headModel = (skin) => headGeometries(skin).model;
@@ -459,6 +508,7 @@ function headGeometries(skin) {
   if (heads.has(skin.name)) return heads.get(skin.name);
   const m = new Model();
   for (const { id, headPattern = false } of skin.parts) {
+    if (TAIL_ENDS[id]) continue; // built on its own (tailEnd, below)
     if (!PARTS[id]) throw new Error(`Skin ${skin.name}: no Part "${id}" in the Parts library`);
     m.carry = headPattern;
     m.skin = skin;
@@ -468,6 +518,27 @@ function headGeometries(skin) {
   const g = { upper: m.geometry(1), jaw: m.geometry(0), eye: m.eye ?? { R: EYE_R, at: PUPIL_AT }, model: m };
   heads.set(skin.name, g);
   return g;
+}
+
+// A Skin's tail end, built once for each Skin: its geometry, where its shadow's middle is, and the model (for the
+// checker); null if it has none. A Skin picks at most one.
+const tails = new Map();
+export function tailEnd(skin) {
+  if (tails.has(skin.name)) return tails.get(skin.name);
+  const picks = skin.parts.filter(({ id }) => TAIL_ENDS[id]);
+  if (picks.length > 1) throw new Error(`Skin ${skin.name}: more than one tail end (${picks.map((p) => p.id).join(', ')})`);
+  let t = null;
+  if (picks.length) {
+    const m = new Model();
+    m.fixed = true;
+    m.skin = skin;
+    const mid = TAIL_ENDS[picks[0].id](m);
+    let reach = 0; // how far it reaches out behind the tip, in body radii
+    for (let k = 0; k < m.P.length; k += 3) reach = Math.max(reach, m.P[k]);
+    t = { id: picks[0].id, geo: m.geometry(1), mid, reach, model: m };
+  }
+  tails.set(skin.name, t);
+  return t;
 }
 
 // ---- shaders. Depth: each Snake's slice is uSlice ± uHalf; inside it, nearer the camera is lower on the screen or
@@ -671,6 +742,23 @@ void main() {
   finalColor = vec4(lit(col, normalize(vN)), 1.0);
 }`;
 
+// a tail end: uTail (x, y of the tip, the way the tail points, the body's radius); uTail2 (the height of the tube's middle
+// at the tip, how far it tips up with the tail). Coloured as the head is, by HEAD_F.
+const TAIL_V = `
+in vec3 aPos; in vec3 aNormal; in vec3 aColor; in float aRole; in float aPart; in float aBU; in float aLine; in float aLook; in float aPat; in float aId;
+uniform vec4 uTail; uniform vec4 uTail2;
+out vec3 vN; out vec3 vColor; out float vRole; out float vLine; out float vPat; out vec2 vHeadUV; out float vId; out float vView;
+${PROJECT}${DEPTH}
+void main() {
+  float c = cos(uTail2.y), s = sin(uTail2.y);
+  vec3 q = vec3(aPos.x * c - aPos.z * s, aPos.y, aPos.x * s + aPos.z * c), n = vec3(aNormal.x * c - aNormal.z * s, aNormal.y, aNormal.x * s + aNormal.z * c);
+  float ca = cos(uTail.z), sa = sin(uTail.z), r = uTail.w;
+  vec3 p = vec3(uTail.x + (ca * q.x - sa * q.y) * r, uTail.y + (sa * q.x + ca * q.y) * r, uTail2.x + q.z * r);
+  vN = vec3(ca * n.x - sa * n.y, sa * n.x + ca * n.y, n.z);
+  vColor = aColor; vRole = aRole; vLine = aLine; vPat = 0.0; vId = aId; vView = p.y * ${KS} + p.z; vHeadUV = vec2(0.0);
+  gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
+}`;
+
 // ---- the drawn body: bends, the collar, head-on Bounces, the crossing bump
 
 // No bend drawn tighter than BEND_R body radii: a point that bends tighter is nudged toward its neighbours' middle,
@@ -818,6 +906,12 @@ export function crossingShade(X, Y, Z, L, Rr, n, r, stepD, out) {
   }
 }
 
+// With a tail end, the body tapers only to TAIL_BODY × its radius rather than to the tail tip's, then rounds off over its
+// last TAIL_CLOSE radii into the tail end: `taper` is the body's own taper here, `fromEnd` how far from the tip, in radii.
+export function tailTaper(taper, fromEnd) {
+  return (1 - (1 - taper) * ((1 - TAIL_BODY) / (1 - TAPER_TIP))) * (1 - 0.6 * smooth((TAIL_CLOSE - fromEnd) / TAIL_CLOSE));
+}
+
 // ---- shared geometry: the ring every body instance uses, and the shadow's ribbon
 function ringTemplate() {
   const V = [], I = [];
@@ -833,17 +927,18 @@ function ribbonTemplate() {
 }
 
 
-export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', probe = null, breaks = {} }) {
-  // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14); `skins` is what
-  // loadSkins gives. A Skin's textures and head model are made once, when a Snake first wears it.
+export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'plain', everyone = false, probe = null, breaks = {} }) {
+  // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14), and with `everyone`
+  // (?skinall=1) every Snake does; `skins` is what loadSkins gives. A Skin's textures, head model and tail end are made
+  // once, when a Snake first wears it.
   // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
   // with each view's own uniforms `probe` (uMode, uSnake) as resource p. breaks (the checker's proof only): models
   // that each break a rule on purpose: round (Bounce corners not rounded), bump (no crossing bump), shape (the neck
   // doesn't rise with the head), bendOld (the upper head bends ahead of a hinge mid-head, as it once did, and the
-  // neck stays put).
+  // neck stays put), tail (a tail end that always points straight back from the head, not the way the tail points).
   const kits = new Map();
   const kit = (name) => {
-    if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin) });
+    if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin), tail: tailEnd(skins[name].skin) });
     return kits.get(name);
   };
   const ring = ringTemplate(), rib = ribbonTemplate();
@@ -900,6 +995,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       uEyeC: { value: new Float32Array(3), type: 'vec3<f32>' },
     });
     const bodyD = depthU(), headD = depthU(), jawFarD = depthU();
+    const tailU = new UniformGroup({ uTail: { value: new Float32Array(4), type: 'vec4<f32>' }, uTail2: { value: new Float32Array(4), type: 'vec4<f32>' } });
     const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0), uHingeA: { value: new Float32Array(4), type: 'vec4<f32>' }, uHingeB: { value: new Float32Array(4), type: 'vec4<f32>' } });
     const probeU = probe ? new UniformGroup({ uMode: f32(0), uSnake: f32(1) }) : null;
     const probeRes = probe ? { p: probeU } : {};
@@ -907,7 +1003,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const dressed = new Map();
     const dress = (name) => {
       if (dressed.has(name)) return dressed.get(name);
-      const { tex, geo } = kit(name);
+      const { tex, geo, tail } = kit(name);
       const body = new Mesh({
         geometry: bodyGeo,
         shader: Shader.from({
@@ -924,7 +1020,12 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       jaw.state = solid();
       jawDepth.state = depthOnly;
       for (const m of [body, upper, jaw, jawDepth]) m.cullable = false;
-      const set = { body, upper, jaw, jawDepth };
+      const set = { body, upper, jaw, jawDepth, tail: null };
+      if (tail) { // in the Snake's own depth slice, as part of its body
+        set.tail = new Mesh({ geometry: tail.geo, shader: Shader.from({ gl: { vertex: TAIL_V, fragment: probe ? probe.head : HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, t: tailU, d: bodyD, m: new UniformGroup({ uDepthOnly: f32(0) }), ...probeRes } }) });
+        set.tail.state = solid();
+        set.tail.cullable = false;
+      }
       dressed.set(name, set);
       return set;
     };
@@ -932,35 +1033,42 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const headShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: HEAD_SHADOW_V, fragment: HEAD_SHADOW_F }, resources: { s: headShadowU } }) });
     headShadow.state = shadowState;
     headShadow.cullable = false;
+    // a tail end's shadow: a soft oval like the head's
+    const tailShadowU = new UniformGroup({ uAt: { value: new Float32Array(4), type: 'vec4<f32>' } });
+    const tailShadow = new Mesh({ geometry: quadGeo, shader: Shader.from({ gl: { vertex: HEAD_SHADOW_V, fragment: HEAD_SHADOW_F }, resources: { s: tailShadowU } }) });
+    tailShadow.state = shadowState;
+    tailShadow.cullable = false;
     const shadow = new Mesh({ geometry: shadowGeo, shader: Shader.from({ gl: { vertex: SHADOW_V, fragment: SHADOW_F }, resources: {} }) });
     shadow.state = shadowState;
     shadow.cullable = false;
-    shadowLayer.addChild(shadow, headShadow);
-    shadow.visible = headShadow.visible = false;
+    shadowLayer.addChild(shadow, headShadow, tailShadow);
+    shadow.visible = headShadow.visible = tailShadow.visible = false;
     let on = null, shown = false; // the Skin it wears now; whether its pieces outside its container show
     // what render.js hides when the Snake is off screen: the pieces that live outside its container
     const under = {
-      set visible(yes) { shown = yes; shadow.visible = headShadow.visible = yes; if (on) on.jaw.visible = yes; },
+      set visible(yes) { shown = yes; shadow.visible = headShadow.visible = yes; tailShadow.visible = yes && !!on?.tail; if (on) on.jaw.visible = yes; },
       get visible() { return shown; },
     };
     // put on a Skin: its meshes in place of the last one's, in the same places among the layers' children
     const wear = (v, name) => {
       if (v.skin === name) return;
       let at = jawLayer.children.length;
-      if (on) { at = jawLayer.getChildIndex(on.jaw); c.removeChild(on.jawDepth, on.body, on.upper); jawLayer.removeChild(on.jaw); }
+      if (on) { at = jawLayer.getChildIndex(on.jaw); c.removeChild(on.jawDepth, on.body, on.upper); if (on.tail) c.removeChild(on.tail); jawLayer.removeChild(on.jaw); }
       on = dress(name);
       c.addChildAt(on.jawDepth, 0);
       c.addChildAt(on.body, 1);
       c.addChildAt(on.upper, 2);
+      if (on.tail) c.addChildAt(on.tail, 3);
       jawLayer.addChildAt(on.jaw, at);
       on.jaw.visible = shown;
+      tailShadow.visible = shown && !!on.tail;
       v.skin = name;
       v.meshes = on;
       v.look = -1;
     };
     const v = {
-      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU },
-      inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
+      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU, tail: tailU, tailShadow: tailShadowU },
+      inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, ta: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
     wear(v, 'plain'); // until it's drawn
@@ -983,6 +1091,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     v.near = 0;
     v.open = 0;
     v.ha = null;
+    v.ta = null;
     v.jaw.visible = false;
   }
 
@@ -1031,14 +1140,14 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
 
   const at = [0, 0];
   function draw(v, s, dt) {
-    v.wear(v, s.isPlayer ? playerSkin : 'plain');
+    v.wear(v, s.isPlayer || everyone ? playerSkin : 'plain');
     if (v.look !== s.color) {
       v.look = s.color;
       setColors(v, s.color);
     }
     const r = s.r, hr = headRadius(s) * HEAD_DRAWN, len = bodyLength(s.L), stepD = Math.max(3, r * 0.4);
-    const count = Math.floor(len / stepD) + 1;
-    grow(v, count);
+    const tail = kit(v.skin).tail, count = Math.floor(len / stepD) + 1;
+    grow(v, count + (tail ? Math.ceil((tail.reach * r) / stepD) + 1 : 0));
     const { X, Y, D, Rr, L, Z } = v;
     let n = 0;
     for (let d = 0; d <= len; d += stepD) {
@@ -1046,7 +1155,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       X[n] = at[0];
       Y[n] = at[1];
       D[n] = d;
-      Rr[n] = r * taperAt(s, d);
+      Rr[n] = r * (tail ? tailTaper(taperAt(s, d), (len - d) / r) : taperAt(s, d));
       n++;
     }
     // The head swings round to a sudden new heading (a Bounce turns it by up to 90°) over about 0.05 s; ordinary
@@ -1072,7 +1181,10 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       Y[i] = s.y + dx * sn + dy * c;
     }
     if (!breaks.round) bendLimit(X, Y, n, r, Math.min(pin, n - 1));
-    crossingLift(X, Y, n, r, stepD, L);
+    // a tail end reaches past the tip, so a stretch of body crossing it must rise over it too: points along its middle
+    // line, after the last, count in the crossings (and the head's rise over the body), though they aren't drawn
+    const nn = tail ? tailPoints(v, s, n, r, stepD, tail) : n;
+    crossingLift(X, Y, nn, r, stepD, L);
     // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck. Only ever up
     // (going up onto its own body): coming down off it the head stays level, lifted, since tipped nose down it would
     // sink its back, and the ears on it, into the raised neck behind it.
@@ -1086,7 +1198,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       neckUp(L, D, n, headLift, hr);
     }
     const RH = r * TALL, LIFTH = breaks.bump ? 0 : r * LIFT;
-    for (let i = 0; i < n; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
+    for (let i = 0; i < nn; i++) Z[i] = RH * (Rr[i] / r) + L[i] * LIFTH;
     crossingShade(X, Y, Z, L, Rr, n, r, stepD, v.SH);
     const F = v.inst.data, SH = v.SH;
     for (let i = 0; i < n; i++) {
@@ -1105,6 +1217,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     v.n = n;
     v.stepD = stepD;
     v.jaw.visible = true;
+    if (tail) placeTail(v, s, tail, r, LIFTH, dt);
 
     const hu = v.u.head.uniforms;
     v.hr = hr;
@@ -1132,6 +1245,50 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     for (const d of [v.u.bodyD, v.u.headD]) { d.uniforms.uRefY = s.y; d.uniforms.uSpan = span; }
     v.u.jawFarD.uniforms.uRefY = s.y;
     v.u.jawFarD.uniforms.uSpan = hr * 4;
+  }
+
+  // Points along a tail end's middle line, stepD apart from the tip out to its reach, after the body's last point, as
+  // thin as it is (for the shadow a stretch crossing over casts on it). Returns how many points there are now. None
+  // while the end of the body is bunched up (a trail still shorter than the body): the points there would all count as
+  // crossing it.
+  function tailPoints(v, s, n, r, stepD, tail) {
+    const { X, Y, D, Rr } = v, e = n - 1, a = tailAngle(v, s, n, r).want, back = Math.max(0, e - Math.ceil((r * 6) / stepD));
+    if (Math.hypot(X[e] - X[back], Y[e] - Y[back]) < r * 3) return n;
+    let k = n;
+    for (let t = stepD; t <= (tail.reach - 0.3) * r; t += stepD, k++) {
+      X[k] = X[e] + Math.cos(a) * t;
+      Y[k] = Y[e] + Math.sin(a) * t;
+      D[k] = D[e] + t;
+      Rr[k] = r * 0.3;
+    }
+    return k;
+  }
+  // The way the tail points: the way its last 1.2 r point, measured where the points are (they bunch up at the end of
+  // a trail still shorter than the body; then it keeps the way it pointed, if they're all in one place).
+  function tailAngle(v, s, n, r) {
+    const { X, Y } = v, e = n - 1;
+    let j = e;
+    while (j > 0 && Math.hypot(X[e] - X[j], Y[e] - Y[j]) < 1.2 * r) j--;
+    const dx = X[e] - X[j], dy = Y[e] - Y[j], dl = Math.hypot(dx, dy), clear = dl > 0.5 * r;
+    return { j, dl, clear, want: breaks.tail ? s.angle + Math.PI : clear ? Math.atan2(dy, dx) : v.ta ?? s.angle + Math.PI };
+  }
+
+  // The tail end follows the tip, pointing the way the tail points (tailAngle) and tipping up and down with the tail
+  // where it passes under the body. Through a sharp corner (where a Bounce turned the body) it swings round over about
+  // 0.06 s, as the head does.
+  function placeTail(v, s, tail, r, LIFTH, dt) {
+    const { X, Y, Z, L, n } = v, e = n - 1;
+    const { j, dl, clear, want } = tailAngle(v, s, n, r), pitch = clear ? Math.atan2((L[e] - L[j]) * LIFTH, dl) : 0;
+    if (v.ta == null) v.ta = want;
+    const turn = Math.atan2(Math.sin(want - v.ta), Math.cos(want - v.ta));
+    v.ta = Math.abs(turn) < 0.03 ? want : v.ta + turn * Math.min(1, dt / 0.06);
+    const tu = v.u.tail.uniforms, a = v.ta;
+    tu.uTail[0] = X[e]; tu.uTail[1] = Y[e]; tu.uTail[2] = a; tu.uTail[3] = r;
+    tu.uTail2[0] = Z[e]; tu.uTail2[1] = pitch;
+    // its shadow: a soft oval under its middle, off down and to the right as the body's is
+    const ho = 0.3 + L[e] * 1.3 * (LIFT / 1.9), hs = v.u.tailShadow.uniforms.uAt;
+    hs[0] = X[e] + Math.cos(a) * tail.mid * r + r * ho * 0.5; hs[1] = Y[e] + Math.sin(a) * tail.mid * r + r * (0.55 + ho); hs[2] = a;
+    hs[3] = r * TAIL_W * 0.85;
   }
 
   // Where the effects go on the model: the middle of the drawn mouth, raised with the head, on the screen (the

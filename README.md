@@ -71,7 +71,7 @@ runs the logic tests.
 **Testing aids** (spec section 14): `?round=N` starts at Round N, with the Lives a Game would have earned by then, and `?sim=easy|medium|good|expert` lets a
 Simulated Player play. Either skips the title screen. A Game started either way never saves a Best Score,
 and Exit on its end screen starts it the same way. `?screen=<name>` holds one screen, `?as=app` makes a tab act as the Home
-Screen app, and `?best=N` takes N as the Best on the title screen. `?look=old` draws Snakes the old way, as before the 3D model, and saves as usual. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
+Screen app, and `?best=N` takes N as the Best on the title screen. `?skinall=1`, with `?skin=`, puts that Skin on every Snake, for the frame rate. `?look=old` draws Snakes the old way, as before the 3D model, and saves as usual. [`docs/manual-testing.md`](docs/manual-testing.md) says when to use which, on a Preview Build or the
 published game.
 
 **Crossings caught on the iPad** (spec section 14, Diagnostics mode): `node scripts/replay-crossing.mjs <file>` replays a
