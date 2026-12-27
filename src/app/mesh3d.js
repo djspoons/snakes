@@ -440,6 +440,9 @@ Object.assign(PARTS, {
 // points, away from the body, from the tip; y to the side; z up from the middle of the tube at the tip. All are TAIL_W
 // body radii each side of the middle: 2 body widths across. Each returns where its shadow's middle is along x.
 export const TAIL_W = 2;
+// how near a stretch of body passing a tail end's middle line must be to rise over it: a whole level up once it would
+// reach half its radius over the tail end's edge, starting from where it would just touch it, with a little to spare
+export const TAIL_REACH = (from, r) => ({ from, full: (TAIL_W + 0.5) * r, reach: (TAIL_W + 1.1) * r });
 export const TAIL_BODY = 0.85, TAIL_CLOSE = 1.0; // with a tail end, the body tapers only to this × its radius, then closes over its last TAIL_CLOSE radii into it
 const TAIL_HEART = { outer: [207, 47, 196], inner: [247, 154, 142] }; // Cute's magenta and salmon
 const HEART = (t) => [Math.sin(t) ** 3, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16];
@@ -828,7 +831,9 @@ export function neckUp(L, D, n, headLift, hr) {
   const from = hr * 1.2, over = hr * 5;
   for (let i = 0; i < n && D[i] < from + over; i++) L[i] = Math.max(L[i], headLift * (1 - smooth((D[i] - from) / over)));
 }
-export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
+// wide: { from, full, reach } for a tail end's points (from `from` on), which reach farther than the tube's: a stretch
+// passing within `reach` of one starts to rise over it, and is a whole level up within `full`.
+export function crossingLift(X, Y, n, r, stepD, out, levels = 4, wide = null) {
   const reach = r * 2.1, gap = Math.ceil((r * 6) / stepD);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < n; i++) {
@@ -863,6 +868,13 @@ export function crossingLift(X, Y, n, r, stepD, out, levels = 4) {
         best = Math.max(best, out[j] + k);
       });
       raw[i] = best;
+    }
+    if (wide) for (let j = wide.from; j < n; j++) {
+      cellsAround(X[j], Y[j], (i) => {
+        if (i > j - gap) return;
+        const dd = Math.hypot(X[i] - X[j], Y[i] - Y[j]);
+        if (dd < wide.reach) raw[i] = Math.max(raw[i], out[j] + Math.min(1, (wide.reach - dd) / (wide.reach - wide.full)));
+      }, Math.ceil(wide.reach / reach));
     }
     // smoothed along the body: each bump spread out (a max filter), then blurred, a level at a time
     const W = Math.ceil(gap * 0.7);
@@ -1184,7 +1196,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     // a tail end reaches past the tip, so a stretch of body crossing it must rise over it too: points along its middle
     // line, after the last, count in the crossings (and the head's rise over the body), though they aren't drawn
     const nn = tail ? tailPoints(v, s, n, r, stepD, tail) : n;
-    crossingLift(X, Y, nn, r, stepD, L);
+    crossingLift(X, Y, nn, r, stepD, L, 4, nn > n ? TAIL_REACH(n, r) : null);
     // the head's tip: the slope of the neck's own bump just behind it, before the head lifts the neck. Only ever up
     // (going up onto its own body): coming down off it the head stays level, lifted, since tipped nose down it would
     // sink its back, and the ears on it, into the raised neck behind it.
