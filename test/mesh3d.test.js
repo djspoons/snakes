@@ -6,7 +6,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { crossingLift, headOverBody, neckUp } from '../src/app/mesh3d.js';
+import { crossingLift, headOverBody, neckUp, TAIL_REACH } from '../src/app/mesh3d.js';
 
 // A trail (head first) of straight stretches through (0, 0) at the given angles, joined by wide half circles far
 // from the center, with points `step` apart. Returns the trail and each stretch's lift where it passes the center.
@@ -95,4 +95,37 @@ test('the neck climbs gently to a lifted head, with no crook behind it (spec 8.2
   assert.equal(L[0], 1, 'level with the head under it');
   assert.equal(L[n - 1], 0, 'and on the floor again farther back');
   assert.ok(Math.max(...drops) * (hr / step) < 0.4, 'losing less than 0.4 of a level in any head radius');
+});
+
+// A tail end lying along +x from the tail's tip at (0, 0), as points along its middle line after the body's last; the
+// body (radius 10) coming straight in to the tip along +x, from a wide turn, from a newer stretch running alongside the
+// tail end `off` from its middle line. How high that stretch is lifted beside the tail end, with the tail end's reach
+// or with only the tube's.
+function besideTail(off, wide, r = 10, step = 2) {
+  const pts = [];
+  for (let s = 0; s <= 200; s += step) pts.push([60 - s, off]);
+  const R = (off + 300) / 2, cx = -140, cy = off - R;
+  for (let k = 1; k < 100; k++) pts.push([cx - R * Math.sin((Math.PI * k) / 100), cy + R * Math.cos((Math.PI * k) / 100)]);
+  for (let s = 0; s <= 140; s += step) pts.push([cx + s, -300]);
+  const R2 = 150, cx2 = 0, cy2 = -150;
+  for (let k = 1; k < 80; k++) pts.push([cx2 + R2 * Math.sin((Math.PI * k) / 80), cy2 - R2 * Math.cos((Math.PI * k) / 80)]);
+  pts.push([0, 0]);
+  const from = pts.length;
+  for (let t = step; t <= 2.7 * r; t += step) pts.push([-t, 0]); // the tail end's middle line, the way the tail points
+  const n = pts.length, X = new Float32Array(n), Y = new Float32Array(n), L = new Float32Array(n);
+  pts.forEach(([x, y], i) => ((X[i] = x), (Y[i] = y)));
+  crossingLift(X, Y, n, r, step, L, 4, wide ? TAIL_REACH(from, r) : null);
+  let at = 0;
+  for (let i = 0; i < 101; i++) if (Math.abs(X[i] + 12) < step) at = Math.max(at, L[i]);
+  return at;
+}
+
+describe('a stretch of body crossing a tail end goes over it (spec 8.2)', () => {
+  test('one passing 2.4 r from its middle line, over its edge (2 r out), rises a level', () => {
+    assert.ok(besideTail(24, false) < 0.05, `the tube alone lifts it ${besideTail(24, false).toFixed(2)}`);
+    assert.ok(Math.abs(besideTail(24, true) - 1) < 0.05, `lift ${besideTail(24, true).toFixed(2)}`);
+  });
+  test('one passing clear of it, past its edge and the body\'s own radius, does not', () => {
+    assert.ok(besideTail(35, true) < 0.05, `lift ${besideTail(35, true).toFixed(2)}`);
+  });
 });

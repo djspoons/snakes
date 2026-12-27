@@ -8,7 +8,7 @@
 // shader poses it, for the rules about the head's own frame (5, 6, 9). window.__check(opts) runs it.
 
 import { Application, Container } from 'pixi.js';
-import { createMeshSnakes, headModel, PARTS_LIBRARY, SNOUTS, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, HINGE_Z, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
+import { createMeshSnakes, headModel, tailEnd, PART_IDS, PARTS_LIBRARY, SNOUTS, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, HINGE_Z, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
 import { loadSkins } from '../../src/app/skin-folders.js';
 import { BELLY_HALF, BODY_W, BODY_H, HEAD_N, PERIOD, frontMap } from '../../src/app/skins.js';
 import { SCENES, DT } from './scenes.js';
@@ -27,7 +27,7 @@ const skins = await loadSkins();
 
 // ---- the test Skin: each part in its own flat color, the body's pattern in bold stripes, no light (spec 12)
 export const TEST = { back: [40, 110, 235], stripe: [255, 220, 30], belly: [235, 235, 235] };
-const PC = [[0, 0, 0], TEST.back, [150, 90, 230], [120, 20, 40], [240, 140, 40], [200, 60, 60], [255, 255, 200], [255, 250, 190], [255, 255, 255], [255, 200, 0], [20, 20, 20], [60, 20, 20], [235, 40, 200], [235, 40, 200], [235, 40, 200]];
+const PC = [[0, 0, 0], TEST.back, [150, 90, 230], [120, 20, 40], [240, 140, 40], [200, 60, 60], [255, 255, 200], [255, 250, 190], [255, 255, 255], [255, 200, 0], [20, 20, 20], [60, 20, 20], [235, 40, 200], [235, 40, 200], [235, 40, 200], [40, 220, 140]];
 // Its body pattern: three bold bars a repeat across the back, the belly plain; worn with Plain's head shapes as
 // 'test-plain', with Tiger's as 'test-tiger', and so on for each Skin with shapes of its own.
 function testSkin(name) {
@@ -70,6 +70,7 @@ PARTS_LIBRARY['test-hat'] = (m) => {
 };
 const withParts = (name, parts) => { const t = testSkin('plain'); t.skin = { ...t.skin, name, parts }; return t; };
 skins['test-loose-eyes'] = withParts('test-loose-eyes', [{ id: 'snout' }, { id: 'teeth' }, { id: 'test-loose-eye' }, { id: 'nostrils' }]);
+skins['test-flukes'] = withParts('test-flukes', [{ id: 'snout' }, { id: 'teeth' }, { id: 'eye' }, { id: 'nostrils' }, { id: 'flukes' }]);
 skins['test-hat'] = withParts('test-hat', [{ id: 'snout' }, { id: 'teeth' }, { id: 'eye' }, { id: 'nostrils' }, { id: 'test-hat' }]);
 // the face choices no Skin wears yet (issue 300): shark teeth, and the almond eye's slit pupil, until Shark is built
 skins['test-faces'] = withParts('test-faces', [{ id: 'snout' }, { id: 'shark-teeth' }, { id: 'almond-eye', pupil: 'slit' }, { id: 'nostrils' }]);
@@ -78,9 +79,10 @@ export const MODELS = {
   plain: { label: "Plain's shapes", skin: 'test-plain' },
   tiger: { label: "Tiger's shapes (pointed snout, cat eyes and nose, ears)", skin: 'test-tiger' },
   wolf: { label: "Wolf's shapes (almond eyes, dog nose, pointed ears)", skin: 'test-wolf' },
-  cute: { label: "Cute's shapes (heart ears, big pupils and glints)", skin: 'test-cute' },
+  cute: { label: "Cute's shapes (heart ears, heart tail, big pupils and glints)", skin: 'test-cute' },
   eagle: { label: "Eagle's shapes (hooked beak, eagle crest, slit almond eyes)", skin: 'test-eagle' },
   humm: { label: "Hummingbird's shapes (needle, plume crest, dark almond eyes with a rounded opening)", skin: 'test-humm' },
+  flukes: { label: "the flukes (Shark's tail end, waiting for its Skin)", skin: 'test-flukes' },
   faces: { label: 'shark teeth and slit almond eyes, on a test Skin until Shark is built', skin: 'test-faces' },
   'shape-off': { label: 'the neck does not rise with the head', skin: 'test-plain', breaks: { shape: true }, rule: 3 },
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
@@ -89,6 +91,7 @@ export const MODELS = {
   'bend-old': { label: 'the upper head bends ahead of a hinge mid-head, as it once did', skin: 'test-plain', breaks: { bendOld: true }, rule: 6 },
   'loose-eyes': { label: 'eyes left behind when the mouth opens', skin: 'test-loose-eyes', rule: 5 },
   hat: { label: 'a hat too big for the head box', skin: 'test-hat', rule: 9 },
+  'tail-stiff': { label: 'a tail end that always points straight back from the head, not the way its tail points', skin: 'test-flukes', breaks: { tail: true }, rule: 3 },
   'one-slice': { label: 'every Snake in one depth slice', skin: 'test-plain', oneSlice: true, rule: 1 },
   'lab-jaw': { label: 'the lower jaw drawn with its own Snake, not under the others', skin: 'test-plain', labJaw: true, rule: 1 },
 };
@@ -231,12 +234,12 @@ window.__check = async function (opts = {}) {
   opts = { every: 2, scenes: null, model: 'plain', ...opts };
   const M = MODELS[opts.model];
   const tol = { depth: 0.22, gap: 2, fixed: 0.03, rigid: 0.01, curve: 0.45, curveArea: 0.2, mid: 40, midCount: 6, band: 0.15, ...opts.tol };
-  const seams = { neckD: COLLAR, headU: -0.6, jawBand: 0.2, ...opts.seams }; // the seam list's bands, in head radii (spec 12)
+  const seams = { neckD: COLLAR, headU: -0.6, jawBand: 0.2, tailD: 1.0, ...opts.seams }; // the seam list's bands, in head radii (spec 12)
   const rules = {};
   for (const [id, name] of [[1, 'Snakes never mix'], [2, 'Crossing itself: nearer the head on top'], [3, 'Nothing passes through'], [4, 'Seams never open or wander'], [5, 'Fixed Parts stay put on the head'], [6, 'The upper head opens on the hinge, as one piece'], [7, 'Smooth outline'], [8, 'Pattern drawn whole'], [9, 'Head box']]) {
     rules[id] = { id, name, frames: 0, checked: 0, worst: 0, examples: [], notes: new Set(), scenes: {}, kinds: {} };
   }
-  const bands = { neckD: 0, headU: -9, jawBand: 0 };
+  const bands = { neckD: 0, headU: -9, jawBand: 0, tailD: 0 };
   const S = createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin: M.skin, breaks: M.breaks, probe: M.fade ? { ...probe, body: '#define FADE\n' + probe.body } : probe });
   const model = headModel(skins[M.skin].skin);
   const posed = new Float32Array(model.P.length);
@@ -261,7 +264,7 @@ window.__check = async function (opts = {}) {
       labJaw();
       if (f % opts.every) continue;
       frames++;
-      const cam = scene.cam ? scene.cam() : [snakes[0].x, snakes[0].y];
+      const cam = scene.cam ? scene.cam(snakes) : [snakes[0].x, snakes[0].y];
       world.scale.set(zoom);
       world.position.set(W / 2 - cam[0] * zoom, H / 2 - cam[1] * zoom);
       // the ids first, whole; the other pictures only inside the box round the Snakes
@@ -274,7 +277,7 @@ window.__check = async function (opts = {}) {
       const where = { scene: scene.name, t: +(f / 60).toFixed(2), cam, zoom };
       const info = snakes.map((s, i) => {
         const v = views[i], hu = v.u.head.uniforms;
-        return { x: s.x, y: s.y, ha: v.ha, HZ: v.HZ, hr: v.hr, r: s.r, th: v.open * MOUTH_ANGLE, tip: v.tip || 0, n: v.n, tail: [v.X[v.n - 1], v.Y[v.n - 1]], prio: s.prio, collar: v.hr * COLLAR,
+        return { x: s.x, y: s.y, ha: v.ha, HZ: v.HZ, hr: v.hr, r: s.r, th: v.open * MOUTH_ANGLE, tip: v.tip || 0, n: v.n, tail: [v.X[v.n - 1], v.Y[v.n - 1]], tailEnd: !!v.meshes.tail, prio: s.prio, collar: v.hr * COLLAR,
           look: [Float32Array.from(hu.uLookL), Float32Array.from(hu.uLookR), Float32Array.from(hu.uEyeC)] };
       });
       info.bendOld = !!M.breaks?.bendOld;
@@ -284,9 +287,9 @@ window.__check = async function (opts = {}) {
   }
   shadowLayer.removeChildren();
   const secs = (performance.now() - t0) / 1000;
-  // the Parts library's fixed Parts (each meets its piece of the head at a fixed seam): every Part but the snouts,
-  // which are the head itself, and the checker's own test Parts
-  const fixedParts = Object.keys(PARTS_LIBRARY).filter((id) => !SNOUTS.includes(id) && !id.startsWith('test-'));
+  // the Parts library's fixed Parts (each meets its piece of the head, or a tail end the tail's tip, at a fixed seam):
+  // every Part but the snouts, which are the head itself (PART_IDS leaves out the checker's own test Parts)
+  const fixedParts = PART_IDS.filter((id) => !SNOUTS.includes(id));
   return { model: opts.model, label: M.label, fixedParts, rule: M.rule ?? null, frames, secs: +secs.toFixed(1), bands, seams, rules: Object.values(rules).map((r) => ({ ...r, notes: [...r.notes].slice(0, 6), worst: +r.worst.toFixed(3) })) };
 };
 
@@ -350,6 +353,13 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
         continue;
       }
       if (pa === pb || jump) continue;
+      // a tail end meets the body only at its fixed seam, at the tail's tip
+      if ((pa === 15 && pb === 1) || (pa === 1 && pb === 15)) {
+        const h = info[a - 1], [wx, wy] = toWorld(x, y, depthOf(DF, i)), dt = Math.hypot(wx - h.tail[0], wy - h.tail[1]) / h.r;
+        bands.tailD = Math.max(bands.tailD, dt);
+        if (dt > seams.tailD + tol.band * 2) fail(3, x, y, `the tail end passes through the body ${dt.toFixed(1)} r from the tail's tip`, dt);
+        continue;
+      }
       // the two sides meet: it must be a seam of the seam list
       if ((UPPER(pa) && UPPER(pb)) || (JAW(pa) && JAW(pb))) continue;
       if ((UPPER(pa) && JAW(pb)) || (JAW(pa) && UPPER(pb))) { mouthLine(a, x, y, i); continue; }
@@ -468,12 +478,14 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
     const dOut = edt(w, hh, mOut);
     for (let q = 0; q < N; q++) mB[q] = dOut[q] > rho2 ? 1 : 0;
     const openD = edt(w, hh, mB);
-    let crossing = null; // only needed once some pixel could fail
+    let crossing = null, tailEnd = null; // only needed once some pixel could fail
+    // a tail end is wider than the body, and a heart has a cleft: it meets the body at its seam, with a corner there
+    const tailEndOf = () => edt(w, hh, (q) => { const i = at(q); return IF[i] === s && IF[i + 1] === 15; });
     const crossingOf = () => edt(w, hh, (q) => { const i = at(q); return (IF[i] === s && IB[i] && (IB[i] !== s || (IB[i + 1] === 1 && IF[i + 1] === 1 && Math.abs(dOf(IF, i) - dOf(IB, i)) > h.r * 6))) || (IF[i] && IF[i] !== s); });
     const [hx, hy] = toScreen(h.x, h.y, h.HZ), [tx, ty] = toScreen(h.tail[0], h.tail[1], 0);
     const keepOut = (q) => {
       const x = x0 + (q % w), y = y0 + ((q / w) | 0);
-      return x < 2 * rho || y < 2 * rho || x > W - 2 * rho || y > H - 2 * rho || Math.hypot(x - hx, y - hy) < 2.4 * h.hr * zoom || Math.hypot(x - tx, y - ty) < 4 * h.r * zoom || (crossing ??= crossingOf())[q] < (2 * rho) ** 2;
+      return x < 2 * rho || y < 2 * rho || x > W - 2 * rho || y > H - 2 * rho || Math.hypot(x - hx, y - hy) < 2.4 * h.hr * zoom || Math.hypot(x - tx, y - ty) < 4 * h.r * zoom || (h.tailEnd && (tailEnd ??= tailEndOf())[q] < (2 * rho) ** 2) || (crossing ??= crossingOf())[q] < (2 * rho) ** 2;
     };
     // a gap between two stretches of body that pass close by: the disc can't get in, but that's no corner
     const betweenTwo = (cx, cy) => {

@@ -12,7 +12,6 @@ import {
   JOYSTICK_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
-import { createSnakes3D, MOUTH } from './snake3d.js';
 import { createMeshSnakes, K } from './mesh3d.js';
 import { loadSkins } from './skin-folders.js';
 import { timeToMouth } from '../logic/mouth.js';
@@ -171,7 +170,7 @@ const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
-export async function createRenderer(host, { oldLook = false, playerSkin = 'plain' } = {}) {
+export async function createRenderer(host, { playerSkin = 'plain', skinAll = false } = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -179,7 +178,8 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
     antialias: true,
     autoDensity: true,
     resolution: Math.min(2, window.devicePixelRatio || 1),
-    ...(oldLook ? {} : { depth: true, preference: 'webgl' }), // the 3D model sorts its Parts and Snakes with the depth buffer
+    depth: true,
+    preference: 'webgl', // the 3D model sorts its Parts and Snakes with the depth buffer
   });
   host.appendChild(app.canvas);
   // how long PixiJS took to draw the last frame, in ms of JavaScript (Diagnostics mode)
@@ -519,8 +519,8 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
   // ---- Snakes
   const views = new Map();
   const spare = [];
-  // The 3D model (mesh3d.js), or with ?look=old the old drawing (snake3d.js), which goes a week after the model is live.
-  const S3 = oldLook ? oldSnakes(createSnakes3D({ jawLayer })) : createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin });
+  // The 3D model (mesh3d.js)
+  const S3 = createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin, everyone: skinAll });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's center.
@@ -541,10 +541,9 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
   };
   function makeView() {
     const c = new Container();
-    const glow = new Container(); // Boost's glow: over the model's body, under the old drawing's
+    const glow = new Container(); // Boost's glow, over the model's body
     const v3 = S3.view();
-    if (S3.mesh) c.addChild(v3.c, glow);
-    else c.addChild(glow, v3.c);
+    c.addChild(v3.c, glow);
     const label = new BitmapText({ text: '0', style: { fontFamily: 'LengthFont', fontSize: 40 } });
     label.anchor.set(0.5, 1);
     labelLayer.addChild(label);
@@ -592,8 +591,8 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       g.position.set(at[0], at[1]);
       g.scale.set((r * 5 * taperAt(s, k * gap)) / 64);
       g.tint = s.color;
-      // over the model, centered on its drawn body, about half as strong as the old glow under it (spec 8.2)
-      g.alpha = (still() ? 0.7 : 0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * (S3.mesh ? 0.5 : 1);
+      // over the model, centered on its drawn body, at half strength (spec 8.2)
+      g.alpha = (still() ? 0.7 : 0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * 0.5;
     }
     // Length as a number above the head, so size decides can be read at a glance. Same size on screen
     // at any zoom, a little bigger for a wider Snake.
@@ -806,7 +805,7 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
         drawSnake(v, s, time, view);
       }
       // the model's depth slices, back to front in the order the layer sorts them (spec 8.2, What's on top)
-      if (S3.order) S3.order([...views.values()].sort((a, b) => a.c.zIndex - b.c.zIndex).map((v) => v.v3));
+      S3.order([...views.values()].sort((a, b) => a.c.zIndex - b.c.zIndex).map((v) => v.v3));
       snakeMs = performance.now() - t0;
       for (const [id, v] of views) {
         if (!seen.has(id)) {
@@ -847,21 +846,5 @@ export async function createRenderer(host, { oldLook = false, playerSkin = 'plai
       }
       drawHud(input, p.alive && p.boosting, !!opts.hands);
     },
-  };
-}
-
-// The old drawing (snake3d.js), for ?look=old, with the model's helpers for where the effects go: flat on the floor,
-// as before the model.
-function oldSnakes(S) {
-  return {
-    ...S,
-    mouthAt(v, s, out) {
-      const hr = headRadius(s);
-      out[0] = s.x + Math.cos(s.angle) * hr * MOUTH;
-      out[1] = s.y + Math.sin(s.angle) * hr * MOUTH;
-      return out;
-    },
-    headZ: () => 0,
-    bodyAt: (v, s, d, out) => slitherPoint(s, d, out),
   };
 }

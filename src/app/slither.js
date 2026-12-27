@@ -36,7 +36,7 @@ const size = {};
 // How wide the body is drawn at arc length d back from the head, as a share of its radius: full, then
 // tapering evenly over the last TAPER_FROM of the body to TAPER_TIP at the tail tip (spec 4.1).
 const TAPER_FROM = 0.7;
-const TAPER_TIP = 0.55;
+export const TAPER_TIP = 0.55;
 export function taperAt(s, d) {
   const u = d / bodyLength(s.L);
   return u > TAPER_FROM ? 1 - ((u - TAPER_FROM) / (1 - TAPER_FROM)) * (1 - TAPER_TIP) : 1;

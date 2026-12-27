@@ -18,6 +18,8 @@ export function scripted({ L = 60, x = 0, y = 0, angle = 0, prio = 0, script }) 
   const need = () => Math.ceil(bodyLength(s.L) / SP) + 4;
   for (let i = 0; i < need(); i++) { xs.push(x - Math.cos(angle) * (i + 1) * SP); ys.push(y - Math.sin(angle) * (i + 1) * SP); }
   s.trail.n = s.trail.pushed = xs.length;
+  // where the tail's tip is, on the trail (for a camera that watches the tail)
+  s.tailAt = () => { const k = Math.min(xs.length - 1, Math.round(bodyLength(s.L) / SP)); return [xs[k], ys[k]]; };
   let since = 0;
   s.step = (dt) => {
     const c = script(s.t, s);
@@ -74,5 +76,11 @@ export const SCENES = [
     scripted({ L: 30, x: 60, y: 120, angle: 0, prio: 0, script: () => ({}) }),
     scripted({ L: 60, x: 140, y: -150, angle: Math.PI / 2, prio: 1, script: (t) => ({ want: t > 1.4 && t < 2.6 }) }),
   ] },
+  // the tail end (spec 8.2): a Bounce's corner running down the body to the tail, which swings round it; the tail
+  // passing under its own body as a tight turn straightens out; and a small Snake's tail wagging with the Slither. The
+  // camera watches the tail.
+  { name: 'bounce-tail', secs: 2.8, zoom: 1.8, cam: (sn) => sn[0].tailAt(), snakes: () => [scripted({ L: 30, script: (t) => ({ bounce: once(t, 0.3) ? deg(90) : 0 }) })] },
+  { name: 'tail-under', secs: 4.5, zoom: 1.8, cam: (sn) => sn[0].tailAt(), snakes: () => [scripted({ L: 30, script: (t) => ({ turn: t > 0.3 && t < 3 ? 1 : 0 }) })] },
+  { name: 'tail-wag', secs: 3, cam: (sn) => sn[0].tailAt(), snakes: () => [scripted({ L: 10, script: (t) => ({ turn: 0.4 * Math.sin(t * 2.5) }) })] },
   { name: 'grow', secs: 4, snakes: () => [scripted({ L: 10, script: (t) => ({ L: 10 + t * 60, turn: 0.6 * Math.sin(t * 1.5), want: chomp(t, 0.8, 0.3) }) })] },
 ];
