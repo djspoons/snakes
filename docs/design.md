@@ -140,7 +140,7 @@ The title screen has four places, each with one job:
 - Rows share the empty space: the biggest gap is at most twice the smallest. Set gaps from the screen's height, since a
   phone is narrow but tall. One exception: on the title screen, Play stays near the middle (between a third and half of
   the way down upright), so the room under Play and the Best can be bigger than the gaps above
-  ([issue 293](https://github.com/djspoons/snakes/issues/293)).
+  ([issue 293](https://github.com/djspoons/snakes/issues/293)). The slot sits 40px under Play.
 - Taller than wide, a screen is one column. Wider than tall, its rows sit side by side.
 - Things that come and go, like the shelf and the news, keep their room while hidden, so Play never moves.
 
