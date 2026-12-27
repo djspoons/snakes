@@ -11,8 +11,9 @@
 // plays the Round again, saving nothing (spec 6.5, 7, 8.9), receiving Charms (spec 8.11), and
 // the settings card (spec 8.12).
 //   node scripts/game-check.mjs
-//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default: half the processors)
+//   GAME_CHECK_JOBS=<n>   how many blocks of checks run at once (default 1)
 //   GAME_CHECK_TIMES=1    also print how long each block took, on stderr
+//   GAME_CHECK_SHARD=k/n  run only the kth of every n blocks (CI runs the check on 3 runners at once)
 // The mouse stands in for one finger (Input reads pointer events, whatever made them); two fingers at once
 // are touches sent through Chromium's DevTools protocol. Math.random is seeded, so every run plays the same
 // Arena. Temporary files go under $TMPDIR.
@@ -20,7 +21,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { build } from 'esbuild';
 import { turnRateFor } from '../src/logic/rules.js';
@@ -80,9 +81,13 @@ const origin = `http://localhost:${server.address().port}`;
 // Each block of checks below is a job, and up to JOBS of them run at once, each in its own browser contexts: most of
 // a block's time is spent waiting on the game's own clocks (a Round's clear, the score card counting up), so running
 // them side by side shortens the check without making any one of them faster. Each job's lines are held and printed
-// together, in the order the blocks are written. Half as many at once as there are processors: each page draws in
-// software, and a GitHub runner (4 processors) timed out with 3 or 4 at once. GAME_CHECK_JOBS=1 runs them one at a time.
-const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || Math.max(1, Math.floor(availableParallelism() / 2)));
+// together, in the order the blocks are written. By default one at a time; GAME_CHECK_JOBS=4 runs 4 at once, each
+// with its own browser, which on a fast 4-processor machine takes the check from 8.6 to 2.6 min. (Each page draws in
+// software, and a GitHub runner gains nothing from that: 4 or 3 at once timed out, and 2 took longer than 1. CI splits
+// the jobs across runners instead, with GAME_CHECK_SHARD.)
+const JOBS = Math.max(1, Number(process.env.GAME_CHECK_JOBS) || 1);
+// GAME_CHECK_SHARD=k/n: run only every nth job, starting with the kth, so n runners can share the check.
+const [SHARD, SHARDS] = (process.env.GAME_CHECK_SHARD || '1/1').split('/').map(Number);
 let failed = false;
 const jobLog = new AsyncLocalStorage(); // the running job's { lines, browser }
 const ok = (cond, what) => {
@@ -93,7 +98,10 @@ const ok = (cond, what) => {
   if (!cond) failed = true;
 };
 const jobs = [];
-const job = (fn) => jobs.push(fn);
+let jobCount = 0;
+const job = (fn) => {
+  if (jobCount++ % SHARDS === SHARD - 1) jobs.push(fn);
+};
 // Runs every job, JOBS at a time, and prints each one's lines once it and every job before it have finished. A job
 // that throws fails, and the others go on.
 async function runJobs() {
