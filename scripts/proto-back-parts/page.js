@@ -5,7 +5,7 @@
 // chosen moments of scripted scenes. window.__shot(o) gives a PNG data URL.
 
 import { Application, Container, Graphics } from 'pixi.js';
-import { createMeshSnakes } from '../../src/app/mesh3d.js';
+import { createMeshSnakes, PROTO_FIN } from '../../src/app/mesh3d.js';
 import { loadSkins } from '../../src/app/skin-folders.js';
 import { SCENES as CHECK, DT, scripted } from '../parts-check/scenes.js';
 import { bodyLength } from '../../src/logic/rules.js';
@@ -68,7 +68,8 @@ function fast(s, k) {
   return s;
 }
 const cache = new Map();
-window.__shot = async ({ skin = 'plain', back = null, scene, t, cam = 'tail', zoom = 2.6, color = null }) => {
+window.__shot = async ({ skin = 'plain', back = null, scene, t, cam = 'tail', zoom = 2.6, color = null, finw = 0.6 }) => {
+  PROTO_FIN.T = finw;
   const key = JSON.stringify([skin, back]);
   app.stage.removeChildren();
   const world = new Container(), shadowLayer = new Container(), jawLayer = new Container(), snakeLayer = new Container();
