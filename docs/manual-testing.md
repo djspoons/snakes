@@ -15,7 +15,7 @@ On the iPad, Add to Home Screen works from either one: the icon keeps the addres
 
 ## Testing aids
 
-Add them to either address. None of them but `?skin=` saves a Best Score or Charms, or sends a Count.
+Add them to either address. None of them but `?skin=` and `?back=` saves a Best Score or Charms, or sends a Count.
 
 | Aid | What it does | When to use it |
 | --- | --- | --- |
@@ -24,7 +24,8 @@ Add them to either address. None of them but `?skin=` saves a Best Score or Char
 | `?sim=easy\|medium\|good\|expert` | Skips the title screen; a Simulated Player plays. | Watching a whole Game go by: Rounds clearing, the end screen, how hard Bots press. |
 | `?best=N` | The title screen takes N as the Best Score: its slot, and at 500 or more, the "You've unlocked an egg!" ribbon under it. | Trying the unlock, the color picker and sharing your egg without playing to a Best of 500. With `?as=app` on a Preview Build: `?as=app&best=600`. |
 | `?skin=tiger\|wolf\|cute\|eagle\|humm` | Puts that hidden Skin on the Player's Snake; Bots keep Plain. Unlike the aids above, it changes only the look: the Game saves its Best Score and Charms and sends its Counts as usual. | Trying Tiger, Wolf, Cute, Eagle or Hummingbird in play, and checking the frame rate with it (`?skin=tiger&round=4` for a Swarm). |
-| `?skinall=1` | With `?skin=`, every Snake wears that Skin, Bots too. Changes only the look. | Checking the frame rate with a Skin's Parts, such as a tail end, on every Snake (`?skin=cute&skinall=1&round=4` for a Swarm). |
+| `?back=fin\|spikes` | Puts Shark's fin or Fire's spikes on the Player's back, over whatever Skin it wears. Changes only the look, like `?skin=`. | Trying the Parts on the back before the Shark and Fire Skins exist. |
+| `?skinall=1` | With `?skin=` or `?back=`, every Snake wears that Skin (and Part on the back), Bots too. Changes only the look. | Checking the frame rate with a Skin's Parts, such as a tail end or spikes, on every Snake (`?skin=cute&skinall=1&round=4` for a Swarm, `?back=spikes&skinall=1&round=4`). |
 | `?update=none` | The page never takes another version by itself: not on the title screen, not at Exit. A reload goes back through the launcher to the newest. | Trying an older version on the published game: open `game/v<N>/?update=none`. |
 | `?as=app` | A browser tab acts as the Home Screen app: the Best in the slot, the shelf of Charms, Paste link, the one-OK card for a friend's egg. | Trying what only the app shows, on a Preview Build or a device where you'd rather not install it. |
 

@@ -61,6 +61,9 @@ export const SCENES = [
   { name: 'circle', secs: 6, snakes: () => [scripted({ L: 90, script: (t) => ({ turn: t < 0.3 ? 0 : 1, want: chomp(t, 1.1, 0.3, 1) }) })] },
   // a 90° Bounce, then straight on round the same way, back over its own body
   { name: 'bounce-cross', secs: 4, snakes: () => [scripted({ L: 70, script: (t) => ({ bounce: once(t, 0.8) ? deg(90) : 0, turn: t < 0.8 ? 0.3 * Math.sin(t * 4) : t > 0.9 && t < 3.4 ? 1 : 0 }) })] },
+  // two 90° Bounces in quick succession (a U-turn), then turning hard back across its own body: the one move that
+  // brings the body back over a Part on the back, which folds flat under it (spec 8.2)
+  { name: 'double-bounce', secs: 3, snakes: () => [scripted({ L: 60, script: (t) => ({ bounce: once(t, 0.5) || once(t, 0.75) ? deg(90) : 0, turn: t > 0.8 ? 1 : 0, want: chomp(t, 0.9, 0.3, 1.2) }) })] },
   { name: 'crossed', secs: 4, zoom: 1.6, cam: () => [0, 0], snakes: () => [
     scripted({ L: 40, x: -120, y: 0, angle: 0, prio: 1, script: (t) => ({ turn: 0.15 * Math.sin(t * 3) }) }),
     scripted({ L: 70, x: -100, y: -300, angle: Math.PI / 2, prio: 2, script: (t) => ({ want: chomp(t, 1.0, 0.3) }) }),

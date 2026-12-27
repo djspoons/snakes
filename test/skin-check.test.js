@@ -35,6 +35,10 @@ describe('the real Skins pass (spec 12)', () => {
   for (const name of skinNames()) test(name, () => assert.deepEqual(checkSkin(read(name), seams).filter((r) => !r.pass), []));
 });
 
+test('Shark\'s fin and Fire\'s spikes pass on a Skin that picks them: their seams on the spine are fixed (spec 8.2, 12)', () => {
+  for (const id of ['dorsal-fin', 'spikes']) assert.deepEqual(fails(changed('plain', { parts: (p) => [...p, { id }] })), [], id);
+});
+
 test('rule 10 judges only the pixels drawn on the head (spec 12)', () => {
   // white behind the head's back edge, and beside it where the head has rounded off; Tiger's snout makes a longer head
   for (const [name, back] of [['plain', -1.21], ['tiger', -1.27]]) {
