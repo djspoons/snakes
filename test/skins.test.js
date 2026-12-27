@@ -7,7 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { PART_IDS, PART_NAMES, headModel } from '../src/app/mesh3d.js';
+import { PART_IDS, PART_NAMES, headModel, partFaults } from '../src/app/mesh3d.js';
 import { skinColors, frontMap, layersOf, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
@@ -287,5 +287,119 @@ describe('head Parts (spec 8.2, issue 268)', () => {
     const skin = { ...json('eagle'), name: 'test-own-beak' };
     skin.colors = { ...skin.colors, beak: { own: [['white', 0.5]] } };
     assert.throws(() => headModel(skin), /beak's colour must be fixed/);
+  });
+});
+
+describe('face choices (spec 8.2, issue 300)', () => {
+  let made = 0;
+  // a real Skin with some colours or Parts changed, under a name of its own (head models are kept by name)
+  const like = (name, { colors = {}, parts } = {}) => {
+    const skin = json(name);
+    return { ...skin, name: `test-face-${made++}`, colors: { ...skin.colors, ...colors }, parts: parts ?? skin.parts };
+  };
+  // the vertices on one part (PART_NAMES): where each is, and its fixed colour (0..255) or its colour role
+  const on = (skin, part) => {
+    const m = headModel(skin), out = [];
+    for (let p = 0; p < m.ID.length; p++) {
+      if (PART_NAMES[m.ID[p]] !== part) continue;
+      out.push({ at: [m.P[p * 3], m.P[p * 3 + 1], m.P[p * 3 + 2]], role: m.R[p], color: m.C.slice(p * 3, p * 3 + 3).map((c) => Math.round(c * 255)) });
+    }
+    return out;
+  };
+  const colors = (vs) => [...new Set(vs.filter((v) => !v.role).map((v) => v.color.join(',')))];
+  const lavender = { fixed: '#c7a2ea' };
+
+  test('the inside of the mouth is red unless the Skin sets its mouth color, which must be fixed', () => {
+    const [red] = colors(on(json('plain'), 'mouth inside'));
+    const [r, g, b] = red.split(',').map(Number);
+    assert.ok(r > 100 && g < 40 && b < 60, `red: ${red}`);
+    assert.deepEqual(colors(on(like('plain', { colors: { mouth: lavender } }), 'mouth inside')), ['199,162,234']);
+    assert.deepEqual(colors(on(like('eagle', { colors: { mouth: lavender } }), 'mouth inside')), ['199,162,234'], 'with a beak too');
+    assert.throws(() => headModel(like('plain', { colors: { mouth: { own: [] } } })), /mouth's colour must be fixed/);
+  });
+
+  test('a glint is white unless the Skin sets its glint color, on every eye', () => {
+    for (const eye of [{ id: 'eye' }, { id: 'eye', pupil: 1.8 }, { id: 'almond-eye' }, { id: 'almond-eye', pupil: 'dark' }, { id: 'cat-eye' }]) {
+      const parts = [{ id: 'snout' }, eye];
+      assert.deepEqual(colors(on(like('plain', { parts }), 'pupil')), ['255,255,255'], JSON.stringify(eye));
+      assert.deepEqual(colors(on(like('plain', { parts, colors: { glint: lavender } }), 'pupil')), ['199,162,234'], JSON.stringify(eye));
+    }
+  });
+
+  test('shark teeth: a row down from the upper head and a row up from the jaw, in the fangs\' color', () => {
+    const skin = like('plain', { parts: [{ id: 'snout' }, { id: 'shark-teeth' }] });
+    const upper = on(skin, 'fang'), lower = on(skin, 'lower tooth');
+    assert.deepEqual(colors(upper), colors(on(json('plain'), 'fang')));
+    assert.deepEqual(colors(lower), colors(on(json('plain'), 'fang')));
+    // many small teeth: count the tips, the lowest points of the upper row and the highest of the lower
+    const tips = (vs, sign) => new Set(vs.filter((v) => sign * v.at[2] >= Math.max(...vs.map((x) => sign * x.at[2])) - 0.01).map((v) => v.at.slice(0, 2).map((x) => x.toFixed(2)).join())).size;
+    assert.ok(tips(upper, -1) >= 6 && tips(lower, 1) >= 6, `${tips(upper, -1)} and ${tips(lower, 1)} teeth`);
+  });
+
+  test('shark teeth stand inside the jaw\'s outline, so they are hidden with the mouth shut', () => {
+    for (const snout of ['snout', 'pointed-snout']) {
+      const skin = like('plain', { parts: [{ id: snout }, { id: 'shark-teeth' }] });
+      // the jaw's outline seen from above, as the hull round it (it bulges everywhere), and each tooth inside it
+      const pts = [...on(skin, 'lower jaw'), ...on(skin, 'mouth inside')].map((v) => v.at.slice(0, 2)).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const half = (list) => list.reduce((h, p) => { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); return h; }, []);
+      const hull = [...half(pts).slice(0, -1), ...half([...pts].reverse()).slice(0, -1)];
+      const inside = (p) => hull.every((a, i) => turn(a, hull[(i + 1) % hull.length], p) > 0);
+      for (const { at } of [...on(skin, 'fang'), ...on(skin, 'lower tooth')]) assert.ok(inside(at), `${snout}: a tooth at (${at[0].toFixed(2)}, ${at[1].toFixed(2)})`);
+    }
+  });
+
+  test('the almond eye\'s pupil is round on an iris, a slit across it, or dark all over with only a glint', () => {
+    const eye = (pupil) => like('plain', { parts: [{ id: 'snout' }, { id: 'almond-eye', pupil }] });
+    const ROLE = { eye: 3, pupil: 4, iris: 6 };
+    // how wide the pupil (in the pupil colour) is across its length: from its two farthest points, how far the others stray
+    const narrow = (skin) => {
+      const ps = on(skin, 'pupil').filter((v) => v.role === ROLE.pupil && v.at[1] > 0).map((v) => v.at);
+      const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      let [a, b] = [ps[0], ps[0]];
+      for (const p of ps) for (const q of ps) if (d(p, q) > d(a, b)) [a, b] = [p, q];
+      const L = d(a, b), off = (p) => { const t = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1]) + (p[2] - a[2]) * (b[2] - a[2])) / (L * L); return d(p, a.map((x, k) => x + t * (b[k] - x))); };
+      return (2 * Math.max(...ps.map(off))) / L;
+    };
+    assert.ok(narrow(eye('round')) > 0.8, `a round pupil: ${narrow(eye('round')).toFixed(2)} as wide as long`);
+    assert.ok(narrow(eye('slit')) < 0.35, `a slit: ${narrow(eye('slit')).toFixed(2)} as wide as long`);
+    assert.ok(on(eye('slit'), 'iris').length > 0, 'on an iris');
+    const dark = eye('dark');
+    assert.equal(on(dark, 'iris').length, 0, 'a dark eye has no iris');
+    assert.ok(on(dark, 'eye').some((v) => v.role === ROLE.pupil) && !on(dark, 'eye').some((v) => v.role === ROLE.eye), 'its ball is the pupil colour');
+  });
+
+  test('the almond eye\'s opening is pointed, or rounded and taller', () => {
+    // the ink rim round the opening: how tall it is against how long, seen from straight above the eye
+    const shape = (opening) => {
+      const rim = on(like('plain', { parts: [{ id: 'snout' }, { id: 'almond-eye', opening }] }), 'eye').filter((v) => v.role === 4 && v.at[1] > 0);
+      const d = (k) => Math.max(...rim.map((v) => v.at[k])) - Math.min(...rim.map((v) => v.at[k]));
+      return d(1) / d(0);
+    };
+    assert.ok(shape('rounded') > shape('pointed') * 1.1, `rounded ${shape('rounded').toFixed(2)}, pointed ${shape('pointed').toFixed(2)}`);
+  });
+
+  test('a Skin may make the round eye\'s pupil and glint bigger', () => {
+    // how much of the pupil (or the white glint) stands out of the eye's ball, as the box round it seen from above
+    const area = (skin, white) => {
+      const ball = on(skin, 'eye').filter((v) => v.role === 3 && v.at[1] > 0).map((v) => v.at);
+      const mid = [0, 1, 2].map((k) => (Math.max(...ball.map((p) => p[k])) + Math.min(...ball.map((p) => p[k]))) / 2);
+      const R = [0, 1, 2].map((k) => (Math.max(...ball.map((p) => p[k])) - Math.min(...ball.map((p) => p[k]))) / 2);
+      const ps = on(skin, 'pupil').filter((v) => (white ? !v.role : v.role === 4) && v.at[1] > 0).map((v) => v.at).filter((p) => p.reduce((t, x, k) => t + ((x - mid[k]) / R[k]) ** 2, 0) > 1.0001);
+      const d = (k) => Math.max(...ps.map((p) => p[k])) - Math.min(...ps.map((p) => p[k]));
+      return d(0) * d(1);
+    };
+    const plain = json('plain'), big = like('plain', { parts: [{ id: 'snout' }, { id: 'eye', pupil: 1.8, glint: 2.5 }] });
+    assert.ok(area(big, false) > area(plain, false) * 2, 'a bigger pupil');
+    assert.ok(area(big, true) > area(plain, true) * 2, 'a bigger glint');
+  });
+
+  test('a Part takes only the choices it offers', () => {
+    assert.deepEqual(partFaults({ id: 'almond-eye', pupil: 'slit', opening: 'rounded' }), []);
+    assert.deepEqual(partFaults({ id: 'eye', pupil: 1.8, glint: 2.5, headPattern: true }), []);
+    assert.equal(partFaults({ id: 'almond-eye', pupil: 'square' }).length, 1);
+    assert.equal(partFaults({ id: 'eye', pupil: 0.5 }).length, 1, 'only bigger');
+    assert.equal(partFaults({ id: 'teeth', pupil: 'slit' }).length, 1, 'a choice another Part offers');
+    assert.throws(() => headModel(like('plain', { parts: [{ id: 'snout' }, { id: 'almond-eye', pupil: 'square' }] })), /pupil/);
   });
 });

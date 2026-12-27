@@ -6,10 +6,10 @@
     "belly": { "fixed": "#efe04a" },
     "bellyPattern": { "fixed": "#8a6a14" },
     "eye": { "fixed": "#fff6d8" },
-    "iris": { "fixed": "ink" },
+    "iris": { "fixed": "#f3dc8a" },
     "pupil": { "fixed": "ink" },
     "nose": { "fixed": "ink" },
     "beak": { "fixed": "#f6c62e" }
   },
-  "parts": [{ "id": "hooked-beak" }, { "id": "eye" }, { "id": "eagle-crest" }]
+  "parts": [{ "id": "hooked-beak" }, { "id": "almond-eye", "pupil": "slit" }, { "id": "eagle-crest" }]
 }

@@ -71,14 +71,17 @@ PARTS_LIBRARY['test-hat'] = (m) => {
 const withParts = (name, parts) => { const t = testSkin('plain'); t.skin = { ...t.skin, name, parts }; return t; };
 skins['test-loose-eyes'] = withParts('test-loose-eyes', [{ id: 'snout' }, { id: 'teeth' }, { id: 'test-loose-eye' }, { id: 'nostrils' }]);
 skins['test-hat'] = withParts('test-hat', [{ id: 'snout' }, { id: 'teeth' }, { id: 'eye' }, { id: 'nostrils' }, { id: 'test-hat' }]);
+// the face choices no Skin wears yet (issue 300): shark teeth, and the almond eye's slit pupil, until Shark is built
+skins['test-faces'] = withParts('test-faces', [{ id: 'snout' }, { id: 'shark-teeth' }, { id: 'almond-eye', pupil: 'slit' }, { id: 'nostrils' }]);
 // what each model is: the test Skin it wears, what it breaks in the model, and the rule it must fail (none: it must pass)
 export const MODELS = {
   plain: { label: "Plain's shapes", skin: 'test-plain' },
   tiger: { label: "Tiger's shapes (pointed snout, cat eyes and nose, ears)", skin: 'test-tiger' },
   wolf: { label: "Wolf's shapes (almond eyes, dog nose, pointed ears)", skin: 'test-wolf' },
-  cute: { label: "Cute's shapes (heart ears)", skin: 'test-cute' },
-  eagle: { label: "Eagle's shapes (hooked beak, eagle crest)", skin: 'test-eagle' },
-  humm: { label: "Hummingbird's shapes (needle, plume crest)", skin: 'test-humm' },
+  cute: { label: "Cute's shapes (heart ears, big pupils and glints)", skin: 'test-cute' },
+  eagle: { label: "Eagle's shapes (hooked beak, eagle crest, slit almond eyes)", skin: 'test-eagle' },
+  humm: { label: "Hummingbird's shapes (needle, plume crest, dark almond eyes with a rounded opening)", skin: 'test-humm' },
+  faces: { label: 'shark teeth and slit almond eyes, on a test Skin until Shark is built', skin: 'test-faces' },
   'shape-off': { label: 'the neck does not rise with the head', skin: 'test-plain', breaks: { shape: true }, rule: 3 },
   'collar-fade': { label: 'a soft collar edge: the pattern fades in behind the head', skin: 'test-plain', fade: true, rule: 8 },
   'round-off': { label: 'Bounce corners and curls not rounded', skin: 'test-plain', breaks: { round: true }, rule: 7 },
