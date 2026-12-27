@@ -177,8 +177,6 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Buttons with no picture, or the word outside | Play; Share and the corner buttons | [243](https://github.com/djspoons/snakes/issues/243) |
-| Corner buttons | Paste link is bigger, slate and in two colors. Share isn't in the corner | [243](https://github.com/djspoons/snakes/issues/243) |
 | The title screen on a phone | Gaps from 2px to 275px | None yet |
 | Reduced motion | Only the eggs, Paste link's wiggle and the Settings drawings stop | None yet |
 | Spelling | The spec, code and comments use British spelling. On-screen words are already American | None yet |

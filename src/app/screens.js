@@ -224,6 +224,7 @@ export function createScreens({
   charmPics[1].innerHTML = SYM.paste;
   const byHand = charmCard.querySelector('.c-byhand');
   title.querySelector('.t-share button').innerHTML = SYM.share;
+  title.querySelector('.t-play button').innerHTML = `${SYM.play}<span>Play</span>`;
   title.querySelector('#t-about button').innerHTML = SYM.about;
   title.querySelector('#t-settings button').innerHTML = SYM.settings;
   // What's new on the About card: the newest three changes Players can see (changes.js), as plain text.
