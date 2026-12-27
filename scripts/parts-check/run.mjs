@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The parts-and-motion checker (spec 12, rules 1 to 9). npm run parts-check -- [options]
-//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm,flukes,fin,spikes); --proof adds every rule-breaking model
+//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm,flukes,fin,spikes); --proof adds every rule-breaking model;
+//                        --only-proof runs the rule-breaking models alone
 //   --scenes a,b          only these scenes of the motion set; --every N  check every Nth frame (default 2)
 //   --workers N           browsers at once, each playing its share of the scenes (default 4)
 //   --out dir             where the report goes (default parts-check-report/)
@@ -25,7 +26,7 @@ const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..')
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw', 'tail-stiff', 'fold-off'];
-const models = [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm,flukes,fin,spikes').split(','), ...(args.includes('--proof') ? PROOF : [])];
+const models = args.includes('--only-proof') ? PROOF : [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm,flukes,fin,spikes').split(','), ...(args.includes('--proof') ? PROOF : [])];
 const every = +opt('--every', 2), workers = +opt('--workers', 4), outDir = opt('--out', join(root, 'parts-check-report'));
 const scenes = opt('--scenes', null)?.split(',') ?? SCENES.map((s) => s.name);
 const knownFile = join(here, 'known-faults.json'), seamFile = join(root, 'scripts/seam-list.json');
