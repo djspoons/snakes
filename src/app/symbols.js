@@ -93,12 +93,13 @@ export const SYM = {
      <circle cx="198" cy="186" r="19" fill="#07090d"/><circle cx="314" cy="186" r="19" fill="#07090d"/></g>`,
     'snakesIcon',
   ),
-  // Paste link (the title screen's paste button, spec 8.11): a chain link over a clipboard
+  // Paste link (the title screen's paste button, spec 8.11): a chain link over a clipboard, in one color like the other
+  // corner buttons
   paste: svg(
     `<rect x="14" y="50" width="72" height="46" rx="10" fill="none" stroke="currentColor" stroke-width="7"/>
      <path d="M30 68 H70 M30 81 H56" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-     <g transform="rotate(-30 50 26)" fill="none" stroke-width="7"><rect x="24" y="17" width="30" height="18" rx="9" stroke="#7fd6ff"/>
-     <rect x="46" y="17" width="30" height="18" rx="9" stroke="#ffd23f"/></g>`,
+     <g transform="rotate(-30 50 26)" fill="none" stroke="currentColor" stroke-width="7"><rect x="24" y="17" width="30" height="18" rx="9"/>
+     <rect x="46" y="17" width="30" height="18" rx="9"/></g>`,
     'paste',
   ),
   // ✕ Close: a card goes away and nothing changes

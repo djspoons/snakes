@@ -270,9 +270,9 @@
     box-sizing: border-box; background: rgba(4,6,9,0.55); pointer-events: auto; touch-action: none; transition: opacity 0.32s;
     text-shadow: 0 3px 10px rgba(0,0,0,0.7);
     /* Taller than wide, one column: the spare height goes equally above and below the column under the title
-       (Play, the slot, Share), so Play, at the column's top, sits between a third and half of the way down. */
+       (Play, the slot), so Play, at the column's top, sits between a third and half of the way down. */
     grid-template-columns: minmax(0, 100%);
-    grid-template-rows: minmax(min-content, 1fr) auto auto auto minmax(0, 1fr); }
+    grid-template-rows: minmax(min-content, 1fr) auto auto minmax(0, 1fr); }
   #title.out { opacity: 0; pointer-events: none; }
   .t-head { grid-row: 1; align-self: start; display: flex; flex-direction: column; align-items: center;
     gap: min(2.2vmin, 16px); margin: min(2vh, 20px) 0 min(3vmin, 24px); }
@@ -280,16 +280,15 @@
   .t-name { font-size: min(21vmin, 160px); color: var(--me); line-height: 0.95; letter-spacing: -0.01em; }
   .t-play { grid-row: 2; }
   .t-slot { grid-row: 3; margin-top: min(4.5vmin, 34px); }
-  .t-share { grid-row: 4; margin-top: min(4.5vmin, 34px); }
   .t-slot:empty { display: none; }
-  /* Wider than tall: the title, then one row of three columns (the slot, Play, Share), each centred in its column.
-     The spare height goes equally above and below that row, so Play sits in the middle of the screen. */
+  /* Wider than tall: the title, then one row of three columns (the slot, Play, and an empty one to balance the slot),
+     so Play sits in the middle. The spare height goes equally above and below that row. */
   @media (min-aspect-ratio: 1/1) {
     #title { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(min-content, 1fr) auto 1fr;
       column-gap: min(4vmin, 40px); }
     .t-head { grid-column: 1 / -1; }
-    .t-slot, .t-play, .t-share { grid-row: 2; align-self: center; margin-top: 0; }
-    .t-slot { grid-column: 1; } .t-play { grid-column: 2; } .t-share { grid-column: 3; }
+    .t-slot, .t-play { grid-row: 2; align-self: center; margin-top: 0; }
+    .t-slot { grid-column: 1; } .t-play { grid-column: 2; }
     .t-slot:empty { display: block; }
     /* The Best sits beside Play, so it's drawn smaller than on the end screen. */
     .t-slot .e-best .icon { width: min(7vmin, 48px); height: min(7vmin, 48px); }
@@ -301,14 +300,12 @@
   .t-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .t-btn button { border: 0; border-radius: 50%; color: #fff; touch-action: none; }
   .t-btn .word { font-size: min(4vmin, 22px); color: #c9d2dc; }
-  .t-play button { border-radius: 999px; font: inherit; font-size: min(9vmin, 52px); padding: 0.3em 1.3em 0.34em;
-    background: #3fa34d; box-shadow: 0 6px 0 #2a7434; text-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+  .t-play button { display: flex; align-items: center; gap: 0.32em; border-radius: 999px; font: inherit; font-size: min(9vmin, 52px);
+    padding: 0.3em 1.15em 0.34em 0.95em; background: #3fa34d; box-shadow: 0 6px 0 #2a7434; text-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+  .t-play button .sym { flex: none; width: 0.78em; height: 0.78em; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.2)); }
   .t-play button:active { transform: translateY(4px); box-shadow: 0 2px 0 #2a7434; }
-  .t-share { position: relative; }
-  .t-share button { width: min(13vmin, 72px); height: min(13vmin, 72px); padding: min(3vmin, 17px);
-    background: #3a4556; box-shadow: 0 4px 0 #252d39; }
-  .t-share button:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
-  .t-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px); white-space: nowrap;
+  /* "Link copied", under Share in its corner. */
+  .t-note { position: absolute; left: 0; top: calc(100% + 8px); white-space: nowrap;
     font-size: min(3.6vmin, 18px); background: #e8edf2; color: #10131a; padding: 6px 14px; border-radius: 999px; text-shadow: none; }
   /* The slot in a browser tab where the game can be installed (issue 142): what installing gives, then a button that
      opens the steps (or, on Android, the browser's own install prompt). */
@@ -326,14 +323,15 @@
     .t-install button { font-size: min(3.3vmin, 19px); }
     .t-install .done { font-size: min(3.6vmin, 21px); }
   }
-  #t-settings { position: absolute; top: calc(var(--sat) + 12px); right: calc(var(--sar) + 74px); gap: 3px;
-    color: var(--muted); opacity: 0.85; text-shadow: none; }
-  #t-settings button { width: 44px; height: 44px; padding: 8px; background: rgba(255,255,255,0.08); color: inherit; }
-  #t-settings .word { font-size: 12px; font-weight: 600; color: inherit; }
-  #t-about { position: absolute; top: calc(var(--sat) + 12px); right: calc(var(--sar) + 16px); gap: 3px;
-    color: var(--muted); opacity: 0.85; text-shadow: none; }
-  #t-about button { width: 44px; height: 44px; padding: 8px; background: rgba(255,255,255,0.08); color: inherit; }
-  #t-about .word { font-size: 12px; font-weight: 600; color: inherit; }
+  /* The four corner buttons (docs/design.md, Layout): small faint tiles, the picture over the word, all in one color.
+     Top left is for friends (Share, then Paste link in the Home Screen app); top right for the game (Settings, About). */
+  .t-corner { position: absolute; top: calc(var(--sat) + 12px); gap: 3px; color: var(--muted); opacity: 0.85; text-shadow: none; }
+  .t-corner button { width: 44px; height: 44px; padding: 8px; background: rgba(255,255,255,0.08); color: inherit; }
+  .t-corner .word { font-size: 12px; font-weight: 600; color: inherit; white-space: nowrap; }
+  .t-share { left: calc(var(--sal) + 16px); }
+  #t-paste { left: calc(var(--sal) + 74px); }
+  #t-settings { right: calc(var(--sar) + 74px); }
+  #t-about { right: calc(var(--sar) + 16px); }
   /* On a phone the title sits below Settings and About, which would otherwise touch it. */
   @media (max-width: 599px) { .t-head { margin-top: calc(min(2vh, 20px) + 58px); } }
   /* The About card, the settings card and the install steps card, over the title screen: a modal dialog filling the screen, so the title
@@ -413,26 +411,29 @@
   .t-shelf .eggs .egg { position: absolute; bottom: 0; width: var(--egg); height: calc(var(--egg) * 1.2);
     left: calc(var(--i) * min(var(--egg) * 1.35, (100% - var(--egg)) / var(--gaps))); }
   .t-shelf .egg { display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5)); }
-  /* Paste, in the top-left corner across from About: a link on a clipboard, "Paste link" under it, and while the shelf
-     is empty, a hint beside it. */
-  #t-paste { position: absolute; top: calc(var(--sat) + 12px); left: calc(var(--sal) + 16px); gap: 3px; text-shadow: none; }
-  #t-paste button { width: 52px; height: 52px; padding: 7px; background: #3a4556; box-shadow: 0 3px 0 #252d39; }
-  #t-paste button:active { transform: translateY(2px); box-shadow: 0 1px 0 #252d39; }
-  #t-paste .word { font-size: 13px; font-weight: 600; color: #c9d2dc; }
+  /* Paste link, in the top-left corner beside Share: a chain link over a clipboard, "Paste link" under it, and while
+     the shelf is empty, a hint beside it. */
   /* Each time Snakes comes to the front, Paste gives a quick wiggle (spec 8.11), so a kid back from the tab sees it. */
   #t-paste button.wiggle { animation: wiggle 0.9s ease-in-out; }
   @keyframes wiggle { 0%, 100% { transform: none; } 15% { transform: rotate(-14deg) scale(1.12); } 35% { transform: rotate(12deg) scale(1.12); }
     55% { transform: rotate(-8deg) scale(1.08); } 75% { transform: rotate(4deg) scale(1.04); } }
   @media (prefers-reduced-motion: reduce) { #t-paste button.wiggle { animation: none; } }
-  .t-hint { position: absolute; left: calc(100% + 14px); top: 11px; white-space: nowrap; font-size: min(3.6vmin, 17px);
+  .t-hint { position: absolute; left: calc(100% + 14px); top: 3px; white-space: nowrap; font-size: min(3.6vmin, 17px);
     background: #e8edf2; color: #10131a; padding: 7px 14px; border-radius: 999px; pointer-events: none; }
   /* The hint runs across the top, so in the app the title sits lower to leave room for it. */
   #title.app .t-head { margin-top: calc(min(2vh, 20px) + 58px); }
   .t-hint::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent;
     border-right-color: #e8edf2; border-left: 0; }
-  /* On a phone the hint wraps onto two lines, clear of Settings and About. */
-  @media (max-width: 599px) { .t-hint { width: max-content; max-width: calc(100vw - var(--sal) - var(--sar) - 214px); box-sizing: border-box;
-    top: 6px; padding: 6px 12px; border-radius: 18px; white-space: normal; font-size: 13px; line-height: 1.25; } }
+  /* On a phone there's no room beside Paste, between it and Settings, so the hint goes under the corner buttons, from
+     Share's left edge, pointing up at Paste, and in the app the title sits lower again to leave room for it. */
+  @media (max-width: 599px) {
+    .t-hint { left: -58px; top: calc(100% + 10px); width: max-content; max-width: calc(100vw - var(--sal) - var(--sar) - 32px); box-sizing: border-box;
+      padding: 6px 12px; border-radius: 16px; white-space: normal; font-size: 13px; line-height: 1.25; }
+    .t-hint::before { left: 73px; top: -7px; margin-top: 0; border: 7px solid transparent; border-bottom-color: #e8edf2; border-top: 0; }
+    #title.app .t-head { margin-top: calc(min(2vh, 20px) + 100px); }
+  }
+  /* "Link copied" shows where the hint is on a phone, so while it shows the hint steps aside. */
+  .t-share:has(.t-note:not([hidden])) ~ #t-paste .t-hint { visibility: hidden; }
   /* Now and then an egg gives a little wobble, each at its own moment; never when the iPad asks for reduced motion. */
   .wob { transform-origin: 50% 90%; animation: wob var(--wob, 5s) ease-in-out var(--wob-at, 0s) infinite; }
   @keyframes wob { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-8deg); } 88% { transform: rotate(7deg); }
@@ -575,16 +576,16 @@
     <div class="t-post">Eat Each Other</div>
   </div>
   <div class="t-slot"></div>
-  <div class="t-btn t-play"><button>Play</button></div>
-  <div class="t-btn t-share"><div class="t-note" role="status" hidden>Link copied</div><button aria-label="Share"></button><div class="word">Share</div></div>
-  <div class="t-btn" id="t-settings"><button aria-label="Settings"></button><div class="word">Settings</div></div>
-  <div class="t-btn" id="t-about"><button aria-label="About"></button><div class="word">About</div></div>
+  <div class="t-btn t-play"><button></button></div>
+  <div class="t-btn t-corner t-share"><div class="t-note" role="status" hidden>Link copied</div><button aria-label="Share"></button><div class="word">Share</div></div>
+  <div class="t-btn t-corner" id="t-settings"><button aria-label="Settings"></button><div class="word">Settings</div></div>
+  <div class="t-btn t-corner" id="t-about"><button aria-label="About"></button><div class="word">About</div></div>
   <div class="t-shelf" hidden>
     <div class="plank"></div>
     <div class="own" hidden></div>
     <div class="eggs"></div>
   </div>
-  <div class="t-btn" id="t-paste" hidden><button aria-label="Paste link"></button><div class="word">Paste link</div>
+  <div class="t-btn t-corner" id="t-paste" hidden><button aria-label="Paste link"></button><div class="word">Paste link</div>
     <div class="t-hint" hidden>Got a link from a friend? Paste it here</div></div>
   <div class="t-toast" role="status" hidden></div>
 </div>
