@@ -34,7 +34,29 @@ jobs:
 
   # The same browser checks the Publish workflow runs, so a pull request that would fail to publish fails here
   # first, before it merges (docs/process.md section 4).
+  # The game page check is split across 3 runners, each running every third block of it (issue 288).
   browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Game page check (pausing and resuming), part ${{ matrix.shard }} of 3
+        run: node scripts/game-check.mjs
+        env:
+          GAME_CHECK_SHARD: ${{ matrix.shard }}/3
+
+  offline:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -46,8 +68,6 @@ jobs:
       - run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Game page check (pausing and resuming)
-        run: node scripts/game-check.mjs
       - name: Offline and update check (the real game)
         run: node scripts/offline-check.mjs
       - name: Offline and update check (stand-in page)
