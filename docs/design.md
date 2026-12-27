@@ -112,7 +112,7 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
   steps and making an egg go up to 640px.
 - Its words are at least 16px. Sizing a card by the short side of the screen makes it too small on a phone on its side.
 - Put things side by side before letting a card scroll.
-- **Only About scrolls.** The install steps show every step at once, in two columns when the screen is wider than tall.
+- **Only About scrolls.** The install steps show every step at once, in two columns when the screen is wider than tall. (On a screen smaller than any phone we know of, they scroll rather than run off the top.)
   They only show in a browser, so leave room for its bars: check them at 375 by 548 and 667 by 320.
 
 ## Layout
@@ -177,7 +177,6 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Cards on a phone on its side | Narrow, with small words. The install steps run off the screen | [272](https://github.com/djspoons/snakes/issues/272) |
 | The title screen on a phone | Gaps from 2px to 275px | None yet |
 | Reduced motion | Only the eggs, Paste link's wiggle and the Settings drawings stop | None yet |
 | Spelling | The spec, code and comments use British spelling. On-screen words are already American | None yet |

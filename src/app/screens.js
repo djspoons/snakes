@@ -424,6 +424,7 @@ export function createScreens({
       install.setAttribute('aria-label', g.title);
       install.querySelector('h2').textContent = g.title;
       install.querySelector('.why').textContent = egg ? INSTALL_WHY_EGG : INSTALL_WHY;
+      install.querySelector('.steps').style.setProperty('--rows', Math.ceil(g.steps.length / 2)); // two columns, wider than tall
       install.querySelector('.steps').innerHTML = g.steps
         .map((s) =>
           s.sym
