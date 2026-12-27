@@ -281,7 +281,8 @@
   .t-pre, .t-post { font-size: min(7vmin, 32px); color: var(--ink); line-height: 1; }
   .t-name { font-size: min(27vmin, 160px); color: var(--me); line-height: 0.95; letter-spacing: -0.01em; }
   .t-play { grid-row: 2; }
-  .t-slot { grid-row: 3; margin-top: 16px; }
+  /* The slot is its own place, so it gets more than the 24px between places, like the owner's mock-up (issue 293). */
+  .t-slot { grid-row: 3; margin-top: 40px; }
   .t-slot:empty { display: none; }
   /* Wider than tall: the title, then one row of three columns (the slot, Play, and an empty one to balance the slot),
      so Play sits in the middle. The corner buttons sit beside the title, out of its way, unless Paste's hint shows. On
