@@ -107,7 +107,7 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
     }
   });
 
-  test('every formula Round, regular and Special, has both kinds of Power-up', () => {
+  test('every formula Round, regular and Special, has every kind of Power-up', () => {
     for (const n of FORMULA) assert.deepEqual([...roundSettings(table, n).powerUps].sort(), [...KINDS].sort(), `Round ${n}`);
   });
 

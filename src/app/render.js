@@ -130,6 +130,76 @@ function drawMagnet(g) {
   g.strokeStyle = '#111';
   g.stroke();
 }
+// Placeholders for play testing (issue 305), until the kids draw them: Super Bite is a red mouth with two white fangs,
+// Super Scales a teal shield covered in scales.
+function drawFangs(g) {
+  const mouthPath = () => {
+    g.beginPath();
+    g.roundRect(0, 0, 100, 88, 30);
+  };
+  mouthPath();
+  g.save();
+  g.clip();
+  g.fillStyle = '#d9363e';
+  g.fillRect(0, 0, 100, 88);
+  g.fillStyle = '#3a0d12';
+  g.beginPath();
+  g.ellipse(50, 52, 36, 22, 0, 0, Math.PI * 2);
+  g.fill();
+  g.lineJoin = 'round';
+  g.lineWidth = 2;
+  g.strokeStyle = '#111';
+  g.fillStyle = '#fff';
+  for (const x of [30, 56]) {
+    g.beginPath();
+    g.moveTo(x, 32);
+    g.lineTo(x + 14, 32);
+    g.lineTo(x + 7, 62);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  glitter(g, 100, 88);
+  g.restore();
+  mouthPath();
+  g.lineWidth = 3.5;
+  g.strokeStyle = '#111';
+  g.stroke();
+}
+function shieldPath(g) {
+  g.beginPath();
+  g.moveTo(50, 0);
+  g.lineTo(100, 16);
+  g.lineTo(93, 60);
+  g.quadraticCurveTo(82, 88, 50, 100);
+  g.quadraticCurveTo(18, 88, 7, 60);
+  g.lineTo(0, 16);
+  g.closePath();
+}
+function drawShield(g) {
+  shieldPath(g);
+  g.save();
+  g.clip();
+  g.fillStyle = '#2ec4b6';
+  g.fillRect(0, 0, 100, 100);
+  g.lineWidth = 2;
+  g.strokeStyle = '#0f6e66';
+  for (let row = 0; row < 7; row++) {
+    const y = 14 + row * 14;
+    for (let x = (row % 2) * 10 - 10; x < 110; x += 20) {
+      g.beginPath();
+      g.arc(x, y, 10, 0, Math.PI);
+      g.stroke();
+    }
+  }
+  glitter(g, 100, 100);
+  g.restore();
+  shieldPath(g);
+  g.lineJoin = 'round';
+  g.lineWidth = 3.5;
+  g.strokeStyle = '#111';
+  g.stroke();
+}
 // Fixed specks of glitter (a seeded sequence, so every load looks the same).
 function glitter(g, w, h) {
   let seed = 7;
@@ -155,6 +225,8 @@ function shapeTex(w, h, draw) {
 
 // An ability shows while Snake s has it; in its last ABILITY_WARN seconds it blinks, faster and faster, then stops.
 const ABILITY_WARN = 2;
+// The burst when a Snake eats a Power-up, by kind (spec 8.2).
+const POWER_BURST = { speed: 0xffb43a, magnet: 0xa070ff, bite: 0xff4d4d, scales: 0x4fe0d0 };
 function abilityShows(s, kind) {
   if (!has(s, kind)) return false;
   const left = s.abilities[kind];
@@ -169,6 +241,8 @@ const FLAME_COLORS = [0xffe14d, 0xffb43a, 0xff7a2e, 0xff4d3d];
 const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
+const BITE_GLOW = 0xff3a46; // Super Bite's glow round the head (a placeholder, issue 305)
+const SCALES_SHINE = 0x3fe0cf; // Super Scales' shine along the body (a placeholder, issue 305)
 
 export async function createRenderer(host, { playerSkin = 'plain', skinAll = false } = {}) {
   const app = new Application();
@@ -240,6 +314,19 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
       g.quadraticCurveTo(s * 0.12, s * 0.9, 2, s / 2);
       g.fill();
     }),
+    // One scale of Super Scales' shine: a rounded diamond, bright in the middle.
+    scale: canvasTex(32, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.7, 'rgba(255,255,255,0.5)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(s / 2, 1);
+      g.quadraticCurveTo(s - 4, s / 2 - 4, s / 2, s - 1);
+      g.quadraticCurveTo(4, s / 2 - 4, s / 2, 1);
+      g.fill();
+    }),
     // A four-pointed glint: the twinkle of glitter on a Power-up.
     star: canvasTex(32, (g, s) => {
       g.fillStyle = '#fff';
@@ -260,10 +347,13 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
     }),
   };
 
-  const POWER_TEX = { speed: shapeTex(100, 72, drawComet), magnet: shapeTex(100, 88, drawMagnet) };
+  const POWER_TEX = {
+    speed: shapeTex(100, 72, drawComet), magnet: shapeTex(100, 88, drawMagnet),
+    bite: shapeTex(100, 88, drawFangs), scales: shapeTex(100, 100, drawShield),
+  };
   // How wide each kind is drawn, as a share of 2.2 × POWER_UP_R. The magnet is taller and solid, so at the comet's
   // width it looks half as big again; at 0.85 the two cover about the same area (issue 195).
-  const POWER_SIZE = { speed: 1, magnet: 0.85 };
+  const POWER_SIZE = { speed: 1, magnet: 0.85, bite: 0.85, scales: 0.8 };
 
   // ---- world layers
   const world = new Container({ isRenderGroup: true });
@@ -351,7 +441,7 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
     }
   }
 
-  // ---- Power-ups (w.powerUps: { x, y, kind: 'speed' | 'magnet' }). Each breathes slowly in a soft white
+  // ---- Power-ups (w.powerUps: { x, y, kind: 'speed' | 'magnet' | 'bite' | 'scales' }). Each breathes slowly in a soft white
   // halo and twinkles, so it looks alive and never like Food. It doesn't spin: the comet always points right.
   const powerViews = [];
   function updatePowerUps(w, view, time) {
@@ -516,6 +606,21 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
     v.ring.visible = true;
   }
 
+  // Super Bite (a placeholder, issue 305): a red glow round the head that throbs, tighter than Super Magnet's field.
+  function drawBiteGlow(v, s, time) {
+    if (!v.bite) {
+      v.bite = new Sprite(TEX.field);
+      v.bite.anchor.set(0.5);
+      v.bite.tint = BITE_GLOW;
+      abilityLayer.addChild(v.bite);
+    }
+    const throb = still() ? 1 : 1 + 0.12 * Math.sin(time * 9);
+    v.bite.position.set(s.x, s.y - K * S3.headZ(v.v3)); // centered on the drawn (raised) head
+    v.bite.scale.set((headRadius(s) * 9 * throb) / 128);
+    v.bite.alpha = 1;
+    v.bite.visible = true;
+  }
+
   // ---- Snakes
   const views = new Map();
   const spare = [];
@@ -542,12 +647,13 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
   function makeView() {
     const c = new Container();
     const glow = new Container(); // Boost's glow, over the model's body
+    const shine = new Container(); // Super Scales' shine, over the model's body
     const v3 = S3.view();
-    c.addChild(v3.c, glow);
+    c.addChild(v3.c, glow, shine);
     const label = new BitmapText({ text: '0', style: { fontFamily: 'LengthFont', fontSize: 40 } });
     label.anchor.set(0.5, 1);
     labelLayer.addChild(label);
-    return { c, glow, label, glows: [], v3 };
+    return { c, glow, shine, label, glows: [], shines: [], v3 };
   }
 
   const at = [0, 0];
@@ -594,6 +700,29 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
       // over the model, centered on its drawn body, at half strength (spec 8.2)
       g.alpha = (still() ? 0.7 : 0.55 + 0.3 * Math.sin(time * 18 - k * 0.6)) * 0.5;
     }
+    // Super Scales (a placeholder, issue 305): scales shine along the whole body, a ripple of light running down it.
+    const sgap = Math.max(4, r * 1.1);
+    const sm = shown && abilityShows(s, 'scales') ? Math.min(60, Math.floor(len / sgap) + 1) : 0;
+    const sstep = sm > 1 ? Math.max(sgap, len / (sm - 1)) : sgap;
+    while (v.shines.length < sm) {
+      const g = new Sprite(TEX.scale);
+      g.anchor.set(0.5);
+      g.tint = SCALES_SHINE;
+      v.shine.addChild(g);
+      v.shines.push(g);
+    }
+    for (let k = 0; k < v.shines.length; k++) {
+      const g = v.shines[k];
+      if (k >= sm) {
+        g.visible = false;
+        continue;
+      }
+      S3.bodyAt(v.v3, s, Math.min(len, k * sstep), at);
+      g.visible = at[0] > view.x0 - pad && at[0] < view.x1 + pad && at[1] > view.y0 - pad && at[1] < view.y1 + pad;
+      g.position.set(at[0], at[1]);
+      g.scale.set((r * 2 * taperAt(s, k * sstep)) / 32);
+      g.alpha = still() ? 0.75 : 0.55 + 0.4 * Math.max(0, Math.sin(time * 7 - k * 0.5));
+    }
     // Length as a number above the head, so size decides can be read at a glance. Same size on screen
     // at any zoom, a little bigger for a wider Snake.
     const text = String(Math.floor(s.L));
@@ -608,6 +737,8 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
     if ((near || bodyNear) && abilityShows(s, 'speed')) emitFlames(s, frameDt);
     if (near && abilityShows(s, 'magnet')) drawMagnetField(v, s, time);
     else if (v.ring) v.ring.visible = false;
+    if (near && abilityShows(s, 'bite')) drawBiteGlow(v, s, time);
+    else if (v.bite) v.bite.visible = false;
   }
 
   // ---- effects
@@ -717,6 +848,7 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
         v.c.removeFromParent();
         v.label.visible = false;
         if (v.ring) v.ring.visible = false;
+        if (v.bite) v.bite.visible = false;
         S3.reset(v.v3);
         spare.push(v);
       }
@@ -743,7 +875,7 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
           addFx(mx, my, e.color, 4, e.kind === REMAINS ? 26 : 16, 0.25, true, 0, 0, fxUnderLayer);
         }
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
-        if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
+        if (e.type === 'power-up') addFx(e.x, e.y, POWER_BURST[e.kind], 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }
@@ -813,6 +945,7 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
           S3.reset(v.v3);
           v.label.visible = false;
           if (v.ring) v.ring.visible = false;
+          if (v.bite) v.bite.visible = false;
           views.delete(id);
           spare.push(v);
         }
