@@ -61,6 +61,9 @@ const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >
 // changes only the look, so a Game played with it saves as usual. A ?screen= may put it on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
 const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm'].includes(askedSkin) ? askedSkin : 'plain';
+// ?skinall=1, with ?skin=: every Snake wears that Skin, Bots too, for checking the frame rate with a Skin's Parts on
+// every Snake (spec 14). It changes only the look.
+const skinAll = params.get('skinall') === '1' && playerSkin !== 'plain';
 // ?update=none: this page never takes another version by itself, not on the title screen, at Exit, or for a
 // Charm link for a newer Snakes (spec 10, 14), so a version opened as game/v<N>/ stays. A reload or a cold start still
 // goes through the launcher.
@@ -141,7 +144,7 @@ if (fromCharm) counts.count('charm-link-opened');
 const keepCharms = !testing;
 let charms = loadCharms(storage);
 
-const R = await createRenderer(document.getElementById('game'), { playerSkin });
+const R = await createRenderer(document.getElementById('game'), { playerSkin, skinAll });
 startup.mark('PixiJS ready');
 const input = new Input(R.app.canvas);
 const screens = createScreens({

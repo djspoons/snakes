@@ -7,7 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { PART_IDS, PART_NAMES, headModel } from '../src/app/mesh3d.js';
+import { PART_IDS, PART_NAMES, TAIL_END_IDS, headModel, tailEnd, tailTaper } from '../src/app/mesh3d.js';
 import { skinColors, frontMap, layersOf, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
@@ -287,5 +287,32 @@ describe('head Parts (spec 8.2, issue 268)', () => {
     const skin = { ...json('eagle'), name: 'test-own-beak' };
     skin.colors = { ...skin.colors, beak: { own: [['white', 0.5]] } };
     assert.throws(() => headModel(skin), /beak's color must be fixed/);
+  });
+});
+
+describe('tail ends (spec 8.2, issue 267)', () => {
+  test('a Skin picks at most one tail end, and Cute\'s is the heart tail', () => {
+    for (const name of names) assert.ok(json(name).parts.filter(({ id }) => TAIL_END_IDS.includes(id)).length <= 1, name);
+    assert.equal(tailEnd(json('cute')).id, 'heart-tail');
+    assert.equal(tailEnd(json('plain')), null);
+    assert.throws(() => tailEnd({ name: 'test-two-tails', parts: [{ id: 'heart-tail' }, { id: 'flukes' }] }), /more than one tail end/);
+  });
+  for (const id of TAIL_END_IDS) {
+    test(`${id}: lies flat behind the tail's tip, 2 body widths across, and starts inside the tube`, () => {
+      const m = tailEnd({ name: `test-${id}`, parts: [{ id }] }).model, P = [];
+      for (let p = 0; p < m.P.length / 3; p++) P.push([m.P[p * 3], m.P[p * 3 + 1], m.P[p * 3 + 2]]);
+      const across = Math.max(...P.map(([, y]) => y)) - Math.min(...P.map(([, y]) => y)); // in body radii
+      assert.ok(Math.abs(across - 4) < 0.1, `${across.toFixed(2)} body radii across`);
+      assert.ok(Math.max(...P.map(([, , z]) => Math.abs(z))) < 0.25, 'flat: thinner than half the tube');
+      assert.ok(Math.min(...P.map(([x]) => x)) < 0, 'its root is inside the tube, so no gap shows at the tip');
+      assert.ok(Math.max(...P.map(([x]) => x)) > 1, 'it reaches out behind the tip');
+    });
+  }
+  test('with a tail end the body tapers only to 0.85 × its radius, then rounds off over its last radius', () => {
+    assert.equal(tailTaper(1, 10), 1); // no taper before the tail
+    assert.ok(Math.abs(tailTaper(0.55, 1) - 0.85) < 1e-9); // where the body would end at its tip's width
+    let last = Infinity;
+    for (let e = 1; e >= 0; e -= 0.05) { const t = tailTaper(0.55, e); assert.ok(t <= last + 1e-12); last = t; }
+    assert.ok(last < 0.85 * 0.5, `closes to ${last.toFixed(2)} at the tip`);
   });
 });

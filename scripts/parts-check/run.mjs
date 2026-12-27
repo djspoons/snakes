@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The parts-and-motion checker (spec 12, rules 1 to 9). npm run parts-check -- [options]
-//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm); --proof adds every rule-breaking model
+//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm,flukes); --proof adds every rule-breaking model
 //   --scenes a,b          only these scenes of the motion set; --every N  check every Nth frame (default 2)
 //   --workers N           browsers at once, each playing its share of the scenes (default 4)
 //   --out dir             where the report goes (default parts-check-report/)
@@ -24,8 +24,8 @@ import { SCENES } from './scenes.js';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..');
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw'];
-const models = [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm').split(','), ...(args.includes('--proof') ? PROOF : [])];
+const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw', 'tail-stiff'];
+const models = [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm,flukes').split(','), ...(args.includes('--proof') ? PROOF : [])];
 const every = +opt('--every', 2), workers = +opt('--workers', 4), outDir = opt('--out', join(root, 'parts-check-report'));
 const scenes = opt('--scenes', null)?.split(',') ?? SCENES.map((s) => s.name);
 const knownFile = join(here, 'known-faults.json'), seamFile = join(root, 'scripts/seam-list.json');
@@ -64,7 +64,7 @@ async function check(model) {
   const t0 = Date.now();
   const parts = await Promise.all(shares.map((w, k) => pages[k].page.evaluate((o) => window.__check(o), { model, every, scenes: w.scenes })));
   const order = (name) => scenes.indexOf(name);
-  const r = { ...parts[0], frames: 0, secs: +((Date.now() - t0) / 1000).toFixed(1), bands: { neckD: 0, headU: -9, jawBand: 0 } };
+  const r = { ...parts[0], frames: 0, secs: +((Date.now() - t0) / 1000).toFixed(1), bands: { neckD: 0, headU: -9, jawBand: 0, tailD: 0 } };
   for (const p of parts) {
     r.frames += p.frames;
     for (const k of Object.keys(r.bands)) r.bands[k] = Math.max(r.bands[k], p.bands[k]);
@@ -158,7 +158,7 @@ const nth = every === 1 ? '' : `${every}${every === 2 ? 'nd' : every === 3 ? 'rd
 let html = `<!doctype html><meta charset="utf-8"><title>Parts-and-motion checker report</title><style>body{font:15px system-ui;margin:20px;background:#fafafa}table{border-collapse:collapse;margin:8px 0 20px}td,th{border:1px solid #ccc;padding:4px 8px;vertical-align:top}.f{color:#b00;font-weight:bold}.p{color:#070}img{border:1px solid #888;margin:2px}</style>
 <h1>Parts-and-motion checker report</h1><p>${problems.length ? `<b class="f">${problems.length} problems:</b> ${problems.map(esc).join('; ')}` : '<b class="p">No problems.</b>'}</p><p>The motion set (spec 12) on the game's model with the test Skin, every ${nth}frame. <b>How to read a picture:</b> each is cropped round the first fault of its kind and zoomed 2&times;. Left: the test Skin as drawn (body blue with yellow bars, belly pale, upper head purple, lower jaw orange, ears and add-ons magenta). Right: the same pixels by part, the body darker the farther it is from the head. Each magenta ring marks one pixel where the rule failed.</p>`;
 for (const r of results) {
-  html += `<h2>${esc(r.label)} (${esc(r.model)}): ${esc(r.verdict)}</h2><p>${r.frames} frames checked in ${r.secs} s. Bands measured: the head–neck seam to ${r.bands.neckD.toFixed(2)} hr down the neck (seam list ${r.seams.neckD}) and to u = ${r.bands.headU.toFixed(2)} hr on the head (seam list ${r.seams.headU}); the mouth line within ${r.bands.jawBand.toFixed(2)} hr (seam list ${r.seams.jawBand}).${r.extra?.length ? `<br><b class="f">Beyond the known faults:</b> ${r.extra.map(esc).join('; ')}` : ''}</p><table><tr><th>Rule</th><th>Result</th><th>What it found</th><th>Fix hint</th><th>First failing frames</th></tr>`;
+  html += `<h2>${esc(r.label)} (${esc(r.model)}): ${esc(r.verdict)}</h2><p>${r.frames} frames checked in ${r.secs} s. Bands measured: the head–neck seam to ${r.bands.neckD.toFixed(2)} hr down the neck (seam list ${r.seams.neckD}) and to u = ${r.bands.headU.toFixed(2)} hr on the head (seam list ${r.seams.headU}); the mouth line within ${r.bands.jawBand.toFixed(2)} hr (seam list ${r.seams.jawBand})${r.bands.tailD ? `; the tail end's seam within ${r.bands.tailD.toFixed(2)} r of the tail's tip (most ${r.seams.tailD})` : ''}.${r.extra?.length ? `<br><b class="f">Beyond the known faults:</b> ${r.extra.map(esc).join('; ')}` : ''}</p><table><tr><th>Rule</th><th>Result</th><th>What it found</th><th>Fix hint</th><th>First failing frames</th></tr>`;
   for (const ru of r.rules) {
     html += `<tr><td>${ru.id}. ${esc(ru.name)}</td><td class="${ru.frames ? 'f' : 'p'}">${ru.frames ? `fails in ${ru.frames} of ${ru.checked} frames` : 'passes'}</td><td>${Object.entries(ru.kinds).sort((a, b) => b[1].frames - a[1].frames).map(([k, e]) => `<b>${esc(k.replace(/#/g, '…'))}</b>: ${e.frames} frames (${Object.entries(e.scenes).map(([s, n]) => `${esc(s)} ${n}`).join(', ')})`).join('<br>')}</td><td>${ru.frames ? esc(HINT[ru.id]) : ''}</td><td>${ru.examples.map((e) => `<figure style="display:inline-block;margin:2px"><img src="${e.image}" width="726"><figcaption>${esc(e.scene)} at ${e.t} s: ${esc(e.note)}${e.count > 1 ? ` (+${e.count - 1} more)` : ''}</figcaption></figure>`).join('')}</td></tr>`;
   }
