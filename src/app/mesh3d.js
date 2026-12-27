@@ -333,7 +333,7 @@ const PARTS = {
 function beakColour(m) {
   const c = m.skin?.colors?.beak;
   if (!c) return null;
-  if (!c.fixed) throw new Error(`Skin ${m.skin.name}: a beak's colour must be fixed`);
+  if (!c.fixed) throw new Error(`Skin ${m.skin.name}: a beak's color must be fixed`);
   return skinColors({ colors: { beak: c } }, 0).beak;
 }
 // A beak: the default upper head and jaw, but ahead of `from` × hr each narrows toward a point (`taper`), the upper one

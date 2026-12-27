@@ -69,7 +69,7 @@ function tiles(layers) {
   const shows = layers.map((_, j) => layers[0].map((_, i) => (topOn(layers, i) === j ? 255 : 0)));
   const each = shows.map(tilesAlone), bad = each.findIndex((r) => !r.pass);
   if (bad < 0) return each[0];
-  return { ...each[bad], detail: (layers.length > 1 ? `pattern colour ${bad + 1}: ` : '') + each[bad].detail };
+  return { ...each[bad], detail: (layers.length > 1 ? `pattern color ${bad + 1}: ` : '') + each[bad].detail };
 }
 function tilesAlone(body) {
   const marks = [];
@@ -236,7 +236,7 @@ function contrastFixed(k, skin, seams) {
   const wrong = [], fine = [];
   for (const { id } of skin.parts) {
     if (!PART_IDS.includes(id)) continue; // rule 14's to judge
-    if (!SHOWS[id]) { wrong.push(`this checker doesn't know which colours ${id} shows (SHOWS, in scripts/skin-check/check.js)`); continue; }
+    if (!SHOWS[id]) { wrong.push(`this checker doesn't know which colors ${id} shows (SHOWS, in scripts/skin-check/check.js)`); continue; }
     const differs = SHOWS[id].map((c) => (c.startsWith('#') ? rgb(parseInt(c.slice(1), 16)) : k[c] ?? k.back)).filter((c) => !same(c, k.back));
     if (!differs.length) continue;
     const fixed = seams.fixed.includes(id);
@@ -274,10 +274,10 @@ function easyToSee(k, body) {
 // Every layer a picture uses has a color, in each region it is on in: without one, nothing says what it should show.
 function layersColoured(k, { body, head }) {
   const missing = new Set();
-  const look = (layers, region) => layers.forEach((l, j) => l.forEach((_, i) => { if (on(l, i) && !k[`${region(i)}Pattern`]?.[j]) missing.add(`${region(i)} pattern colour ${j + 1}`); }));
+  const look = (layers, region) => layers.forEach((l, j) => l.forEach((_, i) => { if (on(l, i) && !k[`${region(i)}Pattern`]?.[j]) missing.add(`${region(i)} pattern color ${j + 1}`); }));
   look(body, (i) => (isBelly(Math.floor(i / W)) ? 'belly' : 'back'));
   look(head, () => 'head');
-  return { pass: !missing.size, detail: missing.size ? `the pictures use a layer that skin.json gives no colour: ${[...missing].join(', ')}` : 'every layer the pictures use has a colour' };
+  return { pass: !missing.size, detail: missing.size ? `the pictures use a layer that skin.json gives no color: ${[...missing].join(', ')}` : 'every layer the pictures use has a color' };
 }
 
 // Checks one Skin: { skin, body, head }, its skin.json and its two pictures' layers, each as gray bytes, row by row. Returns a
@@ -290,7 +290,7 @@ export function checkSkin(it, seams) {
   const everyColour = (judge) => {
     const all = colours.map((c) => ({ c, ...judge(skinColors(it.skin, c)) })), failed = all.filter((r) => !r.pass);
     if (!failed.length) return all[0];
-    const which = failed.length === all.length ? '' : `on ${failed.length} of ${all.length} Snake colours (${failed.map((r) => css(rgb(r.c))).join(', ')}): `;
+    const which = failed.length === all.length ? '' : `on ${failed.length} of ${all.length} Snake colors (${failed.map((r) => css(rgb(r.c))).join(', ')}): `;
     return { ...failed[0], detail: which + failed[0].detail };
   };
   const results = {

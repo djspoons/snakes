@@ -8,7 +8,7 @@
 // An egg is { color, tag }: six lowercase hex digits, and six random characters from a–z and 0–9. The same tag
 // means the same egg.
 //
-// The Charm link's code is the text `1.egg.<colour>.<tag>` written as base64url with no padding: `1` is the format,
+// The Charm link's code is the text `1.egg.<color>.<tag>` written as base64url with no padding: `1` is the format,
 // `egg` the kind. It's obfuscated so a kid can't read or edit it, not secure.
 //
 // What's kept, as JSON under one localStorage key: { format: 1, own: egg or null, received: [egg, …], unseen: [tag, …] },
@@ -194,6 +194,6 @@ export function keepOwn(charms, colour, random = Math.random) {
   do tag = newTag(random);
   while (charms.received.some((e) => e.tag === tag));
   const own = { colour, tag };
-  if (!isEgg(own)) throw new Error('not a colour: ' + JSON.stringify(colour));
+  if (!isEgg(own)) throw new Error('not a color: ' + JSON.stringify(colour));
   return { ...charms, own };
 }

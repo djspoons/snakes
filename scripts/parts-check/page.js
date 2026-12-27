@@ -520,7 +520,7 @@ function checkFrame(where, info, rules, tol, bands, closedJaw, seams, model, pos
     if (edge || touches) continue;
     mid++; mx = x; my = y;
   }
-  if (mid > tol.midCount) fail(8, mx, my, `${mid} body pixels part way between two of the pattern's colours`, mid);
+  if (mid > tol.midCount) fail(8, mx, my, `${mid} body pixels part way between two of the pattern's colors`, mid);
 
   for (const [rule, list] of Object.entries(marks)) {
     const r = rules[rule];

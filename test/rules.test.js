@@ -70,8 +70,8 @@ test('the Player is always PLAYER_COLOR, and the Bots take the BOT_COLORS in tur
   assert.equal(colors.length, n);
   for (let i = 1; i < n; i++) {
     const prev = R.BOT_COLORS.indexOf(colors[i - 1]);
-    assert.ok(prev >= 0, `Bot ${i - 1} has a Bot colour`);
-    assert.equal(colors[i], R.BOT_COLORS[(prev + 1) % R.BOT_COLORS.length], `Bot ${i} takes the next colour`);
+    assert.ok(prev >= 0, `Bot ${i - 1} has a Bot color`);
+    assert.equal(colors[i], R.BOT_COLORS[(prev + 1) % R.BOT_COLORS.length], `Bot ${i} takes the next color`);
   }
 });
 

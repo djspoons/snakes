@@ -127,7 +127,7 @@ describe('body hits: size decides (spec 4.6)', () => {
       const b = events(w, 'bounce');
       assert.equal(b.length, 1);
       assert.equal(b[0].snake, A);
-      assert.equal(b[0].by, B, 'the puff knows whose colour it is');
+      assert.equal(b[0].by, B, 'the puff knows whose color it is');
       assert.equal(B.L, BL);
       assert.equal(A.L, AL);
       assert.ok(A.alive && B.alive);

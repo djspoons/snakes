@@ -22,7 +22,7 @@ describe('Skin folders (spec 8.2)', () => {
     test(`${name}: skin.json, a 512 × 256 body pattern and a 256 × 256 head pattern, with crisp edges`, () => {
       const skin = json(name);
       assert.equal(skin.name, name);
-      for (const c of ['back', 'backPattern', 'belly', 'bellyPattern', 'eye', 'iris', 'pupil', 'nose']) assert.ok(skin.colors[c], `colour ${c}`);
+      for (const c of ['back', 'backPattern', 'belly', 'bellyPattern', 'eye', 'iris', 'pupil', 'nose']) assert.ok(skin.colors[c], `color ${c}`);
       assert.ok(skin.parts.length > 0);
       for (const { id } of skin.parts) assert.ok(PART_IDS.includes(id), `Part ${id} is in the Parts library`);
       for (const [file, w, h] of [['body.png', BODY_W, BODY_H], ['head.png', HEAD_N, HEAD_N]]) {
@@ -46,7 +46,7 @@ describe('Plain (spec 8.2)', () => {
   const plain = json('plain');
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   for (const color of [0xffcc33, 0x3a7bd5, 0x000000]) {
-    test(`its colours from the Snake's own (#${color.toString(16).padStart(6, '0')})`, () => {
+    test(`its colors from the Snake's own (#${color.toString(16).padStart(6, '0')})`, () => {
       const own = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
       const c = skinColors(plain, color);
       const white = [255, 255, 255];
@@ -72,7 +72,7 @@ describe('Plain (spec 8.2)', () => {
 
 describe('Tiger (spec 8.2)', () => {
   const tiger = json('tiger');
-  test('its colours are fixed, whatever the Snake\'s colour', () => {
+  test('its colors are fixed, whatever the Snake\'s color', () => {
     const c = skinColors(tiger, 0x3a7bd5);
     assert.deepEqual(skinColors(tiger, 0xffcc33), c);
     assert.deepEqual(c.back, [0xd6, 0x22, 0x1e]); // red
@@ -100,7 +100,7 @@ describe('Tiger (spec 8.2)', () => {
 });
 
 describe('Wolf (spec 8.2)', () => {
-  test('its colours are fixed, whatever the Snake\'s colour', () => {
+  test('its colors are fixed, whatever the Snake\'s color', () => {
     assert.deepEqual(skinColors(json('wolf'), 0xffcc33), skinColors(json('wolf'), 0x3a7bd5));
   });
 
@@ -144,13 +144,13 @@ describe('Cute (spec 8.2)', () => {
   });
 });
 
-describe('pattern colours (spec 8.2)', () => {
+describe('pattern colors (spec 8.2)', () => {
   const skin = (colors) => ({ colors: { back: { fixed: '#000000' }, backPattern: { fixed: '#111111' }, ...colors } });
-  test('a head with no pattern colours of its own takes the back\'s', () => {
+  test('a head with no pattern colors of its own takes the back\'s', () => {
     assert.deepEqual(skinColors(skin(), 0).headPattern, [[17, 17, 17]]);
     assert.deepEqual(skinColors(skin({ headPattern: [{ fixed: '#222222' }, { fixed: '#333333' }] }), 0).headPattern, [[34, 34, 34], [51, 51, 51]]);
   });
-  test('a greyscale picture has one layer, and a coloured one has three', () => {
+  test('a greyscale picture has one layer, and a colored one has three', () => {
     assert.deepEqual(layersOf([9, 9, 9, 255, 0, 0, 0, 255]).map((l) => [...l]), [[9, 0]]);
     assert.deepEqual(layersOf([255, 0, 7, 255, 0, 0, 0, 255]).map((l) => [...l]), [[255, 0], [0, 0], [7, 0]]);
   });
@@ -228,12 +228,12 @@ describe('the front map (spec 8.2, rule 15)', () => {
     for (const y of [5, BODY_H - 5]) assert.ok(Math.abs(units(at(f, 130, y)) - 100 / U) < HALF_STEP, `at row ${y}`);
   });
 
-  test('pieces of different colours that touch begin in one place, where the first of them does', () => {
+  test('pieces of different colors that touch begin in one place, where the first of them does', () => {
     const f = frontMap([pattern([[100, 140, 0, 20]]), pattern([[140, 180, 0, 20]])]);
     for (const x of [120, 160]) assert.ok(Math.abs(units(at(f, x, 5)) - 100 / U) < HALF_STEP, `at ${x}`);
   });
 
-  test('a stripe of several colours has no front only if each of its layers is a stripe', () => {
+  test('a stripe of several colors has no front only if each of its layers is a stripe', () => {
     const stripe = (half) => pattern([[0, BODY_W, 0, half], [0, BODY_W, BODY_H - half, BODY_H]]);
     assert.equal(at(frontMap([stripe(12), stripe(6)]), 120, 3), NO_PIECE);
     assert.notEqual(at(frontMap([stripe(12), pattern([[100, 140, 0, 6]])]), 120, 3), NO_PIECE);
@@ -247,7 +247,7 @@ describe('the front map (spec 8.2, rule 15)', () => {
 
 describe('Eagle and Hummingbird (spec 8.2)', () => {
   for (const name of ['eagle', 'humm']) {
-    test(`${name}: its colours are fixed, whatever the Snake's colour`, () => {
+    test(`${name}: its colors are fixed, whatever the Snake's color`, () => {
       assert.deepEqual(skinColors(json(name), 0xffcc33), skinColors(json(name), 0x3a7bd5));
     });
   }
@@ -283,9 +283,9 @@ describe('head Parts (spec 8.2, issue 268)', () => {
     assert.deepEqual(Object.keys(back('plain')).map((id) => PART_NAMES[id]), ['upper head', 'lower jaw']);
     for (const name of ['eagle', 'humm']) for (const [id, u] of Object.entries(back(name))) assert.ok(Math.abs(u - back('plain')[id]) < 0.01, `${name}: the ${PART_NAMES[id]} reaches back to ${u.toFixed(2)}`);
   });
-  test('a beak takes the Skin\'s beak colour, which must be fixed', () => {
+  test('a beak takes the Skin\'s beak color, which must be fixed', () => {
     const skin = { ...json('eagle'), name: 'test-own-beak' };
     skin.colors = { ...skin.colors, beak: { own: [['white', 0.5]] } };
-    assert.throws(() => headModel(skin), /beak's colour must be fixed/);
+    assert.throws(() => headModel(skin), /beak's color must be fixed/);
   });
 });

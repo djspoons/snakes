@@ -57,9 +57,9 @@ describe('the Charm link (spec 8.11)', () => {
     'plain text, not encoded': '1.egg.ff5d8f.k3x9q2',
     'format 0, older than any': code('0.egg.ff5d8f.k3x9q2'),
     'no kind': code('1..ff5d8f.k3x9q2'),
-    'colour in capitals': code('1.egg.FF5D8F.k3x9q2'),
-    'colour too short': code('1.egg.ff5d8.k3x9q2'),
-    'colour not hex': code('1.egg.ff5d8g.k3x9q2'),
+    'color in capitals': code('1.egg.FF5D8F.k3x9q2'),
+    'color too short': code('1.egg.ff5d8.k3x9q2'),
+    'color not hex': code('1.egg.ff5d8g.k3x9q2'),
     'tag too long': code('1.egg.ff5d8f.k3x9q22'),
     'tag in capitals': code('1.egg.ff5d8f.K3X9Q2'),
     'tag with a symbol': code('1.egg.ff5d8f.k3x-q2'),
@@ -157,7 +157,7 @@ describe('making your own egg (spec 8.11)', () => {
     assert.equal(pickedColour(360, 0.5), pickedColour(0, 0.5), 'the hue strip runs round to where it started');
   });
 
-  test('keeping a colour gives the egg a fresh tag, and its link round-trips', () => {
+  test('keeping a color gives the egg a fresh tag, and its link round-trips', () => {
     const charms = keepOwn({ own: null, received: [PINK] }, '4cc9f0');
     assert.equal(charms.own.colour, '4cc9f0');
     assert.match(charms.own.tag, /^[a-z0-9]{6}$/);
@@ -173,7 +173,7 @@ describe('making your own egg (spec 8.11)', () => {
     assert.equal(charms.own.tag, 'aaaaaa');
   });
 
-  test('one egg: once kept, its colour is fixed', () => {
+  test('one egg: once kept, its color is fixed', () => {
     const mine = { colour: '4cc9f0', tag: 'm1n3e0' };
     const charms = { own: mine, received: [] };
     assert.equal(keepOwn(charms, 'ff0000'), charms);
@@ -191,7 +191,7 @@ describe('receiving (spec 8.11)', () => {
     assert.deepEqual(c.received, [friend(1), friend(2), friend(3)]);
   });
 
-  test('the same tag again changes nothing, whatever colour it comes in', () => {
+  test('the same tag again changes nothing, whatever color it comes in', () => {
     const c = receiveCharm(noCharms(), PINK).charms;
     for (const egg of [PINK, { ...PINK, colour: '00ff00' }]) {
       const r = receiveCharm(c, egg);
@@ -269,9 +269,9 @@ describe('what\'s kept (spec 8.11)', () => {
     'missing format': JSON.stringify({ own: null, received: [] }),
     'an unknown format': JSON.stringify({ format: 2, own: null, received: [], extra: 1 }),
     'received not a list': JSON.stringify({ format: 1, own: null, received: {} }),
-    'a received egg with a bad colour': JSON.stringify({ format: 1, own: null, received: [{ colour: 'red', tag: 'k3x9q2' }] }),
+    'a received egg with a bad color': JSON.stringify({ format: 1, own: null, received: [{ colour: 'red', tag: 'k3x9q2' }] }),
     'a bad own egg': JSON.stringify({ format: 1, own: { colour: 'ff5d8f' }, received: [] }),
-    'a colour and tag that are numbers': JSON.stringify({ format: 1, own: null, received: [{ colour: 123456, tag: 123456 }] }),
+    'a color and tag that are numbers': JSON.stringify({ format: 1, own: null, received: [{ colour: 123456, tag: 123456 }] }),
     'not JSON': '{format: 1,',
     'JSON null': 'null',
   };

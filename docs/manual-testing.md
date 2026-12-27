@@ -35,7 +35,7 @@ the frame rate, how long the Snakes take to place and draw, and the start-up tim
 
 ## Charm links
 
-`node scripts/charm-link.mjs <colour>` prints a Charm link for an egg of that color, with a fresh tag each run.
+`node scripts/charm-link.mjs <color>` prints a Charm link for an egg of that color, with a fresh tag each run.
 - `--preview <N>` points it at pull request N's Preview Build.
 - `--as-app` adds `?as=app`, so the egg arrives as it would in the Home Screen app.
 

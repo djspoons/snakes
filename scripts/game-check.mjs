@@ -1647,7 +1647,7 @@ try {
     await app.page.click('#unlock .u-pickbtn');
     await app.page.click('#unlock .u-keep');
     const own = (await kept(app.page))?.own;
-    ok(/^[0-9a-f]{6}$/.test(own?.colour ?? '') && /^[a-z0-9]{6}$/.test(own?.tag ?? ''), `Keep keeps the egg, its colour and a fresh tag (${JSON.stringify(own)})`);
+    ok(/^[0-9a-f]{6}$/.test(own?.colour ?? '') && /^[a-z0-9]{6}$/.test(own?.tag ?? ''), `Keep keeps the egg, its color and a fresh tag (${JSON.stringify(own)})`);
     ok((await visible(app.page, '#unlock .u-share')) && /Your egg/.test(await app.page.evaluate(() => document.querySelector('#unlock h2').textContent)), 'and shows "Your egg!" with Share');
     ok((await words()) === 'Close | Share' && (await app.page.evaluate(() => document.querySelector('#unlock .u-share').classList.contains('go'))),
       `"Your egg!" has Close on the left and a green Share on the right (${await words()})`);
