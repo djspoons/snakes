@@ -1549,6 +1549,23 @@ try {
     }
   });
 
+  // 24. Reduced motion (spec 8.2, issue 295): when the iPad asks for it, the drawn hand stops at one moment, still
+  //     showing, and screens and cards come and go at once.
+  job(async () => {
+    const { ctx, page } = await fresh('', { reducedMotion: 'reduce' });
+    const hand = await page.evaluate(() => {
+      const cs = getComputedStyle(document.getElementById('hand'));
+      return { state: cs.animationPlayState, opacity: Number(cs.opacity), shown: !document.getElementById('hand').hidden };
+    });
+    ok(hand.shown && hand.state === 'paused' && hand.opacity > 0.5, `reduced motion: the drawn hand stays still and shows (${hand.state}, ${hand.opacity})`);
+    const dur = await page.evaluate(() => getComputedStyle(document.getElementById('title')).transitionDuration);
+    ok(dur === '0s', `and the title screen comes and goes at once (${dur})`);
+    await ctx.close();
+    const moving = await fresh('');
+    ok((await moving.page.evaluate(() => getComputedStyle(document.getElementById('hand')).animationPlayState)) === 'running', 'without it, the drawn hand moves');
+    await moving.ctx.close();
+  });
+
   await runJobs();
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
@@ -1611,7 +1628,7 @@ try {
     await tapStrip(app.page, '#unlock .u-hue', 0.55);
     await tapStrip(app.page, '#unlock .u-light', 0.4);
     const tapped = await picker();
-    ok(tapped.hue !== 90 && agrees(tapped), `a tap on each slider changes the colour, and the egg and knobs follow (hue ${tapped.hue}, light ${tapped.light})`);
+    ok(tapped.hue !== 90 && agrees(tapped), `a tap on each slider changes the color, and the egg and knobs follow (hue ${tapped.hue}, light ${tapped.light})`);
     await app.page.click('#unlock .u-pickbtn');
     ok((await visible(app.page, '#unlock .u-keep')) && (await app.page.evaluate(() => document.querySelector('#unlock h2').textContent)) === 'Keep this color?', 'Pick asks "Keep this color?" (American spelling, as all Player-facing words)');
     // Each of the card's buttons has a picture and a word inside it (docs/design.md, Buttons); "Keep this color?" has no Close.

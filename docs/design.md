@@ -180,4 +180,3 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Reduced motion | Only the eggs, Paste link's wiggle and the Settings drawings stop | None yet |
