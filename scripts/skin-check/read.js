@@ -14,7 +14,7 @@ export const SKINS = fileURLToPath(new URL('../../skins/', import.meta.url));
 // Every Skin's name: the folders in skins/, whatever stray files sit beside them.
 export const skinNames = () => readdirSync(SKINS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
 
-// { skin, body, head }: skin.json, and the two pictures' layers, each as grey bytes, row by row.
+// { skin, body, head }: skin.json, and the two pictures' layers, each as gray bytes, row by row.
 export function readSkin(folder) {
   const layers = (file) => layersOf(PNG.sync.read(readFileSync(join(folder, file))).data);
   return { skin: JSON.parse(readFileSync(join(folder, 'skin.json'), 'utf8')), body: layers('body.png'), head: layers('head.png') };

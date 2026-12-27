@@ -181,7 +181,7 @@ function safeArea({ top, bottom }) {
 
 // The Round start's drawn hands loop (spec 8.5). They are pinned where they are `at` ms into their loop, where the
 // steering hand is dragging and a second hand, or the Space key, is held down: each animation is read there, then
-// cancelled, and a style rule holds what it showed. Nothing is left moving on the browser's own clock, so a busy
+// canceled, and a style rule holds what it showed. Nothing is left moving on the browser's own clock, so a busy
 // machine can't show the screenshot an earlier moment.
 function holdHands(at) {
   const rules = [];

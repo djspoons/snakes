@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Skin checker's rules (spec 12, Part B, rules 10 to 15): does a Skin look right wherever a Snake's parts meet?
-// It judges the Skin's data and pictures alone, with the seam list, the Arena floors and the Snake colours. Pure:
+// It judges the Skin's data and pictures alone, with the seam list, the Arena floors and the Snake colors. Pure:
 // run.mjs reads the folders and writes the report, and test/skin-check.test.js proves each rule on a Skin that breaks it.
 
 import { skinColors, frontMap, BELLY_HALF, BODY_W as W, BODY_H as H, HEAD_N as N, PERIOD, FRONT_PAD, NO_PIECE, PATTERN_U, PATTERN_V } from '../../src/app/skins.js';
@@ -10,18 +10,18 @@ import { COLLAR, HEAD_DRAWN, PART_IDS, upperHead } from '../../src/app/mesh3d.js
 import { ARENA_TINT, BOT_COLORS, PLAYER_COLOR, MIN_R, MAX_R, headRadius } from '../../src/logic/rules.js';
 
 export const RULES = {
-  10: { title: 'Colours match in every sliding band', hint: "Keep the head pattern ahead of the head–neck band, or give both sides of the seam the same colour." },
-  11: { title: 'Contrast only on fixed seams', hint: "Give the Part the head's own colour where it meets the head, or make its seam a fixed one (a change to the model, checked by the parts-and-motion checker). The mouth line is the one sliding seam that may contrast." },
+  10: { title: 'Colors match in every sliding band', hint: "Keep the head pattern ahead of the head–neck band, or give both sides of the seam the same color." },
+  11: { title: 'Contrast only on fixed seams', hint: "Give the Part the head's own color where it meets the head, or make its seam a fixed one (a change to the model, checked by the parts-and-motion checker). The mouth line is the one sliding seam that may contrast." },
   12: { title: 'The body pattern tiles', hint: 'Draw each piece that runs over an edge of body.png again at the opposite edge, and space an even pattern (such as belly scales) so the repeat (512 pixels) divides evenly.' },
   13: { title: 'Easy to see on every floor', hint: 'Make the back and the belly lighter, or more different from the darkest floors.' },
   14: { title: 'Parts come from the Parts library', hint: 'Pick a Part from the library, or add the new Part to it first, checked by the parts-and-motion checker.' },
   15: { title: 'Pattern pieces are whole at the collar', hint: 'Break the piece up, so that each piece begins and ends within one repeat and stays clear of the next.' },
-  layers: { title: 'Every layer has a colour', hint: 'Add a colour to that pattern in skin.json, or take the layer out of the picture.' },
+  layers: { title: 'Every layer has a color', hint: 'Add a color to that pattern in skin.json, or take the layer out of the picture.' },
 };
 
 export const TOLERANCES = {
-  same: 10, // ΔE (CIE76) under which two colours count as the same
-  share: 0.005, // how much of a band a colour must cover to count
+  same: 10, // ΔE (CIE76) under which two colors count as the same
+  share: 0.005, // how much of a band a color must cover to count
   spacing: 0.1, // how much an even spacing may change across the repeat
   rows: 0.05, // the share of rows whose spacing may change by more
   jump: 0.01, // how much more of a join may jump than 1.5 × the worst place inside the pattern
@@ -29,7 +29,7 @@ export const TOLERANCES = {
 };
 const T = TOLERANCES;
 
-// ---- colours
+// ---- colors
 const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 const css = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 const linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
@@ -46,13 +46,13 @@ const same = (a, b) => deltaE(a, b) < T.same;
 
 // ---- the body pattern, as the game draws it
 const UNIT = W / PERIOD; // pixels a unit along the body
-const on = (grey, i) => grey[i] > 127;
-// which layer shows at a pixel: the last one on, or -1 where none is, so the plain colour shows
+const on = (gray, i) => gray[i] > 127;
+// which layer shows at a pixel: the last one on, or -1 where none is, so the plain color shows
 const topOn = (layers, i) => { for (let j = layers.length - 1; j >= 0; j--) if (on(layers[j], i)) return j; return -1; };
-// the pictures' colours, by name: a region's plain colour, or 'backPattern 2' for the back's third
+// the pictures' colors, by name: a region's plain color, or 'backPattern 2' for the back's third
 const nameOf = (region, j) => (j < 0 ? region : `${region}Pattern ${j}`);
-// (the head's plain colour is the back's)
-const colourOf = (k, name) => { const [of, j] = name.split(' '); return j === undefined ? k[of === 'head' ? 'back' : of] : k[of][j]; };
+// (the head's plain color is the back's)
+const colorOf = (k, name) => { const [of, j] = name.split(' '); return j === undefined ? k[of === 'head' ? 'back' : of] : k[of][j]; };
 const isBelly = (y) => Math.abs((y + 0.5) / H - 0.5) < BELLY_HALF;
 const collarOf = (r) => COLLAR * HEAD_DRAWN * headRadius({ r });
 const collars = [collarOf(MIN_R), collarOf(MAX_R)]; // from the smallest Snake to the largest, in units
@@ -62,14 +62,14 @@ const ROWS = [...Array(H).keys()];
 const BACK_ROWS = ROWS.filter((y) => !isBelly(y)), BELLY_ROWS = ROWS.filter(isBelly);
 const SIDE_ROWS = [Math.round(H * 0.25), Math.round(H * 0.75)]; // the sides: the outline seen from above
 
-// ---- rules 12, 14 and 15 judge the pictures and the Parts, whatever the Snake's colour
+// ---- rules 12, 14 and 15 judge the pictures and the Parts, whatever the Snake's color
 
-// Each colour by itself, so that one can't hide a bad join in another: where it shows is judged as a picture of its own.
+// Each color by itself, so that one can't hide a bad join in another: where it shows is judged as a picture of its own.
 function tiles(layers) {
   const shows = layers.map((_, j) => layers[0].map((_, i) => (topOn(layers, i) === j ? 255 : 0)));
   const each = shows.map(tilesAlone), bad = each.findIndex((r) => !r.pass);
   if (bad < 0) return each[0];
-  return { ...each[bad], detail: (layers.length > 1 ? `pattern colour ${bad + 1}: ` : '') + each[bad].detail };
+  return { ...each[bad], detail: (layers.length > 1 ? `pattern color ${bad + 1}: ` : '') + each[bad].detail };
 }
 function tilesAlone(body) {
   const marks = [];
@@ -87,7 +87,7 @@ function tilesAlone(body) {
   }
   // and its pieces join: the last column jumps to the first (on the back and on the
   // belly, each by itself, so one can't hide the other), and the last row to the first (the two
-  // sides of the spine), hardly more often than neighbours inside the pattern do
+  // sides of the spine), hardly more often than neighbors inside the pattern do
   const jumps = (pairs) => pairs.filter(([a, b]) => on(body, a) !== on(body, b));
   const columns = (side) => (x) => side.map((y) => [y * W + x, y * W + ((x + 1) % W)]);
   const rows = (y) => [...Array(W).keys()].map((x) => [y * W + x, ((y + 1) % H) * W + x]);
@@ -114,7 +114,7 @@ function fromLibrary(skin) {
 
 // Each piece the Player sees, joined over the spine and the repeat's end as it is on the body, must be hidden or shown
 // whole for every length the collar takes. The front map says where the game takes each pixel's piece to begin.
-// Pieces of different colours that touch are one piece.
+// Pieces of different colors that touch are one piece.
 function wholeAtCollar(layers) {
   const front = frontMap(layers), L = W * 2; // the body's first two repeats
   const body = layers[0].map((_, i) => Math.max(...layers.map((l) => l[i])));
@@ -154,7 +154,7 @@ function wholeAtCollar(layers) {
   };
 }
 
-// ---- rules 10, 11 and 13 judge colours, so each Snake colour in turn
+// ---- rules 10, 11 and 13 judge colors, so each Snake color in turn
 
 const headU = (x) => PATTERN_U[0] + ((x + 0.5) / N) * (PATTERN_U[1] - PATTERN_U[0]);
 const headV = (y) => PATTERN_V[0] + ((y + 0.5) / N) * (PATTERN_V[1] - PATTERN_V[0]);
@@ -177,10 +177,10 @@ function onHead(parts) {
 }
 
 // Both sides of the head–neck seam, over the band it slides across: the neck as drawn, at the smallest and the largest
-// size, and the head's back rim. The neck's belly meets the jaw, which is plain belly colour.
+// size, and the head's back rim. The neck's belly meets the jaw, which is plain belly color.
 function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
   const band = sliding['head-neck'], marks = [];
-  const shows = (counts, region) => { // the region's colours that cover enough of it to count
+  const shows = (counts, region) => { // the region's colors that cover enough of it to count
     const names = Object.keys(counts).filter((n) => n.startsWith(region)), total = names.reduce((sum, n) => sum + counts[n], 0);
     return names.filter((n) => counts[n] >= total * T.share);
   };
@@ -208,18 +208,18 @@ function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
     }
   }
   if (!rims) return { pass: false, detail: 'its Parts include no snout, so it has no head to judge' };
-  const lonely = (a, b) => a.filter((n) => !b.some((m) => same(colourOf(k, n), colourOf(k, m))));
+  const lonely = (a, b) => a.filter((n) => !b.some((m) => same(colorOf(k, n), colorOf(k, m))));
   const headRim = shows(rim, 'head');
-  // each size by itself, so that a colour the neck shows at one size can't stand for the other; each fault told once
+  // each size by itself, so that a color the neck shows at one size can't stand for the other; each fault told once
   const wrong = [...new Set(necks.flatMap(({ back: neckBack, belly: neckBelly }) => [
-    ...lonely(headRim, neckBack).map((n) => `the head's back rim shows ${css(colourOf(k, n))} (${((100 * rim[n]) / rims).toFixed(1)}% of it), and the neck doesn't`),
-    ...lonely(neckBack, headRim).map((n) => `the neck shows ${css(colourOf(k, n))}, and the head's back rim never does`),
-    ...lonely(neckBelly, ['belly']).map((n) => `the neck's belly shows ${css(colourOf(k, n))}, and the jaw never does`),
+    ...lonely(headRim, neckBack).map((n) => `the head's back rim shows ${css(colorOf(k, n))} (${((100 * rim[n]) / rims).toFixed(1)}% of it), and the neck doesn't`),
+    ...lonely(neckBack, headRim).map((n) => `the neck shows ${css(colorOf(k, n))}, and the head's back rim never does`),
+    ...lonely(neckBelly, ['belly']).map((n) => `the neck's belly shows ${css(colorOf(k, n))}, and the jaw never does`),
   ]))];
-  return { pass: !wrong.length, detail: wrong.join('; ') || `the neck and the head's back rim both show ${headRim.map((n) => css(colourOf(k, n))).join(' and ')}, and the neck's belly and the jaw ${css(k.belly)}`, picture: 'head', marks };
+  return { pass: !wrong.length, detail: wrong.join('; ') || `the neck and the head's back rim both show ${headRim.map((n) => css(colorOf(k, n))).join(' and ')}, and the neck's belly and the jaw ${css(k.belly)}`, picture: 'head', marks };
 }
 
-// The colours each Part shows where it meets the head: names from skin.json, or a fixed colour. A snout is a piece of
+// The colors each Part shows where it meets the head: names from skin.json, or a fixed color. A snout is a piece of
 // the head itself, with no seam.
 const SHOWS = {
   snout: [], 'pointed-snout': [],
@@ -230,13 +230,13 @@ const SHOWS = {
   'eagle-crest': ['#56261a', '#d66028', '#964628'], 'plume-crest': ['#2e42cd', '#cca4e6', '#70c4ec'],
 };
 
-// Where a Part's colour differs from the head's, its seam must be one that never moves. The mouth line is the one
+// Where a Part's color differs from the head's, its seam must be one that never moves. The mouth line is the one
 // sliding seam that may contrast.
 function contrastFixed(k, skin, seams) {
   const wrong = [], fine = [];
   for (const { id } of skin.parts) {
     if (!PART_IDS.includes(id)) continue; // rule 14's to judge
-    if (!SHOWS[id]) { wrong.push(`this checker doesn't know which colours ${id} shows (SHOWS, in scripts/skin-check/check.js)`); continue; }
+    if (!SHOWS[id]) { wrong.push(`this checker doesn't know which colors ${id} shows (SHOWS, in scripts/skin-check/check.js)`); continue; }
     const differs = SHOWS[id].map((c) => (c.startsWith('#') ? rgb(parseInt(c.slice(1), 16)) : k[c] ?? k.back)).filter((c) => !same(c, k.back));
     if (!differs.length) continue;
     const fixed = seams.fixed.includes(id);
@@ -247,57 +247,57 @@ function contrastFixed(k, skin, seams) {
 }
 
 // The back and the sides, each half of the Snake by itself, so that a bright one can't hide a dark one: at least half
-// of each must be in colours that stand out from the floor.
+// of each must be in colors that stand out from the floor.
 function easyToSee(k, body) {
-  const covers = (region) => (rows) => { // each colour's share of the rows
+  const covers = (region) => (rows) => { // each color's share of the rows
     const n = {};
     for (const y of rows) for (let x = 0; x < W; x++) { const name = nameOf(region, topOn(body, y * W + x)); n[name] = (n[name] ?? 0) + 1 / (rows.length * W); }
-    return Object.entries(n).map(([name, share]) => ({ colour: colourOf(k, name), share }));
+    return Object.entries(n).map(([name, share]) => ({ color: colorOf(k, name), share }));
   };
   const backs = [BACK_ROWS.filter((y) => y < H / 2), BACK_ROWS.filter((y) => y >= H / 2)].map(covers('back'));
   const sides = SIDE_ROWS.map((y) => [y]).map(covers('belly'));
   // the contrast that at least half of a half reaches, in the worse half
   const reach = (half, tint) => {
     let sum = 0;
-    for (const { c, share } of half.map((h) => ({ c: contrast(h.colour, rgb(tint)), share: h.share })).sort((a, b) => b.c - a.c)) if ((sum += share) >= 0.5 - 1e-9) return c;
+    for (const { c, share } of half.map((h) => ({ c: contrast(h.color, rgb(tint)), share: h.share })).sort((a, b) => b.c - a.c)) if ((sum += share) >= 0.5 - 1e-9) return c;
     return 0;
   };
   const worst = (halves, tint) => Math.min(...halves.map((h) => reach(h, tint)));
   const floors = Object.entries(ARENA_TINT).map(([name, tint]) => ({ name, back: worst(backs, tint), sides: worst(sides, tint) }));
-  const list = (halves) => [...new Set(halves.flatMap((h) => h.filter((c) => c.share >= T.share).map((c) => css(c.colour))))].join(', ');
+  const list = (halves) => [...new Set(halves.flatMap((h) => h.filter((c) => c.share >= T.share).map((c) => css(c.color))))].join(', ');
   return {
     pass: floors.every((f) => f.back >= T.back && f.sides >= T.sides),
     detail: `the contrast that half of the back (${list(backs)}) reaches (at least ${T.back}) and half of the sides (${list(sides)}, at least ${T.sides}): ${floors.map((f) => `${f.name} ${f.back.toFixed(2)} and ${f.sides.toFixed(2)}`).join(', ')}`,
   };
 }
 
-// Every layer a picture uses has a colour, in each region it is on in: without one, nothing says what it should show.
-function layersColoured(k, { body, head }) {
+// Every layer a picture uses has a color, in each region it is on in: without one, nothing says what it should show.
+function layersColored(k, { body, head }) {
   const missing = new Set();
-  const look = (layers, region) => layers.forEach((l, j) => l.forEach((_, i) => { if (on(l, i) && !k[`${region(i)}Pattern`]?.[j]) missing.add(`${region(i)} pattern colour ${j + 1}`); }));
+  const look = (layers, region) => layers.forEach((l, j) => l.forEach((_, i) => { if (on(l, i) && !k[`${region(i)}Pattern`]?.[j]) missing.add(`${region(i)} pattern color ${j + 1}`); }));
   look(body, (i) => (isBelly(Math.floor(i / W)) ? 'belly' : 'back'));
   look(head, () => 'head');
-  return { pass: !missing.size, detail: missing.size ? `the pictures use a layer that skin.json gives no colour: ${[...missing].join(', ')}` : 'every layer the pictures use has a colour' };
+  return { pass: !missing.size, detail: missing.size ? `the pictures use a layer that skin.json gives no color: ${[...missing].join(', ')}` : 'every layer the pictures use has a color' };
 }
 
-// Checks one Skin: { skin, body, head }, its skin.json and its two pictures' layers, each as grey bytes, row by row. Returns a
-// result per rule: { rule, pass, detail }, with the picture its faults are in and where, if they are in one. A colour rule
-// that fails for some Snake colours says which, with the first one's detail.
+// Checks one Skin: { skin, body, head }, its skin.json and its two pictures' layers, each as gray bytes, row by row. Returns a
+// result per rule: { rule, pass, detail }, with the picture its faults are in and where, if they are in one. A color rule
+// that fails for some Snake colors says which, with the first one's detail.
 export function checkSkin(it, seams) {
-  const colours = [PLAYER_COLOR, ...BOT_COLORS], front = frontMap(it.body), drawn = onHead(it.skin.parts);
-  const coloured = layersColoured(skinColors(it.skin, PLAYER_COLOR), it);
-  if (!coloured.pass) return [{ rule: 'layers', ...coloured }]; // no other rule can be judged without it
-  const everyColour = (judge) => {
-    const all = colours.map((c) => ({ c, ...judge(skinColors(it.skin, c)) })), failed = all.filter((r) => !r.pass);
+  const colors = [PLAYER_COLOR, ...BOT_COLORS], front = frontMap(it.body), drawn = onHead(it.skin.parts);
+  const colored = layersColored(skinColors(it.skin, PLAYER_COLOR), it);
+  if (!colored.pass) return [{ rule: 'layers', ...colored }]; // no other rule can be judged without it
+  const everyColor = (judge) => {
+    const all = colors.map((c) => ({ c, ...judge(skinColors(it.skin, c)) })), failed = all.filter((r) => !r.pass);
     if (!failed.length) return all[0];
-    const which = failed.length === all.length ? '' : `on ${failed.length} of ${all.length} Snake colours (${failed.map((r) => css(rgb(r.c))).join(', ')}): `;
+    const which = failed.length === all.length ? '' : `on ${failed.length} of ${all.length} Snake colors (${failed.map((r) => css(rgb(r.c))).join(', ')}): `;
     return { ...failed[0], detail: which + failed[0].detail };
   };
   const results = {
-    10: everyColour((k) => bandsMatch(k, it, front, drawn, seams)),
-    11: everyColour((k) => contrastFixed(k, it.skin, seams)),
+    10: everyColor((k) => bandsMatch(k, it, front, drawn, seams)),
+    11: everyColor((k) => contrastFixed(k, it.skin, seams)),
     12: tiles(it.body),
-    13: everyColour((k) => easyToSee(k, it.body)),
+    13: everyColor((k) => easyToSee(k, it.body)),
     14: fromLibrary(it.skin),
     15: wholeAtCollar(it.body),
   };

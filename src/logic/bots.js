@@ -382,7 +382,7 @@ function lineUp(w, s, b, victim) {
 
 export const POWER_UP_DASH = 400; // Expert Boosts to a Power-up lined up within this (issue 123)
 
-// Medium and Good: the richest patch in view (each piece counted with its neighbours). Good also
+// Medium and Good: the richest patch in view (each piece counted with its neighbors). Good also
 // races to fresh Remains, counted double.
 const PATCH = 90;
 function eatPatch(w, s, b) {

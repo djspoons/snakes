@@ -180,4 +180,3 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| Spelling | The spec, code and comments use British spelling. On-screen words are already American | None yet |

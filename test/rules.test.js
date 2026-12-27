@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Spec 3, 4.1, 4.2, 4.4 and 5: the fixed step, and the derived rules (body length, radius, head radius, turn
-// rate, the Arena radius, colours), checked against the spec's statements in terms of the named constants.
-// The constants' values live only in src/logic/rules.js; tests of what they do are with the behaviour they
+// rate, the Arena radius, colors), checked against the spec's statements in terms of the named constants.
+// The constants' values live only in src/logic/rules.js; tests of what they do are with the behavior they
 // shape (movement, collisions, Food and Remains, Bots).
 
 import { test } from 'node:test';
@@ -70,12 +70,12 @@ test('the Player is always PLAYER_COLOR, and the Bots take the BOT_COLORS in tur
   assert.equal(colors.length, n);
   for (let i = 1; i < n; i++) {
     const prev = R.BOT_COLORS.indexOf(colors[i - 1]);
-    assert.ok(prev >= 0, `Bot ${i - 1} has a Bot colour`);
-    assert.equal(colors[i], R.BOT_COLORS[(prev + 1) % R.BOT_COLORS.length], `Bot ${i} takes the next colour`);
+    assert.ok(prev >= 0, `Bot ${i - 1} has a Bot color`);
+    assert.equal(colors[i], R.BOT_COLORS[(prev + 1) % R.BOT_COLORS.length], `Bot ${i} takes the next color`);
   }
 });
 
-// These all lack a test that observes their behaviour: SPAWN_TRIES only bounds the search for a spot when none
+// These all lack a test that observes their behavior: SPAWN_TRIES only bounds the search for a spot when none
 // fits; MAX_FRAME and REMAINS_FADE are used only by the page (the frame loop, drawing).
 // Leave them as checks of their values for now.
 // TODO: add tests that observe what each one does, then delete its line here.

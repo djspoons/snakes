@@ -127,7 +127,7 @@ describe('body hits: size decides (spec 4.6)', () => {
       const b = events(w, 'bounce');
       assert.equal(b.length, 1);
       assert.equal(b[0].snake, A);
-      assert.equal(b[0].by, B, 'the puff knows whose colour it is');
+      assert.equal(b[0].by, B, 'the puff knows whose color it is');
       assert.equal(B.L, BL);
       assert.equal(A.L, AL);
       assert.ok(A.alive && B.alive);
@@ -512,7 +512,7 @@ describe('Bite immunity (spec 4.6)', () => {
 });
 
 describe('Bounce side (spec 4.6)', () => {
-  // The head starts a step just short of the body's centre line and its move takes it across: the
+  // The head starts a step just short of the body's center line and its move takes it across: the
   // side it came from is where the step began, so it must end the step there.
   const cases = [
     { name: 'Boosting straight across', y0: -2, x0: 0, angle: deg(90), boost: true },
@@ -524,7 +524,7 @@ describe('Bounce side (spec 4.6)', () => {
   ];
   for (const c of cases) {
     for (const [AL, BL] of [[10, 150], [40, 40]]) {
-      test(`a head that crossed the centre line during the step is pushed back to its own side (${c.name}, ${AL} into ${BL})`, () => {
+      test(`a head that crossed the center line during the step is pushed back to its own side (${c.name}, ${AL} into ${BL})`, () => {
         const w = scene();
         const B = bots(w)[0];
         place(B, { x: 200, y: 0, angle: 0, L: BL });

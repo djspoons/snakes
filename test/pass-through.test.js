@@ -3,7 +3,7 @@
 
 // Spec 4.6 "Never pass through" and section 12 "No pass-through": a shorter (or equally long) Snake
 // steered into another Snake's body, at every angle, Boosting and not, with Super Speed and not, never ends up on the
-// other side; and over whole simulated Rounds, no head crosses a longer body's centre line.
+// other side; and over whole simulated Rounds, no head crosses a longer body's center line.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function drive({ angle, boost, mode, AL, BL, aIsBot, superSpeed = false }) {
     step(w, DT, ctl);
     const t = B.trail;
     for (let i = i0; i < t.n - 1; i++) {
-      if (segmentsCross(ax, ay, A.x, A.y, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) return `step ${k}: head path crossed the body centre line at trail point ${i}`;
+      if (segmentsCross(ax, ay, A.x, A.y, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) return `step ${k}: head path crossed the body center line at trail point ${i}`;
     }
     for (const e of events(w, 'bounce')) {
       if (e.snake === A) {
@@ -133,7 +133,7 @@ describe('never pass through at Super Speed (spec 4.6, 4.10, 12)', () => {
 });
 
 // Plays a Round with a Good Simulated Player steering the Player (as the Round simulation does) for `secs`
-// seconds, and after every step looks at every Snake's head move: a head path that crosses the centre
+// seconds, and after every step looks at every Snake's head move: a head path that crosses the center
 // line (trail polyline, past the neck) of a Snake that was longer both before and after the step is
 // a pass-through. A biter crossing what it just Bit is not counted (it was longer).
 export function countCrossings(round, seed, secs) {
@@ -182,7 +182,7 @@ export function countCrossings(round, seed, secs) {
 }
 
 describe('never pass through: whole simulated Rounds (spec 12)', () => {
-  test('no head crosses a longer body\'s centre line in Rounds 1–12 (30 s each)', () => {
+  test('no head crosses a longer body\'s center line in Rounds 1–12 (30 s each)', () => {
     const all = [];
     let pairs = 0;
     let longer = 0;
