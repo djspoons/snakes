@@ -99,8 +99,8 @@ export const SUPER_SPEED_TIME = 10; // seconds Super Speed lasts
 export const SUPER_MAGNET_REACH = 3; // with Super Magnet, the magnet reaches this many times as far …
 export const SUPER_MAGNET_PULL = 1.5; // … and pulls this many times as fast
 export const SUPER_MAGNET_TIME = 10; // seconds Super Magnet lasts
-export const SUPER_BITE_TIME = 10; // seconds Super Bite lasts (issue 305: a placeholder for play testing)
-export const SUPER_SCALES_TIME = 10; // seconds Super Scales last (issue 305: a placeholder for play testing)
+export const FANGS_TIME = 10; // seconds Fangs last (issue 305: a placeholder for play testing)
+export const SCALES_TIME = 10; // seconds Scales last (issue 305: a placeholder for play testing)
 
 // ---- colors (spec 5)
 export const PLAYER_COLOR = 0xffd23f; // the Player's Snake, always
@@ -127,9 +127,9 @@ export const headRadius = (s) => s.r * HEAD_SCALE;
 export const turnRateFor = (L) => TURN / (1 + TURN_SLOWDOWN * sizeT(L));
 
 // Size decides: a hitter strictly longer than the Snake it hits Bites; otherwise it bounces. Two abilities change
-// that while they last (spec 4.10): a Snake with Super Bite Bites any body, and nothing Bites a Snake in Super Scales.
+// that while they last (spec 4.10): a Snake with Fangs Bites any body, and nothing Bites a Snake in Scales.
 const holds = (s, kind) => s.alive !== false && (s.abilities?.[kind] ?? 0) > 0;
-export const canBite = (a, b) => !holds(b, 'scales') && (a.L > b.L || holds(a, 'bite'));
+export const canBite = (a, b) => !holds(b, 'scales') && (a.L > b.L || holds(a, 'fangs'));
 
 // The Arena radius for a Round's starting Bot count and density (Bots per million square units).
 export const arenaRadius = (botCount, density) =>

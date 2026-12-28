@@ -73,7 +73,7 @@ The Food a dead Snake leaves along where its body was; it stands out from ordina
 _Avoid_: Death food, loot, corpse
 
 **Power-up**:
-An item that appears in the Arena and gives the Snake that eats it a special ability for a short time. Any Snake can eat one, Bots included. It isn't Food: it adds no Length. Each Power-up is one kind: **Super Speed**, **Super Magnet**, **Super Bite** or **Super Scales**.
+An item that appears in the Arena and gives the Snake that eats it a special ability for a short time. Any Snake can eat one, Bots included. It isn't Food: it adds no Length. Each Power-up is one kind: **Super Speed**, **Super Magnet**, **Fangs** or **Scales**.
 _Avoid_: Pickup, item, orb, bonus (Bonus means points)
 
 **Super Speed**:
@@ -84,12 +84,12 @@ _Avoid_: Speed-up, speed boost (Boost is the held burst)
 A Power-up that makes the pull every Snake has on nearby Food and Remains reach much further, and pull faster, for a while.
 _Avoid_: Big magnet, magnet (the ordinary pull every Snake always has)
 
-**Super Bite**:
+**Fangs**:
 A Power-up that lets the Snake that eats it Bite any body it hits for a while, even a longer Snake's. A Head-on still goes to the longer Snake.
-_Avoid_: Bite power-up, fangs (Bite is what a head does to a body)
+_Avoid_: Bite power-up, Super Bite (Bite is what a head does to a body)
 
-**Super Scales**:
-A Power-up that stops any Snake Biting the body of the Snake that eats it for a while: a Snake that hits it bounces off, even a longer one, even with Super Bite. A Head-on still goes to the longer Snake.
+**Scales**:
+A Power-up that stops any Snake Biting the body of the Snake that eats it for a while: a Snake that hits it bounces off, even a longer one, even with Fangs. A Head-on still goes to the longer Snake.
 _Avoid_: Shield, armor, invincible (a Head-on still kills)
 
 **Boost**:

@@ -173,17 +173,17 @@ describe('body hits: size decides (spec 4.6)', () => {
   });
 });
 
-describe('Super Bite and Super Scales change what a body hit does (spec 4.10)', () => {
+describe('Fangs and Scales change what a body hit does (spec 4.10)', () => {
   const bit = (w, A, B) => events(w, 'bite').length === 1 && events(w, 'bite')[0].by === A && B.L < B.startL;
   const bounced = (w, A, B) => events(w, 'bite').length === 0 && events(w, 'bounce').length === 1 && events(w, 'bounce')[0].snake === A && B.L === B.startL;
   // [hitter's Length, body's Length, hitter's abilities, body's abilities, what happens], and each with the Bot hitting.
   const cases = [
-    [40, 100, ['bite'], [], 'Bites', 'a shorter head with Super Bite Bites a longer body'],
-    [40, 40, ['bite'], [], 'Bites', 'a head exactly as long, with Super Bite, Bites'],
-    [100, 40, [], ['scales'], 'Bounces', 'a longer head Bounces off a body in Super Scales'],
-    [40, 100, ['bite'], ['scales'], 'Bounces', 'Super Scales stop Super Bite'],
-    [100, 40, ['bite'], ['scales'], 'Bounces', 'Super Scales stop a longer head with Super Bite'],
-    [40, 100, ['scales'], [], 'Bounces', 'Super Scales on the hitter don\'t help it Bite'],
+    [40, 100, ['fangs'], [], 'Bites', 'a shorter head with Fangs Bites a longer body'],
+    [40, 40, ['fangs'], [], 'Bites', 'a head exactly as long, with Fangs, Bites'],
+    [100, 40, [], ['scales'], 'Bounces', 'a longer head Bounces off a body in Scales'],
+    [40, 100, ['fangs'], ['scales'], 'Bounces', 'Scales stop Fangs'],
+    [100, 40, ['fangs'], ['scales'], 'Bounces', 'Scales stop a longer head with Fangs'],
+    [40, 100, ['scales'], [], 'Bounces', 'Scales on the hitter don\'t help it Bite'],
   ];
   for (const [AL, BL, a, b, what, name] of cases) {
     for (const swap of [false, true]) {
@@ -196,14 +196,14 @@ describe('Super Bite and Super Scales change what a body hit does (spec 4.10)', 
     }
   }
 
-  test('Super Bite goes on after a Bite: it can Bite again while it lasts', () => {
-    const { w, A } = bodyHit({ AL: 40, BL: 100, abilities: { A: ['bite'] } });
+  test('Fangs go on after a Bite: the Snake can Bite again while they last', () => {
+    const { w, A } = bodyHit({ AL: 40, BL: 100, abilities: { A: ['fangs'] } });
     assert.equal(events(w, 'bite').length, 1);
-    assert.ok(A.abilities.bite > 0, 'still has Super Bite');
+    assert.ok(A.abilities.fangs > 0, 'still has Fangs');
   });
 
   // Neither changes a Head-on: the longer Snake still wins, whatever either has.
-  for (const [a, b] of [[['bite'], []], [[], ['scales']], [['bite', 'scales'], []], [[], ['bite', 'scales']]]) {
+  for (const [a, b] of [[['fangs'], []], [[], ['scales']], [['fangs', 'scales'], []], [[], ['fangs', 'scales']]]) {
     test(`a Head-on still goes to the longer Snake (the shorter with ${a.join(' and ') || 'nothing'}, the longer with ${b.join(' and ') || 'nothing'})`, () => {
       const w = scene();
       const B = bots(w)[0];

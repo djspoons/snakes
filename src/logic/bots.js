@@ -106,8 +106,8 @@ function think(w, s, grace) {
 
   // Attack: Medium and up, never during the start grace, never a Simulated Player below Expert. Expert attacks only a
   // threat here, a Snake almost as long as it; a shorter one is prey, weighed below with what there is to eat.
-  // A Simulated Player with Super Bite attacks too, as a kid would (issue 305).
-  const mayAttack = p.attack && !grace && (!b.simulatedPlayer || p.simAttack || has(s, 'bite'));
+  // A Simulated Player with Fangs attacks too, as a kid would (issue 305).
+  const mayAttack = p.attack && !grace && (!b.simulatedPlayer || p.simAttack || has(s, 'fangs'));
   if (target == null && mayAttack) {
     const a = p.hunt ? lineUp(w, s, b, threatTo(s, w, p.view)) : p.good ? deliberateAttack(w, s, b) : opportunisticAttack(w, s);
     if (a) [target, targetDist] = a;
@@ -209,8 +209,8 @@ function think(w, s, grace) {
 // where they are now: a longer head close by and coming its way. Good reads where they are heading:
 // such a head's predicted spot near its own predicted head, or a Snake that could Bite it heading for
 // the body just behind its head. Returns the angle to flee, else null.
-// A Snake to keep clear of: about as long or longer, or one with Super Bite, which can Bite any body (issue 305).
-const dangerTo = (o, s) => o.L >= s.L * 0.97 || has(o, 'bite');
+// A Snake to keep clear of: about as long or longer, or one with Fangs, which can Bite any body (issue 305).
+const dangerTo = (o, s) => o.L >= s.L * 0.97 || has(o, 'fangs');
 const LOOKAHEAD = [0.25, 0.5, 0.8]; // seconds ahead Good reads where other Snakes are heading
 function escapeFrom(w, s, predict) {
   if (!predict) {
@@ -296,8 +296,8 @@ function opportunisticAttack(w, s) {
   let best = null;
   let bestD = OPPORTUNITY;
   for (const o of w.snakes) {
-    // With Super Bite, any Snake it can Bite will do (issue 305).
-    if (o === s || !o.alive || !canBite(s, o) || (o.L * CLEARLY_SHORTER > s.L && !has(s, 'bite'))) continue;
+    // With Fangs, any Snake it can Bite will do (issue 305).
+    if (o === s || !o.alive || !canBite(s, o) || (o.L * CLEARLY_SHORTER > s.L && !has(s, 'fangs'))) continue;
     if (Math.hypot(o.x - s.x, o.y - s.y) > bestD + bodyLength(o.L)) continue;
     const len = Math.min(bodyLength(o.L), 320);
     for (let dd = 25; dd <= len; dd += 30) {
@@ -457,7 +457,7 @@ function clearance(w, s, a, look, loose, p) {
       if (B === s || !B.alive) return;
       if (loose && (item & 0xffff) > 20) return; // Passive Bots mind bodies only loosely
       // Good: a shorter body is a Bite, not an obstacle. Medium: only a clearly shorter one.
-      if (p.good ? canBite(s, B) : p.attack && canBite(s, B) && (s.L > B.L * CLEARLY_SHORTER || has(s, 'bite'))) return;
+      if (p.good ? canBite(s, B) : p.attack && canBite(s, B) && (s.L > B.L * CLEARLY_SHORTER || has(s, 'fangs'))) return;
       const t = B.trail;
       const i = item & 0xffff;
       // Medium and Good keep a wider berth from Snakes that could Bite them.

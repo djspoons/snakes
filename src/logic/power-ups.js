@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Power-ups (spec section 4.10): items in the Arena that give any Snake that eats one an ability for a while,
-// Super Speed, Super Magnet, Super Bite or Super Scales. canBite in rules.js applies Super Bite and Super Scales. A Snake's abilities are seconds left by kind, in s.abilities.
+// Super Speed, Super Magnet, Fangs or Scales. canBite in rules.js applies Fangs and Scales. A Snake's abilities are seconds left by kind, in s.abilities.
 //
 // Placement draws from its own random generator, not the world's, so a Round without Power-ups plays exactly
 // as it did before Power-ups. As in world.js, keep the order of every draw: the Target Times were measured with it.
@@ -10,17 +10,17 @@
 import { makeRng, TAU } from './util.js';
 import {
   SPAWN_TRIES, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY, POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, POWER_UP_GAP,
-  SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL, SUPER_MAGNET_TIME, SUPER_BITE_TIME, SUPER_SCALES_TIME,
+  SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL, SUPER_MAGNET_TIME, FANGS_TIME, SCALES_TIME,
 } from './rules.js';
 
-// The kinds, as a Round's powerUps list names them: Super Speed, Super Magnet, Super Bite and Super Scales.
-export const KINDS = ['speed', 'magnet', 'bite', 'scales'];
+// The kinds, as a Round's powerUps list names them: Super Speed, Super Magnet, Fangs and Scales.
+export const KINDS = ['speed', 'magnet', 'fangs', 'scales'];
 
 // How long each kind's ability lasts.
-export const ABILITY_TIME = { speed: SUPER_SPEED_TIME, magnet: SUPER_MAGNET_TIME, bite: SUPER_BITE_TIME, scales: SUPER_SCALES_TIME };
+export const ABILITY_TIME = { speed: SUPER_SPEED_TIME, magnet: SUPER_MAGNET_TIME, fangs: FANGS_TIME, scales: SCALES_TIME };
 
 // A new Snake's abilities: none.
-export const noAbilities = () => ({ speed: 0, magnet: 0, bite: 0, scales: 0 });
+export const noAbilities = () => ({ speed: 0, magnet: 0, fangs: 0, scales: 0 });
 
 // Whether Snake s has this kind's ability now. Death ends every ability (a new Snake, such as a replacement Bot,
 // starts with none, and so does every Snake in a new Round).

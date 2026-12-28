@@ -50,7 +50,7 @@ export const SPECIAL_ROWS = {
     bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
   },
 };
-export const FORMULA_POWER_UPS = ['speed', 'magnet', 'bite', 'scales']; // every formula Round, regular and Special, has every kind (spec 6.3)
+export const FORMULA_POWER_UPS = ['speed', 'magnet', 'fangs', 'scales']; // every formula Round, regular and Special, has every kind (spec 6.3)
 export const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min, times × the formula's Start Length)
 
 // 'swarm', 'feast' or 'giant' for a Special Round, else null.

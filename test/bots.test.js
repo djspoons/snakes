@@ -167,7 +167,7 @@ describe('the start grace (spec 4.8)', () => {
   });
 });
 
-describe('Super Bite and Super Scales (spec 5, issue 305)', () => {
+describe('Fangs and Scales (spec 5, issue 305)', () => {
   // As in the start grace above, past it: a Bot (Length 40) at the center heading +x, and the Player lying 200 to its
   // left, with the Lengths and abilities each case needs. Attacking aims at the Player's body, about +100° to +115°.
   function decide({ L, skill = 'good', simulatedPlayer = false, bot = [], player = [] }) {
@@ -188,28 +188,28 @@ describe('Super Bite and Super Scales (spec 5, issue 305)', () => {
 
   // Good shows it: Medium attacks only a Snake lying across its path just ahead, and Expert gets away from a longer
   // Snake this close first (FLEE_CLOSE), since keeping clear comes before attacking.
-  test('a Bot with Super Bite attacks a longer Snake; without it, it doesn\'t', () => {
+  test('a Bot with Fangs attacks a longer Snake; without it, it doesn\'t', () => {
     for (const skill of ['good']) {
       const without = decide({ L: 100, skill });
       assert.ok(!attacking(without), `${skill} without: wanders on (${without.toFixed(2)})`);
-      const withBite = decide({ L: 100, skill, bot: ['bite'] });
-      assert.ok(attacking(withBite), `${skill} with Super Bite: turns on the longer body (${withBite.toFixed(2)})`);
+      const withBite = decide({ L: 100, skill, bot: ['fangs'] });
+      assert.ok(attacking(withBite), `${skill} with Fangs: turns on the longer body (${withBite.toFixed(2)})`);
     }
   });
 
-  test('no Bot attacks a Snake in Super Scales, even a shorter one', () => {
+  test('no Bot attacks a Snake in Scales, even a shorter one', () => {
     for (const skill of ['good', 'expert']) {
       const want = decide({ L: 10, skill, player: ['scales'] });
       assert.ok(!attacking(want), `${skill}: lets it be (${want.toFixed(2)})`);
     }
   });
 
-  test('a Simulated Player attacks while it has Super Bite, from Medium up', () => {
+  test('a Simulated Player attacks while it has Fangs, from Medium up', () => {
     for (const skill of ['good']) {
-      const want = decide({ L: 10, skill, simulatedPlayer: true, bot: ['bite'] });
+      const want = decide({ L: 10, skill, simulatedPlayer: true, bot: ['fangs'] });
       assert.ok(attacking(want), `${skill}: turns on the body (${want.toFixed(2)})`);
     }
-    const easy = decide({ L: 10, skill: 'easy', simulatedPlayer: true, bot: ['bite'] });
+    const easy = decide({ L: 10, skill: 'easy', simulatedPlayer: true, bot: ['fangs'] });
     assert.ok(!attacking(easy), `Easy never attacks (${easy.toFixed(2)})`);
   });
 });

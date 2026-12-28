@@ -409,23 +409,23 @@ export const SCREENS = [
   },
   {
     name: 'power-ups-bite-scales', round: 5,
-    about: 'Super Bite (the red mouth) and Super Scales (the teal shield) in the Arena: placeholders for play testing',
-    show: (g) => placePowerUps(g, [[150, -110, 'bite'], [150, 110, 'scales'], [330, 0, 'bite'], [-200, 170, 'scales']]),
+    about: 'Fangs (the red mouth) and Scales (the teal shield) in the Arena: placeholders for play testing',
+    show: (g) => placePowerUps(g, [[150, -110, 'fangs'], [150, 110, 'scales'], [330, 0, 'fangs'], [-200, 170, 'scales']]),
   },
   {
-    name: 'power-up-bite', round: 5, about: 'The Player with Super Bite: a red glow throbs round the head (a placeholder)',
-    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { bite: true })),
+    name: 'power-up-fangs', round: 5, about: 'The Player with Fangs: a red glow throbs round the head (a placeholder)',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { fangs: true })),
   },
   {
-    name: 'power-up-scales', round: 5, about: 'The Player with Super Scales: scales shine along the body (a placeholder)',
+    name: 'power-up-scales', round: 5, about: 'The Player with Scales: scales shine along the body (a placeholder)',
     show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { scales: true })),
   },
   {
     name: 'power-up-bots', round: 6, about: 'Bots with abilities, and Power-ups around the Player',
     show: (g) => {
       g.play(10);
-      placePowerUps(g, [[180, -140, 'speed'], [220, 160, 'magnet'], [-160, -200, 'bite'], [-120, 220, 'scales']]);
-      holdAbilities(g, (s) => !s.isPlayer && [{ speed: true }, { magnet: true }, { bite: true }, { scales: true }, { speed: true, magnet: true }][s.id % 5]);
+      placePowerUps(g, [[180, -140, 'speed'], [220, 160, 'magnet'], [-160, -200, 'fangs'], [-120, 220, 'scales']]);
+      holdAbilities(g, (s) => !s.isPlayer && [{ speed: true }, { magnet: true }, { fangs: true }, { scales: true }, { speed: true, magnet: true }][s.id % 5]);
     },
   },
 ];

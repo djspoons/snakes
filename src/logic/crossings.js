@@ -69,7 +69,7 @@ export function findCrossings(w, before) {
         const oy = i > 0 ? t.y(i - 1) : B.y;
         if (!crosses(a0.x, a0.y, A.x, A.y, ox, oy, t.x(i), t.y(i), t.x(i + 1), t.y(i + 1))) continue;
         seen.add(B);
-        // Whether it could Bite that body: longer, or with Super Bite, and the body not in Super Scales (spec 4.10).
+        // Whether it could Bite that body: longer, or with Fangs, and the body not in Scales (spec 4.10).
         const longer = canBite({ alive: true, L: a0.L, abilities: A.abilities }, { alive: true, L: before.get(B).L, abilities: B.abilities });
         if (longer) {
           // Passing over the body near a cut, just after Biting it, is as it should be (spec 4.6).

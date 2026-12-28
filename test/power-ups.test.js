@@ -375,7 +375,7 @@ describe('how long an ability lasts (spec 4.10)', () => {
     place(b, { x: H, y: 0, angle: 0, L: BL });
     const hd = (radiusFor(100) * HEAD_SCALE + radiusFor(BL)) * HIT_SCALE;
     place(w.player, { x: 0, y: -(hd + 0.4 * STEP), angle: Math.PI / 2, L: 100 });
-    const kinds = KINDS.filter((k) => k !== 'scales'); // Super Scales would stop the Bite
+    const kinds = KINDS.filter((k) => k !== 'scales'); // Scales would stop the Bite
     for (const k of kinds) giveAbility(b, k, Infinity);
     step(w, DT, NONE);
     assert.equal(events(w, 'bite').length, 1, 'a Bite');
