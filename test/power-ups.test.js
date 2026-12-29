@@ -12,7 +12,7 @@ import { KINDS, ABILITY_TIME, has, endAbilities } from '../src/logic/power-ups.j
 import { makeBrain, botControl } from '../src/logic/bots.js';
 import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
-  FOOD_R, REMAINS_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY,
+  FOOD_R, REMAINS_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_DELAY,
   POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, POWER_UP_GAP, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
   SUPER_MAGNET_TIME,
 } from '../src/logic/rules.js';
@@ -45,22 +45,24 @@ function eatOne(w, s, kind, ctl = NONE) {
   return eaten;
 }
 
+// Two of every kind, and Bots enough for an Arena with room for them all.
+const MIX = Object.fromEntries(KINDS.map((k) => [k, 2]));
+const ROOMY = { bots: [{ skill: 'passive', count: 30, length: [5, 5] }] };
+const countKinds = (list) => list.reduce((n, p) => ({ ...n, [p.kind]: (n[p.kind] ?? 0) + 1 }), {});
+
 describe('where and how many (spec 4.10)', () => {
-  test('a Round has its Arena area ÷ POWER_UP_AREA of them, rounded, at least POWER_UP_MIN; none when its powerUps list is empty', () => {
-    for (const count of [1, 12, 30, 60]) {
-      for (const density of [1.4, 0.5]) {
-        const round = { bots: [{ skill: 'passive', count, length: [5, 5] }], density };
-        const w = createWorld(handRound({ ...round, powerUps: KINDS }), count);
-        const want = Math.max(POWER_UP_MIN, Math.round((Math.PI * w.R * w.R) / POWER_UP_AREA));
-        assert.equal(w.powerUps.length, want, `${count} Bots, density ${density}: R ${w.R.toFixed(0)}`);
-        assert.equal(createWorld(handRound({ ...round, powerUps: [] }), count).powerUps.length, 0, 'empty list');
+  test('a Round starts with as many of each kind as its powerUps counts say, and none when they are empty', () => {
+    for (const powerUps of [{ speed: 3 }, { speed: 1, magnet: 2 }, { fangs: 2, scales: 1 }, MIX, {}]) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const w = createWorld(handRound({ ...ROOMY, powerUps }), seed);
+        assert.deepEqual(countKinds(w.powerUps), powerUps, `seed ${seed}`);
       }
     }
   });
 
   test('each appears at least POWER_UP_WALL_GAP inside the wall and POWER_UP_CLEAR_HEADS from every live head', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const w = createWorld(handRound({ bots: [{ skill: 'passive', count: 30, length: [5, 5] }], powerUps: KINDS }), seed);
+      const w = createWorld(handRound({ ...ROOMY, powerUps: MIX }), seed);
       for (const p of w.powerUps) {
         assert.ok(Math.hypot(p.x, p.y) <= w.R - POWER_UP_WALL_GAP, `seed ${seed}: ${Math.hypot(p.x, p.y).toFixed(0)} from the center`);
         for (const s of w.snakes) assert.ok(Math.hypot(p.x - s.x, p.y - s.y) >= POWER_UP_CLEAR_HEADS, `seed ${seed}: near a head`);
@@ -79,8 +81,8 @@ describe('where and how many (spec 4.10)', () => {
     };
     for (let seed = 1; seed <= 20; seed++) {
       // At the set-up, in an Arena with room for many.
-      const w0 = createWorld(handRound({ bots: [{ skill: 'passive', count: 30, length: [5, 5] }], powerUps: KINDS }), seed);
-      assert.ok(w0.powerUps.length > POWER_UP_MIN, `seed ${seed}: ${w0.powerUps.length} at the set-up`);
+      const w0 = createWorld(handRound({ ...ROOMY, powerUps: MIX }), seed);
+      assert.ok(w0.powerUps.length > 1, `seed ${seed}: ${w0.powerUps.length} at the set-up`);
       apart(w0.powerUps, `seed ${seed} at the set-up`);
       // Later: six lie on a ring POWER_UP_GAP from the Player, of both kinds, POWER_UP_GAP apart, and it eats one
       // under its head. Any spot is then closer than POWER_UP_GAP to one of them, except in narrow pockets between
@@ -88,7 +90,7 @@ describe('where and how many (spec 4.10)', () => {
       // gap, so those pockets lie in it, and they are clear of the Player's head, held in the middle.
       const g = POWER_UP_GAP;
       const R = 2 * g + POWER_UP_WALL_GAP;
-      const w = solo({ round: { powerUps: KINDS, density: 1 / (Math.PI * R * R * 1e-6) }, seed });
+      const w = solo({ round: { powerUps: MIX, density: 1 / (Math.PI * R * R * 1e-6) }, seed });
       assert.ok(w.R - POWER_UP_WALL_GAP > Math.sqrt(3) * g, `pockets fit in an Arena of R ${w.R}`);
       assert.ok(Math.sqrt(3) * g >= POWER_UP_CLEAR_HEADS, 'the pockets are clear of the head');
       const lying = KINDS.flatMap((kind, k) => [0, 1, 2].map((i) => {
@@ -102,35 +104,18 @@ describe('where and how many (spec 4.10)', () => {
     }
   });
 
-  test('of the Round\'s kinds, the one there are fewer of appears, at random on a tie', () => {
-    const appeared = new Set();
-    const two = ['speed', 'magnet']; // a Round with two kinds
-    for (let seed = 1; seed <= 20; seed++) {
-      const w = solo({ round: { powerUps: two }, x: -1000, angle: Math.PI, seed });
-      // At the start: never more than one more of either kind.
-      const w0 = createWorld(handRound({ powerUps: two }), seed);
-      const n = (list, k) => list.filter((p) => p.kind === k).length;
-      assert.ok(Math.abs(n(w0.powerUps, 'speed') - n(w0.powerUps, 'magnet')) <= 1, `seed ${seed} at the start`);
-      // Two Super Speeds lie in the Arena, and the Player eats a third: the next to appear is a Super Magnet.
-      const far = [{ x: 0, y: 700, kind: 'speed' }, { x: 0, y: -700, kind: 'speed' }];
-      setPowerUps(w, [...far, { x: w.player.x, y: w.player.y, kind: 'speed' }]);
+  test('each one eaten is replaced by one of the same kind, so the Round keeps its mix', () => {
+    for (const kind of KINDS) {
+      const w = solo({ round: { powerUps: MIX }, x: -1000, angle: Math.PI });
+      const far = KINDS.filter((k) => k !== kind).slice(0, 2).map((k, i) => ({ x: 0, y: i ? 700 : -700, kind: k }));
+      setPowerUps(w, [...far, { x: w.player.x, y: w.player.y, kind }]);
       run(w, steps(POWER_UP_DELAY) + 2);
-      assert.equal(w.powerUps.length, 3);
-      assert.equal(w.powerUps[2].kind, 'magnet', `seed ${seed}`);
-      // One of each lies in the Arena, and the Player eats a third: a tie, so either kind may appear.
-      setPowerUps(w, [far[0], { ...far[1], kind: 'magnet' }, { x: w.player.x, y: w.player.y, kind: 'speed' }]);
-      run(w, steps(POWER_UP_DELAY) + 2);
-      appeared.add(w.powerUps[2].kind);
-    }
-    assert.deepEqual([...appeared].sort(), ['magnet', 'speed'], 'both kinds appear on a tie');
-    // A Round with one kind only ever has that kind.
-    for (let seed = 1; seed <= 5; seed++) {
-      assert.ok(createWorld(handRound({ powerUps: ['speed'] }), seed).powerUps.every((p) => p.kind === 'speed'));
+      assert.deepEqual(w.powerUps.map((p) => p.kind), [...far.map((p) => p.kind), kind]);
     }
   });
 
   test('a new one appears POWER_UP_DELAY after one is eaten, and those not eaten stay where they are', () => {
-    const w = solo({ round: { powerUps: KINDS } });
+    const w = solo({ round: { powerUps: MIX } });
     const left = [{ x: 0, y: 700, kind: 'speed' }, { x: 0, y: -700, kind: 'magnet' }];
     setPowerUps(w, [...left, { x: 0, y: 0, kind: 'speed' }]);
     step(w, DT, NONE);
@@ -148,7 +133,7 @@ describe('where and how many (spec 4.10)', () => {
     // of a head (the heads are put back on the grid after every step, so the cover holds).
     const SPACING = 500;
     assert.ok((SPACING * Math.SQRT2) / 2 + STEP < POWER_UP_CLEAR_HEADS);
-    const w = scene({ bots: [{ skill: 'passive', count: 35, length: [3, 3] }], density: 7, powerUps: KINDS });
+    const w = scene({ bots: [{ skill: 'passive', count: 35, length: [3, 3] }], density: 7, powerUps: MIX });
     const grid = [];
     for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) grid.push([(i - 2.5) * SPACING, (j - 2.5) * SPACING]);
     grid.sort((p, q) => Math.hypot(...p) - Math.hypot(...q)); // the Player (first) in the middle
@@ -319,7 +304,7 @@ describe('how long an ability lasts (spec 4.10)', () => {
   test('the end of a Round ends every ability: a new Round\'s Snakes start with none', () => {
     // Each Round is a new world from createWorld (beginRound in main.js). Every Snake of the Round before ends it
     // with both abilities.
-    const round = handRound({ powerUps: KINDS, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] });
+    const round = handRound({ powerUps: MIX, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] });
     const before = createWorld(round, 3);
     start(before);
     for (const s of before.snakes) for (const k of KINDS) giveAbility(s, k, TIME[k]);
@@ -387,7 +372,7 @@ describe('how long an ability lasts (spec 4.10)', () => {
 describe('a Simulated Player goes after Power-ups (spec 5)', () => {
   test('one in view to its side draws it, as it draws a Bot of its skill', () => {
     for (const skill of ['passive', 'easy', 'medium', 'good']) {
-      const w = solo({ round: { powerUps: KINDS } });
+      const w = solo({ round: { powerUps: MIX } });
       setPowerUps(w, [{ x: 0, y: 150, kind: 'speed' }]);
       w.player.brain = makeBrain(w, skill, { simulatedPlayer: true });
       w.player.brain.aim = 0;

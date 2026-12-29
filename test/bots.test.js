@@ -17,7 +17,6 @@ import {
 } from '../src/logic/rules.js';
 import { wrapAngle } from '../src/logic/util.js';
 import { scene, place, bots, fixedBrain, events, run, handRound, setPowerUps, giveAbility, table, DT, NONE } from './helpers.js';
-import { KINDS } from '../src/logic/power-ups.js';
 
 describe('Bot levels (spec 5)', () => {
   test('five skills: Passive, Easy, Medium, Good, Expert (issue 123)', () => {
@@ -218,7 +217,7 @@ describe('what an Expert does beyond Good (spec 5, issue 123)', () => {
   // An Expert or Good Bot at the center heading +x, with no Food, past the start grace and with no blunders, and
   // the Player placed as each case needs. It returns the Bot's control after one decision.
   function decide(skill, player, { powerUps = [] } = {}) {
-    const w = scene({ food: 0, powerUps: KINDS });
+    const w = scene({ food: 0 });
     const b = bots(w)[0];
     run(w, Math.round((GRACE + 1) / DT));
     setPowerUps(w, powerUps);

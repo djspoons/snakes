@@ -9,10 +9,10 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   roundSettings, targetTimeFor, measuredTargetTime, specialKind, TARGET_TIME_CALIBRATION, START_STEP, AIM_STEP, GOAL_STEP, BOT_RANGE_GROWTH,
-  EXTRA_BOT_LENGTH, BOT_CAP, SMARTER_AFTER, SMARTER_FASTER_AFTER, LATE_BOTS_AFTER, LATE_BOT_CAP, LATE_BOT_LENGTH, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, runRound,
+  EXTRA_BOT_LENGTH, BOT_CAP, SMARTER_AFTER, SMARTER_FASTER_AFTER, LATE_BOTS_AFTER, LATE_BOT_CAP, LATE_BOT_LENGTH, TIME_LIMIT_STEP, TIME_LIMIT_MIN, SPECIAL_ROWS, GIANT_START, POWER_UP_MIXES, runRound,
 } from '../src/logic/rounds.js';
 import { KINDS } from '../src/logic/power-ups.js';
-import { SIM_DT } from '../src/logic/rules.js';
+import { SIM_DT, POWER_UP_AREA, POWER_UP_MIN, arenaRadius } from '../src/logic/rules.js';
 import { createGame, nextRound } from '../src/logic/game.js';
 import { table, handRound } from './helpers.js';
 
@@ -26,7 +26,7 @@ describe('the Round table (spec 6.1)', () => {
   test('rounds.json loads with Rounds 1–10 and every field a row needs', () => {
     assert.equal(table.rounds.length, 10);
     assert.deepEqual(table.rounds.map((r) => r.round), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    const fields = ['round', 'kind', 'startLength', 'food', 'density', 'bots'];
+    const fields = ['round', 'kind', 'startLength', 'food', 'powerUps', 'density', 'bots'];
     const regular = ['goalLength', 'timeLimitFactor', 'aimSeconds', 'targetTime'];
     const special = ['bellSeconds', 'botLimitBase'];
     for (const r of table.rounds) {
@@ -34,6 +34,10 @@ describe('the Round table (spec 6.1)', () => {
       const [has, hasNot] = r.kind === 'regular' ? [regular, special] : [special, regular];
       for (const f of [...fields, ...has]) assert.ok(f in r, `Round ${r.round} has ${f}`);
       for (const f of hasNot) assert.ok(!(f in r), `Round ${r.round} (${r.kind}) has no ${f}`);
+      for (const [kind, n] of Object.entries(r.powerUps)) {
+        assert.ok(KINDS.includes(kind), `Round ${r.round}: ${kind}`);
+        assert.ok(Number.isInteger(n) && n > 0, `Round ${r.round}: ${n} ${kind}`);
+      }
       for (const g of r.bots) {
         assert.ok(['passive', 'easy', 'medium', 'good'].includes(g.skill));
         assert.ok(Number.isInteger(g.count) && g.count > 0);
@@ -107,8 +111,24 @@ describe('beyond Round 10: the formula (spec 6.3)', () => {
     }
   });
 
-  test('every formula Round, regular and Special, has every kind of Power-up', () => {
-    for (const n of FORMULA) assert.deepEqual([...roundSettings(table, n).powerUps].sort(), [...KINDS].sort(), `Round ${n}`);
+  test('a regular formula Round: its Arena area ÷ POWER_UP_AREA Power-ups, at least POWER_UP_MIN, in the shares of POWER_UP_MIXES in turn', () => {
+    const regular = FORMULA.filter((n) => !specialKind(n));
+    regular.forEach((n, i) => {
+      const r = roundSettings(table, n);
+      const R = arenaRadius(botCount(r), r.density);
+      const total = Object.values(r.powerUps).reduce((a, x) => a + x, 0);
+      assert.equal(total, Math.max(POWER_UP_MIN, Math.round((Math.PI * R * R) / POWER_UP_AREA)), `Round ${n} total`);
+      const mix = POWER_UP_MIXES[i % POWER_UP_MIXES.length];
+      const shares = Object.values(mix).reduce((a, x) => a + x, 0);
+      for (const kind of KINDS) {
+        const share = (total * (mix[kind] ?? 0)) / shares;
+        assert.ok(Math.abs((r.powerUps[kind] ?? 0) - share) < 1, `Round ${n}: ${r.powerUps[kind]} ${kind}, share ${share}`);
+      }
+    });
+  });
+
+  test('a Special formula Round has its own Power-ups, the same each time it comes round', () => {
+    for (const n of FORMULA) if (specialKind(n)) assert.deepEqual(roundSettings(table, n).powerUps, SPECIAL_ROWS[specialKind(n)].powerUps, `Round ${n}`);
   });
 
   test('a regular formula Round: Goal grows by GOAL_STEP a Round; timeLimitFactor falls by TIME_LIMIT_STEP, rounded to 0.01, never below TIME_LIMIT_MIN', () => {
