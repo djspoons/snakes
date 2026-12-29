@@ -1,5 +1,6 @@
 {
   "name": "king",
+  "bellyLine": false,
   "colors": {
     "back": { "fixed": "#3a3634" },
     "backPattern": [{ "fixed": "#f2d22e" }, { "fixed": "#e0392b" }, { "fixed": "#a8481e" }],
