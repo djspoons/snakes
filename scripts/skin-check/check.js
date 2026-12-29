@@ -245,10 +245,10 @@ const SHOWS = {
 // sliding seam that may contrast.
 function contrastFixed(k, skin, seams) {
   const wrong = [], fine = [];
-  for (const { id, pupil } of skin.parts) {
+  for (const { id } of skin.parts) {
     if (!PART_IDS.includes(id)) continue; // rule 14's to judge
     if (!SHOWS[id]) { wrong.push(`this checker doesn't know which colors ${id} shows (SHOWS, in scripts/skin-check/check.js)`); continue; }
-    const shows = id === 'almond-eye' && pupil === 'dark' ? ['pupil'] : SHOWS[id]; // a dark eye is the pupil's color all over
+    const shows = SHOWS[id];
     const differs = shows.map((c) => (c.startsWith('#') ? rgb(parseInt(c.slice(1), 16)) : k[c] ?? k.back)).filter((c) => !same(c, k.back));
     if (!differs.length) continue;
     const fixed = seams.fixed.includes(id);

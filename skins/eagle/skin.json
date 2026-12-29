@@ -11,5 +11,5 @@
     "nose": { "fixed": "ink" },
     "beak": { "fixed": "#f6c62e" }
   },
-  "parts": [{ "id": "hooked-beak" }, { "id": "almond-eye", "pupil": "slit" }, { "id": "eagle-crest" }]
+  "parts": [{ "id": "hooked-beak" }, { "id": "cat-eye" }, { "id": "eagle-crest" }]
 }

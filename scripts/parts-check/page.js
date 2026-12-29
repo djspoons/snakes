@@ -80,7 +80,7 @@ export const MODELS = {
   tiger: { label: "Tiger's shapes (pointed snout, cat eyes and nose, ears)", skin: 'test-tiger' },
   wolf: { label: "Wolf's shapes (almond eyes, dog nose, pointed ears)", skin: 'test-wolf' },
   cute: { label: "Cute's shapes (heart ears, heart tail, big pupils and glints)", skin: 'test-cute' },
-  eagle: { label: "Eagle's shapes (hooked beak, eagle crest, slit almond eyes)", skin: 'test-eagle' },
+  eagle: { label: "Eagle's shapes (hooked beak, eagle crest, cat eyes)", skin: 'test-eagle' },
   humm: { label: "Hummingbird's shapes (needle, plume crest, dark almond eyes with a rounded opening)", skin: 'test-humm' },
   flukes: { label: "the flukes (Shark's tail end, waiting for its Skin)", skin: 'test-flukes' },
   faces: { label: 'shark teeth and slit almond eyes, on a test Skin until Shark is built', skin: 'test-faces' },

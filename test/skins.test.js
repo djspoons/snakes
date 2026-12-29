@@ -336,7 +336,7 @@ describe('face choices (spec 8.2, issue 300)', () => {
     assert.ok(tips(upper, -1) >= 6 && tips(lower, 1) >= 6, `${tips(upper, -1)} and ${tips(lower, 1)} teeth`);
   });
 
-  test('shark teeth stand inside the jaw\'s outline, so they are hidden with the mouth shut', () => {
+  test('shark teeth stand along the edge, just inside the jaw\'s outline, so they are hidden with the mouth shut', () => {
     for (const snout of ['snout', 'pointed-snout']) {
       const skin = like('plain', { parts: [{ id: snout }, { id: 'shark-teeth' }] });
       // the jaw's outline seen from above, as the hull round it (it bulges everywhere), and each tooth inside it
@@ -345,11 +345,16 @@ describe('face choices (spec 8.2, issue 300)', () => {
       const half = (list) => list.reduce((h, p) => { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); return h; }, []);
       const hull = [...half(pts).slice(0, -1), ...half([...pts].reverse()).slice(0, -1)];
       const inside = (p) => hull.every((a, i) => turn(a, hull[(i + 1) % hull.length], p) > 0);
-      for (const { at } of [...on(skin, 'fang'), ...on(skin, 'lower tooth')]) assert.ok(inside(at), `${snout}: a tooth at (${at[0].toFixed(2)}, ${at[1].toFixed(2)})`);
+      // and near it, like Plain's fangs at the lip: how far a point is in from the nearest side of the hull
+      const depth = (p) => Math.min(...hull.map((a, i) => { const b = hull[(i + 1) % hull.length]; return turn(a, b, p) / Math.hypot(b[0] - a[0], b[1] - a[1]); }));
+      for (const { at } of [...on(skin, 'fang'), ...on(skin, 'lower tooth')]) {
+        assert.ok(inside(at), `${snout}: a tooth at (${at[0].toFixed(2)}, ${at[1].toFixed(2)})`);
+        assert.ok(depth(at) < 0.14, `${snout}: a tooth at (${at[0].toFixed(2)}, ${at[1].toFixed(2)}) is ${depth(at).toFixed(2)} in from the edge`);
+      }
     }
   });
 
-  test('the almond eye\'s pupil is round on an iris, a slit across it, or dark all over with only a glint', () => {
+  test('the almond eye\'s pupil is round on an iris, a slit across it, or dark, as big as an iris, with only a glint', () => {
     const eye = (pupil) => like('plain', { parts: [{ id: 'snout' }, { id: 'almond-eye', pupil }] });
     const ROLE = { eye: 3, pupil: 4, iris: 6 };
     // how wide the pupil (in the pupil color) is across its length: from its two farthest points, how far the others stray
@@ -366,7 +371,13 @@ describe('face choices (spec 8.2, issue 300)', () => {
     assert.ok(on(eye('slit'), 'iris').length > 0, 'on an iris');
     const dark = eye('dark');
     assert.equal(on(dark, 'iris').length, 0, 'a dark eye has no iris');
-    assert.ok(on(dark, 'eye').some((v) => v.role === ROLE.pupil) && !on(dark, 'eye').some((v) => v.role === ROLE.eye), 'its ball is the pupil color');
+    assert.ok(on(dark, 'eye').some((v) => v.role === ROLE.eye), 'its ball is the eye color');
+    assert.ok(narrow(dark) > 0.8, `a dark pupil is round: ${narrow(dark).toFixed(2)} as wide as long`);
+    // as big across as the round pupil's iris, so the eye color shows round it
+    const across = (vs) => Math.max(...vs.map((v) => v.at[0])) - Math.min(...vs.map((v) => v.at[0]));
+    const big = (vs) => across(vs.filter((v) => v.at[1] > 0));
+    const iris = big(on(eye('round'), 'iris')), pupil = big(on(dark, 'pupil').filter((v) => v.role === ROLE.pupil));
+    assert.ok(Math.abs(pupil - iris) < 0.02, `dark pupil ${pupil.toFixed(3)} across, iris ${iris.toFixed(3)}`);
   });
 
   test('the almond eye\'s opening is pointed, or rounded and taller', () => {

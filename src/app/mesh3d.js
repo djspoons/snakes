@@ -234,22 +234,27 @@ const PARTS = {
       m.surface(lathe((a) => [0.05 * (1 - a), 0.2 * a], [0.95, sd * 0.42, 0.1], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, part: 0, id: 7 });
     }
   },
-  // shark teeth: rows of small sharp points along the front of the upper head, pointing down, and of the jaw, pointing
-  // up, between the other row's, in the fangs' color. Like the fangs, both rows stand inside the jaw's outline, so with
-  // the mouth shut they are hidden in the head, and they show as it opens. They follow the snout picked before them.
+  // shark teeth: rows of small sharp points along the edge of the mouth, down from the upper head and up from the jaw,
+  // between the other row's, in the fangs' color. Both rows stand just inside the jaw's outline, so with the mouth shut
+  // they are hidden in the head, and they show as it opens. They follow the snout picked before them.
   'shark-teeth'(m) {
     const { jawLong, jawNarrow } = m.rim ?? SNOUT;
-    // a point `k` of the way in from the jaw's edge, seen from above, `ph` round from straight ahead, as snout() shapes it
-    const rim = (ph, k) => {
-      const u = 0.12 + sgnpow(Math.cos(ph), 0.8) * jawLong * k;
-      return [u, sgnpow(Math.sin(ph), 0.8) * (0.82 - jawNarrow * (Math.max(0, u) / 1.27)) * k];
+    const IN = 0.08; // how far in from the jaw's edge both rows stand, enough for a tooth's base to stay inside
+    // the jaw's edge seen from above, `ph` round from straight ahead, as snout() shapes it, and a point IN inside it
+    const edge = (ph) => {
+      const u = 0.12 + sgnpow(Math.cos(ph), 0.8) * jawLong;
+      return [u, sgnpow(Math.sin(ph), 0.8) * (0.82 - jawNarrow * (Math.max(0, u) / 1.27))];
+    };
+    const rim = (ph) => {
+      const [u, v] = edge(ph), [u0, v0] = edge(ph - 0.01), [u1, v1] = edge(ph + 0.01), l = Math.hypot(u1 - u0, v1 - v0);
+      return [u - (IN * (v1 - v0)) / l, v + (IN * (u1 - u0)) / l];
     };
     const N = 9, SPREAD = 1.1; // teeth in the upper row (one fewer in the jaw's), and how far round from ahead the rows reach
     for (let i = 0; i < N; i++) {
-      const t = (i / (N - 1)) * 2 - 1, [u, v] = rim(t * SPREAD, 0.9);
+      const t = (i / (N - 1)) * 2 - 1, [u, v] = rim(t * SPREAD);
       m.surface(lathe((a) => [0.055 * (1 - a), -0.24 * a], [u, v, 0.13], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, anchor: u, id: 6 });
       if (i === N - 1) continue;
-      const [ju, jv] = rim((t + 1 / (N - 1)) * SPREAD, 0.8);
+      const [ju, jv] = rim((t + 1 / (N - 1)) * SPREAD);
       m.surface(lathe((a) => [0.05 * (1 - a), 0.17 * a], [ju, jv, 0.1], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, part: 0, id: 7 });
     }
   },
@@ -282,8 +287,8 @@ const PARTS = {
   },
   // an almond eye (Wolf): a ball under lids in the back color that leave an opening, edged in ink. The opening is
   // `pointed` at both ends (Wolf) or `rounded`, a taller oval. Its pupil: `round`, big, on a round iris (Wolf); a `slit`
-  // across the iris; or `dark`, the whole eye dark but for a small glint. The iris turns under the lids, so it never
-  // spills over them.
+  // across the iris; or `dark`, a dark round pupil the size of the iris, with no iris round it, and a small glint. The
+  // iris and pupil turn under the lids, so they never spill over them.
   'almond-eye'(m, { pupil = 'round', opening = 'pointed' } = {}) {
     const R = [0.33, 0.33, 0.2], LONG = 1.0, HIGH = 0.45; // the pointed opening's half length and half height, as slopes
     const OVAL = [0.72, 0.6]; // the rounded opening's half length and half height, as slopes
@@ -307,9 +312,10 @@ const PARTS = {
         return [0, 1, 2].map((i) => c[i] + (d0[i] * Math.cos(th) + t1[i] * u + t2[i] * v) * R[i] * lift);
       };
       m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
-      m.surface(sph((q) => [0, 1, 2].map((i) => c[i] + q[i] * R[i])), 12, 18, { color: () => (pupil === 'dark' ? 4 : 3), anchor: c[0], id: 8 });
+      m.surface(sph((q) => [0, 1, 2].map((i) => c[i] + q[i] * R[i])), 12, 18, { color: () => 3, anchor: c[0], id: 8 });
       if (pupil === 'dark') {
-        m.surface(disc(0.14, 1.04, 0.12, -sd * 0.14), 3, 12, { color: () => shine, anchor: c[0], look: 2 * sd, id: 10 });
+        m.surface(disc(0.5, 1.02), 5, 24, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
+        m.surface(disc(0.11, 1.05, 0.1, -sd * 0.16), 3, 10, { color: () => shine, anchor: c[0], look: 2 * sd, id: 10 });
       } else {
         m.surface(disc(0.5, 1.02), 5, 24, { color: () => 6, anchor: c[0], look: 2 * sd, id: 9 });
         // the slit runs across the opening, from lid to lid
