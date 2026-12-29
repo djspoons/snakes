@@ -18,7 +18,7 @@
 // overlaps, clipping, wrapping, things too big or too small. Check anything close on a real iPad.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -63,8 +63,11 @@ await build({
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
 // The game's typeface, at the path the page asks for (issue 311), so the screens show the letters every device shows.
-mkdirSync(join(site, 'vendor/nunito'), { recursive: true });
-copyFileSync(join(root, 'src/vendor/nunito/nunito.woff2'), join(site, 'vendor/nunito/nunito.woff2'));
+// A --root from before it (the Preview's "before" pictures) has none, and its page doesn't ask for one.
+if (existsSync(join(root, 'src/vendor/nunito/nunito.woff2'))) {
+  mkdirSync(join(site, 'vendor/nunito'), { recursive: true });
+  copyFileSync(join(root, 'src/vendor/nunito/nunito.woff2'), join(site, 'vendor/nunito/nunito.woff2'));
+}
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
