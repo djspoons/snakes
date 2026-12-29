@@ -65,14 +65,21 @@ copyFileSync(join(root, 'src/index.html'), join(site, 'preview/index.html'));
 // The Charm page, as published beside the launcher (spec 8.11); here it forwards straight to the game page.
 mkdirSync(join(site, 'charm/egg'), { recursive: true });
 copyFileSync(join(root, 'src/launcher/charm/egg/index.html'), join(site, 'charm/egg/index.html'));
-const types = { '.html': 'text/html', '.js': 'text/javascript' };
+// The game's typeface beside each copy of the page, at the path the page asks for (issue 311).
+for (const dir of ['', 'v1', 'preview']) {
+  mkdirSync(join(site, dir, 'vendor/nunito'), { recursive: true });
+  copyFileSync(join(root, 'src/vendor/nunito/nunito.woff2'), join(site, dir, 'vendor/nunito/nunito.woff2'));
+}
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+  let body;
   try {
-    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
+    body = readFileSync(file);
   } catch {
-    res.writeHead(404).end();
+    return res.writeHead(404).end();
   }
+  res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body);
 });
 await new Promise((r) => server.listen(0, 'localhost', r));
 const origin = `http://localhost:${server.address().port}`;
@@ -746,7 +753,7 @@ try {
   });
 
   // 14. The About card (spec 8.10) opens from the title screen, shows What's new (issue 169), links the game's site, the
-  //     licenses and the repository, and closes with Close, a tap outside it or Escape. About and Play answer the keyboard
+  //     licenses (Nunito's too, issue 311) and the repository, and closes with Close, a tap outside it or Escape. About and Play answer the keyboard
   //     too, Enter and Space, and while the card is open nothing behind it can be reached (Copilot on #126).
   job(async () => {
     const { ctx, page } = await fresh('', { title: true });
@@ -756,7 +763,7 @@ try {
     const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
     const site = 'https://djspoons.github.io/snakes/';
     ok(
-      links.length === 6 && links.filter((h) => h === site).length === 1 && links.filter((h) => h.startsWith('https://github.com/')).length === 5,
+      links.length === 7 && links.filter((h) => h === site).length === 1 && links.filter((h) => h.startsWith('https://github.com/')).length === 6 && links.some((h) => h.endsWith('/LICENSES/OFL-1.1.txt')),
       `its links go to the game's site, the licenses and the repository (${links.length})`
     );
     const news = await page.evaluate(() => [...document.querySelectorAll('#about .news li')].map((li) => li.textContent));

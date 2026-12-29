@@ -152,7 +152,9 @@ The title screen has four places, each with one job:
 - **One dark theme.** The floor says what kind of Round it is. Keep a new floor as dark as the others, so every Snake
   stands out. `npm run skin-check` checks each Skin against every floor.
 - **Color never carries a meaning alone.** A symbol, a word or a number says it too.
-- **The iPad's own rounded face,** bold, or 600 for card text and small words. Numbers are the biggest thing on a
+- **Nunito,** a rounded face the game carries with it, so the letters are the same on every device
+  ([issue 311](https://github.com/djspoons/snakes/issues/311)): bold, or 600 for card text and small words, the Length numbers
+  included. Numbers are the biggest thing on a
   screen, with the word that names one small beside it. Numbers that tick keep their width.
 - **13px is the smallest** a kid ever has to read.
 - **Only buttons have depth.** Cards are flat, dark and slightly see-through, with a 2px border.
