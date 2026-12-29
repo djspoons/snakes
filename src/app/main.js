@@ -63,7 +63,8 @@ const askedSkin = params.get('skin') ?? shown?.skin;
 const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm'].includes(askedSkin) ? askedSkin : 'plain';
 // ?back=fin or spikes: the Player's Snake wears Shark's fin or Fire's spikes on its back, over whatever Skin it wears,
 // until the Shark and Fire Skins are built (spec 14). It changes only the look. A ?screen= may put it on too.
-const backPart = { fin: 'dorsal-fin', spikes: 'spikes' }[params.get('back') ?? shown?.back] ?? null;
+const askedBack = params.get('back') ?? shown?.back;
+const backPart = askedBack === 'fin' ? 'dorsal-fin' : askedBack === 'spikes' ? 'spikes' : null;
 // ?skinall=1, with ?skin= or ?back=: every Snake wears that Skin, Bots too, for checking the frame rate with a Skin's
 // Parts on every Snake (spec 14). It changes only the look.
 const skinAll = params.get('skinall') === '1' && (playerSkin !== 'plain' || backPart !== null);
