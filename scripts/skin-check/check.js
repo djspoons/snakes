@@ -6,7 +6,7 @@
 // run.mjs reads the folders and writes the report, and test/skin-check.test.js proves each rule on a Skin that breaks it.
 
 import { skinColors, frontMap, BELLY_HALF, BODY_W as W, BODY_H as H, HEAD_N as N, PERIOD, FRONT_PAD, NO_PIECE, PATTERN_U, PATTERN_V } from '../../src/app/skins.js';
-import { COLLAR, HEAD_DRAWN, PART_IDS, upperHead } from '../../src/app/mesh3d.js';
+import { COLLAR, COLLAR_SPINE, HEAD_DRAWN, PART_IDS, upperHead } from '../../src/app/mesh3d.js';
 import { ARENA_TINT, BOT_COLORS, PLAYER_COLOR, MIN_R, MAX_R, headRadius } from '../../src/logic/rules.js';
 
 export const RULES = {
@@ -180,8 +180,8 @@ function onHead(parts) {
 // size, and the head's back rim. The neck's belly meets the jaw, which is plain belly color.
 function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
   const band = sliding['head-neck'], marks = [];
-  const shows = (counts, region) => { // the region's colors that cover enough of it to count
-    const names = Object.keys(counts).filter((n) => n.startsWith(region)), total = names.reduce((sum, n) => sum + counts[n], 0);
+  const shows = (counts, region) => { // the region's colors that cover enough of it to count (a collar color is the back's)
+    const names = Object.keys(counts).filter((n) => n.startsWith(region) || (region === 'back' && n === 'collar')), total = names.reduce((sum, n) => sum + counts[n], 0);
     return names.filter((n) => counts[n] >= total * T.share);
   };
   const count = (counts, name) => { counts[name] = (counts[name] ?? 0) + 1; };
@@ -191,7 +191,9 @@ function bandsMatch(k, { body, head }, front, drawn, { sliding }) {
     for (const y of ROWS) {
       for (let x = 0; x < length * UNIT; x++) {
         const i = y * W + x, hidden = front[i] !== NO_PIECE && begins(front[i]) < collar;
-        count(neck, nameOf(isBelly(y) ? 'belly' : 'back', hidden ? -1 : topOn(body, i)));
+        // a Skin's collar color paints the collar's back down each side, all but a strip along the spine
+        const side = !isBelly(y) && k.collar && x < collar * UNIT && Math.min(y + 0.5, H - y - 0.5) / H > COLLAR_SPINE;
+        count(neck, side ? 'collar' : nameOf(isBelly(y) ? 'belly' : 'back', hidden ? -1 : topOn(body, i)));
       }
     }
     return { back: shows(neck, 'back'), belly: shows(neck, 'belly') };

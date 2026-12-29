@@ -35,6 +35,7 @@ export const HEAD_DRAWN = 1.3; // the head is drawn this × its hit radius (hr b
 const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's center
 const M = 16; // the tube's sides
 export const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
+export const COLLAR_SPINE = 0.09; // a Skin's collar color paints the collar's back but for this much of the way round each side of the spine
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
 // The hinge the upper head opens on, where it meets the lower jaw at the back of the head: × hr along the head, and up
 // from the head's base. The whole upper head turns on it as one piece.
@@ -617,7 +618,7 @@ vec3 patternOn(vec2 uv) {
 const BODY_F = `
 precision highp float;
 in vec3 vN; in vec2 vUV; in float vD; in float vShade;
-uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk;
+uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk; uniform vec3 uCollarBack;
 out vec4 finalColor;
 ${LIGHT}${PAINTED}${BODY_PATTERN}
 void main() {
@@ -625,6 +626,9 @@ void main() {
   bool belly = b < ${BELLY_HALF.toFixed(3)};
   vec3 on = patternOn(vUV);
   vec3 col = belly ? painted(uBelly, uBellyPat, on) : painted(uBack, uBackPat, on);
+  // a Skin's collar color, on the collar's back down each side, leaving a strip along the spine in the back color
+  // (with none, the collar color is the back color)
+  if (!belly && vD < uCollar && min(vUV.y, 1.0 - vUV.y) > ${COLLAR_SPINE.toFixed(3)}) col = uCollarBack;
   if (abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line
   vec3 n = normalize(vN);
   // the shadow of a stretch crossing over it, on its top
@@ -1028,7 +1032,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const inst = new Buffer({ data: new Float32Array(cap * 12), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const bodyGeo = new Geometry({ attributes: instAttrs(inst, ringBuf), indexBuffer: ringIdx, instanceCount: 1 });
     const shadowGeo = new Geometry({ attributes: instAttrs(inst, ribBuf), indexBuffer: ribIdx, instanceCount: 1 });
-    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: m3(), uBelly: v3([0, 0, 0]), uBellyPat: m3(), uHeadPat: m3(), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
+    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: m3(), uBelly: v3([0, 0, 0]), uBellyPat: m3(), uHeadPat: m3(), uCollarBack: v3([0, 0, 0]), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
     const head = new UniformGroup({
       uHead: { value: new Float32Array(4), type: 'vec4<f32>' }, uHead2: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLookL: { value: new Float32Array(3), type: 'vec3<f32>' }, uLookR: { value: new Float32Array(3), type: 'vec3<f32>' },
@@ -1157,6 +1161,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     u.uBackPat.set(f3(k.backPattern.flat()));
     u.uHeadPat.set(f3(k.headPattern.flat()));
     u.uBelly.set(f3(k.belly));
+    u.uCollarBack.set(f3(k.collar ?? k.back));
     u.uBellyPat.set(f3(k.bellyPattern.flat()));
     u.uEye.set(f3(k.eye));
     u.uPupil.set(f3(k.pupil));

@@ -1,10 +1,11 @@
 {
   "name": "king",
   "colors": {
-    "back": { "fixed": "ink" },
-    "backPattern": [{ "fixed": "#f2d22e" }, { "fixed": "#e0392b" }],
+    "back": { "fixed": "#3a3634" },
+    "backPattern": [{ "fixed": "#f2d22e" }, { "fixed": "#e0392b" }, { "fixed": "#a8481e" }],
     "belly": { "fixed": "#f2d22e" },
-    "bellyPattern": [{ "fixed": "ink" }, { "fixed": "#e0392b" }],
+    "collar": { "fixed": "#f2d22e" },
+    "bellyPattern": [{ "fixed": "#3a3634" }, { "fixed": "#e0392b" }, { "fixed": "#a8481e" }],
     "eye": { "fixed": "#fff6d8" },
     "iris": { "fixed": "ink" },
     "pupil": { "fixed": "ink" },
