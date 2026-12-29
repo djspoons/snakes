@@ -16,6 +16,8 @@ const json = (name) => JSON.parse(readFileSync(new URL(`${name}/skin.json`, root
 const picture = (name, file) => PNG.sync.read(readFileSync(new URL(`${name}/${file}`, root)));
 const gray = (png) => Uint8Array.from({ length: png.width * png.height }, (_, i) => png.data[i * 4]);
 
+const FINE_LINE = 4; // pixels: the thickest a fine line may be, where two cross (spec 8.2)
+
 describe('Skin folders (spec 8.2)', () => {
   test('there is a Plain Skin', () => assert.ok(names.includes('plain')));
   for (const name of names) {
@@ -30,12 +32,17 @@ describe('Skin folders (spec 8.2)', () => {
         assert.equal(png.width, w, file);
         assert.equal(png.height, h, file);
         // each layer fully on or off, but for up to 2 pixels of smoothing: no run of gray is longer both ways
+        // (a layer of nothing but fine lines may be gray: they may be drawn faint)
         for (const l of layersOf(png.data)) {
-          const gray = (x, y) => { const v = l[((y + h) % h) * w + ((x + w) % w)]; return v > 0 && v < 255; };
-          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const block = [0, 1, 2].every((dy) => [0, 1, 2].every((dx) => gray(x + dx, y + dy)));
-            assert.ok(!block, `${file}: soft shading at (${x}, ${y})`);
-          }
+          const at = (x, y) => l[(y % h) * w + (x % w)];
+          const block = (n, on) => { // the first n × n block of pixels that are all `on`
+            const side = [...Array(n).keys()];
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (side.every((dy) => side.every((dx) => on(at(x + dx, y + dy))))) return `(${x}, ${y})`;
+            return null;
+          };
+          const fineLines = block(FINE_LINE + 1, (v) => v > 0) === null;
+          const soft = block(3, (v) => v > 0 && v < 255);
+          assert.ok(fineLines || soft === null, `${file}: soft shading at ${soft}`);
         }
       }
     });
@@ -141,6 +148,41 @@ describe('Cute (spec 8.2)', () => {
     const rows = [...Array(HEAD_N).keys()], first = notch(headFill, HEAD_N, rows, 0, HEAD_N);
     const deepest = rows.filter((y) => first[y] < Infinity).reduce((a, y) => (first[y] > first[a] ? y : a));
     for (const y of [deepest - 2, deepest + 2]) assert.ok(first[y] <= first[deepest] - 2, `the head's heart two rows from its notch`);
+  });
+});
+
+describe('King (spec 8.2, issue 308)', () => {
+  const body = () => layersOf(picture('king', 'body.png').data);
+  const row = (layer, y) => layer.subarray(y * BODY_W, (y + 1) * BODY_W);
+  test('its colors are fixed, whatever the Snake\'s color', () => {
+    assert.deepEqual(skinColors(json('king'), 0xffcc33), skinColors(json('king'), 0x3a7bd5));
+  });
+
+  test('four red patches a side to a repeat, one pair of them joined over the spine', () => {
+    const [, red] = body();
+    const patches = (y) => { const r = row(red, y); let n = 0; for (let x = 0; x < BODY_W; x++) if (r[x] > 127 && !(r[(x + BODY_W - 1) % BODY_W] > 127)) n++; return n; };
+    for (const y of [BODY_H / 4, (BODY_H * 3) / 4]) assert.equal(patches(y), 4, `row ${y}, half way down a side`);
+    assert.equal(patches(0), 1, 'on the spine');
+  });
+
+  test('its scale lines are gone at the spine and strongest under the body', () => {
+    const [, , lines] = body();
+    const strongest = (y) => Math.max(...row(lines, y));
+    const [spine, side, under] = [0, BODY_H / 8, BODY_H / 2].map(strongest);
+    assert.equal(spine, 0);
+    assert.ok(spine < side && side < under, `${spine}, ${side}, ${under}`);
+  });
+
+  test('its head is red round the eyes, with black before and behind, and yellow at the back', () => {
+    const [black, red] = layersOf(picture('king', 'head.png').data);
+    const color = (u, v) => { // u forward and v to the right, in head radii
+      const i = Math.floor(((v + 1.1) / 2.2) * HEAD_N) * HEAD_N + Math.floor(((u + 1.3) / 2.8) * HEAD_N);
+      return red[i] > 127 ? 'red' : black[i] > 127 ? 'black' : 'yellow';
+    };
+    const middle = [];
+    for (let u = -1.2; u < 1.3; u += 0.02) if (middle.at(-1) !== color(u, 0)) middle.push(color(u, 0));
+    assert.deepEqual(middle, ['yellow', 'black', 'red', 'black']);
+    for (const v of [-0.6, 0.6]) assert.equal(color(0.33, v), 'red', 'at an eye');
   });
 });
 
