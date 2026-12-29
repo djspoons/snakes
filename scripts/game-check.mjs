@@ -1567,9 +1567,10 @@ try {
   });
 
   // 25. The pause screen keeps the waiting head clear (spec 8.6, issue 310): the camera holds the head in the middle,
-  //     so "Paused" and both buttons stay out of a 60px circle there, on a small phone and the iPad, each held either way.
+  //     so "Paused" and both buttons stay out of a 60px circle there, on a small phone and the iPad, each held either way,
+  //     and in a square window. They stay inside the screen too.
   job(async () => {
-    for (const [w, h] of [[375, 667], [667, 375], [H, W], [W, H]]) {
+    for (const [w, h] of [[375, 667], [667, 375], [568, 320], [H, W], [W, H], [400, 400], [600, 600]]) {
       const { ctx, page } = await fresh('', { viewport: { width: w, height: h } });
       await pauseButton(page);
       await sleep(500); // the pause screen's entrance
@@ -1582,6 +1583,11 @@ try {
         });
       });
       ok(!near.length, `paused at ${w}×${h}: "Paused" and its buttons stay clear of the head${near.length ? ` (${near.join(', ')} cover it)` : ''}`);
+      const off = await page.evaluate(() => ['#center .pausebig', '#center .resume', '#center .exit'].filter((q) => {
+        const r = document.querySelector(q).getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+      }));
+      ok(!off.length, `paused at ${w}×${h}: "Paused" and its buttons are all on screen${off.length ? ` (${off.join(', ')} run off it)` : ''}`);
       await ctx.close();
     }
   });

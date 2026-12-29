@@ -135,8 +135,8 @@ The title screen has four places, each with one job:
 - **The pause screen is only about this Round:** Keep playing and Exit. Whether Settings joins them is
   [issue 273](https://github.com/djspoons/snakes/issues/273)'s to decide.
 - **Nothing covers the Player's head while it waits.** The head and its ring sit in the middle of the screen, so on
-  the pause screen "Paused" goes above it and the buttons below it, or to its left and right when the screen is wider
-  than tall ([issue 310](https://github.com/djspoons/snakes/issues/310)).
+  the pause screen "Paused" goes above it and the buttons below it, or to its left and right when the screen is well wider
+  than tall, like a phone on its side or the iPad in landscape ([issue 310](https://github.com/djspoons/snakes/issues/310)).
 
 **Room to breathe**
 

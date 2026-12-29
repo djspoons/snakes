@@ -113,9 +113,10 @@
   .big.pause .ptop { position: absolute; left: 0; right: 0; bottom: calc(50% + var(--clear)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .big.pause .pbtns { position: absolute; left: 0; right: 0; top: calc(50% + var(--clear)); margin-top: 0; pointer-events: none; }
   .big.pause .pbtn { pointer-events: auto; } /* a touch beside the buttons still lands on the Arena and resumes */
-  /* Wider than tall there's no room above and below, so they sit either side of it: "Paused" to the left, the buttons
-     to the right, one above the other. */
-  @media (min-aspect-ratio: 1/1) {
+  /* Well wider than tall there's no room above and below, so they sit either side of it: "Paused" to the left, the
+     buttons to the right, one above the other. A square or small window keeps them above and below, where Keep playing
+     has the width it needs (4:3 needs 600px across for the column to hold it; 7:4, a phone on its side, always fits). */
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) {
     .big.pause .ptop { top: 0; bottom: 0; left: auto; right: calc(50% + var(--clear)); justify-content: center; }
     .big.pause .pbtns { top: 0; bottom: 0; left: calc(50% + var(--clear)); right: 0; flex-direction: column; flex-wrap: nowrap;
       justify-content: center; align-items: flex-start; }
@@ -300,7 +301,7 @@
   /* Wider than tall: the title, then one row of three columns (the slot, Play, and an empty one to balance the slot),
      so Play sits in the middle. The corner buttons sit beside the title, out of its way, unless Paste's hint shows. On
      a short screen the title shrinks with the height, so the gaps keep their 24px. */
-  @media (min-aspect-ratio: 1/1) {
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) {
     #title { --top: 0px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       grid-template-rows: minmax(min-content, 1fr) auto minmax(24px, 1fr); column-gap: min(4vmin, 40px); }
     .t-head { grid-column: 1 / -1; }
@@ -340,7 +341,7 @@
   .t-install button .sym { flex: none; width: 1.3em; height: 1.3em; }
   .t-install button:active { transform: translateY(3px); box-shadow: 0 1px 0 #252d39; }
   .t-install .done { font-size: min(4.4vmin, 24px); color: var(--ink); max-width: 16em; }
-  @media (min-aspect-ratio: 1/1) {
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) {
     .t-install .why { font-size: min(3.6vmin, 21px); }
     .t-install .why .icon { width: min(5vmin, 32px); height: min(5vmin, 32px); }
     .t-install button { font-size: min(3.3vmin, 19px); }
@@ -368,7 +369,7 @@
   .t-card { position: relative; width: min(100vw - 32px, 480px); box-sizing: border-box; padding: 22px 26px 24px;
     background: rgba(22,28,38,0.96); border: 2px solid var(--line); border-radius: 24px;
     font-size: 17px; font-weight: 600; line-height: 1.4; color: #dfe7ef; }
-  @media (min-aspect-ratio: 1/1) { #about .t-card, #install .t-card { width: min(100vw - 32px, 640px); } }
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) { #about .t-card, #install .t-card { width: min(100vw - 32px, 640px); } }
   /* A card opens with the focus on itself, not on a button, so no button looks pressed (a focus ring shows only from
      the keyboard). */
   .t-card:focus { outline: none; }
@@ -412,7 +413,7 @@
   /* Wider than tall, the steps go in two columns, down the first then the second, so they all show with nothing to
      scroll. On a short screen (a phone on its side, with the browser's bars) the card tightens: the heading and its
      line share a row, and the steps sit closer. */
-  @media (min-aspect-ratio: 1/1) {
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) {
     #install .steps { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 3), auto);
       grid-auto-columns: minmax(0, 1fr); column-gap: 24px; }
   }
@@ -492,7 +493,7 @@
   .t-hint { position: absolute; left: calc(100% + 14px); top: 3px; white-space: nowrap; font-size: min(3.6vmin, 17px);
     background: #e8edf2; color: #10131a; padding: 7px 14px; border-radius: 999px; pointer-events: none; }
   /* The hint runs across the top beside Paste, so in the app the title keeps clear of it. */
-  @media (min-aspect-ratio: 1/1) { #title.app { --top: 37px; } }
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) { #title.app { --top: 37px; } }
   .t-hint::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent;
     border-right-color: #e8edf2; border-left: 0; }
   /* On a phone there's no room beside Paste, between it and Settings, so the hint goes under the corner buttons, from
