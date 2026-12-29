@@ -52,7 +52,11 @@ await build({
   logLevel: 'warning',
 });
 copyFileSync(page, join(folder, 'index.html'));
-writeFileSync(join(folder, 'files.json'), JSON.stringify([...readdirSync(folder), 'files.json'].sort()) + '\n');
+const FONT = 'vendor/nunito/nunito.woff2'; // the game's typeface, at the path the page asks for (issue 311)
+mkdirSync(join(folder, 'vendor/nunito'), { recursive: true });
+copyFileSync(join('src', FONT), join(folder, FONT));
+const top = readdirSync(folder).filter((f) => f !== 'vendor');
+writeFileSync(join(folder, 'files.json'), JSON.stringify([...top, FONT, 'files.json'].sort()) + '\n');
 
 copyFileSync('src/launcher/index.html', join(out, 'index.html'));
 mkdirSync(join(out, 'charm/egg'), { recursive: true });

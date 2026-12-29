@@ -283,13 +283,15 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
   const wallLayer = new Container();
   world.addChild(arenaLayer, shadowLayer, jawLayer, foodLayer, remainsLayer, fxUnderLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
+  // The Length numbers are drawn once, here, so they wait for Nunito (src/index.html), the game's typeface.
+  await document.fonts?.load('bold 40px Nunito').catch(() => {});
   BitmapFont.install({
     name: 'LengthFont',
     chars: '0123456789',
     resolution: 2,
     padding: 6,
     dynamicFill: true,
-    style: { fontFamily: 'Arial', fontWeight: 'bold', fontSize: 40, fill: 0xffffff, stroke: { color: 0x05070a, width: 7, join: 'round' } },
+    style: { fontFamily: 'Nunito, Arial', fontWeight: 'bold', fontSize: 40, fill: 0xffffff, stroke: { color: 0x05070a, width: 7, join: 'round' } },
   });
 
   const hud = new Container();

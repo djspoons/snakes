@@ -42,11 +42,15 @@
 <meta name="theme-color" content="#07090d">
 <title>Snakes</title>
 <link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preload" href="vendor/nunito/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Nunito on every device (issue 311): the same rounded letters on the iPad, Android and in the Preview screens. Words
+     wait for it (up to 3 s) rather than show in another font first. */
+  @font-face { font-family: Nunito; src: url(vendor/nunito/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: block; }
   :root { --ink: #e8edf2; --muted: #9aa6b2; --me: #ffd23f; --panel: #161c26; --line: #2a3442;
     --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); --sal: env(safe-area-inset-left); --sar: env(safe-area-inset-right); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #07090d; color: var(--ink);
-    font: 700 16px/1.2 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+    font: 700 16px/1.2 Nunito, ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
   #game, #game canvas { position: fixed; inset: 0; display: block; touch-action: none; }
@@ -746,8 +750,10 @@
     <p>Snakes counts how many Games are played and how far they get, with GoatCounter. Nothing about you is sent.</p>
     <p class="muted">Includes PixiJS, under the
       <a href="https://github.com/pixijs/pixijs/blob/v8.23.0/LICENSE" target="_blank" rel="noopener">MIT License</a>,
-      and GoatCounter's count.js, under the
-      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/ISC.txt" target="_blank" rel="noopener">ISC License</a>.</p>
+      GoatCounter's count.js, under the
+      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/ISC.txt" target="_blank" rel="noopener">ISC License</a>,
+      and the Nunito typeface, under the
+      <a href="https://github.com/djspoons/snakes/blob/main/LICENSES/OFL-1.1.txt" target="_blank" rel="noopener">SIL Open Font License</a>.</p>
     <p>To file a bug or contribute, go to:
       <a href="https://github.com/djspoons/snakes" target="_blank" rel="noopener">github.com/djspoons/snakes</a></p>
     <div class="c-acts"><button class="c-btn c-close"></button></div>

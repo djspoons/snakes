@@ -43,3 +43,9 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 path = "src/vendor/goatcounter/count.js"
 SPDX-FileCopyrightText = "Martin Tournoij <martin@arp242.net>"
 SPDX-License-Identifier = "ISC"
+
+# Nunito, the game's typeface (src/vendor/nunito/README.md), copied unchanged from @fontsource-variable/nunito.
+[[annotations]]
+path = "src/vendor/nunito/nunito.woff2"
+SPDX-FileCopyrightText = "2014 The Nunito Project Authors <https://github.com/googlefonts/nunito>"
+SPDX-License-Identifier = "OFL-1.1"
