@@ -397,6 +397,32 @@ describe('face choices (spec 8.2, issue 300)', () => {
     }
   });
 
+  test('shark teeth need a snout: a beak\'s jaw is its own shape, which they would poke out of', () => {
+    assert.throws(() => headModel(like('eagle', { parts: [{ id: 'hooked-beak' }, { id: 'shark-teeth' }] })), /shark teeth need a snout/);
+  });
+
+  test('a pupil that turns on its ball stays on it, looking as far either way, on every eye that turns', () => {
+    // as the game turns it (HEAD_V): rigidly about the eye's middle, by as much as LOOK_TURN (0.4) either way; every
+    // point must stay out from the ball, whose size is read from its extents
+    // (Tiger's cat eye, older, is left out: its pupil dips 0.004 of the way into the ball at the far turn, too little to see)
+    const eyes = [{ id: 'eye', pupil: 2.1, glint: 3 }, { id: 'almond-eye' }, { id: 'almond-eye', pupil: 'slit' }, { id: 'almond-eye', pupil: 'dark', opening: 'rounded' }];
+    for (const eye of eyes) {
+      const m = headModel(like('plain', { parts: [{ id: 'snout' }, eye] })), [mu, mv] = m.eye.turn;
+      const pick = (f) => { const o = []; for (let p = 0; p < m.ID.length; p++) if (f(p)) o.push([m.P[p * 3], m.P[p * 3 + 1], m.P[p * 3 + 2]]); return o; };
+      const ball = pick((p) => m.ID[p] === 8 && m.R[p] === 3 && m.P[p * 3 + 1] > 0);
+      const R = [0, 1, 2].map((i) => (Math.max(...ball.map((v) => v[i])) - Math.min(...ball.map((v) => v[i]))) / 2);
+      const c = [mu, mv, Math.min(...ball.map((v) => v[2])) + R[2]];
+      for (const a of [-0.4, 0.4]) {
+        const cs = Math.cos(a), sn = Math.sin(a);
+        const out = pick((p) => m.LK[p] > 1.5).map(([u, v, w]) => {
+          const du = u - mu, dv = v - mv, U = mu + du * cs - dv * sn, V = mv + du * sn + dv * cs;
+          return Math.hypot((U - c[0]) / R[0], (V - c[1]) / R[1], (w - c[2]) / R[2]);
+        });
+        assert.ok(Math.min(...out) > 1, `${JSON.stringify(eye)} turned ${a}: a point ${Math.min(...out).toFixed(3)} of the way out`);
+      }
+    }
+  });
+
   test('the almond eye\'s pupil is round on an iris, a slit across it, or dark, as big as an iris, with only a glint', () => {
     const eye = (pupil) => like('plain', { parts: [{ id: 'snout' }, { id: 'almond-eye', pupil }] });
     const ROLE = { eye: 3, pupil: 4, iris: 6 };

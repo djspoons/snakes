@@ -238,9 +238,11 @@ const PARTS = {
   },
   // shark teeth: rows of small sharp points along the edge of the mouth, down from the upper head and up from the jaw,
   // between the other row's, in the fangs' color. Both rows stand just inside the jaw's outline, so with the mouth shut
-  // they are hidden in the head, and they show as it opens. They follow the snout picked before them.
+  // they are hidden in the head, and they show as it opens. They follow the snout picked before them, and need one.
   'shark-teeth'(m) {
-    const { jawLong, jawNarrow } = m.rim ?? SNOUT;
+    // only a snout records where the mouth's edges run; a beak's jaw is its own shape, which the rows would poke out of
+    if (!m.rim) throw new Error(`Skin ${m.skin?.name}: shark teeth need a snout (snout or pointed-snout) listed before them`);
+    const { jawLong, jawNarrow } = m.rim;
     const IN = 0.08; // how far in from the jaw's edge both rows stand, enough for a tooth's base to stay inside
     // the jaw's edge seen from above, `ph` round from straight ahead, as snout() shapes it, and a point IN inside it
     const edge = (ph) => {
@@ -278,9 +280,21 @@ const PARTS = {
       // a disc on the ball, facing where the default pupil's middle does: r across it, as a slope, moved by x, y
       const d0 = nrm([PUPIL_AT[0] / EYE_R[0], (sd * PUPIL_AT[1]) / EYE_R[1], (0.08 * e) / EYE_R[2]]);
       const t1 = nrm(cross([0, 1, 0], d0)), t2 = cross(d0, t1);
+      // The disc turns on the ball as one rigid piece, about the ball's middle, but the ball is longer than it is wide,
+      // so a point turned toward its sides would sink in: each point stands `lift` out from the ball wherever it turns
+      // to, as far as LOOK_TURN either way, and so a little further out at rest where it needs to.
+      const out = (dd) => {
+        let least = Infinity;
+        for (let k = 0; k <= 8; k++) {
+          const t = LOOK_TURN * (k / 4 - 1), x = dd[0] * EYE_R[0], y = dd[1] * EYE_R[1];
+          least = Math.min(least, Math.hypot((x * Math.cos(t) - y * Math.sin(t)) / EYE_R[0], (x * Math.sin(t) + y * Math.cos(t)) / EYE_R[1], dd[2]));
+        }
+        return least;
+      };
       const disc = (r, lift, x = 0, y = 0) => (a, b) => {
         const ph = b * Math.PI * 2, dd = nrm([0, 1, 2].map((i) => d0[i] + t1[i] * (x + a * r * Math.cos(ph)) + t2[i] * (y + a * r * Math.sin(ph))));
-        return [0, 1, 2].map((i) => c[i] + dd[i] * EYE_R[i] * lift);
+        const k = lift / out(dd);
+        return [0, 1, 2].map((i) => c[i] + dd[i] * EYE_R[i] * k);
       };
       m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
       m.surface(disc(0.42 * pupil, 1.03), 6, 28, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
