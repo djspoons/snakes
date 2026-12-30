@@ -164,8 +164,9 @@ The top strip is the only place on screen during a Round. Its job is how this Ro
 - **What never shrinks:** the numbers, which keep their width as they tick, the symbols, and ⏸ at 44px.
 
 **When the strip is tight,** close the gaps between its things from 12px to 6px. If it still doesn't fit, or the bar would
-be shorter than 60px, the bar leaves the row and runs along the strip's bottom edge, the strip's full width. The Goal
-number stays in the row. A bar too short to see filling tells a kid nothing.
+be shorter than 60px, the bar and its Goal number leave the row together and make a second line under it, the strip's
+full width. The Goal number always sits at the bar's end, on the same line. A bar too short to see filling tells a kid
+nothing.
 
 ## Look
 
