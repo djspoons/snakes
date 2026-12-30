@@ -151,6 +151,22 @@ The title screen has four places, each with one job:
 **When it's still tight,** make the title smaller, then put things side by side, then move something onto a card. The
 24px gaps, the size of Play, 44px to tap and words a kid can read all stay.
 
+**During a Round: the top strip**
+
+The top strip is the only place on screen during a Round. Its job is how this Round is going, at a glance.
+
+- **Five things at most,** left to right: the Round, the Lives, the progress toward the Goal, the clock, and ⏸. ⏸ is
+  always last, and the only button. Something new for the strip replaces one of these or waits its turn, as in any full
+  place. What a Power-up does shows on the Snake, never here.
+- **No words.** The Round is a flag and its number, as on the Round start and the end screen. The flag means Round and
+  nothing else, so the end of the progress bar shows the Goal Length as a number on its own.
+- **One row,** at the top center inside the safe area, up to 500px wide. Nothing in it runs past its end.
+- **What never shrinks:** the numbers, which keep their width as they tick, the symbols, and ⏸ at 44px.
+
+**When the strip is tight,** close the gaps between its things from 12px to 6px. If it still doesn't fit, or the bar would
+be shorter than 60px, the bar leaves the row and runs along the strip's bottom edge, the strip's full width. The Goal
+number stays in the row. A bar too short to see filling tells a kid nothing.
+
 ## Look
 
 - **One dark theme.** The floor says what kind of Round it is. Keep a new floor as dark as the others, so every Snake
@@ -179,6 +195,8 @@ it at its fullest and its emptiest. It's done when every answer is yes:
 3. On the title screen, are different places at least 24px apart, with the gaps above Play even? (Below Play may be bigger.)
 4. Is Play in the same spot at its fullest and its emptiest?
 5. Is every card wholly on the screen, with its buttons in view? Only About may have more to scroll to.
+6. During a Round, is the top strip one row inside its own ends, with every number whole? Its fullest is a timed
+   Special Round with two digits of Lives.
 
 ## Not there yet
 
@@ -186,3 +204,4 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
+| The top strip | The word "Round" in the badge, a flag by the Goal, and on a phone a bar squeezed to nothing or ⏸ past the strip's end | [125](https://github.com/djspoons/snakes/issues/125) |
