@@ -1,5 +1,6 @@
 # The parts-and-motion checker (spec 12): only on a pull request that changes the model, a motion or a Part in the
-# Parts library, since it takes several minutes; and by hand from the Actions tab. The report is the run's artifact.
+# Parts library, since it takes several minutes; and by hand from the Actions tab. Every Skin's shapes and the
+# rule-breaking models run as two jobs side by side, each well inside its time limit. The reports are the run's artifacts.
 name: Parts check
 
 on:
@@ -20,6 +21,13 @@ permissions:
 
 jobs:
   parts-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: shapes, args: '' }
+          - { part: proof, args: '--only-proof' }
+    name: parts-check (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -31,11 +39,11 @@ jobs:
       - run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Every Skin's shapes and the rule-breaking models
-        run: npm run parts-check -- --proof
+      - name: Every Skin's shapes, or the rule-breaking models
+        run: npm run parts-check -- ${{ matrix.args }}
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: parts-check-report
+          name: parts-check-report-${{ matrix.part }}
           path: parts-check-report/

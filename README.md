@@ -146,8 +146,9 @@ with `--proof`, the rule-breaking models), in four browsers at once, and writes 
 row per rule, with pictures of failing frames) and `results.json`. It exits with 1 on a fault that
 `scripts/parts-check/known-faults.json` doesn't list, or a rule-breaking model that doesn't fail its rule. When a
 fix removes faults, `--update-known` writes the shorter list; `--write-seams` writes the seam list,
-`scripts/seam-list.json`. For a quick look: `--models tiger`, `--scenes turn,curl`, `--every 6`. The Parts check workflow
-runs it on pull requests that change the model.
+`scripts/seam-list.json`. For a quick look: `--models tiger`, `--scenes turn,curl`, `--every 6`; `--only-proof` runs the rule-breaking
+models alone. The Parts check workflow runs it on pull requests that change the model, as two jobs side by side:
+every Skin's shapes, and the rule-breaking models.
 
 ## Publishing a version
 

@@ -12,7 +12,7 @@ import {
   JOYSTICK_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
-import { createMeshSnakes, K } from './mesh3d.js';
+import { createMeshSnakes, K, BACK_PART_IDS } from './mesh3d.js';
 import { loadSkins } from './skin-folders.js';
 import { timeToMouth } from '../logic/mouth.js';
 
@@ -170,7 +170,7 @@ const MAGNET_BLUE = 0x3d8bff;
 const MAGNET_RED = 0xff5a5a;
 const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 
-export async function createRenderer(host, { playerSkin = 'plain', skinAll = false } = {}) {
+export async function createRenderer(host, { playerSkin = 'plain', skinAll = false, backPart = null } = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -526,7 +526,15 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
   const views = new Map();
   const spare = [];
   // The 3D model (mesh3d.js)
-  const S3 = createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin, everyone: skinAll });
+  // ?back= (spec 14): the Player's Skin, with that Part on the back in place of any it has, under a name of its own
+  const skins = await loadSkins();
+  let worn = playerSkin;
+  if (backPart) {
+    const { skin } = skins[playerSkin];
+    worn = `${playerSkin}+${backPart}`;
+    skins[worn] ??= { ...skins[playerSkin], skin: { ...skin, name: worn, parts: [...skin.parts.filter(({ id }) => !BACK_PART_IDS.includes(id)), { id: backPart }] } };
+  }
+  const S3 = createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin: worn, everyone: skinAll });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's center.

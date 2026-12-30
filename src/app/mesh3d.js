@@ -12,6 +12,8 @@
 //   heading, turns the upper head open on the hinge at its back, tips it with the neck's slope and lifts it with the
 //   neck, from a few numbers per head. The top of the neck just behind the head bends open with it. Its Parts (teeth, eyes, nostrils) are fixed Parts from the Parts library (below).
 // - A Skin may pick a tail end, a rigid flat Part placed behind the tail's tip each frame by a few numbers, as the head is.
+// - A Skin may pick a Part on the back, shapes standing on the spine just behind the head: each piece is a template sent
+//   once, laid along the drawn spine on the GPU from the spine's points over that stretch and a few numbers a piece.
 // - Where a Snake crosses itself, the part nearer the head rises over the part farther back (the crossing bump). A
 //   grid of cells as wide as the reach finds those places, rather than checking every pair of points.
 // - Each Snake has its own slice of the depth buffer, back to front in the order of section 8.2, so two Snakes
@@ -48,7 +50,7 @@ export const TIP_PIVOT = -1.2; // the head tips about its back, × hr
 const SHADOW_DEPTH = 0.99; // shadows' window depth (z 0.98 on the clip side), behind every far jaw
 const BEND_R = 1.5; // no bend drawn tighter than this × the body's radius
 const LIFT = 1.4; // how high a crossing lifts the body, × its radius, for each stretch under it
-const TALL = 0.78; // how tall the tube is, × its width
+export const TALL = 0.78; // how tall the tube is, × its width
 const SLICES = 64; // depth slices: more Snakes than this share the frontmost and backmost
 const f3 = (c) => new Float32Array(c.map((x) => x / 255));
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -484,10 +486,95 @@ const TAIL_ENDS = {
 };
 export const TAIL_END_IDS = Object.keys(TAIL_ENDS);
 
-export const PART_IDS = [...Object.keys(PARTS), ...TAIL_END_IDS]; // what a Skin may pick (tests check every Skin's picks)
+// ---- Parts on the back (issue 270): shapes standing up on the spine, which a Skin may pick from the Parts library like
+// any other Part, at most one. Each is built once as a template in its own frame, in body radii: s along the spine from
+// its front toward the tail, z up from the top of the back (a little below it at the root, sunk into the tube), w across
+// (each side its own sheet). The GPU lays every vertex along the drawn spine each frame (BACK_V), so it bends with the
+// body, and grows with the body's radius.
+// They keep to the stretch nothing passes over in ordinary play: from BACK_FROM head radii behind the head's center
+// (just behind where the top of the neck bends open with the mouth, HINGE - NECK_BEND = -2.3) to at most BACK_REACH body
+// radii behind the head. Where a stretch of body or the head passes over one all the same (after a quick double
+// Bounce), it folds back flat along the spine: down at once, and back up over BACK_UNFOLD seconds.
+export const BACK_FROM = 2.4, BACK_REACH = 20, BACK_UNFOLD = 0.1;
+export const FIN = { base: 2.8, tall: 2.4, lean: 3.1, half: 0.5 }; // Shark's: base along the spine, height, where the tip leans back to, half thickness at its base
+export const SPIKE = { base: 1.9, tall: 2.4, lean: 1.35, half: 0.18, gap: 2.3, share: 0.3, last: 0.45 }; // Fire's, the first: the same; one every `gap`; over `share` of the Body length at most; the last `last` × as big
+const SPIKE_RIM = [250, 212, 51], SPIKE_IN = [219, 43, 33]; // Fire's yellow rim and red inside
+export const BACK_KIND = { 'dorsal-fin': 0, spikes: 1 };
+// a piece's shape at (a along it 0..1, f up it 0..1): { s, z, w, edge }, edge how far from its rim (for the ink, and the
+// spikes' yellow), all in body radii at full size
+const BACK_SHAPES = {
+  // one tall fin, its front edge curving back to the tip, its back edge falling steeply; thick at its base, thin at its tip
+  'dorsal-fin': {
+    grid: [14, 10],
+    at(a, f) {
+      const { base, tall, lean, half } = FIN;
+      const le = lean * f ** 1.6, te = base + (lean - base) * f ** 3, s = le + a * (te - le);
+      return { s, z: -0.3 + f * (tall + 0.3), w: half * Math.max(0, 1 - f) ** 0.7 * Math.sqrt(Math.sin(Math.PI * a)), edge: Math.min(s - le, te - s) * (1 - 0.3 * f) };
+    },
+  },
+  // a spike leaning back, thin across
+  spikes: {
+    grid: [4, 4],
+    at(a, f) {
+      const { base, tall, lean, half } = SPIKE, tip = base * lean;
+      const le = tip * f, te = base + (tip - base) * f, s = le + a * (te - le);
+      return { s, z: -0.25 + f * (tall + 0.25), w: half * Math.sqrt(Math.max(0, 1 - 0.9 * f)) * Math.sqrt(Math.sin(Math.PI * a)), edge: Math.min(s - le, te - s) };
+    },
+  },
+};
+export const BACK_PART_IDS = Object.keys(BACK_SHAPES);
+// how far a piece reaches along the spine from its front, and how tall it is, at full size (body radii)
+const backLen = (id) => (id === 'dorsal-fin' ? FIN.lean : SPIKE.base * SPIKE.lean);
+const backTall = (id) => (id === 'dorsal-fin' ? FIN.tall : SPIKE.tall);
+
+// Where a Skin's back Part stands on a Snake: a list of pieces, each { d (its front, units from the head along the
+// body), k (its size, × its full size) }. len the Body length, r the body's radius, hr the drawn head's radius.
+export function backPieces(id, len, r, hr) {
+  const from = hr * BACK_FROM, out = [];
+  if (id === 'dorsal-fin') {
+    if (from + FIN.lean * r < Math.min(len - r, BACK_REACH * r)) out.push({ d: from, k: 1 });
+  } else if (id === 'spikes') {
+    // each spike's front inside the stretch: the smaller of BACK_REACH radii and `share` of the Body length, and never
+    // within the last stretch before the tail; smaller toward the tail
+    const to = Math.min(len - 2.5 * r, BACK_REACH * r, SPIKE.share * len);
+    for (let d = from; d < to; d += SPIKE.gap * r) out.push({ d, k: 1 - (1 - SPIKE.last) * ((d - from) / Math.max(1, to - from)) });
+  }
+  return out;
+}
+
+// A Skin's back Part, built once for each Skin: { id, kind, geo (the template), len, tall }, or null if it has none.
+// Template vertex: aShape (s, z, w, edge) and aSN (its normal in the piece's frame: along, up, across).
+const backs = new Map();
+export function backPart(skin) {
+  if (backs.has(skin.name)) return backs.get(skin.name);
+  const picks = skin.parts.filter(({ id }) => BACK_SHAPES[id]);
+  if (picks.length > 1) throw new Error(`Skin ${skin.name}: more than one Part on the back (${picks.map((p) => p.id).join(', ')})`);
+  let b = null;
+  if (picks.length) {
+    const id = picks[0].id, { grid: [na, nf], at } = BACK_SHAPES[id], row = na + 1, sheet = row * (nf + 1);
+    const V = new Float32Array(sheet * 2 * 7), I = [];
+    for (let side = 0; side < 2; side++) {
+      const sg = side ? -1 : 1, pt = (i, j) => { const p = at(Math.min(1, Math.max(0, i / na)), Math.min(1, Math.max(0, j / nf))); return [p.s, p.z, p.w * sg, p.edge]; };
+      for (let j = 0; j <= nf; j++) for (let i = 0; i <= na; i++) {
+        const p = pt(i, j), a1 = pt(i + 1, j), a0 = pt(i - 1, j), f1 = pt(i, j + 1), f0 = pt(i, j - 1);
+        const u = [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]], f = [f1[0] - f0[0], f1[1] - f0[1], f1[2] - f0[2]];
+        let n = nrm(cross(u, f)); // (along, up, across)
+        if (Math.hypot(...n) < 0.5 || n[2] * sg < 0) n = n.map((x) => -x);
+        if (Math.abs(n[2]) < 1e-6 && Math.abs(n[0]) + Math.abs(n[1]) < 1e-6) n = [0, 0, sg];
+        V.set([...p, ...n], (side * sheet + j * row + i) * 7);
+      }
+      for (let j = 0; j < nf; j++) for (let i = 0; i < na; i++) { const q = side * sheet + j * row + i; I.push(q, q + 1, q + row, q + 1, q + row + 1, q + row); }
+    }
+    b = { id, kind: BACK_KIND[id], V, I: new Uint32Array(I), len: backLen(id), tall: backTall(id) };
+  }
+  backs.set(skin.name, b);
+  return b;
+}
+
+export const PART_IDS = [...Object.keys(PARTS), ...TAIL_END_IDS, ...BACK_PART_IDS]; // what a Skin may pick (tests check every Skin's picks)
 export const PARTS_LIBRARY = PARTS; // the checker adds its rule-breaking Parts to it, for its own test Skins
 // what each vertex's id means in the checker's pictures (0 the floor, 1 the body)
-export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat', 'crest', 'tail end'];
+export const PART_NAMES = ['floor', 'body', 'upper head', 'mouth roof', 'lower jaw', 'mouth inside', 'fang', 'lower tooth', 'eye', 'iris', 'pupil', 'nose', 'ear', 'hat', 'crest', 'tail end', 'back part'];
 export const SNOUTS = ['snout', 'pointed-snout', 'hooked-beak', 'needle-beak']; // a snout is a piece of the head itself
 // a Skin's head model as built, in head space (the checker poses it as HEAD_V does)
 export const headModel = (skin) => headGeometries(skin).model;
@@ -509,7 +596,7 @@ function headGeometries(skin) {
   if (heads.has(skin.name)) return heads.get(skin.name);
   const m = new Model();
   for (const { id, headPattern = false } of skin.parts) {
-    if (TAIL_ENDS[id]) continue; // built on its own (tailEnd, below)
+    if (TAIL_ENDS[id] || BACK_SHAPES[id]) continue; // built on their own (tailEnd below, backPart above)
     if (!PARTS[id]) throw new Error(`Skin ${skin.name}: no Part "${id}" in the Parts library`);
     m.carry = headPattern;
     m.skin = skin;
@@ -790,6 +877,51 @@ void main() {
   gl_FragDepth = ${SHADOW_DEPTH.toFixed(3)} + (0.3 - a) * 0.03; // the darker, the nearer, as the body's shadow
 }`;
 
+// a Part on the back: an instance per piece, aPiece (its front, units from the head along the body; its size; how far
+// it is folded back, in radians). The drawn spine over the stretch the pieces stand on is in uSpine, BACK_NS points
+// evenly spaced (x, y, the height of the top of the back there, unused); uSpineAt (the first point's distance from the
+// head, the spacing, the last point's index, the body's radius). Each template vertex (aShape: along, up, across, how
+// far from the rim; aSN: its normal, the same three ways) goes to its place along the spine, folded back about its root.
+export const BACK_NS = 48;
+const glsl3 = (c) => `vec3(${c.map((x) => (x / 255).toFixed(4)).join(', ')})`;
+const BACK_V = `
+in vec4 aShape; in vec3 aSN; in vec4 aPiece;
+uniform vec4 uSpine[${BACK_NS}]; uniform vec4 uSpineAt;
+out vec3 vN; out float vEdge; out float vD; out float vView;
+${PROJECT}${DEPTH}
+void main() {
+  float k = aPiece.y, ca = cos(aPiece.z), sa = sin(aPiece.z), r = uSpineAt.w;
+  float s = aShape.x * k, z = aShape.y * k, w = aShape.z * k;
+  // folded back flat along the spine: everything above the root swings back toward the tail, lying a little above it
+  float ss = s + max(z, 0.0) * sa, zz = z * ca + 0.12 * sa * smoothstep(0.0, 0.5, z);
+  float d = aPiece.x + ss * r, last = uSpineAt.z;
+  float fi = clamp((d - uSpineAt.x) / uSpineAt.y, 0.0, last - 0.001);
+  int i = int(floor(fi));
+  vec4 b = mix(uSpine[i], uSpine[i + 1], fi - float(i));
+  vec2 tn = uSpine[int(min(float(i) + 2.0, last))].xy - uSpine[int(max(float(i) - 1.0, 0.0))].xy; // toward the tail
+  tn = length(tn) > 1e-4 ? normalize(tn) : vec2(1.0, 0.0);
+  vec2 side = vec2(-tn.y, tn.x);
+  vec3 p = vec3(b.xy + side * w * r, b.z + zz * r);
+  float ns = aSN.x * ca + aSN.y * sa, nz = -aSN.x * sa + aSN.y * ca;
+  vN = normalize(vec3(tn * ns + side * aSN.z, nz));
+  vEdge = aShape.w * k; vD = d;
+  vView = p.y * ${KS} + p.z;
+  gl_Position = vec4(screenOf(p), depthOf(p), 1.0);
+}`;
+// the fin in the back color, the spikes yellow round red; both with an ink edge
+const BACK_F = (kind) => `
+precision highp float;
+in vec3 vN; in float vEdge;
+uniform vec3 uBack; uniform vec3 uInk;
+out vec4 finalColor;
+${LIGHT}
+void main() {
+  vec3 col = ${kind === BACK_KIND.spikes
+    ? `vEdge < 0.06 ? uInk : vEdge < 0.28 ? ${glsl3(SPIKE_RIM)} : ${glsl3(SPIKE_IN)}`
+    : 'vEdge < 0.07 ? uInk : uBack'};
+  finalColor = vec4(lit(col, normalize(vN)), 1.0);
+}`;
+
 // ---- the drawn body: bends, the collar, head-on Bounces, the crossing bump
 
 // No bend drawn tighter than BEND_R body radii: a point that bends tighter is nudged toward its neighbors' middle,
@@ -971,14 +1103,20 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
   // every Snake wears Plain (spec 8.2), but the Player's wears `playerSkin` (?skin=, section 14), and with `everyone`
   // (?skinall=1) every Snake does; `skins` is what loadSkins gives. A Skin's textures, head model and tail end are made
   // once, when a Snake first wears it.
-  // probe (the parts-and-motion checker only, spec 12): { body, head } fragment shaders drawn in place of the game's,
-  // with each view's own uniforms `probe` (uMode, uSnake) as resource p. breaks (the checker's proof only): models
-  // that each break a rule on purpose: round (Bounce corners not rounded), bump (no crossing bump), shape (the neck
-  // doesn't rise with the head), bendOld (the upper head bends ahead of a hinge mid-head, as it once did, and the
-  // neck stays put), tail (a tail end that always points straight back from the head, not the way the tail points).
+  // probe (the parts-and-motion checker only, spec 12): { body, head, back } fragment shaders drawn in place of the
+  // game's, with each view's own uniforms `probe` (uMode, uSnake) as resource p. breaks (the checker's proof only):
+  // models that each break a rule on purpose: round (Bounce corners not rounded), bump (no crossing bump), shape (the
+  // neck doesn't rise with the head), bendOld (the upper head bends ahead of a hinge mid-head, as it once did, and the
+  // neck stays put), tail (a tail end that always points straight back from the head, not the way the tail points),
+  // fold (a Part on the back that never folds where the body passes over it).
   const kits = new Map();
   const kit = (name) => {
-    if (!kits.has(name)) kits.set(name, { skin: skins[name].skin, tex: skinTextures(skins[name]), geo: headGeometries(skins[name].skin), tail: tailEnd(skins[name].skin) });
+    if (!kits.has(name)) {
+      const skin = skins[name].skin, back = backPart(skin);
+      // a back Part's template, sent to the GPU once for the Skin
+      if (back) Object.assign(back, { buf: back.buf ?? new Buffer({ data: back.V, usage: BufferUsage.VERTEX }), idx: back.idx ?? new Buffer({ data: back.I, usage: BufferUsage.INDEX }) });
+      kits.set(name, { skin, tex: skinTextures(skins[name]), geo: headGeometries(skin), tail: tailEnd(skin), back });
+    }
     return kits.get(name);
   };
   const ring = ringTemplate(), rib = ribbonTemplate();
@@ -1037,13 +1175,16 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const bodyD = depthU(), headD = depthU(), jawFarD = depthU();
     const tailU = new UniformGroup({ uTail: { value: new Float32Array(4), type: 'vec4<f32>' }, uTail2: { value: new Float32Array(4), type: 'vec4<f32>' } });
     const bodyU = new UniformGroup({ uR0: f32(10), uRH: f32(7.8), uCollar: f32(0), uHingeA: { value: new Float32Array(4), type: 'vec4<f32>' }, uHingeB: { value: new Float32Array(4), type: 'vec4<f32>' } });
+    // a back Part's pieces (an instance each: BACK_V's aPiece) and the spine they stand on
+    const backInst = new Buffer({ data: new Float32Array(16 * 4), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+    const backU = new UniformGroup({ uSpine: { value: new Float32Array(BACK_NS * 4), type: 'vec4<f32>', size: BACK_NS }, uSpineAt: { value: new Float32Array(4), type: 'vec4<f32>' } });
     const probeU = probe ? new UniformGroup({ uMode: f32(0), uSnake: f32(1) }) : null;
     const probeRes = probe ? { p: probeU } : {};
     // a Skin's meshes for this Snake, made the first time it wears that Skin
     const dressed = new Map();
     const dress = (name) => {
       if (dressed.has(name)) return dressed.get(name);
-      const { tex, geo, tail } = kit(name);
+      const { tex, geo, tail, back } = kit(name);
       const body = new Mesh({
         geometry: bodyGeo,
         shader: Shader.from({
@@ -1060,11 +1201,26 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       jaw.state = solid();
       jawDepth.state = depthOnly;
       for (const m of [body, upper, jaw, jawDepth]) m.cullable = false;
-      const set = { body, upper, jaw, jawDepth, tail: null };
+      const set = { body, upper, jaw, jawDepth, tail: null, back: null };
       if (tail) { // in the Snake's own depth slice, as part of its body
         set.tail = new Mesh({ geometry: tail.geo, shader: Shader.from({ gl: { vertex: TAIL_V, fragment: probe ? probe.head : HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, t: tailU, d: bodyD, m: new UniformGroup({ uDepthOnly: f32(0) }), ...probeRes } }) });
         set.tail.state = solid();
         set.tail.cullable = false;
+      }
+      if (back) { // in the Snake's own depth slice, as part of its body
+        const g = new Geometry({
+          attributes: {
+            aShape: { buffer: back.buf, format: 'float32x4', stride: 28, offset: 0 },
+            aSN: { buffer: back.buf, format: 'float32x3', stride: 28, offset: 16 },
+            aPiece: { buffer: backInst, format: 'float32x4', stride: 16, offset: 0, instance: true },
+          },
+          indexBuffer: back.idx,
+          instanceCount: 1,
+        });
+        set.back = new Mesh({ geometry: g, shader: Shader.from({ gl: { vertex: BACK_V, fragment: probe ? probe.back : BACK_F(back.kind) }, resources: { c: colors, d: bodyD, s: backU, ...probeRes } }) });
+        set.back.state = solid();
+        set.back.cullable = false;
+        set.back.visible = false;
       }
       dressed.set(name, set);
       return set;
@@ -1093,12 +1249,13 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const wear = (v, name) => {
       if (v.skin === name) return;
       let at = jawLayer.children.length;
-      if (on) { at = jawLayer.getChildIndex(on.jaw); c.removeChild(on.jawDepth, on.body, on.upper); if (on.tail) c.removeChild(on.tail); jawLayer.removeChild(on.jaw); }
+      if (on) { at = jawLayer.getChildIndex(on.jaw); c.removeChild(on.jawDepth, on.body, on.upper); if (on.tail) c.removeChild(on.tail); if (on.back) c.removeChild(on.back); jawLayer.removeChild(on.jaw); }
       on = dress(name);
       c.addChildAt(on.jawDepth, 0);
       c.addChildAt(on.body, 1);
       c.addChildAt(on.upper, 2);
       if (on.tail) c.addChildAt(on.tail, 3);
+      if (on.back) c.addChild(on.back);
       jawLayer.addChildAt(on.jaw, at);
       on.jaw.visible = shown;
       if (on.tail) tailShadow.geometry = kit(name).tail.geo;
@@ -1108,7 +1265,8 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
       v.look = -1;
     };
     const v = {
-      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU, tail: tailU, tailShadow: tailShadowU },
+      c, jaw: under, wear, skin: null, meshes: null, u: { colors, head, bodyD, headD, jawFarD, headShadow: headShadowU, body: bodyU, probe: probeU, tail: tailU, tailShadow: tailShadowU, back: backU },
+      backInst, bfold: new Float32Array(16), pieces: [],
       inst, bodyGeo, shadowGeo, cap, near: 0, open: 0, ha: null, ta: null, look: -1, n: 0, stepD: 1, HZ: 0, hr: 1,
       X: new Float32Array(cap), Y: new Float32Array(cap), D: new Float32Array(cap), Rr: new Float32Array(cap), L: new Float32Array(cap), Z: new Float32Array(cap), SH: new Float32Array(cap),
     };
@@ -1133,6 +1291,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     v.open = 0;
     v.ha = null;
     v.ta = null;
+    v.bfold.fill(0);
     v.jaw.visible = false;
   }
 
@@ -1287,6 +1446,56 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     for (const d of [v.u.bodyD, v.u.headD]) { d.uniforms.uRefY = s.y; d.uniforms.uSpan = span; }
     v.u.jawFarD.uniforms.uRefY = s.y;
     v.u.jawFarD.uniforms.uSpan = hr * 4;
+    const onBack = kit(v.skin).back;
+    if (onBack) placeBack(v, s, onBack, r, hr, len, RH, dt);
+  }
+
+  // A back Part's pieces for one Snake, and the drawn spine they stand on, for BACK_V. Each folds back flat where a
+  // stretch of its own body well ahead of it, or its head, passes over it with too little room above it: down at once,
+  // back up over BACK_UNFOLD seconds. Uses crossingLift's grid.
+  const spine = { x: 0, y: 0, z: 0 };
+  function placeBack(v, s, back, r, hr, len, RH, dt) {
+    const { X, Y, Z, Rr, n, stepD } = v, pieces = (v.pieces = backPieces(back.id, len, r, hr).slice(0, 16));
+    v.meshes.back.visible = pieces.length > 0;
+    if (!pieces.length) return;
+    const gap = Math.ceil((r * 6) / stepD), top = (j) => Z[j] + RH * (Rr[j] / r);
+    const at = (d) => {
+      const fi = Math.max(0, Math.min(n - 1.001, d / stepD)), i = Math.floor(fi), t = fi - i;
+      spine.x = X[i] + (X[i + 1] - X[i]) * t;
+      spine.y = Y[i] + (Y[i + 1] - Y[i]) * t;
+      spine.z = top(i) + (top(i + 1) - top(i)) * t;
+      return spine;
+    };
+    const P = v.backInst.data;
+    pieces.forEach((p, k) => {
+      let clear = Infinity; // the room above its base: the lowest underside over it, less the top of its back
+      if (!breaks.fold) {
+        for (let a = 0; a <= back.len + back.tall; a += 0.4) { // as far as it reaches folded back
+          const j = Math.min(n - 1, Math.round((p.d + a * p.k * r) / stepD)), tj = top(j);
+          cellsAround(X[j], Y[j], (i) => {
+            if (i > j - gap) return;
+            if (Math.hypot(X[i] - X[j], Y[i] - Y[j]) < Rr[i] * 1.05 + 0.3 * r) clear = Math.min(clear, Z[i] - RH * (Rr[i] / r) - tj);
+          });
+          if (j > gap && Math.hypot(s.x - X[j], s.y - Y[j]) < hr * 1.4) clear = Math.min(clear, v.HZ - tj);
+        }
+      }
+      const room = clear / r - 0.15, tall = back.tall * p.k;
+      const want = room >= tall ? 0 : Math.acos(Math.max(0, Math.min(1, room / tall)));
+      v.bfold[k] = want >= v.bfold[k] ? want : v.bfold[k] + (want - v.bfold[k]) * Math.min(1, dt / BACK_UNFOLD);
+      P[k * 4] = p.d; P[k * 4 + 1] = p.k; P[k * 4 + 2] = v.bfold[k]; P[k * 4 + 3] = 0;
+    });
+    for (let k = pieces.length; k < v.bfold.length; k++) v.bfold[k] = 0;
+    v.backInst.update(pieces.length * 16);
+    v.meshes.back.geometry.instanceCount = pieces.length;
+    // the spine from the first piece's front to as far as the last can reach, folded back
+    const last = pieces[pieces.length - 1], from = pieces[0].d;
+    const to = Math.min((n - 1) * stepD, last.d + (back.len + back.tall) * last.k * r), step = Math.max(1e-3, (to - from) / (BACK_NS - 1));
+    const su = v.u.back.uniforms, S = su.uSpine;
+    for (let q = 0; q < BACK_NS; q++) {
+      const b = at(from + q * step);
+      S[q * 4] = b.x; S[q * 4 + 1] = b.y; S[q * 4 + 2] = b.z; S[q * 4 + 3] = 0;
+    }
+    su.uSpineAt[0] = from; su.uSpineAt[1] = step; su.uSpineAt[2] = BACK_NS - 1; su.uSpineAt[3] = r;
   }
 
   // Points along a tail end's middle line, stepD apart from the tip out to its reach, after the body's last point, as

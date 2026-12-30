@@ -7,7 +7,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { PART_IDS, PART_NAMES, TAIL_END_IDS, headModel, tailEnd, tailTaper } from '../src/app/mesh3d.js';
+import { PART_IDS, PART_NAMES, TAIL_END_IDS, BACK_PART_IDS, BACK_FROM, BACK_REACH, HEAD_DRAWN, headModel, tailEnd, tailTaper, backPart, backPieces } from '../src/app/mesh3d.js';
+import { radiusFor, bodyLength, HEAD_SCALE } from '../src/logic/rules.js';
 import { skinColors, frontMap, layersOf, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
@@ -356,5 +357,36 @@ describe('tail ends (spec 8.2, issue 267)', () => {
     let last = Infinity;
     for (let e = 1; e >= 0; e -= 0.05) { const t = tailTaper(0.55, e); assert.ok(t <= last + 1e-12); last = t; }
     assert.ok(last < 0.85 * 0.5, `closes to ${last.toFixed(2)} at the tip`);
+  });
+});
+
+describe('Parts on the back (spec 8.2, issue 270)', () => {
+  // a Snake of Length L: its Body length, body radius and drawn head radius
+  const at = (L) => { const r = radiusFor(L); return { len: bodyLength(L), r, hr: r * HEAD_SCALE * HEAD_DRAWN }; };
+  const pieces = (id, L) => { const { len, r, hr } = at(L); return backPieces(id, len, r, hr); };
+  test('a Skin picks at most one, from the Parts library', () => {
+    for (const id of BACK_PART_IDS) assert.ok(PART_IDS.includes(id), id);
+    for (const name of names) assert.ok(json(name).parts.filter(({ id }) => BACK_PART_IDS.includes(id)).length <= 1, name);
+    assert.equal(backPart(json('plain')), null);
+    assert.equal(backPart({ name: 'test-fin', parts: [{ id: 'dorsal-fin' }] }).id, 'dorsal-fin');
+    assert.throws(() => backPart({ name: 'test-two-backs', parts: [{ id: 'dorsal-fin' }, { id: 'spikes' }] }), /more than one Part on the back/);
+  });
+  test('Fire\'s spikes: 1 at Length 10, 3 at 25, 6 at 60, 8 from about 200 on', () => {
+    assert.deepEqual([10, 25, 60, 200, 1000].map((L) => pieces('spikes', L).length), [1, 3, 6, 8, 8]);
+  });
+  test('the spikes stand from just behind the head, each front inside the smaller of 20 radii and 30% of the Body length, smaller toward the tail', () => {
+    for (const L of [10, 25, 60, 200, 1000]) {
+      const { len, r, hr } = at(L), list = pieces('spikes', L);
+      assert.equal(list[0].d, hr * BACK_FROM);
+      for (const p of list) assert.ok(p.d < Math.min(BACK_REACH * r, 0.3 * len), `Length ${L}: a spike's front ${(p.d / r).toFixed(1)} r from the head`);
+      for (let k = 1; k < list.length; k++) assert.ok(list[k].k < list[k - 1].k, `Length ${L}: spike ${k + 1} is smaller than the one before`);
+    }
+  });
+  test('Shark\'s fin: one, its front just behind the head, at any Length', () => {
+    for (const L of [10, 25, 60, 200, 1000]) {
+      const { hr } = at(L), list = pieces('dorsal-fin', L);
+      assert.equal(list.length, 1, `Length ${L}`);
+      assert.equal(list[0].d, hr * BACK_FROM);
+    }
   });
 });
