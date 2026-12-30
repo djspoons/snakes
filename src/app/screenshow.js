@@ -328,6 +328,10 @@ export const SCREENS = [
   { name: 'playing-swarm', round: 4, about: 'Playing a Swarm: its floor, badge symbol, the Length grown and the clock', show: (g) => g.play(10) },
   { name: 'playing-giant', round: 12, about: 'Playing a Giant: the biggest Snakes', show: (g) => g.play(10) },
   {
+    name: 'playing-two-lines', round: 89, about: 'A long Game\'s strip, Round 89 with 10 Lives and a four-digit Goal: on a phone held upright the bar and its Goal number take a second line',
+    show: (g) => g.play(20),
+  },
+  {
     name: 'playing-short', round: 1, about: 'Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet',
     show: (g) => (g.play(8), shortSnakes(g)),
   },

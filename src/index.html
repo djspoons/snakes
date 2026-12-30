@@ -155,7 +155,7 @@
   .cel-wrap.above.earns { margin-bottom: calc(min(40vmin, 300px) - min(8.25vmin, 42px) - 26px); }
   /* The "life lost" card: the failed Round's progress bar ("so close"), the Lives dropping by one, "Try again!" */
   .cel.lost { align-items: stretch; gap: 16px; }
-  .cel.lost .e-bar { gap: 8px; }
+  .cel.lost .e-bar { gap: 8px; min-height: 1.2em; }
   .cel.lost .e-bar .icon { width: 1.2em; height: 1.2em; }
   .cel.lost .e-bar .goal { font-size: 0.9em; }
   .cel.lost .lives { justify-content: center; gap: 6px; }
@@ -268,7 +268,8 @@
   .line .word { font-size: min(4vmin, 22px); color: #c9d2dc; align-self: flex-end; margin-bottom: 0.4em; }
   .e-round .icon { width: min(15vmin, 96px); height: min(15vmin, 96px); }
   .e-round .num { font-size: min(18vmin, 120px); line-height: 1; }
-  .e-bar { display: flex; align-items: center; width: 100%; gap: 8px; }
+  /* The row keeps the height it had with the flag by the Goal (issue 125), so nothing else on the screen moves. */
+  .e-bar { display: flex; align-items: center; width: 100%; gap: 8px; min-height: min(7vmin, 40px); }
   .e-bar .track { position: relative; flex: 1; height: min(4vmin, 24px); border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
   .e-bar .fillx { position: absolute; inset: 0 auto 0 0; background: var(--me); border-radius: 999px; }
   .e-bar .icon { width: min(7vmin, 40px); height: min(7vmin, 40px); }
