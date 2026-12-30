@@ -173,7 +173,7 @@ export function createScreens({
   // to 6px and its ends from 10px to 6px ('tight'), then the bar and its Goal number leave the row for a second line
   // under it ('two'). A Special Round's "+N" moves the same way, though it fits in the row down to the smallest phone.
   // Widths come from layout, not from what's drawn, so a pop or the Round badge's arrival (which scale things) never
-  // counts. ⏸ keeps its room while it's hidden.
+  // counts.
   const fitStrip = () => {
     if (strip.hidden || !cur) return;
     strip.classList.remove('tight', 'two');
@@ -186,7 +186,7 @@ export function createScreens({
     };
     const progress = cur.special ? text(grown) : STRIP_BAR_MIN + goal.offsetWidth + parseFloat(getComputedStyle(goal).marginLeft);
     const rest = [badge, lives, clock].filter((e) => !e.hidden).map((e) => e.offsetWidth);
-    const need = (gap) => [...rest, pauseBtn.offsetWidth || 44, progress].reduce((a, b) => a + b, 0) + gap * (rest.length + 1);
+    const need = (gap) => [...rest, pauseBtn.offsetWidth, progress].reduce((a, b) => a + b, 0) + gap * (rest.length + 1);
     if (need(parseFloat(cs.columnGap)) <= room()) return;
     strip.classList.add('tight');
     if (need(parseFloat(cs.columnGap)) <= room()) return;
@@ -219,12 +219,15 @@ export function createScreens({
   const endExit = end.querySelector('.pbtn');
   const exitCard = $('#exit');
   const pauseBtn = $('#pausebtn');
+  // The strip's last place keeps its button for the whole Round, so nothing in the strip moves (design.md, issue 125):
+  // ⏸ while a Round can be paused, ▶ while paused (it keeps playing), and an empty place while the Round is over.
   pauseBtn.innerHTML = SYM.pause;
   pauseBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    onPause();
+    if (pauseMode === 'play') onResume();
+    else if (pauseMode === 'pause') onPause();
   });
-  let pauseShown = false;
+  let pauseMode = null;
   hand.innerHTML = SYM.hand;
   hand2.innerHTML = SYM.hand;
   endExit.innerHTML = EXIT;
@@ -746,9 +749,16 @@ export function createScreens({
     hideStrip() {
       strip.hidden = true;
     },
-    // The ⏸ button shows while a Round can be paused: before the first touch and while playing.
-    setPauseButton(on) {
-      if (on !== pauseShown) pauseBtn.hidden = !(pauseShown = on);
+    // mode: 'pause' while a Round can be paused (before the first touch and while playing), 'play' while paused, null
+    // otherwise. Its place in the strip stays either way.
+    setPauseButton(mode) {
+      if (mode === pauseMode) return;
+      pauseMode = mode;
+      pauseBtn.classList.toggle('off', !mode);
+      if (mode) {
+        pauseBtn.innerHTML = mode === 'play' ? SYM.play : SYM.pause;
+        pauseBtn.setAttribute('aria-label', mode === 'play' ? 'Keep playing' : 'Pause');
+      }
     },
 
     // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round,

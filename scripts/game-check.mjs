@@ -1649,6 +1649,34 @@ try {
     }
   });
 
+  // 27. Nothing in the top strip moves for the whole Round (design.md, issue 125): pausing turns ⏸ into ▶, which keeps
+  //     playing, and once the Round is cleared ⏸'s place stays, empty.
+  job(async () => {
+    const { ctx, page } = await fresh('?round=9&sim=good', { viewport: { width: 410, height: 866 } });
+    await startRound(page, true);
+    const layout = () => page.evaluate(() =>
+      ['badge', 'lives', 'bar', 'clock', 'pausebtn'].map((id) => {
+        const e = document.getElementById(id);
+        return `${id} ${e.offsetLeft},${e.offsetTop} ${e.offsetWidth}×${e.offsetHeight}`;
+      }).join('; '));
+    const button = () => page.evaluate(() => {
+      const b = document.getElementById('pausebtn');
+      return { label: b.getAttribute('aria-label'), seen: getComputedStyle(b).visibility === 'visible' };
+    });
+    const playing = await layout();
+    await pauseButton(page);
+    const b = await button();
+    ok(b.seen && b.label === 'Keep playing', `paused, ⏸ is ▶, "Keep playing" (${b.label})`);
+    ok((await layout()) === playing, 'paused, nothing in the strip moves');
+    await page.click('#pausebtn');
+    await waitFor(page, () => window.__game.state === 'playing');
+    ok((await button()).label === 'Pause', '▶ keeps playing, and it turns back into ⏸');
+    await endRound(page, 'clear');
+    await waitFor(page, () => window.__game.state !== 'playing');
+    ok(!(await button()).seen && (await layout()) === playing, 'once the Round is cleared, ⏸ goes but its place stays, so nothing moves');
+    await ctx.close();
+  });
+
   await runJobs();
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the

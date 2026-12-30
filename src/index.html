@@ -103,10 +103,13 @@
   #clock span { position: absolute; inset: 5px; border-radius: 50%; background: #0c1119; display: grid; place-items: center; font-size: 15px; }
   #clock.hurry { animation: hurry 0.5s ease-in-out infinite alternate; }
   @keyframes hurry { to { transform: scale(1.18); } }
-  /* ⏸ at the end of the strip pauses while playing (and before the first touch) */
+  /* ⏸ at the end of the strip pauses while playing (and before the first touch); while paused it's ▶, which keeps
+     playing. When the Round is over its place stays, empty, so nothing in the strip moves. */
   #pausebtn { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 13px; background: rgba(255,255,255,0.12);
     color: #fff; pointer-events: auto; touch-action: none; }
   #pausebtn:active { background: rgba(255,255,255,0.3); }
+  #pausebtn.off { visibility: hidden; pointer-events: none; }
+  #pausebtn .play { transform: translateX(2px); }
 
   /* ---- middle of the screen: Round start, pause, the card for a Round that scores */
   #center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -652,7 +655,7 @@
     <div id="lives" aria-label="Lives"><span class="n"></span></div>
     <div id="bar"><div id="track"><div id="fill"></div></div><div id="goal"></div><div id="grown" hidden></div></div>
     <div id="clock" hidden><span></span></div>
-    <button id="pausebtn" aria-label="Pause" hidden></button>
+    <button id="pausebtn" class="off" aria-label="Pause"></button>
   </div>
   <div id="center"></div>
 </div>

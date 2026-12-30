@@ -44,7 +44,7 @@ as "When I tap this, I will…".
 | Button | Picture | Where | What changes |
 | --- | --- | --- | --- |
 | Play | ▶ | Title screen | A Game starts |
-| Keep playing | ▶ | Pause screen, "Exit this Game?" | The Round goes on |
+| Keep playing | ▶ | Pause screen, "Exit this Game?", the top strip while paused (no word) | The Round goes on |
 | Exit | An open door | Pause screen (the card asks first), end screen | You leave the Game, back to the title screen |
 | Save | ✓ | Settings, choosing a Skin † | The game uses your pick from now on |
 | Add egg | ✓ | A friend's egg, the paste box | The egg joins your shelf |
@@ -64,7 +64,7 @@ as "When I tap this, I will…".
 
 - **Save or Keep?** Save can be changed later. Keep is for good.
 - **Settings and About are names.** That's for a button that only opens a place, and the card has the same name.
-- **⏸ stands alone,** since the top strip has no room for a word. The eggs on the shelf are things, not buttons.
+- **⏸ stands alone,** since the top strip has no room for a word, and so does the ▶ that takes its place while paused. The eggs on the shelf are things, not buttons.
 
 A new button gets a row here before it's built. If its last column is hard to fill in, it may be doing two things.
 
@@ -161,6 +161,8 @@ The top strip is the only place on screen during a Round. Its job is how this Ro
 - **No words.** The Round is a flag and its number, as on the Round start and the end screen. In a Special Round, its
   kind's symbol takes the flag's place, as on its Round start. The flag means Round and nothing else, so the end of the
   progress bar shows the Goal Length as a number on its own.
+- **Fixed for the whole Round.** Its things and their places stay the same from the Round start to its end. While
+  paused, ⏸ turns into ▶, which keeps playing; once the Round is over, ⏸'s place stays, empty.
 - **One row,** at the top center inside the safe area, up to 500px wide, with a second line only when it's tight
   (below). Nothing in it runs past its ends.
 - **What never shrinks:** the numbers, which keep their width as they tick, the symbols, and ⏸ at 44px.
