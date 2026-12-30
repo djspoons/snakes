@@ -116,6 +116,23 @@ function crossingSelf(g) {
   g.freeze();
 }
 
+// The Player heading right and a little up, in a gentle wave, so a Part on its back is seen from the side (spec 8.2).
+// Then the world holds still.
+function sideways(g) {
+  const p = g.world.player, t = p.trail;
+  p.L = 60;
+  p.r = radiusFor(p.L);
+  p.angle = -0.3;
+  const len = bodyLength(p.L), bx = -Math.cos(p.angle), by = -Math.sin(p.angle), nx = by, ny = -bx;
+  const at = (d) => { const w = Math.sin((d / len) * Math.PI * 2) * p.r * 2.5; return [p.x + bx * d + nx * w, p.y + by * d + ny * w]; };
+  const n = Math.ceil(len / SP) + 2;
+  t.n = 0;
+  for (let i = n - 1; i >= 0; i--) t.push(...at((i + 1) * SP));
+  p.px = p.x;
+  p.py = p.y;
+  g.freeze();
+}
+
 // Food going into an open mouth (spec 8.2): the Player with Super Magnet, a short run of Food ahead of it, some
 // already pulled in and bending toward the middle of the mouth. Then the world holds still.
 function eatingFood(g) {
@@ -326,6 +343,11 @@ export const SCREENS = [
   { name: 'playing-cute', round: 6, skin: 'cute', about: 'The Cute Skin on the Player\'s Snake (?skin=cute), crossing itself: salmon and magenta hearts in ink outlines down the back, ending in its heart tail; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
   { name: 'playing-eagle-eating', round: 5, skin: 'eagle', settle: 0.5, about: 'The Eagle Skin (?skin=eagle) with its mouth open on Food: the yellow hooked beak and lower beak, the dark crest', show: (g) => (g.play(6), eatingFood(g)) },
   { name: 'playing-humm-eating', round: 5, skin: 'humm', settle: 0.5, about: 'The Hummingbird Skin (?skin=humm) with its mouth open on Food: the long needle, the plume crest', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-king', round: 6, skin: 'king', about: 'The King Skin on the Player\'s Snake (?skin=king), crossing itself: yellow rings, black bands and red patches, with scale lines fading out toward the spine; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
+  { name: 'playing-king-eating', round: 5, skin: 'king', settle: 0.5, about: 'The King Skin (?skin=king) with its mouth open on Food: a red band round the eyes, a black snout, yellow at the back of the head', show: (g) => (g.play(6), eatingFood(g)) },
+  // Parts on the back, as ?back= puts them on the Player's Snake (spec 8.2, 14), until the Shark and Fire Skins wear them
+  { name: 'playing-fin', round: 6, back: 'fin', about: 'Shark\'s fin standing on the Player\'s back (?back=fin), seen from the side; Bots keep Plain', show: (g) => (g.play(4), sideways(g)) },
+  { name: 'playing-spikes', round: 6, back: 'spikes', about: 'Fire\'s spikes standing along the Player\'s back (?back=spikes), seen from the side; Bots keep Plain', show: (g) => (g.play(4), sideways(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },

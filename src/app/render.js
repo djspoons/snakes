@@ -12,7 +12,7 @@ import {
   JOYSTICK_R,
 } from '../logic/rules.js';
 import { has } from '../logic/power-ups.js';
-import { createMeshSnakes, K } from './mesh3d.js';
+import { createMeshSnakes, K, BACK_PART_IDS } from './mesh3d.js';
 import { loadSkins } from './skin-folders.js';
 import { timeToMouth } from '../logic/mouth.js';
 
@@ -244,7 +244,7 @@ const MAGNET_FIELD = 0xa070ff; // the glow: a purple between the two
 const FANGS_GLOW = 0xff3a46; // the glow of Fangs round the head (a placeholder, issue 305)
 const SCALES_SHINE = 0x3fe0cf; // Scales' shine along the body (a placeholder, issue 305)
 
-export async function createRenderer(host, { playerSkin = 'plain', skinAll = false } = {}) {
+export async function createRenderer(host, { playerSkin = 'plain', skinAll = false, backPart = null } = {}) {
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -373,13 +373,19 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
   const wallLayer = new Container();
   world.addChild(arenaLayer, shadowLayer, jawLayer, foodLayer, remainsLayer, fxUnderLayer, powerLayer, abilityLayer, snakeLayer, flameLayer, fxLayer, labelLayer, wallLayer);
 
+  // The Length numbers are drawn once, here, so they wait for Nunito (src/index.html), the game's typeface,
+  // but never more than 3 seconds: a font that never comes leaves them in Arial rather than the game stuck.
+  await Promise.race([
+    document.fonts?.load('bold 40px Nunito').catch(() => {}),
+    new Promise((done) => setTimeout(done, 3000)),
+  ]);
   BitmapFont.install({
     name: 'LengthFont',
     chars: '0123456789',
     resolution: 2,
     padding: 6,
     dynamicFill: true,
-    style: { fontFamily: 'Arial', fontWeight: 'bold', fontSize: 40, fill: 0xffffff, stroke: { color: 0x05070a, width: 7, join: 'round' } },
+    style: { fontFamily: 'Nunito, Arial', fontWeight: 'bold', fontSize: 40, fill: 0xffffff, stroke: { color: 0x05070a, width: 7, join: 'round' } },
   });
 
   const hud = new Container();
@@ -625,7 +631,15 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
   const views = new Map();
   const spare = [];
   // The 3D model (mesh3d.js)
-  const S3 = createMeshSnakes({ shadowLayer, jawLayer, skins: await loadSkins(), playerSkin, everyone: skinAll });
+  // ?back= (spec 14): the Player's Skin, with that Part on the back in place of any it has, under a name of its own
+  const skins = await loadSkins();
+  let worn = playerSkin;
+  if (backPart) {
+    const { skin } = skins[playerSkin];
+    worn = `${playerSkin}+${backPart}`;
+    skins[worn] ??= { ...skins[playerSkin], skin: { ...skin, name: worn, parts: [...skin.parts.filter(({ id }) => !BACK_PART_IDS.includes(id)), { id: backPart }] } };
+  }
+  const S3 = createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin: worn, everyone: skinAll });
   let curWorld = null;
   // A piece the magnet is pulling in is drawn bending toward the middle of the mouth, reaching it as it's eaten
   // (spec 8.2). Drawing only: the game still pulls it toward the head's center.
@@ -876,6 +890,8 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
         }
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
         if (e.type === 'power-up') addFx(e.x, e.y, POWER_BURST[e.kind], 10, e.snake.isPlayer ? 70 : 40, 0.4);
+        // A Head-on won takes the loser's abilities: the same burst as eating one, at the winner's head.
+        if (e.type === 'steal') for (const k of e.kinds) addFx(e.x, e.y, POWER_BURST[k], 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }

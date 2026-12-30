@@ -753,9 +753,11 @@ export function createScreens({
       showVersion('pause', true);
       dim.classList.add('on');
       hands(null); // the drawn hands come back with the Round start, if the Round is still waiting
+      // "Paused" above the waiting head and the buttons below it, so neither covers the head or its ring (spec 8.6).
       const el = setCenter(
-        `<div class="pausebig">${SYM.pause}</div><div class="word">Paused</div>` +
+        `<div class="ptop"><div class="pausebig">${SYM.pause}</div><div class="word">Paused</div></div>` +
           `<div class="pbtns"><button class="pbtn resume">${KEEP_PLAYING}</button><button class="pbtn exit">${EXIT}</button></div>`,
+        'enter pause',
       );
       el.querySelector('.resume').addEventListener('pointerdown', (e) => {
         e.stopPropagation();

@@ -3,6 +3,7 @@
 
 // Renders assets/charm-egg-preview.png, the Charm link preview picture (issue 159):
 //   node research/prototypes/charm-preview/render.js assets/charm-egg-preview.png
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { SHAPE as P, SPOTS as SP } from '../../../src/app/egg-paths.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -50,11 +51,15 @@ function scene(light) {
     <rect width="1200" height="630" fill="url(#vig)"/>
   </svg>`;
 }
-const text = `<div style="position:absolute;left:560px;top:0;bottom:0;display:flex;align-items:center;max-width:580px;font:800 64px ui-rounded,system-ui,sans-serif;color:#fff;line-height:1.05"><div>A friend sent you a <span style="color:#ffd23f">Snake</span> egg!<div style="font-size:30px;font-weight:600;color:#c9d2dc;margin-top:22px">Tap to get your egg!</div></div></div>`;
+// The words are in the game's typeface, Nunito (spec section 8.1), from the copy the game ships.
+const nunito = readFileSync(new URL('../../../src/vendor/nunito/nunito.woff2', import.meta.url)).toString('base64');
+const face = `<style>@font-face { font-family: Nunito; src: url(data:font/woff2;base64,${nunito}) format("woff2"); font-weight: 200 1000; }</style>`;
+const text = `<div style="position:absolute;left:560px;top:0;bottom:0;display:flex;align-items:center;max-width:580px;font:900 64px Nunito;color:#fff;line-height:1.05"><div>A friend sent you a <span style="color:#ffd23f">Snake</span> egg!<div style="font-size:30px;font-weight:700;color:#c9d2dc;margin-top:22px">Tap to get your egg!</div></div></div>`;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
   {
-    await p.setContent(`<body style="margin:0;position:relative;width:1200px;height:630px">${scene('#ffcf7a')}${text}</body>`);
+    await p.setContent(`${face}<body style="margin:0;position:relative;width:1200px;height:630px">${scene('#ffcf7a')}${text}</body>`);
+    await p.evaluate(() => document.fonts.ready);
     await p.screenshot({ path: process.argv[2] });
   }
   await b.close();

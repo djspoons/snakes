@@ -37,7 +37,7 @@ The side-to-side wave drawn along a Snake's body behind its neck, while the head
 _Avoid_: Wiggle, wave (alone), undulation
 
 **Skin**:
-How a Snake looks: the Parts it is made of and the patterns and colors painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colors, as **Tiger**, **Wolf**, **Cute**, **Eagle** and **Hummingbird** do, or take the Snake's own color, as **Plain** does. Plain is worn by every Snake; the others are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
+How a Snake looks: the Parts it is made of and the patterns and colors painted on them (its back pattern, its belly pattern, its head pattern). Every Skin has a head and a body, and picks its other Parts (snout, eyes, teeth, nose, ears and so on) from the Parts library. Every Snake wears exactly one Skin. A Skin can set all of a Snake's colors, as **Tiger**, **Wolf**, **Cute**, **Eagle**, **Hummingbird** and **King** do, or take the Snake's own color, as **Plain** does. Plain is worn by every Snake; the others are hidden from Players and shown only by a testing aid. A Skin never names a Seam. A Skin isn't a Charm, though both can be shared by link.
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Pattern piece**:
@@ -45,12 +45,16 @@ A patch of a Skin's pattern that hangs together, whatever its colors: a stripe, 
 _Avoid_: Mark, spot, blotch, piece (alone, where it could mean Food)
 
 **Part**:
-One piece of a Snake's model. The head (an upper head over a lower jaw) and the body are on every Snake; every other Part (a snout or beak, eyes, teeth, a nose, ears, a crest, a hat, a tail end) comes from the Parts library, and none of them changes play. A **fixed** Part keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping); eyes, teeth, a nose, ears and a crest are fixed. The head and body aren't: the mouth opens and the body bends.
+One piece of a Snake's model. The head (an upper head over a lower jaw) and the body are on every Snake; every other Part (a snout or beak, eyes, teeth, a nose, ears, a crest, a hat, a tail end, a Part on the back) comes from the Parts library, and none of them changes play. A **fixed** Part keeps its place and shape on the head in every pose, though it may turn on a joint of its own (an eye looking, a wing flapping); eyes, teeth, a nose, ears and a crest are fixed. The head and body aren't: the mouth opens and the body bends.
 _Avoid_: Fixture, add-on, accessory, attachment, component
 
 **Tail end**:
 A Part lying flat on the floor behind the tail's tip, such as Cute's heart or Shark's flukes. It is rigid and fixed to the tip, and turns to point the way the tail points. A Skin picks at most one; without one, the tail tapers to a point.
 _Avoid_: tail tip (that is the end of the body itself), tail fin, tail piece
+
+**Part on the back**:
+A Part standing up on the spine just behind the head, such as Shark's fin or Fire's spikes. It bends with the body, keeps to the stretch the body never crosses in ordinary play, and folds flat where the body passes over it all the same. A Skin picks at most one.
+_Avoid_: back part (in prose), dorsal (alone), fixture, crest (that is on the head)
 
 **Parts library**:
 The shared set of Parts a Skin picks from by name. Each Part is checked once against the rules for how parts move, so a Skin that only picks from the library needs no such check.
