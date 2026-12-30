@@ -97,6 +97,17 @@ export function topUpPowerUps(w) {
   }
 }
 
+// Snake winner just won a Head-on against loser (spec 4.10, issue 236): it takes every ability the loser had, for the
+// time the loser had left. For a kind the winner has already, it keeps the longer of the two times: times don't add up.
+export function stealAbilities(w, winner, loser) {
+  const kinds = KINDS.filter((k) => loser.abilities[k] > 0);
+  for (const k of kinds) {
+    winner.abilities[k] = Math.max(winner.abilities[k], loser.abilities[k]);
+    loser.abilities[k] = 0;
+  }
+  if (kinds.length) w.events.push({ type: 'steal', snake: winner, from: loser, kinds, x: winner.x, y: winner.y });
+}
+
 // A step's time off every ability Snake s has.
 export function runDown(s, dt) {
   for (const k of KINDS) s.abilities[k] = Math.max(0, s.abilities[k] - dt);
