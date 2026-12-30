@@ -152,11 +152,11 @@ describe('Cute (spec 8.2)', () => {
   });
 });
 
-describe('King (spec 8.2, issue 308)', () => {
-  const body = () => layersOf(picture('king', 'body.png').data);
+describe('Mountain Kingsnake (spec 8.2, issue 308)', () => {
+  const body = () => layersOf(picture('mtn', 'body.png').data);
   const row = (layer, y) => layer.subarray(y * BODY_W, (y + 1) * BODY_W);
   test('its colors are fixed, whatever the Snake\'s color', () => {
-    assert.deepEqual(skinColors(json('king'), 0xffcc33), skinColors(json('king'), 0x3a7bd5));
+    assert.deepEqual(skinColors(json('mtn'), 0xffcc33), skinColors(json('mtn'), 0x3a7bd5));
   });
 
   test('four red patches a side to a repeat, one pair of them joined over the spine', () => {
@@ -175,7 +175,7 @@ describe('King (spec 8.2, issue 308)', () => {
   });
 
   test('its head is red round the eyes, with black before and behind, and yellow at the back', () => {
-    const [black, red] = layersOf(picture('king', 'head.png').data);
+    const [black, red] = layersOf(picture('mtn', 'head.png').data);
     const color = (u, v) => { // u forward and v to the right, in head radii
       const i = Math.floor(((v + 1.1) / 2.2) * HEAD_N) * HEAD_N + Math.floor(((u + 1.3) / 2.8) * HEAD_N);
       return red[i] > 127 ? 'red' : black[i] > 127 ? 'black' : 'yellow';

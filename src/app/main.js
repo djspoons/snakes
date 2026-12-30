@@ -57,10 +57,10 @@ const asApp = params.get('as') === 'app';
 // without playing to it. Nothing is saved.
 const bestParam = Number(params.get('best'));
 const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >= 0 ? Math.min(bestParam, 9999999) : null;
-// ?skin=tiger, wolf, cute, eagle, humm or king: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It
+// ?skin=tiger, wolf, cute, eagle, humm or mtn: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It
 // changes only the look, so a Game played with it saves as usual. A ?screen= may put it on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
-const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm', 'king'].includes(askedSkin) ? askedSkin : 'plain';
+const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm', 'mtn'].includes(askedSkin) ? askedSkin : 'plain';
 // ?back=fin or spikes: the Player's Snake wears Shark's fin or Fire's spikes on its back, over whatever Skin it wears,
 // until the Shark and Fire Skins are built (spec 14). It changes only the look. A ?screen= may put it on too.
 const askedBack = params.get('back') ?? shown?.back;

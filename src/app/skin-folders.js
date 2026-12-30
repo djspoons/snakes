@@ -14,9 +14,9 @@ import eagleHead from '../../skins/eagle/head.png';
 import hummSkin from '../../skins/humm/skin.json';
 import hummBody from '../../skins/humm/body.png';
 import hummHead from '../../skins/humm/head.png';
-import kingSkin from '../../skins/king/skin.json';
-import kingBody from '../../skins/king/body.png';
-import kingHead from '../../skins/king/head.png';
+import mtnSkin from '../../skins/mtn/skin.json';
+import mtnBody from '../../skins/mtn/body.png';
+import mtnHead from '../../skins/mtn/head.png';
 import plainSkin from '../../skins/plain/skin.json';
 import plainBody from '../../skins/plain/body.png';
 import plainHead from '../../skins/plain/head.png';
@@ -34,7 +34,7 @@ export const SKINS = {
   cute: { ...cuteSkin, pictures: { body: cuteBody, head: cuteHead } }, // hidden: only ?skin=cute
   eagle: { ...eagleSkin, pictures: { body: eagleBody, head: eagleHead } }, // hidden: only ?skin=eagle
   humm: { ...hummSkin, pictures: { body: hummBody, head: hummHead } }, // hidden: only ?skin=humm
-  king: { ...kingSkin, pictures: { body: kingBody, head: kingHead } }, // hidden: only ?skin=king
+  mtn: { ...mtnSkin, pictures: { body: mtnBody, head: mtnHead } }, // hidden: only ?skin=mtn
 };
 
 // Every Skin's pictures as canvases, decoded once: { body, front, head } by name.
