@@ -1,10 +1,10 @@
 {
-  "name": "king",
+  "name": "mtn",
   "bellyLine": false,
   "colors": {
-    "back": { "fixed": "#f2d22e" },
+    "back": { "fixed": "#f5e27c" },
     "backPattern": [{ "fixed": "#4a4542" }, { "fixed": "#e0392b" }, { "fixed": "#7a3212" }],
-    "belly": { "fixed": "#f2d22e" },
+    "belly": { "fixed": "#f5e27c" },
     "bellyPattern": [{ "fixed": "#4a4542" }, { "fixed": "#e0392b" }, { "fixed": "#7a3212" }],
     "eye": { "fixed": "#fff6d8" },
     "iris": { "fixed": "ink" },
