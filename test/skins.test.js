@@ -152,7 +152,7 @@ describe('Cute (spec 8.2)', () => {
   });
 });
 
-describe('King Mountain (spec 8.2, issue 308)', () => {
+describe('Mountain Kingsnake (spec 8.2, issue 308)', () => {
   const body = () => layersOf(picture('mtn', 'body.png').data);
   const row = (layer, y) => layer.subarray(y * BODY_W, (y + 1) * BODY_W);
   test('its colors are fixed, whatever the Snake\'s color', () => {
