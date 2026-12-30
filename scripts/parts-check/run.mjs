@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The parts-and-motion checker (spec 12, rules 1 to 9). npm run parts-check -- [options]
-//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm,flukes,faces); --proof adds every rule-breaking model
+//   --models plain,wolf  which models (page.js MODELS; default plain,tiger,wolf,cute,eagle,humm,flukes,faces,fin,spikes); --proof adds every rule-breaking model;
+//                        --only-proof runs the rule-breaking models alone
 //   --scenes a,b          only these scenes of the motion set; --every N  check every Nth frame (default 2)
 //   --workers N           browsers at once, each playing its share of the scenes (default 4)
 //   --out dir             where the report goes (default parts-check-report/)
@@ -24,8 +25,8 @@ import { SCENES } from './scenes.js';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..');
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw', 'tail-stiff'];
-const models = [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm,flukes,faces').split(','), ...(args.includes('--proof') ? PROOF : [])];
+const PROOF = ['shape-off', 'collar-fade', 'round-off', 'bump-off', 'bend-old', 'loose-eyes', 'hat', 'one-slice', 'lab-jaw', 'tail-stiff', 'fold-off'];
+const models = args.includes('--only-proof') ? PROOF : [...opt('--models', 'plain,tiger,wolf,cute,eagle,humm,flukes,faces,fin,spikes').split(','), ...(args.includes('--proof') ? PROOF : [])];
 const every = +opt('--every', 2), workers = +opt('--workers', 4), outDir = opt('--out', join(root, 'parts-check-report'));
 const scenes = opt('--scenes', null)?.split(',') ?? SCENES.map((s) => s.name);
 const knownFile = join(here, 'known-faults.json'), seamFile = join(root, 'scripts/seam-list.json');
@@ -103,9 +104,12 @@ const problems = [];
 for (const r of results) {
   if (r.rule) {
     const ru = r.rules.find((x) => x.id === r.rule);
-    // a part of the motion set may hold no scene that breaks the rule, so only a whole run can say it isn't caught
-    r.verdict = ru.frames ? `fails rule ${r.rule}, as it must` : whole ? `does not fail rule ${r.rule}` : `did not fail rule ${r.rule} in this part of the motion set`;
-    if (!ru.frames && whole) problems.push(`${r.model}: ${r.verdict}`);
+    // a model that names the kind of fault it must show (its Skin's shapes have other faults under the same rule) must
+    // show that kind; a part of the motion set may hold no scene that breaks the rule, so only a whole run can say it isn't caught
+    const caught = r.kind ? Object.keys(ru.kinds).some((k) => k.startsWith(r.kind)) : ru.frames > 0;
+    const what = `rule ${r.rule}${r.kind ? ` ("${r.kind} …")` : ''}`;
+    r.verdict = caught ? `fails ${what}, as it must` : whole ? `does not fail ${what}` : `did not fail ${what} in this part of the motion set`;
+    if (!caught && whole) problems.push(`${r.model}: ${r.verdict}`);
     continue;
   }
   const extra = [];

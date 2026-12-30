@@ -239,6 +239,8 @@ const SHOWS = {
   'eagle-crest': ['#56261a', '#d66028', '#964628'], 'plume-crest': ['#2e42cd', '#cca4e6', '#70c4ec'],
   // tail ends: where each meets the tail's tip
   'heart-tail': ['#cf2fc4'], flukes: ['back'],
+  // Parts on the back: where each stands on the spine
+  'dorsal-fin': ['back'], spikes: ['#fad433', '#db2b21'],
 };
 
 // Where a Part's color differs from the head's, its seam must be one that never moves. The mouth line is the one
