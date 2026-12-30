@@ -24,7 +24,7 @@
         { "skill": "medium", "count": 2, "length": [12, 18] },
         { "skill": "medium", "count": 1, "length": [30, 40] }
       ],
-      "targetTime": 38.2
+      "targetTime": 37.3
     },
     {
       "round": 4, "kind": "swarm", "startLength": 15, "botLimitBase": 70, "food": 0.35, "powerUps": { "speed": 3 }, "density": 7, "bellSeconds": 49,
@@ -41,7 +41,7 @@
         { "skill": "good", "count": 1, "length": [12, 18] },
         { "skill": "medium", "count": 1, "length": [45, 55] }
       ],
-      "targetTime": 41.1
+      "targetTime": 41
     },
     {
       "round": 6, "kind": "regular", "startLength": 25, "goalLength": 170, "food": 1, "powerUps": { "speed": 2, "magnet": 1, "fangs": 2 }, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 65,
@@ -52,7 +52,7 @@
         { "skill": "good", "count": 1, "length": [18, 25] },
         { "skill": "medium", "count": 1, "length": [55, 65] }
       ],
-      "targetTime": 43.7
+      "targetTime": 44.4
     },
     {
       "round": 7, "kind": "regular", "startLength": 30, "goalLength": 210, "food": 1, "powerUps": { "speed": 1, "magnet": 3, "scales": 1 }, "density": 1.4, "timeLimitFactor": null, "aimSeconds": 75,
@@ -62,7 +62,7 @@
         { "skill": "medium", "count": 3, "length": [20, 28] },
         { "skill": "medium", "count": 1, "length": [80, 100] }
       ],
-      "targetTime": 48.9
+      "targetTime": 47.4
     },
     {
       "round": 8, "kind": "feast", "startLength": 30, "botLimitBase": 155, "food": 2.9, "powerUps": { "speed": 1, "magnet": 2 }, "density": 1.4, "bellSeconds": 25,
@@ -81,7 +81,7 @@
         { "skill": "good", "count": 1, "length": [15, 25] },
         { "skill": "medium", "count": 1, "length": [80, 100] }
       ],
-      "targetTime": 65.2
+      "targetTime": 65.6
     },
     {
       "round": 10, "kind": "regular", "startLength": 40, "goalLength": 290, "food": 1, "powerUps": { "speed": 4, "magnet": 1, "fangs": 1 }, "density": 0.7, "timeLimitFactor": 1.76, "aimSeconds": 95,
