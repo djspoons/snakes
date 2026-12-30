@@ -108,10 +108,19 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
 - The card has no timer, and its Exit sits clear of the button that opened it, so a double tap can't leave the Game.
 - "Exit this Game?" takes the pause screen's place, over the dimmed Arena.
 
+**Where it sits**
+
+- **A card over the title screen** sits in the middle of the screen.
+- **A card after a Round** (cleared, a Special Round's end, "life lost") sits in the middle of the room under the top
+  strip, at least 24px from it. The Round is over, so there's no waiting head to keep clear. The card takes its full
+  height from the start, with rows that come later only fading in, so it never moves.
+
 **Size**
 
 - A card is the screen's width less 16px each side, up to 480px. When the screen is wider than tall, About, the install
-  steps and making an egg go up to 640px.
+  steps and making an egg go up to 640px. So does the card after a cleared or Special Round on a short screen wider
+  than tall, like a phone on its side, where its two halves, what the Round did and what it adds up to, sit side by
+  side so it fits under the strip.
 - Its words are at least 16px. Sizing a card by the short side of the screen makes it too small on a phone on its side.
 - Put things side by side before letting a card scroll.
 - **Only About scrolls.** The install steps show every step at once, in two columns when the screen is wider than tall. (On a screen smaller than any phone we know of, they scroll rather than run off the top.)
