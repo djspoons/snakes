@@ -6,7 +6,7 @@
 // run.mjs reads the folders and writes the report, and test/skin-check.test.js proves each rule on a Skin that breaks it.
 
 import { skinColors, frontMap, BELLY_HALF, BODY_W as W, BODY_H as H, HEAD_N as N, PERIOD, FRONT_PAD, NO_PIECE, PATTERN_U, PATTERN_V } from '../../src/app/skins.js';
-import { COLLAR, HEAD_DRAWN, PART_IDS, upperHead } from '../../src/app/mesh3d.js';
+import { COLLAR, HEAD_DRAWN, PART_IDS, BUILT_IN_COLORS, partFaults, upperHead } from '../../src/app/mesh3d.js';
 import { ARENA_TINT, BOT_COLORS, PLAYER_COLOR, MIN_R, MAX_R, headRadius } from '../../src/logic/rules.js';
 
 export const RULES = {
@@ -14,7 +14,7 @@ export const RULES = {
   11: { title: 'Contrast only on fixed seams', hint: "Give the Part the head's own color where it meets the head, or make its seam a fixed one (a change to the model, checked by the parts-and-motion checker). The mouth line is the one sliding seam that may contrast." },
   12: { title: 'The body pattern tiles', hint: 'Draw each piece that runs over an edge of body.png again at the opposite edge, and space an even pattern (such as belly scales) so the repeat (512 pixels) divides evenly.' },
   13: { title: 'Easy to see on every floor', hint: 'Make the back and the belly lighter, or more different from the darkest floors.' },
-  14: { title: 'Parts come from the Parts library', hint: 'Pick a Part from the library, or add the new Part to it first, checked by the parts-and-motion checker.' },
+  14: { title: 'Parts come from the Parts library', hint: 'Pick a Part from the library, or add the new Part to it first, checked by the parts-and-motion checker. Pick only the choices a Part offers (PART_CHOICES in src/app/mesh3d.js), and give the beak, glint and mouth colors fixed, since they are built into the head.' },
   15: { title: 'Pattern pieces are whole at the collar', hint: 'Break the piece up, so that each piece begins and ends within one repeat and stays clear of the next.' },
   layers: { title: 'Every layer has a color', hint: 'Add a color to that pattern in skin.json, or take the layer out of the picture.' },
 };
@@ -107,9 +107,18 @@ function tilesAlone(body) {
   };
 }
 
+// Each Part, and each choice made for it, is one the library offers; and the colors built into the head model (the beak,
+// the glint, the inside of the mouth) are fixed.
 function fromLibrary(skin) {
   const missing = skin.parts.map((p) => p.id).filter((id) => !PART_IDS.includes(id));
-  return { pass: !missing.length, detail: missing.length ? `not in the Parts library: ${missing.join(', ')}` : skin.parts.map((p) => p.id).join(', ') };
+  const wrong = [
+    ...(missing.length ? [`not in the Parts library: ${missing.join(', ')}`] : []),
+    ...skin.parts.filter((p) => PART_IDS.includes(p.id)).flatMap(partFaults),
+    ...BUILT_IN_COLORS.filter((c) => skin.colors[c] && !skin.colors[c].fixed).map((c) => `its ${c} color changes with the Snake's, but it is built into the head, so it must be fixed`),
+  ];
+  const picked = skin.parts.map(({ id, headPattern, ...choices }) => id + (Object.keys(choices).length ? ` (${Object.entries(choices).map(([k, v]) => `${k} ${v}`).join(', ')})` : '')).join(', ');
+  const built = BUILT_IN_COLORS.filter((c) => skin.colors[c]).map((c) => `${c} ${skin.colors[c].fixed}`);
+  return { pass: !wrong.length, detail: wrong.join('; ') || picked + (built.length ? `; built in: ${built.join(', ')}` : '') };
 }
 
 // Each piece the Player sees, joined over the spine and the repeat's end as it is on the body, must be hidden or shown
@@ -226,7 +235,7 @@ const SHOWS = {
   teeth: ['#fff8e8'], eye: ['eye'], nostrils: ['nose'],
   'cat-eye': ['eye'], 'cat-nose': ['nose'], 'round-ears': ['back', 'ear'],
   'almond-eye': ['eye'], 'dog-nose': ['nose'], 'pointed-ears': ['back', 'ear'],
-  'hooked-beak': [], 'needle-beak': [], 'heart-ears': ['back', 'ear'],
+  'hooked-beak': [], 'needle-beak': [], 'heart-ears': ['back', 'ear'], 'shark-teeth': ['#fff8e8'],
   'eagle-crest': ['#56261a', '#d66028', '#964628'], 'plume-crest': ['#2e42cd', '#cca4e6', '#70c4ec'],
   // tail ends: where each meets the tail's tip
   'heart-tail': ['#cf2fc4'], flukes: ['back'],
@@ -241,7 +250,8 @@ function contrastFixed(k, skin, seams) {
   for (const { id } of skin.parts) {
     if (!PART_IDS.includes(id)) continue; // rule 14's to judge
     if (!SHOWS[id]) { wrong.push(`this checker doesn't know which colors ${id} shows (SHOWS, in scripts/skin-check/check.js)`); continue; }
-    const differs = SHOWS[id].map((c) => (c.startsWith('#') ? rgb(parseInt(c.slice(1), 16)) : k[c] ?? k.back)).filter((c) => !same(c, k.back));
+    const shows = SHOWS[id];
+    const differs = shows.map((c) => (c.startsWith('#') ? rgb(parseInt(c.slice(1), 16)) : k[c] ?? k.back)).filter((c) => !same(c, k.back));
     if (!differs.length) continue;
     const fixed = seams.fixed.includes(id);
     (fixed ? fine : wrong).push(`${id}, ${differs.map(css).join(' and ')} on ${css(k.back)}${fixed ? '' : ', though its seam isn\'t in the seam list as fixed'}`);

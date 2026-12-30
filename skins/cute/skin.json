@@ -11,5 +11,5 @@
     "nose": { "fixed": "ink" },
     "ear": { "fixed": "#cf2fc4" }
   },
-  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "eye" }, { "id": "nostrils" }, { "id": "heart-ears" }, { "id": "heart-tail" }]
+  "parts": [{ "id": "snout" }, { "id": "teeth" }, { "id": "eye", "pupil": 2.1, "glint": 3 }, { "id": "nostrils" }, { "id": "heart-ears" }, { "id": "heart-tail" }]
 }

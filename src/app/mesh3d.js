@@ -80,7 +80,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const nrm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const sgnpow = (x, e) => Math.sign(x) * Math.abs(x) ** e;
-const MOUTH_IN = [122, 16, 36], MOUTH_ROOF = [156, 24, 48], TOOTH = [255, 248, 232], WHITE = [255, 255, 255];
+const RED_INSIDE = [122, 16, 36], RED_ROOF = [156, 24, 48], TOOTH = [255, 248, 232], WHITE = [255, 255, 255];
 const EYE = 1.35; // the default eye, × the old drawing's
 const EYE_R = [0.24 * EYE, 0.2 * EYE, 0.16 * EYE]; // its ball's radii
 const EYE_AT = (sd) => [0.32 + (EYE - 1) * 0.04, sd * 0.6, 0.36 + (EYE - 1) * 0.08]; // the same two places on every head
@@ -175,17 +175,49 @@ const lathe = (profile, o, ax, sd, squash = 1) => (a, b) => {
   return [0, 1, 2].map((k) => o[k] + up[k] * h + s1[k] * c1 + s2[k] * c2);
 };
 
+// The inside of the mouth: red, unless the Skin sets its own `mouth` color. The roof is worked out from it as the red
+// roof is from the red inside, a little lighter, which shows as a shade darker in the shadow under the upper head.
+const ROOF = 1.28;
+function mouthColors(m) {
+  const c = fixedColor(m, 'mouth');
+  return c ? { inside: c, roof: c.map((x) => Math.min(255, x * ROOF)) } : { inside: RED_INSIDE, roof: RED_ROOF };
+}
+// An eye's glint: white, unless the Skin sets its own `glint` color.
+const glintColor = (m) => fixedColor(m, 'glint') ?? WHITE;
+
 // a snout: the upper head reaching `long` × hr from its middle and narrowing by `narrow` toward the tip; the jaw likewise
 function snout(m, long, narrow, jawLong, jawNarrow) {
+  const mouth = mouthColors(m);
+  m.rim = { long, narrow, jawLong, jawNarrow }; // where the mouth's edges run, for teeth set along them
   m.surface(sph((q) => {
     const u = q[0] * long + 0.1, f = Math.max(0, u) / 1.4;
     const w = q[2] > 0 ? q[2] * (0.5 - 0.22 * f) + 0.07 * (1 - Math.abs(q[1])) * q[2] : q[2] * 0.14;
     return [u, q[1] * (0.98 - narrow * f), w + 0.12];
-  }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? MOUTH_ROOF : 1), pat: true, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
+  }, 0.8), 26, 36, { color: (p, n) => (n[2] < -0.55 ? mouth.roof : 1), pat: true, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
   m.surface(sph((q) => {
     const u = q[0] * jawLong + 0.12, f = Math.max(0, u) / 1.27;
     return [u, q[1] * (0.82 - jawNarrow * f), q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36];
-  }, 0.8), 16, 30, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+  }, 0.8), 16, 30, { color: (p, n) => (n[2] > 0.6 ? mouth.inside : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+}
+
+const SNOUT = { long: 1.3, narrow: 0.42, jawLong: 1.15, jawNarrow: 0.3 }; // the default snout's
+
+// The choices a Part offers, set in its entry in the Skin's parts: each a list of what it may be, or 'bigger', a size
+// of at least 1 (× the default). And the colors built into the head model, which a Skin must give fixed.
+export const PART_CHOICES = {
+  eye: { pupil: 'bigger', glint: 'bigger' },
+  'almond-eye': { pupil: ['round', 'slit', 'dark'], opening: ['pointed', 'rounded'] },
+};
+export const BUILT_IN_COLORS = ['beak', 'glint', 'mouth'];
+// What's wrong with a Part's entry in a Skin's parts, if anything: a choice the Part doesn't offer, or a value it can't take.
+export function partFaults(part) {
+  const offers = PART_CHOICES[part.id] ?? {};
+  return Object.entries(part).filter(([k]) => k !== 'id' && k !== 'headPattern').flatMap(([k, v]) => {
+    const can = offers[k];
+    if (!can) return [`${part.id} has no choice "${k}"`];
+    const ok = can === 'bigger' ? typeof v === 'number' && v >= 1 : can.includes(v);
+    return ok ? [] : [`${part.id}'s ${k} can't be ${JSON.stringify(v)} (${can === 'bigger' ? 'a size of 1 or more' : can.join(', ')})`];
+  });
 }
 
 // The Parts library: the head's own pieces and the fixed Parts a Skin picks by id in its skin.json (spec 8.2). The
@@ -194,7 +226,7 @@ const PARTS = {
   // the default snout: the upper head as a rounded wedge, wide at the back, narrow at the snout, a soft ridge down
   // the middle, the mouth's roof under it; and the lower jaw following the same outline, its flat top the inside of
   // the mouth, with the jaw line where that red inside meets the jaw
-  snout: (m) => snout(m, 1.3, 0.42, 1.15, 0.3),
+  snout: (m) => snout(m, SNOUT.long, SNOUT.narrow, SNOUT.jawLong, SNOUT.jawNarrow),
   // the pointier snout (Tiger): a little longer, and narrower toward the tip
   'pointed-snout': (m) => snout(m, 1.36, 0.5, 1.2, 0.37),
   // fangs down from the upper head, small teeth up from the jaw, in the same color for every Skin
@@ -204,42 +236,108 @@ const PARTS = {
       m.surface(lathe((a) => [0.05 * (1 - a), 0.2 * a], [0.95, sd * 0.42, 0.1], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, part: 0, id: 7 });
     }
   },
-  // the default eye: a pale ball on a joint, a round dark pupil and a small white highlight, which move together to
-  // look where the Snake wants to go
-  eye(m) {
+  // shark teeth: rows of small sharp points along the edge of the mouth, down from the upper head and up from the jaw,
+  // between the other row's, in the fangs' color. Both rows stand just inside the jaw's outline, so with the mouth shut
+  // they are hidden in the head, and they show as it opens. They follow the snout picked before them, and need one.
+  'shark-teeth'(m) {
+    // only a snout records where the mouth's edges run; a beak's jaw is its own shape, which the rows would poke out of
+    if (!m.rim) throw new Error(`Skin ${m.skin?.name}: shark teeth need a snout (snout or pointed-snout) listed before them`);
+    const { jawLong, jawNarrow } = m.rim;
+    const IN = 0.08; // how far in from the jaw's edge both rows stand, enough for a tooth's base to stay inside
+    // the jaw's edge seen from above, `ph` round from straight ahead, as snout() shapes it, and a point IN inside it
+    const edge = (ph) => {
+      const u = 0.12 + sgnpow(Math.cos(ph), 0.8) * jawLong;
+      return [u, sgnpow(Math.sin(ph), 0.8) * (0.82 - jawNarrow * (Math.max(0, u) / 1.27))];
+    };
+    const rim = (ph) => {
+      const [u, v] = edge(ph), [u0, v0] = edge(ph - 0.01), [u1, v1] = edge(ph + 0.01), l = Math.hypot(u1 - u0, v1 - v0);
+      return [u - (IN * (v1 - v0)) / l, v + (IN * (u1 - u0)) / l];
+    };
+    const N = 9, SPREAD = 1.1; // teeth in the upper row (one fewer in the jaw's), and how far round from ahead the rows reach
+    for (let i = 0; i < N; i++) {
+      const t = (i / (N - 1)) * 2 - 1, [u, v] = rim(t * SPREAD);
+      m.surface(lathe((a) => [0.055 * (1 - a), -0.24 * a], [u, v, 0.13], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, anchor: u, id: 6 });
+      if (i === N - 1) continue;
+      const [ju, jv] = rim((t + 1 / (N - 1)) * SPREAD);
+      m.surface(lathe((a) => [0.05 * (1 - a), 0.17 * a], [ju, jv, 0.1], [0, 0, 1], [1, 0, 0]), 4, 8, { color: () => TOOTH, part: 0, id: 7 });
+    }
+  },
+  // the default eye: a pale ball on a joint, a round dark pupil and a small highlight, the glint, which move together to
+  // look where the Snake wants to go. A Skin may make the pupil and the glint bigger, × `pupil` and × `glint`: a bigger
+  // pupil is laid on the ball as a disc, which turns on it to look, like the almond eye's, so it never sinks into it.
+  eye(m, { pupil = 1, glint = 1 } = {}) {
+    const shine = glintColor(m);
     for (const sd of [-1, 1]) {
       const c = EYE_AT(sd), e = EYE;
       m.surface(sph((q) => [c[0] + q[0] * EYE_R[0], c[1] + q[1] * EYE_R[1], c[2] + q[2] * EYE_R[2]]), 10, 14, { color: () => 3, anchor: c[0], id: 8 });
-      m.eye = { R: EYE_R, at: PUPIL_AT };
-      m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.1 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.1 * e, c[2] + 0.08 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd, id: 10 });
-      m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * e, c[1] + sd * 0.01 * e + q[1] * 0.03 * e, c[2] + 0.13 * e + q[2] * 0.02 * e]), 4, 6, { color: () => WHITE, anchor: c[0], look: sd, id: 10 });
+      if (pupil === 1) {
+        m.eye = { R: EYE_R, at: PUPIL_AT };
+        m.surface(sph((q) => [c[0] + PUPIL_AT[0] + q[0] * 0.1 * e, c[1] + sd * PUPIL_AT[1] + q[1] * 0.1 * e, c[2] + 0.08 * e + q[2] * 0.06 * e]), 8, 10, { color: () => 4, anchor: c[0], look: sd, id: 10 });
+        const g = e * glint;
+        m.surface(sph((q) => [c[0] + 0.12 * e + q[0] * 0.03 * g, c[1] + sd * 0.01 * e + q[1] * 0.03 * g, c[2] + 0.13 * e + q[2] * 0.02 * g]), 4, 6, { color: () => shine, anchor: c[0], look: sd, id: 10 });
+        continue;
+      }
+      // a disc on the ball, facing where the default pupil's middle does: r across it, as a slope, moved by x, y
+      const d0 = nrm([PUPIL_AT[0] / EYE_R[0], (sd * PUPIL_AT[1]) / EYE_R[1], (0.08 * e) / EYE_R[2]]);
+      const t1 = nrm(cross([0, 1, 0], d0)), t2 = cross(d0, t1);
+      // The disc turns on the ball as one rigid piece, about the ball's middle, but the ball is longer than it is wide,
+      // so a point turned toward its sides would sink in: each point stands `lift` out from the ball wherever it turns
+      // to, as far as LOOK_TURN either way, and so a little further out at rest where it needs to.
+      const out = (dd) => {
+        let least = Infinity;
+        for (let k = 0; k <= 8; k++) {
+          const t = LOOK_TURN * (k / 4 - 1), x = dd[0] * EYE_R[0], y = dd[1] * EYE_R[1];
+          least = Math.min(least, Math.hypot((x * Math.cos(t) - y * Math.sin(t)) / EYE_R[0], (x * Math.sin(t) + y * Math.cos(t)) / EYE_R[1], dd[2]));
+        }
+        return least;
+      };
+      const disc = (r, lift, x = 0, y = 0) => (a, b) => {
+        const ph = b * Math.PI * 2, dd = nrm([0, 1, 2].map((i) => d0[i] + t1[i] * (x + a * r * Math.cos(ph)) + t2[i] * (y + a * r * Math.sin(ph))));
+        const k = lift / out(dd);
+        return [0, 1, 2].map((i) => c[i] + dd[i] * EYE_R[i] * k);
+      };
+      m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
+      m.surface(disc(0.42 * pupil, 1.03), 6, 28, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
+      m.surface(disc(0.1 * glint, 1.06, 0.12 * pupil, -sd * 0.12 * pupil), 4, 14, { color: () => shine, anchor: c[0], look: 2 * sd, id: 10 });
     }
   },
-  // an almond eye (Wolf): a ball with a round iris and a big round pupil, under lids in the back color that leave an
-  // opening pointed at both ends, edged in ink. The iris turns under the lids, so it never spills over them.
-  'almond-eye'(m) {
-    const R = [0.33, 0.33, 0.2], LONG = 1.0, HIGH = 0.45; // the opening's half length and half height, as slopes
+  // an almond eye (Wolf): a ball under lids in the back color that leave an opening, edged in ink. The opening is
+  // `pointed` at both ends (Wolf) or `rounded`, a taller oval. Its pupil: `round`, big, on a round iris (Wolf); a `slit`
+  // across the iris; or `dark`, a dark round pupil the size of the iris, with no iris round it, and a small glint. The
+  // iris and pupil turn under the lids, so they never spill over them.
+  'almond-eye'(m, { pupil = 'round', opening = 'pointed' } = {}) {
+    const R = [0.33, 0.33, 0.2], LONG = 1.0, HIGH = 0.45; // the pointed opening's half length and half height, as slopes
+    const OVAL = [0.72, 0.6]; // the rounded opening's half length and half height, as slopes
+    const shine = glintColor(m);
     for (const sd of [-1, 1]) {
       const c = [0.34, sd * 0.47, 0.36];
       // the middle of the opening faces up and out; its front corner is nearer the snout's middle, its back one out
       const d0 = nrm([0.3, sd * 0.55, 1]), a0 = [1, -sd * 0.6, 0], k = a0[0] * d0[0] + a0[1] * d0[1];
       const t1 = nrm([a0[0] - k * d0[0], a0[1] - k * d0[1], -k * d0[2]]), t2 = cross(d0, t1);
       const on = (x, y, lift) => { const d = nrm([0, 1, 2].map((i) => d0[i] + t1[i] * x + t2[i] * y)); return [0, 1, 2].map((i) => c[i] + d[i] * R[i] * lift); };
-      const disc = (r, lift, x = 0, y = 0) => (a, b) => on(x + a * r * Math.cos(b * Math.PI * 2), y + a * r * Math.sin(b * Math.PI * 2), lift);
+      const disc = (r, lift, x = 0, y = 0, long = 1) => (a, b) => on(x + a * r * Math.cos(b * Math.PI * 2), y + a * r * long * Math.sin(b * Math.PI * 2), lift);
       // how far from the middle the opening's edge is, as an angle, the way b points
-      const edge = (b) => {
-        const cs = Math.cos(b * Math.PI * 2), sn = Math.abs(Math.sin(b * Math.PI * 2)), q = (HIGH * cs * cs) / (LONG * LONG);
-        return Math.atan(q < 1e-6 ? HIGH / sn : (-sn + Math.sqrt(sn * sn + 4 * q * HIGH)) / (2 * q));
-      };
+      const edge = opening === 'pointed'
+        ? (b) => {
+          const cs = Math.cos(b * Math.PI * 2), sn = Math.abs(Math.sin(b * Math.PI * 2)), q = (HIGH * cs * cs) / (LONG * LONG);
+          return Math.atan(q < 1e-6 ? HIGH / sn : (-sn + Math.sqrt(sn * sn + 4 * q * HIGH)) / (2 * q));
+        }
+        : (b) => Math.atan(1 / Math.hypot(Math.cos(b * Math.PI * 2) / OVAL[0], Math.sin(b * Math.PI * 2) / OVAL[1]));
       const ring = (from, to, lift) => (a, b) => {
         const th = from(b) + a * (to(b) - from(b)), ph = b * Math.PI * 2, u = Math.sin(th) * Math.cos(ph), v = Math.sin(th) * Math.sin(ph);
         return [0, 1, 2].map((i) => c[i] + (d0[i] * Math.cos(th) + t1[i] * u + t2[i] * v) * R[i] * lift);
       };
       m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
       m.surface(sph((q) => [0, 1, 2].map((i) => c[i] + q[i] * R[i])), 12, 18, { color: () => 3, anchor: c[0], id: 8 });
-      m.surface(disc(0.5, 1.02), 5, 24, { color: () => 6, anchor: c[0], look: 2 * sd, id: 9 });
-      m.surface(disc(0.33, 1.035), 4, 20, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
-      m.surface(disc(0.11, 1.05, 0.1, -sd * 0.16), 3, 10, { color: () => WHITE, anchor: c[0], look: 2 * sd, id: 10 });
+      if (pupil === 'dark') {
+        m.surface(disc(0.5, 1.02), 5, 24, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
+        m.surface(disc(0.11, 1.05, 0.1, -sd * 0.16), 3, 10, { color: () => shine, anchor: c[0], look: 2 * sd, id: 10 });
+      } else {
+        m.surface(disc(0.5, 1.02), 5, 24, { color: () => 6, anchor: c[0], look: 2 * sd, id: 9 });
+        // the slit runs across the opening, from lid to lid
+        m.surface(pupil === 'slit' ? disc(0.09, 1.035, 0, 0, 5.2) : disc(0.33, 1.035), 4, 20, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
+        m.surface(disc(0.11, 1.05, 0.1, -sd * 0.16), 3, 10, { color: () => shine, anchor: c[0], look: 2 * sd, id: 10 });
+      }
       m.surface(ring(edge, () => 2, 1.08), 8, 40, { color: () => 8, anchor: c[0], id: 8 });
       m.surface(ring(edge, (b) => edge(b) + 0.13, 1.1), 2, 40, { color: () => 4, anchor: c[0], id: 8 });
     }
@@ -254,7 +352,7 @@ const PARTS = {
   // a cat's eye (Tiger): a ball a little closer in than the default's, with a round iris laid on it facing forward and
   // up, a long narrow pupil along the head, and a highlight up and in from it
   'cat-eye'(m) {
-    const R = [0.2 * EYE, 0.22 * EYE, 0.17 * EYE], IR = 0.75;
+    const R = [0.2 * EYE, 0.22 * EYE, 0.17 * EYE], IR = 0.75, shine = glintColor(m);
     for (const sd of [-1, 1]) {
       const c = [0.32 + (EYE - 1) * 0.04, sd * 0.5, 0.36 + (EYE - 1) * 0.08];
       m.surface(sph((q) => [c[0] + q[0] * R[0], c[1] + q[1] * R[1], c[2] + q[2] * R[2]]), 10, 14, { color: () => 3, anchor: c[0], id: 8 });
@@ -272,7 +370,7 @@ const PARTS = {
       m.eye = { turn: [c[0], Math.abs(c[1]), c[2]] };
       m.surface(cap(IR, IR, 1.02), 12, 16, { color: () => 6, anchor: c[0], look: 2 * sd, id: 9 });
       m.surface(cap(IR * 0.88, 0.17, 1.04), 8, 12, { color: () => 4, anchor: c[0], look: 2 * sd, id: 10 });
-      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => WHITE, anchor: c[0], look: 2 * sd, id: 10 });
+      m.surface(cap(0.09, 0.09, 1.07, 0.25, -sd * 0.22), 4, 6, { color: () => shine, anchor: c[0], look: 2 * sd, id: 10 });
     }
   },
   // a cat's nose (Tiger): a rounded pad on top of the snout near its tip, wide at the back and coming to a soft point,
@@ -331,14 +429,16 @@ const PARTS = {
 
 // ---- head Parts for the kids' Skins (issue 268): a hooked beak and a needle, two crests, heart ears
 
-// A beak's color is the Skin's own `beak` color, which must be fixed: the head model is built once for each Skin, so a
-// color that changes with the Snake's can't be built into it. Without one, the beak is in the head's colors.
-function beakColor(m) {
-  const c = m.skin?.colors?.beak;
+// A Skin's own color for a Part, `name` in its skin.json, which must be fixed: the head model is built once for each
+// Skin, so a color that changes with the Snake's can't be built into it. Null if the Skin sets none.
+function fixedColor(m, name) {
+  const c = m.skin?.colors?.[name];
   if (!c) return null;
-  if (!c.fixed) throw new Error(`Skin ${m.skin.name}: a beak's color must be fixed`);
-  return skinColors({ colors: { beak: c } }, 0).beak;
+  if (!c.fixed) throw new Error(`Skin ${m.skin.name}: a ${name}'s color must be fixed`);
+  return skinColors({ colors: { [name]: c } }, 0)[name];
 }
+// A beak's color is the Skin's own `beak` color. Without one, the beak is in the head's colors.
+const beakColor = (m) => fixedColor(m, 'beak');
 // A beak: the default upper head and jaw, but ahead of `from` × hr each narrows toward a point (`taper`), the upper one
 // flattening (`flat`) and dropping toward its tip, and hooking down in front of the jaw's tip (`hook`). `long` and
 // `jawLong`: how far out the upper head and the jaw reach; behind the middle both are the default snout's, so the head's
@@ -346,6 +446,7 @@ function beakColor(m) {
 // with no crease round it: `ex` above 1 narrows slowly at first (a hooked beak), below 1 quickly, then runs on thin to
 // its point (a needle).
 function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, jawNarrow = 0.3 }) {
+  const mouth = mouthColors(m);
   const col = beakColor(m), tipU = long + 0.1, jawTip = jawLong + 0.12;
   const sOf = (u, tip) => Math.min(1, Math.max(0, (u - from) / (tip - from)));
   const g = ex < 1 ? (s) => (1 - Math.exp(-7 * s * s)) / (1 - Math.exp(-7)) : (s) => s ** ex;
@@ -356,14 +457,14 @@ function beak(m, { long, jawLong, from, taper, flat = 0.55, hook = 0, ex = 1.3, 
     return [u, q[1] * wide, w];
   }, 0.8), 96, 48, { pat: true, color: (p, n) => {
     // the mouth's roof, but for under a hooked tip, which shows the beak's color as it hooks down
-    if (n[2] < -0.55 && !(col && p[0] > tipU - 0.3)) return MOUTH_ROOF;
+    if (n[2] < -0.55 && !(col && p[0] > tipU - 0.3)) return mouth.roof;
     return col && p[0] > from ? col : 1;
   }, id: (p, n) => (n[2] < -0.55 ? 3 : 2) });
   m.surface(sph((q) => {
     const u = q[0] * (q[0] < 0 ? 1.15 : jawLong) + 0.12, f = Math.max(0, u) / 1.27, s = sOf(u, jawTip);
     const wide = (0.82 - jawNarrow * f) * (1 - taper * 0.9 * g(s));
     return [u, q[1] * wide, q[2] > 0 ? 0.1 + q[2] * 0.03 : q[2] * 0.36 * (1 - 0.5 * g(s))];
-  }, 0.8), 80, 40, { color: (p, n) => (n[2] > 0.6 ? MOUTH_IN : col && p[0] > from ? col : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
+  }, 0.8), 80, 40, { color: (p, n) => (n[2] > 0.6 ? mouth.inside : col && p[0] > from ? col : 2), part: 0, id: (p, n) => (n[2] > 0.6 ? 5 : 4), line: (p) => (p[2] < 0.095 ? p[2] - 0.1 : (p[2] - 0.1) * 30) });
 }
 
 // A crest: five feathers fanned across the back of the head, each a leaf from a root set into the head, `L` × hr long
@@ -583,7 +684,7 @@ export const headModel = (skin) => headGeometries(skin).model;
 // these places of the head pattern are ever drawn on the head.
 export function upperHead(parts) {
   const m = new Model(), out = [];
-  for (const { id } of parts) PARTS[id]?.(m);
+  for (const part of parts) PARTS[part.id]?.(m, part);
   for (let t = 0; t < m.I.length; t += 3) {
     const at = [m.I[t], m.I[t + 1], m.I[t + 2]];
     if (at.every((i) => m.R[i] === 1 && m.KP[i] === 1)) out.push(at.map((i) => [m.P[i * 3], m.P[i * 3 + 1]]));
@@ -595,13 +696,16 @@ const heads = new Map();
 function headGeometries(skin) {
   if (heads.has(skin.name)) return heads.get(skin.name);
   const m = new Model();
-  for (const { id, headPattern = false } of skin.parts) {
+  for (const part of skin.parts) {
+    const { id, headPattern = false } = part;
     if (TAIL_ENDS[id] || BACK_SHAPES[id]) continue; // built on their own (tailEnd below, backPart above)
     if (!PARTS[id]) throw new Error(`Skin ${skin.name}: no Part "${id}" in the Parts library`);
     m.carry = headPattern;
     m.skin = skin;
     m.fixed = !SNOUTS.includes(id);
-    PARTS[id](m);
+    const faults = partFaults(part);
+    if (faults.length) throw new Error(`Skin ${skin.name}: ${faults.join('; ')}`);
+    PARTS[id](m, part); // the Part's own choices, if it has any, are in its entry in the Skin's parts
   }
   const g = { upper: m.geometry(1), jaw: m.geometry(0), eye: m.eye ?? { R: EYE_R, at: PUPIL_AT }, model: m };
   heads.set(skin.name, g);

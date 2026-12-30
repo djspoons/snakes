@@ -29,7 +29,9 @@ jobs:
           - { part: proof, args: '--only-proof' }
     name: parts-check (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # the whole motion set on every model, with the rule-breaking ones: about 35 minutes on a runner since the tail
+    # scenes (#297) and the face test Skin (#300); 30 cut it off before the last few models
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
