@@ -158,14 +158,15 @@ The top strip is the only place on screen during a Round. Its job is how this Ro
 - **Five things at most,** left to right: the Round, the Lives, the progress toward the Goal, the clock, and ⏸. ⏸ is
   always last, and the only button. Something new for the strip replaces one of these or waits its turn, as in any full
   place. What a Power-up does shows on the Snake, never here.
-- **No words.** The Round is a flag and its number, as on the Round start and the end screen. The flag means Round and
-  nothing else, so the end of the progress bar shows the Goal Length as a number on its own.
+- **No words.** The Round is a flag and its number, as on the Round start and the end screen. In a Special Round, its
+  kind's symbol takes the flag's place, as on its Round start. The flag means Round and nothing else, so the end of the
+  progress bar shows the Goal Length as a number on its own.
 - **One row,** at the top center inside the safe area, up to 500px wide. Nothing in it runs past its end.
 - **What never shrinks:** the numbers, which keep their width as they tick, the symbols, and ⏸ at 44px.
 
 **When the strip is tight,** close the gaps between its things from 12px to 6px. If it still doesn't fit, or the bar would
 be shorter than 60px, the bar and its Goal number leave the row together and make a second line 10px under it, the
-strip's full width. The Goal number always sits at the bar's end, on the same line. A bar too short to see filling tells a kid
+strip's full width. The Goal number always sits at the bar's end, on the same line. A Special Round's "+N" stays in the row. A bar too short to see filling tells a kid
 nothing.
 
 ## Look
