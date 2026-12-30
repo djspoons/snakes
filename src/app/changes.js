@@ -12,6 +12,7 @@
 // merging main into it), its own line goes above them, since it merges after them.
 
 export const CHANGES = [
+  'Beat a Snake head-on and you take its power-ups', // #236
   'Score 500 to get your own egg: pick its color and send it to friends', // #173
   'Settings lets you steer with a joystick, from anywhere on the screen', // #263
   'Snakes are 3D models now, with bigger eyes, and lift where they cross', // #225
