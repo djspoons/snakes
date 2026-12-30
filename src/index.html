@@ -111,6 +111,21 @@
   .big .row { display: flex; align-items: center; gap: 14px; }
   /* Round start and pause sit above the waiting head (the middle of the screen), so the Snake and its ring stay clear. */
   .big.above { margin-bottom: min(48vmin, 380px); }
+  /* Paused: "Paused" above the head and its two buttons below it, each clear of the ring by --clear (the ring is at
+     most 44px round on screen, more for a very long Snake). */
+  .big.pause { position: absolute; inset: 0; --clear: 76px; }
+  .big.pause .ptop { position: absolute; left: 0; right: 0; bottom: calc(50% + var(--clear)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .big.pause .pbtns { position: absolute; left: 0; right: 0; top: calc(50% + var(--clear)); margin-top: 0; pointer-events: none; }
+  .big.pause .pbtn { pointer-events: auto; } /* a touch beside the buttons still lands on the Arena and resumes */
+  /* Well wider than tall there's no room above and below, so they sit either side of it: "Paused" to the left, the
+     buttons to the right, one above the other. A square or small window keeps them above and below, where Keep playing
+     has the width it needs (4:3 needs 600px across for the column to hold it; 7:4, a phone on its side, always fits). */
+  @media (min-aspect-ratio: 4/3) and (min-width: 600px), (min-aspect-ratio: 7/4) {
+    .big.pause .ptop { top: 0; bottom: 0; left: auto; right: calc(50% + var(--clear)); justify-content: center; }
+    .big.pause .pbtns { top: 0; bottom: 0; left: calc(50% + var(--clear)); right: 0; flex-direction: column; flex-wrap: nowrap;
+      justify-content: center; align-items: flex-start; }
+    .big.pause .pbtn { padding: 14px 20px 14px 16px; } /* a little narrower, so Keep playing fits a small phone on its side */
+  }
   /* Round-cleared card: one line at a time */
   .cel-wrap.above { margin-bottom: min(40vmin, 300px); }
   .cel { display: flex; flex-direction: column; gap: 12px; width: min(84vmin, 480px); box-sizing: border-box; padding: 18px 24px;
@@ -363,6 +378,8 @@
   /* A card opens with the focus on itself, not on a button, so no button looks pressed (a focus ring shows only from
      the keyboard). */
   .t-card:focus { outline: none; }
+  /* With a keyboard, what Tab or the arrows reach shows one ring everywhere: 3px in --ink, clear of the button. */
+  button:focus-visible, a:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   .t-card .c-btn:focus:not(:focus-visible) { outline: none; }
   .t-card h2 { margin: 0 0 10px; font-size: 1.6em; color: var(--me); }
   .t-card p { margin: 0 0 10px; }
@@ -526,7 +543,6 @@
     border-radius: 50%; border: 5px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none; }
   .u-light .u-knob { width: min(10vmin, 50px); height: min(10vmin, 50px); left: 50%; }
   .u-strip:focus { outline: none; }
-  .u-strip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .u-done p { margin: 0 0 4px; color: var(--muted); }
   #unlock .c-acts { margin-top: 18px; }
   .u-done .u-copied { display: block; margin-top: 6px; color: #7bd389; }
@@ -546,7 +562,8 @@
      A tab that can't add Snakes (a laptop) has no Snakes app to open: in the pictures' place, bigger, where to open the
      link to add Snakes, and the egg keeps its size. */
   .c-get-it { display: flex; justify-content: center; margin: 4px 0; }
-  .c-get-it .c-btn.go { font-size: 1.6em; padding: 0.5em 1.2em 0.5em 1em; white-space: nowrap; }
+  /* White on green needs 19px or more to read (design.md), so it never shrinks under that on a small phone. */
+  .c-get-it .c-btn.go { font-size: max(19px, 1.6em); padding: 0.5em 1.2em 0.5em 1em; white-space: nowrap; }
   #charm .c-egg { transition: width 0.3s, height 0.3s; }
   #charm.copied .c-egg { width: min(19vmin, 94px); height: min(22.6vmin, 112px); margin-bottom: 12px; }
   #charm.copied .c-get-it, #charm:not(.copied) .c-then, #charm.noguide .c-then { display: none; }
@@ -586,7 +603,7 @@
   #charm.page .c-get, #charm.page .c-get-elsewhere { grid-row: 3; margin-top: 1.4em; font-size: 0.8em; }
   #charm.page:not(.copied) .c-then { display: flex; visibility: hidden; }
   #charm.page:not(.copied) .c-get { visibility: hidden; }
-  #charm.page .c-get-it .c-btn.go { font-size: 1.3em; }
+  #charm.page .c-get-it .c-btn.go { font-size: max(19px, 1.3em); }
   #charm.page .c-ways { gap: 0; }
   #pastebox textarea { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 16px; padding: 10px 12px; resize: none;
     font: 600 16px/1.3 ui-monospace, Menlo, monospace; color: #10131a; background: #e8edf2; border: 0; border-radius: 12px;

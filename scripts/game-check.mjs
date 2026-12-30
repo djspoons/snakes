@@ -1573,6 +1573,32 @@ try {
     await moving.ctx.close();
   });
 
+  // 25. The pause screen keeps the waiting head clear (spec 8.6, issue 310): the camera holds the head in the middle,
+  //     so "Paused" and both buttons stay out of a 60px circle there, on a small phone and the iPad, each held either way,
+  //     and in a square window. They stay inside the screen too.
+  job(async () => {
+    for (const [w, h] of [[375, 667], [667, 375], [568, 320], [H, W], [W, H], [400, 400], [600, 600]]) {
+      const { ctx, page } = await fresh('', { viewport: { width: w, height: h } });
+      await pauseButton(page);
+      await sleep(500); // the pause screen's entrance
+      const near = await page.evaluate(() => {
+        const cx = innerWidth / 2, cy = innerHeight / 2;
+        return ['#center .pausebig', '#center .resume', '#center .exit'].filter((q) => {
+          const r = document.querySelector(q).getBoundingClientRect();
+          const dx = Math.max(r.left - cx, 0, cx - r.right), dy = Math.max(r.top - cy, 0, cy - r.bottom);
+          return Math.hypot(dx, dy) < 60;
+        });
+      });
+      ok(!near.length, `paused at ${w}×${h}: "Paused" and its buttons stay clear of the head${near.length ? ` (${near.join(', ')} cover it)` : ''}`);
+      const off = await page.evaluate(() => ['#center .pausebig', '#center .resume', '#center .exit'].filter((q) => {
+        const r = document.querySelector(q).getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+      }));
+      ok(!off.length, `paused at ${w}×${h}: "Paused" and its buttons are all on screen${off.length ? ` (${off.join(', ')} run off it)` : ''}`);
+      await ctx.close();
+    }
+  });
+
   await runJobs();
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
