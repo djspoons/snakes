@@ -1599,6 +1599,50 @@ try {
     }
   });
 
+  // 26. The top strip fits (spec 8.4, design.md "During a Round", issue 125): on the smallest phone, the Pixel and the
+  //     iPad, each held either way, nothing in it runs past its ends, the Round, the Lives, the clock and ⏸ share one
+  //     row, a regular Round's bar is at least 60px with the Goal number on its line, and a Special Round's "+N" stays
+  //     in the row. Round 87 (timed) and Round 88 (a Swarm) have two-digit Rounds and Lives, and the Swarm has grown a
+  //     three-digit "+N": the fullest the strip gets in a long Game.
+  job(async () => {
+    for (const [w, h] of [[375, 667], [667, 375], [410, 866], [866, 410], [H, W], [W, H]]) {
+      for (const n of [87, 88]) {
+        const { ctx, page } = await fresh(`?round=${n}&sim=good`, { viewport: { width: w, height: h } });
+        await startRound(page, true);
+        await page.evaluate(() => {
+          if (window.__game.cur.special) window.__game.world.player.L += 125;
+        });
+        await sleep(800); // the badge's arrival and the "+N" catching up
+        const r = await page.evaluate(() => {
+          const box = (id) => {
+            const e = document.getElementById(id);
+            return e.hidden || !e.offsetWidth ? null : e.getBoundingClientRect();
+          };
+          const s = box('strip');
+          const mid = (b) => (b.top + b.bottom) / 2;
+          const ids = ['badge', 'lives', 'bar', 'clock', 'pausebtn'].filter((id) => box(id));
+          return {
+            special: window.__game.cur.special,
+            timed: !!box('clock'),
+            lives: document.querySelector('#lives .n').textContent,
+            out: ids.filter((id) => box(id).left < s.left - 0.5 || box(id).right > s.right + 0.5),
+            offRow: ['lives', 'clock', 'pausebtn'].filter((id) => box(id) && Math.abs(mid(box(id)) - mid(box('badge'))) > 2),
+            track: box('track')?.width ?? null,
+            goalOff: box('track') ? Math.abs(mid(box('goal')) - mid(box('track'))) > 4 : false,
+            grownOff: box('grown') ? Math.abs(mid(box('grown')) - mid(box('badge'))) > 2 : false,
+          };
+        });
+        const what = `Round ${n} (${r.special ? 'a Swarm' : 'regular'}${r.timed ? ', timed' : ''}, ${r.lives} Lives) at ${w}×${h}`;
+        ok(r.timed && r.lives.length === 2, `${what}: the case is as meant, timed with two-digit Lives`);
+        ok(!r.out.length, `${what}: nothing runs past the strip's ends${r.out.length ? ` (${r.out.join(', ')} do)` : ''}`);
+        ok(!r.offRow.length, `${what}: the Round, the Lives, the clock and ⏸ share one row${r.offRow.length ? ` (${r.offRow.join(', ')} don't)` : ''}`);
+        if (r.special) ok(!r.grownOff, `${what}: the "+N" stays in the row`);
+        else ok(r.track >= 60 && !r.goalOff, `${what}: the bar is ${Math.round(r.track)}px, at least 60, with the Goal number on its line`);
+        await ctx.close();
+      }
+    }
+  });
+
   await runJobs();
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the

@@ -161,13 +161,15 @@ The top strip is the only place on screen during a Round. Its job is how this Ro
 - **No words.** The Round is a flag and its number, as on the Round start and the end screen. In a Special Round, its
   kind's symbol takes the flag's place, as on its Round start. The flag means Round and nothing else, so the end of the
   progress bar shows the Goal Length as a number on its own.
-- **One row,** at the top center inside the safe area, up to 500px wide. Nothing in it runs past its end.
+- **One row,** at the top center inside the safe area, up to 500px wide, with a second line only when it's tight
+  (below). Nothing in it runs past its ends.
 - **What never shrinks:** the numbers, which keep their width as they tick, the symbols, and ⏸ at 44px.
 
-**When the strip is tight,** close the gaps between its things from 12px to 6px. If it still doesn't fit, or the bar would
-be shorter than 60px, the bar and its Goal number leave the row together and make a second line 6px under it, the
-strip's full width. The Goal number always sits at the bar's end, on the same line. A Special Round's "+N" stays in the row. A bar too short to see filling tells a kid
-nothing.
+**When the strip is tight,** close the gaps between its things from 12px to 6px, and the room at its ends from 10px
+to 6px. If it still doesn't fit, or the bar would be shorter than 60px, the bar and its Goal number leave the row
+together and make a second line 6px under it, the strip's full width. The Goal number always sits at the bar's end, on
+the same line. A bar too short to see filling tells a kid nothing. A Special Round's "+N" stays in the row on every
+phone we know of, 375px wide and up; only on a narrower screen does it take the second line too.
 
 ## Look
 
@@ -206,4 +208,3 @@ Where the game breaks a rule today. A pull request that fixes one takes its row 
 
 | Where | Today | Issue |
 | --- | --- | --- |
-| The top strip | The word "Round" in the badge, a flag by the Goal, and on a phone a bar squeezed to nothing or ⏸ past the strip's end | [125](https://github.com/djspoons/snakes/issues/125) |
