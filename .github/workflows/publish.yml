@@ -10,6 +10,7 @@ on:
       - 'src/**'
       - 'skins/**'
       - 'assets/icons/**'
+      - 'assets/charm-egg-preview.png' # copied to charm/egg/preview.png
       - 'docs/spec/rounds.json' # the game imports the Round table
       - 'scripts/build.mjs'
       - 'package.json'

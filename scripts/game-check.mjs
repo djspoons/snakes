@@ -65,14 +65,21 @@ copyFileSync(join(root, 'src/index.html'), join(site, 'preview/index.html'));
 // The Charm page, as published beside the launcher (spec 8.11); here it forwards straight to the game page.
 mkdirSync(join(site, 'charm/egg'), { recursive: true });
 copyFileSync(join(root, 'src/launcher/charm/egg/index.html'), join(site, 'charm/egg/index.html'));
-const types = { '.html': 'text/html', '.js': 'text/javascript' };
+// The game's typeface beside each copy of the page, at the path the page asks for (issue 311).
+for (const dir of ['', 'v1', 'preview']) {
+  mkdirSync(join(site, dir, 'vendor/nunito'), { recursive: true });
+  copyFileSync(join(root, 'src/vendor/nunito/nunito.woff2'), join(site, dir, 'vendor/nunito/nunito.woff2'));
+}
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+  let body;
   try {
-    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
+    body = readFileSync(file);
   } catch {
-    res.writeHead(404).end();
+    return res.writeHead(404).end();
   }
+  res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body);
 });
 await new Promise((r) => server.listen(0, 'localhost', r));
 const origin = `http://localhost:${server.address().port}`;
@@ -421,7 +428,7 @@ try {
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
   });
   // ?skin= and ?back= change only how the Player's Snake is drawn (spec 14), so its Game saves as usual
-  for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm', '?skin=cute&skinall=1', '?back=fin', '?back=spikes', '?back=spikes&skinall=1', '?back=constructor']) {
+  for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm', '?skin=king', '?skin=cute&skinall=1', '?back=fin', '?back=spikes', '?back=spikes&skinall=1', '?back=constructor']) {
     job(async () => {
       const it = await bestScore(search);
       ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);
@@ -746,7 +753,7 @@ try {
   });
 
   // 14. The About card (spec 8.10) opens from the title screen, shows What's new (issue 169), links the game's site, the
-  //     licenses and the repository, and closes with Close, a tap outside it or Escape. About and Play answer the keyboard
+  //     licenses (Nunito's too, issue 311) and the repository, and closes with Close, a tap outside it or Escape. About and Play answer the keyboard
   //     too, Enter and Space, and while the card is open nothing behind it can be reached (Copilot on #126).
   job(async () => {
     const { ctx, page } = await fresh('', { title: true });
@@ -756,7 +763,7 @@ try {
     const links = await page.evaluate(() => [...document.querySelectorAll('#about a')].map((a) => a.href));
     const site = 'https://djspoons.github.io/snakes/';
     ok(
-      links.length === 6 && links.filter((h) => h === site).length === 1 && links.filter((h) => h.startsWith('https://github.com/')).length === 5,
+      links.length === 7 && links.filter((h) => h === site).length === 1 && links.filter((h) => h.startsWith('https://github.com/')).length === 6 && links.some((h) => h.endsWith('/LICENSES/OFL-1.1.txt')),
       `its links go to the game's site, the licenses and the repository (${links.length})`
     );
     const news = await page.evaluate(() => [...document.querySelectorAll('#about .news li')].map((li) => li.textContent));
@@ -1564,6 +1571,32 @@ try {
     const moving = await fresh('');
     ok((await moving.page.evaluate(() => getComputedStyle(document.getElementById('hand')).animationPlayState)) === 'running', 'without it, the drawn hand moves');
     await moving.ctx.close();
+  });
+
+  // 25. The pause screen keeps the waiting head clear (spec 8.6, issue 310): the camera holds the head in the middle,
+  //     so "Paused" and both buttons stay out of a 60px circle there, on a small phone and the iPad, each held either way,
+  //     and in a square window. They stay inside the screen too.
+  job(async () => {
+    for (const [w, h] of [[375, 667], [667, 375], [568, 320], [H, W], [W, H], [400, 400], [600, 600]]) {
+      const { ctx, page } = await fresh('', { viewport: { width: w, height: h } });
+      await pauseButton(page);
+      await sleep(500); // the pause screen's entrance
+      const near = await page.evaluate(() => {
+        const cx = innerWidth / 2, cy = innerHeight / 2;
+        return ['#center .pausebig', '#center .resume', '#center .exit'].filter((q) => {
+          const r = document.querySelector(q).getBoundingClientRect();
+          const dx = Math.max(r.left - cx, 0, cx - r.right), dy = Math.max(r.top - cy, 0, cy - r.bottom);
+          return Math.hypot(dx, dy) < 60;
+        });
+      });
+      ok(!near.length, `paused at ${w}×${h}: "Paused" and its buttons stay clear of the head${near.length ? ` (${near.join(', ')} cover it)` : ''}`);
+      const off = await page.evaluate(() => ['#center .pausebig', '#center .resume', '#center .exit'].filter((q) => {
+        const r = document.querySelector(q).getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+      }));
+      ok(!off.length, `paused at ${w}×${h}: "Paused" and its buttons are all on screen${off.length ? ` (${off.join(', ')} run off it)` : ''}`);
+      await ctx.close();
+    }
   });
 
   await runJobs();

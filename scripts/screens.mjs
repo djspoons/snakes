@@ -14,11 +14,11 @@
 // Each shot is written as a PNG, and as a WebP (quality WEBP_QUALITY) for scripts/screens-compare.mjs to publish: the
 // comparison reads the lossless PNGs, and the site shows pictures a sixth the size (issue 250).
 // Each screen is taken on a fake clock (see below), so a run takes the same pictures every time.
-// Chromium is not Safari: fonts differ (no SF Pro Rounded) and so can a few CSS details. It is for layout:
+// Chromium is not Safari, though the letters match (the game carries its own typeface, Nunito), and a few CSS details can differ. It is for layout:
 // overlaps, clipping, wrapping, things too big or too small. Check anything close on a real iPad.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -62,14 +62,22 @@ await build({
   logLevel: 'warning',
 });
 copyFileSync(join(root, 'src/index.html'), join(site, 'index.html'));
-const types = { '.html': 'text/html', '.js': 'text/javascript' };
+// The game's typeface, at the path the page asks for (issue 311), so the screens show the letters every device shows.
+// A --root from before it (the Preview's "before" pictures) has none, and its page doesn't ask for one.
+if (existsSync(join(root, 'src/vendor/nunito/nunito.woff2'))) {
+  mkdirSync(join(site, 'vendor/nunito'), { recursive: true });
+  copyFileSync(join(root, 'src/vendor/nunito/nunito.woff2'), join(site, 'vendor/nunito/nunito.woff2'));
+}
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   const file = join(site, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+  let body;
   try {
-    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
+    body = readFileSync(file);
   } catch {
-    res.writeHead(404).end();
+    return res.writeHead(404).end();
   }
+  res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body);
 });
 await new Promise((r) => server.listen(0, 'localhost', r));
 const origin = `http://localhost:${server.address().port}`;

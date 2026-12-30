@@ -704,7 +704,7 @@ vec3 patternOn(vec2 uv) {
 const BODY_F = `
 precision highp float;
 in vec3 vN; in vec2 vUV; in float vD; in float vShade;
-uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk;
+uniform vec3 uBack; uniform mat3 uBackPat; uniform vec3 uBelly; uniform mat3 uBellyPat; uniform vec3 uInk; uniform float uBellyLine;
 out vec4 finalColor;
 ${LIGHT}${PAINTED}${BODY_PATTERN}
 void main() {
@@ -712,7 +712,7 @@ void main() {
   bool belly = b < ${BELLY_HALF.toFixed(3)};
   vec3 on = patternOn(vUV);
   vec3 col = belly ? painted(uBelly, uBellyPat, on) : painted(uBack, uBackPat, on);
-  if (abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line
+  if (uBellyLine > 0.5 && abs(b - ${BELLY_HALF.toFixed(3)}) < 0.011) col = uInk; // the belly line, unless the Skin leaves it out
   vec3 n = normalize(vN);
   // the shadow of a stretch crossing over it, on its top
   col *= 1.0 - 0.45 * vShade * smoothstep(-0.3, 0.5, n.z);
@@ -1166,7 +1166,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     const inst = new Buffer({ data: new Float32Array(cap * 12), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const bodyGeo = new Geometry({ attributes: instAttrs(inst, ringBuf), indexBuffer: ringIdx, instanceCount: 1 });
     const shadowGeo = new Geometry({ attributes: instAttrs(inst, ribBuf), indexBuffer: ribIdx, instanceCount: 1 });
-    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: m3(), uBelly: v3([0, 0, 0]), uBellyPat: m3(), uHeadPat: m3(), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
+    const colors = new UniformGroup({ uBack: v3([0, 0, 0]), uBackPat: m3(), uBelly: v3([0, 0, 0]), uBellyPat: m3(), uHeadPat: m3(), uBellyLine: f32(1), uInk: v3(INK), uEye: v3([0, 0, 0]), uPupil: v3(INK), uNose: v3(INK), uIris: v3(INK), uEar: v3([0, 0, 0]) });
     const head = new UniformGroup({
       uHead: { value: new Float32Array(4), type: 'vec4<f32>' }, uHead2: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLookL: { value: new Float32Array(3), type: 'vec3<f32>' }, uLookR: { value: new Float32Array(3), type: 'vec3<f32>' },
@@ -1316,6 +1316,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
     u.uBackPat.set(f3(k.backPattern.flat()));
     u.uHeadPat.set(f3(k.headPattern.flat()));
     u.uBelly.set(f3(k.belly));
+    u.uBellyLine = kit(v.skin).skin.bellyLine === false ? 0 : 1;
     u.uBellyPat.set(f3(k.bellyPattern.flat()));
     u.uEye.set(f3(k.eye));
     u.uPupil.set(f3(k.pupil));

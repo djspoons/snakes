@@ -23,4 +23,4 @@ Anything not made for this project goes here, and gets a matching entry in
 
 | File | Author | Source | License | Changes |
 | ---- | ------ | ------ | ------- | ------- |
-|      |        |        |         |         |
+| `src/vendor/nunito/nunito.woff2`, the game's typeface | The Nunito Project Authors | [googlefonts/nunito](https://github.com/googlefonts/nunito), by way of `@fontsource-variable/nunito` 6.0.1 | [SIL OFL 1.1](../LICENSES/OFL-1.1.txt) (a font license, kept apart from the art) | None: Latin letters only, as Fontsource ships it |

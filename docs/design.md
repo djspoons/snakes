@@ -71,6 +71,7 @@ A new button gets a row here before it's built. If its last column is hard to fi
 **How they look.** Green (`#3fa34d`) moves forward, slate (`#3a4556`) is everything else, and red (`#c9463f`) is only
 Exit on "Exit this Game?". Each sits on a solid, darker lower edge and sinks into it when pressed. White on green is
 3.2:1, so a green button's word is bold and at least 19px. Anything to tap is at least 44px each way.
+With a keyboard, the button Tab reaches shows a 3px ring in `--ink`, 3px clear of it.
 
 ## Cards
 
@@ -133,6 +134,9 @@ The title screen has four places, each with one job:
 - **The four corner buttons match:** small faint tiles with the picture over the word, in one color.
 - **The pause screen is only about this Round:** Keep playing and Exit. Whether Settings joins them is
   [issue 273](https://github.com/djspoons/snakes/issues/273)'s to decide.
+- **Nothing covers the Player's head while it waits.** The head and its ring sit in the middle of the screen, so on
+  the pause screen "Paused" goes above it and the buttons below it, or to its left and right when the screen is well wider
+  than tall, like a phone on its side or the iPad in landscape ([issue 310](https://github.com/djspoons/snakes/issues/310)).
 
 **Room to breathe**
 
@@ -152,7 +156,9 @@ The title screen has four places, each with one job:
 - **One dark theme.** The floor says what kind of Round it is. Keep a new floor as dark as the others, so every Snake
   stands out. `npm run skin-check` checks each Skin against every floor.
 - **Color never carries a meaning alone.** A symbol, a word or a number says it too.
-- **The iPad's own rounded face,** bold, or 600 for card text and small words. Numbers are the biggest thing on a
+- **Nunito,** a rounded face the game carries with it, so the letters are the same on every device
+  ([issue 311](https://github.com/djspoons/snakes/issues/311)): bold, or 600 for card text and small words, the Length numbers
+  included. Numbers are the biggest thing on a
   screen, with the word that names one small beside it. Numbers that tick keep their width.
 - **13px is the smallest** a kid ever has to read.
 - **Only buttons have depth.** Cards are flat, dark and slightly see-through, with a 2px border.
