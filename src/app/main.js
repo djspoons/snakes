@@ -57,10 +57,10 @@ const asApp = params.get('as') === 'app';
 // without playing to it. Nothing is saved.
 const bestParam = Number(params.get('best'));
 const bestAid = params.has('best') && Number.isInteger(bestParam) && bestParam >= 0 ? Math.min(bestParam, 9999999) : null;
-// ?skin=tiger, wolf, cute, eagle or humm: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It
+// ?skin=tiger, wolf, cute, eagle, humm or king: the Player's Snake wears that hidden Skin; Bots keep Plain (spec 14). It
 // changes only the look, so a Game played with it saves as usual. A ?screen= may put it on too.
 const askedSkin = params.get('skin') ?? shown?.skin;
-const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm'].includes(askedSkin) ? askedSkin : 'plain';
+const playerSkin = ['tiger', 'wolf', 'cute', 'eagle', 'humm', 'king'].includes(askedSkin) ? askedSkin : 'plain';
 // ?skinall=1, with ?skin=: every Snake wears that Skin, Bots too, for checking the frame rate with a Skin's Parts on
 // every Snake (spec 14). It changes only the look.
 const skinAll = params.get('skinall') === '1' && playerSkin !== 'plain';

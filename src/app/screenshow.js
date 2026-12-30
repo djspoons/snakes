@@ -325,6 +325,8 @@ export const SCREENS = [
   { name: 'playing-cute', round: 6, skin: 'cute', about: 'The Cute Skin on the Player\'s Snake (?skin=cute), crossing itself: salmon and magenta hearts in ink outlines down the back, ending in its heart tail; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
   { name: 'playing-eagle-eating', round: 5, skin: 'eagle', settle: 0.5, about: 'The Eagle Skin (?skin=eagle) with its mouth open on Food: the yellow hooked beak and lower beak, the dark crest, pale cat eyes like Tiger\'s', show: (g) => (g.play(6), eatingFood(g)) },
   { name: 'playing-humm-eating', round: 5, skin: 'humm', settle: 0.5, about: 'The Hummingbird Skin (?skin=humm) with its mouth open on Food: the long needle, the plume crest, rounded eyes with dark pupils and a lilac glint', show: (g) => (g.play(6), eatingFood(g)) },
+  { name: 'playing-king', round: 6, skin: 'king', about: 'The King Skin on the Player\'s Snake (?skin=king), crossing itself: yellow rings, black bands and red patches, with scale lines fading out toward the spine; Bots keep Plain', show: (g) => (g.play(4), crossingSelf(g)) },
+  { name: 'playing-king-eating', round: 5, skin: 'king', settle: 0.5, about: 'The King Skin (?skin=king) with its mouth open on Food: a red band round the eyes, a black snout, yellow at the back of the head', show: (g) => (g.play(6), eatingFood(g)) },
 
   // ---- pause (spec 8.6)
   { name: 'paused', round: 6, about: 'Paused during play', show: (g) => (g.play(10), g.pause()) },
