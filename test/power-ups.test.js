@@ -14,7 +14,7 @@ import {
   headRadius, radiusFor, bodyLength, HEAD_SCALE, HIT_SCALE, SPEED, BOOST_MULT, BOOST_MAX, BOT_REPLACE_DELAY,
   FOOD_R, REMAINS_R, MAGNET_REACH, MAGNET_PAD, MAGNET_SPEED, POWER_UP_R, POWER_UP_AREA, POWER_UP_MIN, POWER_UP_DELAY,
   POWER_UP_WALL_GAP, POWER_UP_CLEAR_HEADS, POWER_UP_GAP, SUPER_SPEED_MULT, SUPER_SPEED_TIME, SUPER_MAGNET_REACH, SUPER_MAGNET_PULL,
-  SUPER_MAGNET_TIME,
+  SUPER_MAGNET_TIME, BODY_BASE, BODY_PER_L, BITE_DEATH, NECK,
 } from '../src/logic/rules.js';
 import {
   scene, handRound, place, run, bots, events, park, pieceAt, setPowerUps, giveAbility, DT, NONE,
@@ -379,6 +379,80 @@ describe('how long an ability lasts (spec 4.10)', () => {
     assert.equal(events(w, 'bite').length, 1, 'a Bite');
     assert.ok(b.alive && b.L < BL, `bitten to ${b.L.toFixed(1)}`);
     for (const k of KINDS) assert.ok(has(b, k), `${k} goes on`);
+  });
+});
+
+describe('winning a Head-on takes the loser\'s abilities (spec 4.10, issue 236)', () => {
+  const hr = (L) => radiusFor(L) * HEAD_SCALE;
+  // The Player (Length PL) at the origin heading right, and a Bot (Length BL) heading left, its head one step
+  // outside Head-on distance: they meet head-on in the next step.
+  function headOn({ PL, BL }) {
+    const w = scene();
+    const b = bots(w)[0];
+    place(w.player, { x: 0, y: 0, angle: 0, L: PL });
+    place(b, { x: (hr(PL) + hr(BL)) * HIT_SCALE + STEP, y: 0, angle: Math.PI, L: BL });
+    return { w, b };
+  }
+
+  test('the longer Snake gets every ability the shorter had, for the time it had left', () => {
+    const { w, b } = headOn({ PL: 10, BL: 60 });
+    giveAbility(w.player, 'speed', 3);
+    giveAbility(w.player, 'magnet', 1.5);
+    step(w, DT, NONE);
+    assert.equal(w.player.alive, false, 'the shorter Player lost');
+    close(b.abilities.speed, 3 - DT, 1e-9, `Super Speed: ${b.abilities.speed}`);
+    close(b.abilities.magnet, 1.5 - DT, 1e-9, `Super Magnet: ${b.abilities.magnet}`);
+    const [steal] = events(w, 'steal');
+    assert.equal(steal.snake, b);
+    assert.equal(steal.from, w.player);
+    assert.deepEqual([...steal.kinds].sort(), ['magnet', 'speed']);
+  });
+
+  test('the Player takes them from a shorter Bot by the same rule', () => {
+    const { w, b } = headOn({ PL: 60, BL: 10 });
+    giveAbility(b, 'magnet', 4);
+    step(w, DT, NONE);
+    assert.equal(b.alive, false);
+    close(w.player.abilities.magnet, 4 - DT, 1e-9);
+    assert.ok(!has(w.player, 'speed'), 'nothing the Bot didn\'t have');
+  });
+
+  test('for a kind the winner has already, it keeps the longer of the two times: they don\'t add up', () => {
+    for (const [mine, theirs] of [[5, 2], [2, 5]]) {
+      const { w, b } = headOn({ PL: 10, BL: 60 });
+      giveAbility(b, 'speed', mine);
+      giveAbility(w.player, 'speed', theirs);
+      step(w, DT, NONE);
+      close(b.abilities.speed, Math.max(mine, theirs) - DT, 1e-9, `${mine} s and ${theirs} s: ${b.abilities.speed}`);
+    }
+  });
+
+  test('a loser with no ability passes nothing on, and shows no steal', () => {
+    const { w, b } = headOn({ PL: 10, BL: 60 });
+    step(w, DT, NONE);
+    assert.equal(w.player.alive, false);
+    for (const k of KINDS) assert.ok(!has(b, k), `no ${k}`);
+    assert.equal(events(w, 'steal').length, 0);
+  });
+
+  test('a Bite that kills takes nothing: only a Head-on does', () => {
+    // The longer Player drives up into the Bot's body near its head, where the cut would leave it under
+    // BITE_DEATH, so the Bite kills it.
+    const w = scene();
+    const b = bots(w)[0];
+    const BL = 40;
+    const H = BODY_BASE + 2 * BODY_PER_L; // a cut there would leave Length 2
+    assert.ok(2 < BITE_DEATH && H > hr(BL) * NECK, 'the hit lands past the neck and kills');
+    place(b, { x: H, y: 0, angle: 0, L: BL });
+    const hd = (hr(100) + radiusFor(BL)) * HIT_SCALE;
+    place(w.player, { x: 0, y: -(hd + 0.4 * STEP), angle: Math.PI / 2, L: 100 });
+    giveAbility(b, 'speed', 5);
+    step(w, DT, NONE);
+    const [death] = events(w, 'death');
+    assert.equal(death?.snake, b);
+    assert.equal(death.cause, 'bite');
+    assert.ok(!has(w.player, 'speed'), 'the biter has no Super Speed');
+    assert.equal(events(w, 'steal').length, 0);
   });
 });
 

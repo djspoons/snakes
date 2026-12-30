@@ -758,6 +758,8 @@ export async function createRenderer(host, { playerSkin = 'plain', skinAll = fal
         }
         if (e.type === 'death') addFx(e.x, e.y, e.snake.color, 10, e.snake.isPlayer ? 260 : 120, e.snake.isPlayer ? 0.9 : 0.5);
         if (e.type === 'power-up') addFx(e.x, e.y, e.kind === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
+        // A Head-on won takes the loser's abilities: the same burst as eating one, at the winner's head.
+        if (e.type === 'steal') for (const k of e.kinds) addFx(e.x, e.y, k === 'speed' ? 0xffb43a : 0xa070ff, 10, e.snake.isPlayer ? 70 : 40, 0.4);
         if (e.type === 'bite') addFx(e.x, e.y, 0xffffff, 8, 90, 0.4);
         if (e.type === 'bounce') addFx(e.x, e.y, e.by.color, 6, e.snake.isPlayer ? 48 : 30, 0.25); // a puff where the head glanced off
       }

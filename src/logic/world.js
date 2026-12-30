@@ -19,7 +19,7 @@ import {
   bodyLength, radiusFor, headRadius, turnRateFor, canBite, arenaRadius,
 } from './rules.js';
 import { makeBrain, botControl } from './bots.js';
-import { setUpPowerUps, eatPowerUps, topUpPowerUps, noAbilities, runDown, speedMult, magnetReachMult, magnetPullMult } from './power-ups.js';
+import { setUpPowerUps, eatPowerUps, stealAbilities, topUpPowerUps, noAbilities, runDown, speedMult, magnetReachMult, magnetPullMult } from './power-ups.js';
 
 export const FOOD = 0; // a piece's kind: ordinary Food
 export const REMAINS = 1; // or Remains
@@ -380,8 +380,12 @@ function collide(w) {
     if (Math.abs(A.L - B.L) < HEAD_ON_TIE) {
       kill(w, A, 'headon', B);
       kill(w, B, 'headon', A);
-    } else if (A.L > B.L) kill(w, B, 'headon', A);
-    else kill(w, A, 'headon', B);
+    } else {
+      // The longer Snake wins, and takes the shorter one's abilities for the time it had left (spec 4.10).
+      const [win, lose] = A.L > B.L ? [A, B] : [B, A];
+      kill(w, lose, 'headon', win);
+      stealAbilities(w, win, lose);
+    }
   }
   // A Bite removes the body from the cut back. A later hit this step on a point at or past an earlier
   // cut on the same Snake hit a section that is gone, so it is no hit at all.
