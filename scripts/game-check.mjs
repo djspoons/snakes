@@ -1612,13 +1612,19 @@ try {
         await page.evaluate(() => {
           if (window.__game.cur.special) window.__game.world.player.L += 125;
         });
-        await sleep(800); // the badge's arrival and the "+N" catching up
+        await sleep(800); // the "+N" catching up
         const r = await page.evaluate(() => {
+          // Layout boxes within the strip, which leave out transforms: the badge's arrival and a pop scale things for
+          // a moment, and on a slow runner they may still be running.
+          const strip = document.getElementById('strip');
           const box = (id) => {
             const e = document.getElementById(id);
-            return e.hidden || !e.offsetWidth ? null : e.getBoundingClientRect();
+            if (e.hidden || !e.offsetWidth) return null;
+            let left = 0, top = 0;
+            for (let x = e; x && x !== strip; x = x.offsetParent) (left += x.offsetLeft), (top += x.offsetTop);
+            return { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight, width: e.offsetWidth };
           };
-          const s = box('strip');
+          const s = { left: 0, right: strip.offsetWidth };
           const mid = (b) => (b.top + b.bottom) / 2;
           const ids = ['badge', 'lives', 'bar', 'clock', 'pausebtn'].filter((id) => box(id));
           return {
