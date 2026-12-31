@@ -16,6 +16,8 @@ import { WHATS_NEW } from './changes.js';
 const $ = (sel) => document.querySelector(sel);
 const icon = (name, extra = '') => `<div class="icon ${extra}">${SYM[name]}</div>`;
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
+// The shortest the top strip's bar may be in the row: shorter, a kid can't see it fill (design.md, issue 125).
+const STRIP_BAR_MIN = 60;
 
 // When the iPad asks for reduced motion, things go straight to where they end up (docs/design.md, Motion; issue 295):
 // no number flies, no sparkles burst, and the CSS stops every animation and transition.
@@ -82,7 +84,8 @@ function replay(el, cls) {
 // The failed Round's progress bar ("so close"), with a clock after a time out: on the end screen and the "life lost" card.
 function barHtml({ start, goal, length, timeout }) {
   const f = Math.max(0, Math.min(1, (length - start) / (goal - start)));
-  return `${timeout ? icon('clock') : ''}<div class="track"><div class="fillx" style="width:${(f * 100).toFixed(1)}%"></div></div>${icon('flag', 'flag')}<div class="goal">${goal}</div>`;
+  // The Goal Length is a number at the bar's end, with no symbol: the flag means Round and nothing else (design.md).
+  return `${timeout ? icon('clock') : ''}<div class="track"><div class="fillx" style="width:${(f * 100).toFixed(1)}%"></div></div><div class="goal">${goal}</div>`;
 }
 
 // The crown row (crown, the Best, "Best", flag and its Round), on the end screen and the title screen.
@@ -166,6 +169,30 @@ export function createScreens({
   const grown = $('#grown');
   const clock = $('#clock');
   const clockNum = clock.querySelector('span');
+  // The top strip gives way on a narrow screen (design.md, "During a Round"; issue 125): first its gaps close from 12px
+  // to 6px and its ends from 10px to 6px ('tight'), then the bar and its Goal number leave the row for a second line
+  // under it ('two'). A Special Round's "+N" moves the same way, though it fits in the row down to the smallest phone.
+  // Widths come from layout, not from what's drawn, so a pop or the Round badge's arrival (which scale things) never
+  // counts.
+  const fitStrip = () => {
+    if (strip.hidden || !cur) return;
+    strip.classList.remove('tight', 'two');
+    const cs = getComputedStyle(strip); // live: it follows the classes
+    const room = () => strip.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const text = (el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return r.getBoundingClientRect().width;
+    };
+    const progress = cur.special ? text(grown) : STRIP_BAR_MIN + goal.offsetWidth + parseFloat(getComputedStyle(goal).marginLeft);
+    const rest = [badge, lives, clock].filter((e) => !e.hidden).map((e) => e.offsetWidth);
+    const need = (gap) => [...rest, pauseBtn.offsetWidth, progress].reduce((a, b) => a + b, 0) + gap * (rest.length + 1);
+    if (need(parseFloat(cs.columnGap)) <= room()) return;
+    strip.classList.add('tight');
+    if (need(parseFloat(cs.columnGap)) <= room()) return;
+    strip.classList.add('two');
+  };
+  new ResizeObserver(fitStrip).observe(strip);
   const center = $('#center');
   const hand = $('#hand');
   const hand2 = $('#hand2');
@@ -192,12 +219,15 @@ export function createScreens({
   const endExit = end.querySelector('.pbtn');
   const exitCard = $('#exit');
   const pauseBtn = $('#pausebtn');
+  // The strip's last place keeps its button for the whole Round, so nothing in the strip moves (design.md, issue 125):
+  // ⏸ while a Round can be paused, ▶ while paused (it keeps playing), and an empty place while the Round is over.
   pauseBtn.innerHTML = SYM.pause;
   pauseBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    onPause();
+    if (pauseMode === 'play') onResume();
+    else if (pauseMode === 'pause') onPause();
   });
-  let pauseShown = false;
+  let pauseMode = null;
   hand.innerHTML = SYM.hand;
   hand2.innerHTML = SYM.hand;
   endExit.innerHTML = EXIT;
@@ -653,26 +683,30 @@ export function createScreens({
     // ---- top strip
     setRound(c) {
       cur = c;
-      // Playtest feedback: the word makes the number readable among the others. A Special Round is still
-      // "Round 8", with its kind's symbol as a hint that this one is different.
-      badge.innerHTML = `<span class="w">Round</span><span>${c.n}</span>${c.special ? SYM[c.kind] : ''}`;
+      // No words in the strip (design.md, issue 125): the flag and the number, as on the Round start. A Special Round
+      // shows its kind's symbol in the flag's place, as its Round start does.
+      badge.innerHTML = `${c.special ? SYM[c.kind] : SYM.flag}<span>${c.n}</span>`;
       // A regular Round fills a bar toward the Goal; a Special Round has no Goal, so it counts the Length grown.
       track.hidden = goal.hidden = c.special;
       grown.hidden = !c.special;
-      if (!c.special) goal.innerHTML = `${SYM.flag}<span>${c.r.goalLength}</span>`;
+      if (!c.special) goal.innerHTML = `<span>${c.r.goalLength}</span>`;
       goal.classList.remove('pop');
       clock.hidden = !c.limit;
       clock.classList.remove('hurry');
       shown = { fill: -1, grown: -1, secs: -1, hurry: null };
+      if (c.special) grown.textContent = '+0';
       strip.hidden = false;
+      fitStrip();
     },
     // Length now, and seconds left (null if untimed).
     updateStrip(L, left) {
       if (cur.special) {
         const g = lengthGained(cur.r.startLength, L);
         if (g !== shown.grown) {
+          const was = grown.textContent.length;
           grown.textContent = `+${fmt(g)}`;
           shown.grown = g;
+          if (grown.textContent.length !== was) fitStrip();
         }
       } else {
         const f = Math.max(0, Math.min(1, (L - cur.r.startLength) / (cur.r.goalLength - cur.r.startLength)));
@@ -703,7 +737,9 @@ export function createScreens({
     },
     // The Lives in reserve, beside the Round badge. how: 'gain' or 'lose' to show the change.
     setLives(n, how = null) {
+      const was = livesNum.textContent.length;
       livesNum.textContent = n;
+      if (livesNum.textContent.length !== was) fitStrip();
       lives.classList.remove('gain', 'lose');
       if (how) replay(lives, how);
     },
@@ -713,9 +749,16 @@ export function createScreens({
     hideStrip() {
       strip.hidden = true;
     },
-    // The ⏸ button shows while a Round can be paused: before the first touch and while playing.
-    setPauseButton(on) {
-      if (on !== pauseShown) pauseBtn.hidden = !(pauseShown = on);
+    // mode: 'pause' while a Round can be paused (before the first touch and while playing), 'play' while paused, null
+    // otherwise. Its place in the strip stays either way.
+    setPauseButton(mode) {
+      if (mode === pauseMode) return;
+      pauseMode = mode;
+      pauseBtn.classList.toggle('off', !mode);
+      if (mode) {
+        pauseBtn.innerHTML = mode === 'play' ? SYM.play : SYM.pause;
+        pauseBtn.setAttribute('aria-label', mode === 'play' ? 'Keep playing' : 'Pause');
+      }
     },
 
     // ---- Round start: the big Round number (or a Special Round's kind), the drawn hand in a Game's first Round,

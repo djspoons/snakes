@@ -44,7 +44,7 @@ as "When I tap this, I will…".
 | Button | Picture | Where | What changes |
 | --- | --- | --- | --- |
 | Play | ▶ | Title screen | A Game starts |
-| Keep playing | ▶ | Pause screen, "Exit this Game?" | The Round goes on |
+| Keep playing | ▶ | Pause screen, "Exit this Game?", the top strip while paused (no word) | The Round goes on |
 | Exit | An open door | Pause screen (the card asks first), end screen | You leave the Game, back to the title screen |
 | Save | ✓ | Settings, choosing a Skin † | The game uses your pick from now on |
 | Add egg | ✓ | A friend's egg, the paste box | The egg joins your shelf |
@@ -64,7 +64,7 @@ as "When I tap this, I will…".
 
 - **Save or Keep?** Save can be changed later. Keep is for good.
 - **Settings and About are names.** That's for a button that only opens a place, and the card has the same name.
-- **⏸ stands alone,** since the top strip has no room for a word. The eggs on the shelf are things, not buttons.
+- **⏸ stands alone,** since the top strip has no room for a word, and so does the ▶ that takes its place while paused. The eggs on the shelf are things, not buttons.
 
 A new button gets a row here before it's built. If its last column is hard to fill in, it may be doing two things.
 
@@ -151,6 +151,28 @@ The title screen has four places, each with one job:
 **When it's still tight,** make the title smaller, then put things side by side, then move something onto a card. The
 24px gaps, the size of Play, 44px to tap and words a kid can read all stay.
 
+**During a Round: the top strip**
+
+The top strip is the only place on screen during a Round. Its job is how this Round is going, at a glance.
+
+- **Five things at most,** left to right: the Round, the Lives, the progress toward the Goal, the clock, and ⏸. ⏸ is
+  always last, and the only button. Something new for the strip replaces one of these or waits its turn, as in any full
+  place. What a Power-up does shows on the Snake, never here.
+- **No words.** The Round is a flag and its number, as on the Round start and the end screen. In a Special Round, its
+  kind's symbol takes the flag's place, as on its Round start. The flag means Round and nothing else, so the end of the
+  progress bar shows the Goal Length as a number on its own.
+- **Fixed for the whole Round.** Its things and their places stay the same from the Round start to its end. While
+  paused, ⏸ turns into ▶, which keeps playing; once the Round is over, ⏸'s place stays, empty.
+- **One row,** at the top center inside the safe area, up to 500px wide, with a second line only when it's tight
+  (below). Nothing in it runs past its ends.
+- **What never shrinks:** the numbers, which keep their width as they tick, the symbols, and ⏸ at 44px.
+
+**When the strip is tight,** close the gaps between its things from 12px to 6px, and the room at its ends from 10px
+to 6px. If it still doesn't fit, or the bar would be shorter than 60px, the bar and its Goal number leave the row
+together and make a second line 6px under it, the strip's full width. The Goal number always sits at the bar's end, on
+the same line. A bar too short to see filling tells a kid nothing. A Special Round's "+N" stays in the row on every
+phone we know of, 375px wide and up; only on a narrower screen does it take the second line too.
+
 ## Look
 
 - **One dark theme.** The floor says what kind of Round it is. Keep a new floor as dark as the others, so every Snake
@@ -179,6 +201,8 @@ it at its fullest and its emptiest. It's done when every answer is yes:
 3. On the title screen, are different places at least 24px apart, with the gaps above Play even? (Below Play may be bigger.)
 4. Is Play in the same spot at its fullest and its emptiest?
 5. Is every card wholly on the screen, with its buttons in view? Only About may have more to scroll to.
+6. During a Round, is the top strip one row inside its own ends, with every number whole? Its fullest is a timed
+   Special Round with two digits of Lives.
 
 ## Not there yet
 

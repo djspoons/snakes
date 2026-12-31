@@ -762,7 +762,7 @@ R.app.ticker.add((ticker) => {
   R.draw(world, input, dt, { ring: state === 'waiting' || state === 'paused', hands: state === 'playing', player: state !== 'title' });
   diagnostics.snakeMs(R.snakeMs, R.pixiMs);
   if (state === 'waiting' || state === 'playing' || state === 'paused') screens.updateStrip(world.player.L, timeLeft());
-  screens.setPauseButton(state === 'waiting' || state === 'playing');
+  screens.setPauseButton(state === 'waiting' || state === 'playing' ? 'pause' : state === 'paused' ? 'play' : null);
   switchVersion();
   diagnostics.setStill(state === 'title' || state === 'waiting' || state === 'paused');
 });

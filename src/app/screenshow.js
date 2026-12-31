@@ -319,7 +319,7 @@ export const SCREENS = [
   { name: 'start-giant', round: 12, about: 'Round start, a Giant', show: () => {} },
   // Its Power-ups are left out: the screen is for the widths, and a Power-up near the edge would make every change to
   // how they look show up here.
-  { name: 'start-round-123', round: 123, about: 'Round start with a three-digit Round number (badge and big number widths)', show: (g) => placePowerUps(g, []) },
+  { name: 'start-round-123', round: 123, about: 'Round start with a three-digit Round number (badge and big number widths); on a phone held upright the strip takes its second line', show: (g) => placePowerUps(g, []) },
 
   // ---- playing (spec 8.4): a Simulated Player plays on, but the Round never ends
   { name: 'playing', round: 2, about: 'Playing an untimed Round', show: (g) => g.play(15) },
@@ -327,6 +327,7 @@ export const SCREENS = [
   { name: 'playing-hurry', round: 10, about: 'The last 10 seconds: the clock turns red and pulses', show: (g) => (g.play(20), g.holdClock(6)) },
   { name: 'playing-swarm', round: 4, about: 'Playing a Swarm: its floor, badge symbol, the Length grown and the clock', show: (g) => g.play(10) },
   { name: 'playing-giant', round: 12, about: 'Playing a Giant: the biggest Snakes', show: (g) => g.play(10) },
+
   {
     name: 'playing-short', round: 1, about: 'Short Snakes close up, Lengths 3 to 10 as Bites leave them, held still: the Slither where the neck and tail meet',
     show: (g) => (g.play(8), shortSnakes(g)),

@@ -1599,6 +1599,84 @@ try {
     }
   });
 
+  // 26. The top strip fits (spec 8.4, design.md "During a Round", issue 125): on the smallest phone, the Pixel and the
+  //     iPad, each held either way, nothing in it runs past its ends, the Round, the Lives, the clock and ⏸ share one
+  //     row, a regular Round's bar is at least 60px with the Goal number on its line, and a Special Round's "+N" stays
+  //     in the row. Round 87 (timed) and Round 88 (a Swarm) have two-digit Rounds and Lives, and the Swarm has grown a
+  //     three-digit "+N": the fullest the strip gets in a long Game.
+  job(async () => {
+    for (const [w, h] of [[375, 667], [667, 375], [410, 866], [866, 410], [H, W], [W, H]]) {
+      for (const n of [87, 88]) {
+        const { ctx, page } = await fresh(`?round=${n}&sim=good`, { viewport: { width: w, height: h } });
+        await startRound(page, true);
+        await page.evaluate(() => {
+          if (window.__game.cur.special) window.__game.world.player.L += 125;
+        });
+        await sleep(800); // the "+N" catching up
+        const r = await page.evaluate(() => {
+          // Layout boxes within the strip, which leave out transforms: the badge's arrival and a pop scale things for
+          // a moment, and on a slow runner they may still be running.
+          const strip = document.getElementById('strip');
+          const box = (id) => {
+            const e = document.getElementById(id);
+            if (e.hidden || !e.offsetWidth) return null;
+            let left = 0, top = 0;
+            for (let x = e; x && x !== strip; x = x.offsetParent) (left += x.offsetLeft), (top += x.offsetTop);
+            return { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight, width: e.offsetWidth };
+          };
+          const s = { left: 0, right: strip.offsetWidth };
+          const mid = (b) => (b.top + b.bottom) / 2;
+          const ids = ['badge', 'lives', 'bar', 'clock', 'pausebtn'].filter((id) => box(id));
+          return {
+            special: window.__game.cur.special,
+            timed: !!box('clock'),
+            lives: document.querySelector('#lives .n').textContent,
+            out: ids.filter((id) => box(id).left < s.left - 0.5 || box(id).right > s.right + 0.5),
+            offRow: ['lives', 'clock', 'pausebtn'].filter((id) => box(id) && Math.abs(mid(box(id)) - mid(box('badge'))) > 2),
+            track: box('track')?.width ?? null,
+            goalOff: box('track') ? Math.abs(mid(box('goal')) - mid(box('track'))) > 4 : false,
+            grownOff: box('grown') ? Math.abs(mid(box('grown')) - mid(box('badge'))) > 2 : false,
+          };
+        });
+        const what = `Round ${n} (${r.special ? 'a Swarm' : 'regular'}${r.timed ? ', timed' : ''}, ${r.lives} Lives) at ${w}×${h}`;
+        ok(r.timed && r.lives.length === 2, `${what}: the case is as meant, timed with two-digit Lives`);
+        ok(!r.out.length, `${what}: nothing runs past the strip's ends${r.out.length ? ` (${r.out.join(', ')} do)` : ''}`);
+        ok(!r.offRow.length, `${what}: the Round, the Lives, the clock and ⏸ share one row${r.offRow.length ? ` (${r.offRow.join(', ')} don't)` : ''}`);
+        if (r.special) ok(!r.grownOff, `${what}: the "+N" stays in the row`);
+        else ok(r.track >= 60 && !r.goalOff, `${what}: the bar is ${Math.round(r.track)}px, at least 60, with the Goal number on its line`);
+        await ctx.close();
+      }
+    }
+  });
+
+  // 27. Nothing in the top strip moves for the whole Round (design.md, issue 125): pausing turns ⏸ into ▶, which keeps
+  //     playing, and once the Round is cleared ⏸'s place stays, empty.
+  job(async () => {
+    const { ctx, page } = await fresh('?round=9&sim=good', { viewport: { width: 410, height: 866 } });
+    await startRound(page, true);
+    const layout = () => page.evaluate(() =>
+      ['badge', 'lives', 'bar', 'clock', 'pausebtn'].map((id) => {
+        const e = document.getElementById(id);
+        return `${id} ${e.offsetLeft},${e.offsetTop} ${e.offsetWidth}×${e.offsetHeight}`;
+      }).join('; '));
+    const button = () => page.evaluate(() => {
+      const b = document.getElementById('pausebtn');
+      return { label: b.getAttribute('aria-label'), seen: getComputedStyle(b).visibility === 'visible' };
+    });
+    const playing = await layout();
+    await pauseButton(page);
+    const b = await button();
+    ok(b.seen && b.label === 'Keep playing', `paused, ⏸ is ▶, "Keep playing" (${b.label})`);
+    ok((await layout()) === playing, 'paused, nothing in the strip moves');
+    await page.click('#pausebtn');
+    await waitFor(page, () => window.__game.state === 'playing');
+    ok((await button()).label === 'Pause', '▶ keeps playing, and it turns back into ⏸');
+    await endRound(page, 'clear');
+    await waitFor(page, () => window.__game.state !== 'playing');
+    ok(!(await button()).seen && (await layout()) === playing, 'once the Round is cleared, ⏸ goes but its place stays, so nothing moves');
+    await ctx.close();
+  });
+
   await runJobs();
 
   // 23. Making your own egg (spec 8.11, issue 165). In the Home Screen app, a Best of CHARM_UNLOCK_BEST shows the
