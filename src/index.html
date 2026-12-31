@@ -133,18 +133,6 @@
   .cel { display: flex; flex-direction: column; gap: 12px; width: min(100vw - var(--sal) - var(--sar) - 32px, 480px);
     box-sizing: border-box; padding: 18px 24px;
     background: rgba(10,14,20,0.85); border: 2px solid var(--line); border-radius: 24px; font-size: clamp(18px, 5.5vmin, 28px); }
-  /* Its two halves, what this Round did and what it adds up to, are one column; on a short screen wider than tall
-     (a phone on its side) they sit side by side, so the card fits under the strip. */
-  .cel .side { display: contents; }
-  @media (orientation: landscape) and (max-height: 600px) {
-    .cel:not(.lost) { flex-direction: row; align-items: flex-start; gap: 0; width: min(100vw - var(--sal) - var(--sar) - 32px, 640px);
-      font-size: 18px; }
-    .cel:not(.lost) .side { display: flex; flex-direction: column; gap: 12px; flex: 5; min-width: 0; }
-    .cel:not(.lost) .side.sums { flex: 4; }
-    .cel:not(.lost) .sub { white-space: nowrap; }
-    .cel:not(.lost) .sums { border-left: 2px solid rgba(255,255,255,0.15); margin-left: 20px; padding-left: 20px; }
-    .cel:not(.lost) .sum { border-top: 0; padding-top: 0; }
-  }
   .cel .row { display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateY(10px); transition: opacity 0.4s, transform 0.4s; }
   .cel .row.in { opacity: 1; transform: none; }
   .cel .row .icon { flex: none; width: 1.5em; height: 1.5em; }
@@ -160,6 +148,15 @@
   /* Rounds that earn a Life: one more row, whose +1 flies into the strip's Lives. The row takes its room from the
      start (it only fades in), so the card is centered with it and never moves. */
   .cel .earn { border-top: 2px solid rgba(255,255,255,0.15); padding-top: 12px; }
+  /* On a short screen wider than tall (a phone on its side) the card is tighter, so it fits under the strip with 24px
+     to spare: 6px between rows, smaller symbols and padding. Its words stay at least 16px. */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .cel:not(.lost) { gap: 6px; padding: 12px 20px; font-size: 18px; }
+    .cel:not(.lost) .sum, .cel:not(.lost) .earn { padding-top: 6px; }
+    .cel:not(.lost) .row .icon { width: 1.25em; height: 1.25em; }
+    .cel:not(.lost) .lab { line-height: 1.2; }
+    .cel:not(.lost) .sub { margin-top: 0; line-height: 1.2; }
+  }
   /* The "life lost" card: the failed Round's progress bar ("so close"), the Lives dropping by one, "Try again!" */
   .cel.lost { align-items: stretch; gap: 16px; }
   .cel.lost .e-bar { gap: 8px; }

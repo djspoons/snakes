@@ -820,14 +820,12 @@ export function createScreens({
         : `<div class="row r2">${icon('lightning')}<div class="lab">Speed bonus<div class="sub">Your time: ${secs(Math.ceil(time))}</div><div class="sub">Target time: ${secs(Math.floor(c.target))}</div></div><div class="val ${fast ? '' : 'none'}">+0</div></div>`;
       underStrip();
       center.innerHTML = `<div class="big cel-wrap"><div class="cel">
-        <div class="side">
         <div class="row r1">${icon(special ? c.kind : 'flag', 'flag')}<div class="lab">${title}${why}</div><div class="val">+${fmt(points.gained)}</div>${special ? `<div class="mult">×${points.mult}</div>` : ''}</div>
         ${second}
-        </div><div class="side sums">
         <div class="row r3 sum"><div class="lab">Round ${c.n}</div><div class="val">+${fmt(points.total)}</div></div>
         <div class="row r4 total">${icon('star')}<div class="lab">Score</div><div class="val">${fmt(before)}</div></div>
         ${earned ? `<div class="row r5 earn">${icon('life')}<div class="lab">Extra life</div><div class="val">+${earned}</div></div>` : ''}
-      </div></div></div>`;
+      </div></div>`;
       const q = (sel) => center.querySelector(sel);
       const show = (sel) => q(sel).classList.add('in');
       setTimeout(() => show('.r1'), 150);

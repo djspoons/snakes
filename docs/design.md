@@ -118,9 +118,9 @@ A card's buttons sit in one row at the bottom, always in view: green on the righ
 **Size**
 
 - A card is the screen's width less 16px each side, up to 480px. When the screen is wider than tall, About, the install
-  steps and making an egg go up to 640px. So does the card after a cleared or Special Round on a short screen wider
-  than tall, like a phone on its side, where its two halves, what the Round did and what it adds up to, sit side by
-  side so it fits under the strip.
+  steps and making an egg go up to 640px.
+- When a card is too tall, tighten it before anything else: the gaps between its rows, its padding and its symbols
+  shrink, never its words. The card after a Round does this on a short screen wider than tall, like a phone on its side.
 - Its words are at least 16px. Sizing a card by the short side of the screen makes it too small on a phone on its side.
 - Put things side by side before letting a card scroll.
 - **Only About scrolls.** The install steps show every step at once, in two columns when the screen is wider than tall. (On a screen smaller than any phone we know of, they scroll rather than run off the top.)
