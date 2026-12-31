@@ -194,6 +194,9 @@ export function createScreens({
   };
   new ResizeObserver(fitStrip).observe(strip);
   const center = $('#center');
+  // The cards after a Round sit centered under the top strip (index.html, .cel-wrap): tell them how tall it is, one
+  // line or two (it's fixed for the whole Round, so once as the card shows is enough).
+  const underStrip = () => center.style.setProperty('--strip', `${strip.offsetHeight}px`);
   const hand = $('#hand');
   const hand2 = $('#hand2');
   const key = $('#key');
@@ -858,7 +861,8 @@ export function createScreens({
       const second = special
         ? ''
         : `<div class="row r2">${icon('lightning')}<div class="lab">Speed bonus<div class="sub">Your time: ${secs(Math.ceil(time))}</div><div class="sub">Target time: ${secs(Math.floor(c.target))}</div></div><div class="val ${fast ? '' : 'none'}">+0</div></div>`;
-      center.innerHTML = `<div class="big above cel-wrap${earned ? ' earns' : ''}"><div class="cel">
+      underStrip();
+      center.innerHTML = `<div class="big cel-wrap"><div class="cel">
         <div class="row r1">${icon(special ? c.kind : 'flag', 'flag')}<div class="lab">${title}${why}</div><div class="val">+${fmt(points.gained)}</div>${special ? `<div class="mult">×${points.mult}</div>` : ''}</div>
         ${second}
         <div class="row r3 sum"><div class="lab">Round ${c.n}</div><div class="val">+${fmt(points.total)}</div></div>
@@ -913,7 +917,8 @@ export function createScreens({
     // same Round comes again by itself. o: { start, goal, length, timeout, lives } (lives: the Lives left after this).
     lifeLost(o) {
       const DROP_AT = 0.8; // the number drops by one, here and in the strip
-      center.innerHTML = `<div class="big above cel-wrap"><div class="cel lost">
+      underStrip();
+      center.innerHTML = `<div class="big cel-wrap"><div class="cel lost">
         <div class="row r1 e-bar">${barHtml(o)}</div>
         <div class="row r2 lives">${icon('life')}<div class="num">${o.lives + 1}</div></div>
         <div class="row r3 again">Try again!</div>
