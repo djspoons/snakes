@@ -187,12 +187,12 @@ describe('Mountain Kingsnake (spec 8.2, issue 308)', () => {
   });
 });
 
-describe('Garter snake (spec 8.2)', () => {
-  const layers = () => layersOf(picture('garter', 'body.png').data);
+describe('Frisco Garter (spec 8.2)', () => {
+  const layers = () => layersOf(picture('frisco', 'body.png').data);
   const row = (layer, y) => layer.subarray(y * BODY_W, (y + 1) * BODY_W);
   const patches = (layer, y) => { const r = row(layer, y); let n = 0; for (let x = 0; x < BODY_W; x++) if (r[x] > 127 && !(r[(x + BODY_W - 1) % BODY_W] > 127)) n++; return n; };
   test('its colors are fixed, whatever the Snake\'s color', () => {
-    assert.deepEqual(skinColors(json('garter'), 0xffcc33), skinColors(json('garter'), 0x3a7bd5));
+    assert.deepEqual(skinColors(json('frisco'), 0xffcc33), skinColors(json('frisco'), 0x3a7bd5));
   });
 
   test('a blue stripe down the spine, then black, then blue down each side, all the way along', () => {
@@ -237,7 +237,7 @@ describe('Garter snake (spec 8.2)', () => {
   });
 
   test('its head is red ahead of the back rim, with the blue stripe and black at the back', () => {
-    const [blue, red] = layersOf(picture('garter', 'head.png').data);
+    const [blue, red] = layersOf(picture('frisco', 'head.png').data);
     const color = (u, v) => {
       const i = Math.floor(((v + 1.1) / 2.2) * HEAD_N) * HEAD_N + Math.floor(((u + 1.3) / 2.8) * HEAD_N);
       return red[i] > 127 ? 'red' : blue[i] > 127 ? 'blue' : 'black';
