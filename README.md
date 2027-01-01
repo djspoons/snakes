@@ -31,7 +31,7 @@ In `src/logic/`, `rules.js` holds every tuned number; `world.js` is one Round's 
 Bots and the Simulated Player; `rounds.js` the Round table, the formula and Target Time; `game.js` a Game,
 its Score and its Lives; `best.js` the Best Score; `charms.js` Charms: the Charm link's code, receiving and what's
 kept; `settings.js` what's kept from the settings card. In `src/app/`, `main.js` runs a Game; `render.js` draws with
-PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2); `skins.js` works out a Skin's colors and front map, and `skin-folders.js` folds in each Skin's folder
+PixiJS; `mesh3d.js` draws every Snake as the 3D model, in its Skin (spec 8.2); `skins.js` works out a Skin's colors and stripe map, and `skin-folders.js` folds in each Skin's folder
 from `skins/<name>/` (`skin.json`, `body.png`, `head.png`) and loads its pictures; `slither.js` places a Snake's body where it's drawn (the Slither); `screens.js` is the DOM over the
 canvas (top strip, cards, pause, end screen); `input.js` turns fingers into steering and Boost; `versions.js`
 talks to the service worker; `steer-demo.js` draws the settings card's pictures; `diagnostics.js` is Diagnostics mode, and `startup.js` its start-up times; `counts.js`
@@ -110,7 +110,7 @@ the Skin checker:
 npm run skin-check
 ```
 
-It checks every Skin in `skins/` against rules 10 to 15 (spec section 12) in a second or two, prints what fails and how to
+It checks every Skin in `skins/` against rules 10 to 14 (spec section 12) in a second or two, prints what fails and how to
 fix it, and writes a report with the faults marked to `skin-check-report/report.html`. CI runs it on every pull request and
 keeps the report when it fails. A new Part's colors go in `SHOWS` in `scripts/skin-check/check.js`; where Parts meet is in
 `scripts/seam-list.json`.

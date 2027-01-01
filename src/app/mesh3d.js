@@ -29,14 +29,17 @@
 
 import { Container, Geometry, Mesh, Shader, Buffer, BufferUsage, State, Texture, UniformGroup } from 'pixi.js';
 import { slitherPoint, taperAt, TAPER_TIP } from './slither.js';
-import { bodyLength, headRadius, MOUTH_OPEN, MOUTH_SHUT } from '../logic/rules.js';
-import { skinColors, INK, PERIOD, BELLY_HALF, FRONT_PAD, PATTERN_U, PATTERN_V } from './skins.js';
+import { bodyLength, headRadius, MOUTH_OPEN, MOUTH_SHUT, MAX_R } from '../logic/rules.js';
+import { skinColors, INK, PERIOD, BELLY_HALF, PATTERN_U, PATTERN_V } from './skins.js';
 
 export const K = 0.65; // how far up the screen a unit of height is drawn
 export const HEAD_DRAWN = 1.3; // the head is drawn this × its hit radius (hr below is the drawn one)
 const MOUTH_U = 0.6; // the middle of the drawn mouth, × hr ahead of the head's center
 const M = 16; // the tube's sides
 export const COLLAR = 1.2; // the collar's length, × hr: the head–neck seam's band on the neck, and no more
+// The point of the body pattern that sits at the collar's back edge, in units: where the biggest Snake's collar ends, so
+// a Snake of any size shows behind its collar what the biggest does (issue 326).
+export const PATTERN_AT_COLLAR = COLLAR * HEAD_DRAWN * headRadius({ r: MAX_R });
 const NECK_TURN = 2.0; // behind the collar, how far the neck eases from the head's drawn heading back to the trail, × hr
 // The hinge the upper head opens on, where it meets the lower jaw at the back of the head: × hr along the head, and up
 // from the head's base. The whole upper head turns on it as one piece.
@@ -55,8 +58,8 @@ const SLICES = 64; // depth slices: more Snakes than this share the frontmost an
 const f3 = (c) => new Float32Array(c.map((x) => x / 255));
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-// ---- a Skin's pictures as textures (spec 8.2): the body pattern (repeating), its front map (nearest: each texel is
-// one piece's start) and the head pattern. `pics` is what loadSkins gives for the Skin.
+// ---- a Skin's pictures as textures (spec 8.2): the body pattern (repeating), its stripe map (nearest: which texels
+// are a stripe down the whole body) and the head pattern. `pics` is what loadSkins gives for the Skin.
 function skinTextures(pics) {
   if (pics.tex) return pics.tex;
   const tex = (canvas, nearest = false, repeat = true) => {
@@ -66,7 +69,7 @@ function skinTextures(pics) {
     t.source.style.update?.();
     return t;
   };
-  pics.tex = { pattern: tex(pics.body), front: tex(pics.front, true), head: tex(pics.head, false, false) };
+  pics.tex = { pattern: tex(pics.body), stripes: tex(pics.stripes, true), head: tex(pics.head, false, false) };
   return pics.tex;
 }
 
@@ -796,13 +799,16 @@ void main() {
 const PAINTED = `
 vec3 painted(vec3 col, mat3 pat, vec3 on) { return mix(mix(mix(col, pat[0], on.r), pat[1], on.g), pat[2], on.b); }`;
 // how much of each layer of the body pattern is on here (0..1): the back takes them in its pattern colors, the belly
-// in its own. The collar: a pattern piece that begins inside it is hidden whole, so none is ever cut by its crisp back edge.
+// in its own. uv.x is the distance from the head's middle, in repeats. The pattern is measured from the collar's back
+// edge, so it starts there at every size; the collar cuts off whatever reaches under it, with a crisp edge, all but a
+// stripe down the whole body, which runs on to the head.
 export const BODY_PATTERN = `
-uniform sampler2D uTex; uniform sampler2D uFront; uniform float uCollar;
+uniform sampler2D uTex; uniform sampler2D uStripes; uniform float uCollar;
 vec3 patternOn(vec2 uv) {
+  float d = uv.x * ${PERIOD.toFixed(1)};
+  uv.x = (d - uCollar + ${PATTERN_AT_COLLAR.toFixed(3)}) / ${PERIOD.toFixed(1)};
   vec3 on = texture(uTex, uv).rgb;
-  float fr = texture(uFront, uv).r;
-  if (fr < 0.997 && floor(uv.x) * ${PERIOD.toFixed(1)} + fr * 255.0 / 254.0 * ${(PERIOD + 2 * FRONT_PAD).toFixed(1)} - ${FRONT_PAD.toFixed(1)} < uCollar) on = vec3(0.0);
+  if (d < uCollar && texture(uStripes, uv).r < 0.5) on = vec3(0.0);
   return on;
 }`;
 const BODY_F = `
@@ -1293,7 +1299,7 @@ export function createMeshSnakes({ shadowLayer, jawLayer, skins, playerSkin = 'p
         geometry: bodyGeo,
         shader: Shader.from({
           gl: { vertex: BODY_V, fragment: probe ? probe.body : BODY_F },
-          resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uFront: tex.front.source, uFrontSampler: tex.front.source.style, c: colors, d: bodyD, b: bodyU, ...probeRes },
+          resources: { uTex: tex.pattern.source, uSampler: tex.pattern.source.style, uStripes: tex.stripes.source, uStripesSampler: tex.stripes.source.style, c: colors, d: bodyD, b: bodyU, ...probeRes },
         }),
       });
       const headShader = (d, only) => Shader.from({ gl: { vertex: HEAD_V, fragment: probe ? probe.head : HEAD_F }, resources: { uHeadTex: tex.head.source, uHeadSampler: tex.head.source.style, c: colors, h: head, d, m: new UniformGroup({ uDepthOnly: f32(only) }), ...probeRes } });

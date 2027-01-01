@@ -10,7 +10,7 @@
 import { Application, Container } from 'pixi.js';
 import { createMeshSnakes, headModel, tailEnd, TALL, PART_IDS, PARTS_LIBRARY, SNOUTS, BODY_PATTERN, PART_NAMES, K, COLLAR, HINGE, HINGE_Z, TIP_PIVOT, MOUTH_ANGLE } from '../../src/app/mesh3d.js';
 import { loadSkins } from '../../src/app/skin-folders.js';
-import { BELLY_HALF, BODY_W, BODY_H, HEAD_N, PERIOD, frontMap } from '../../src/app/skins.js';
+import { BELLY_HALF, BODY_W, BODY_H, HEAD_N, PERIOD, stripeMap } from '../../src/app/skins.js';
 import { SCENES, DT } from './scenes.js';
 
 const W = 1000, H = 800;
@@ -40,14 +40,14 @@ function testSkin(name) {
   for (const from of [10, 55, 100]) { g.fillRect(Math.round(from * U), 0, Math.round(18 * U), belly[0]); g.fillRect(Math.round(from * U), belly[1], Math.round(18 * U), BODY_H - belly[1]); }
   const d = g.getImageData(0, 0, BODY_W, BODY_H).data, gray = new Uint8Array(BODY_W * BODY_H);
   for (let i = 0; i < gray.length; i++) gray[i] = d[i * 4];
-  const f = frontMap([gray]), front = document.createElement('canvas');
-  front.width = BODY_W; front.height = BODY_H;
-  const fg = front.getContext('2d'), im = fg.createImageData(BODY_W, BODY_H);
+  const f = stripeMap([gray]), stripes = document.createElement('canvas');
+  stripes.width = BODY_W; stripes.height = BODY_H;
+  const sg = stripes.getContext('2d'), im = sg.createImageData(BODY_W, BODY_H);
   for (let i = 0; i < f.length; i++) im.data.set([f[i], f[i], f[i], 255], i * 4);
-  fg.putImageData(im, 0, 0);
+  sg.putImageData(im, 0, 0);
   const head = document.createElement('canvas');
   head.width = head.height = HEAD_N;
-  return { skin: { ...skins[name].skin, name: `test-${name}` }, body, front, head };
+  return { skin: { ...skins[name].skin, name: `test-${name}` }, body, stripes, head };
 }
 skins['test-plain'] = testSkin('plain');
 skins['test-tiger'] = testSkin('tiger');
