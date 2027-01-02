@@ -428,7 +428,7 @@ try {
     ok(ordinary.afterEnd?.score === ordinary.final && ordinary.final > 0, 'and it stands at the Game end');
   });
   // ?skin= and ?back= change only how the Player's Snake is drawn (spec 14), so its Game saves as usual
-  for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm', '?skin=mtn', '?skin=cute&skinall=1', '?back=fin', '?back=spikes', '?back=spikes&skinall=1', '?back=constructor']) {
+  for (const search of ['?skin=tiger', '?skin=wolf', '?skin=cute', '?skin=eagle', '?skin=humm', '?skin=mtn', '?skin=frisco', '?skin=cute&skinall=1', '?back=fin', '?back=spikes', '?back=spikes&skinall=1', '?back=constructor']) {
     job(async () => {
       const it = await bestScore(search);
       ok(it.afterClear?.score === it.cleared && it.afterEnd?.score === it.final && it.final > 0, `${search}: the Game saves its Best Score as usual`);

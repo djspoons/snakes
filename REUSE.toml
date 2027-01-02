@@ -26,6 +26,12 @@ path = "skins/**"
 SPDX-FileCopyrightText = "2026 The Snakes contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
+# The owner's drawings that Skins are traced from (docs/california-guidelines.md)
+[[annotations]]
+path = ["scripts/skin-trace/**/*.jpg", "scripts/skin-trace/**/*.png"]
+SPDX-FileCopyrightText = "2026 The Snakes contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
 # Third-party assets under a different license: add an annotation BELOW this
 # line (or a `<file>.license` sidecar next to the file), e.g.
 #

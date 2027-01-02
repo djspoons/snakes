@@ -187,6 +187,66 @@ describe('Mountain Kingsnake (spec 8.2, issue 308)', () => {
   });
 });
 
+describe('Frisco Garter (spec 8.2)', () => {
+  const layers = () => layersOf(picture('frisco', 'body.png').data);
+  const row = (layer, y) => layer.subarray(y * BODY_W, (y + 1) * BODY_W);
+  const patches = (layer, y) => { const r = row(layer, y); let n = 0; for (let x = 0; x < BODY_W; x++) if (r[x] > 127 && !(r[(x + BODY_W - 1) % BODY_W] > 127)) n++; return n; };
+  test('its colors are fixed, whatever the Snake\'s color', () => {
+    assert.deepEqual(skinColors(json('frisco'), 0xffcc33), skinColors(json('frisco'), 0x3a7bd5));
+  });
+
+  test('a blue stripe down the spine, then black, then blue down each side, all the way along', () => {
+    const [blue, red] = layers();
+    const kind = (x, y) => (row(red, y)[x] > 127 ? 'red' : row(blue, y)[x] > 127 ? 'blue' : 'black'); // red patches lie in the black
+    for (const [spine, side] of [[0, 1], [BODY_H - 1, -1]]) {
+      for (let x = 0; x < BODY_W; x += 8) {
+        const seen = [];
+        for (let d = 0; d < 56; d++) { const k = kind(x, spine + side * d).replace('red', 'black'); if (seen.at(-1) !== k) seen.push(k); }
+        assert.deepEqual(seen, ['blue', 'black', 'blue'], `column ${x}, ${side > 0 ? 'one' : 'the other'} side`);
+      }
+    }
+  });
+
+  test('6 red patches a side to a repeat, on the black, none on the belly', () => {
+    const [blue, red] = layers();
+    // the red patches, each a joined patch of red, wrapping round the repeat's end
+    const seen = new Uint8Array(red.length), count = [0, 0];
+    for (let s = 0; s < red.length; s++) {
+      if (seen[s] || !(red[s] > 127)) continue;
+      count[Math.floor(s / BODY_W) < BODY_H / 2 ? 0 : 1]++;
+      const stack = [s]; seen[s] = 1;
+      while (stack.length) {
+        const p = stack.pop(), x = p % BODY_W, y = (p - x) / BODY_W;
+        for (const [nx, ny] of [[(x + 1) % BODY_W, y], [(x + BODY_W - 1) % BODY_W, y], [x, y + 1], [x, y - 1]]) {
+          const q = ny * BODY_W + nx;
+          if (ny >= 0 && ny < BODY_H && !seen[q] && red[q] > 127) { seen[q] = 1; stack.push(q); }
+        }
+      }
+    }
+    assert.deepEqual(count, [6, 6]);
+    for (let y = 0; y < BODY_H; y++) if (Math.abs((y + 0.5) / BODY_H - 0.5) < BELLY_HALF) assert.equal(patches(red, y), 0, `belly row ${y}`);
+    const touching = [...red.keys()].filter((i) => red[i] && [1, -1, BODY_W, -BODY_W].some((d) => blue[(i + d + blue.length) % blue.length]));
+    assert.equal(touching.length, 0, 'red never touches the blue');
+  });
+
+  test('its color edges step along the scales', () => {
+    const [blue] = layers();
+    const edgeRow = (x) => { for (let y = 1; y < BODY_H / 4; y++) if (!(row(blue, y)[x] > 127)) return y; return -1; };
+    const heights = new Set(Array.from({ length: BODY_W }, (_, x) => edgeRow(x)));
+    assert.ok(heights.size >= 3, `the spine stripe's edge sits at ${[...heights].join(', ')}`);
+  });
+
+  test('its head is red ahead of the back rim, with the blue stripe and black at the back', () => {
+    const [blue, red] = layersOf(picture('frisco', 'head.png').data);
+    const color = (u, v) => {
+      const i = Math.floor(((v + 1.1) / 2.2) * HEAD_N) * HEAD_N + Math.floor(((u + 1.3) / 2.8) * HEAD_N);
+      return red[i] > 127 ? 'red' : blue[i] > 127 ? 'blue' : 'black';
+    };
+    assert.deepEqual([color(-1.0, 0), color(-1.0, 0.4), color(0.3, 0), color(0.3, 0.5)], ['blue', 'black', 'red', 'red']);
+    assert.equal(color(0.3, 1.05), 'blue', 'the lips');
+  });
+});
+
 describe('pattern colors (spec 8.2)', () => {
   const skin = (colors) => ({ colors: { back: { fixed: '#000000' }, backPattern: { fixed: '#111111' }, ...colors } });
   test('a head with no pattern colors of its own takes the back\'s', () => {
