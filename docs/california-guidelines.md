@@ -59,6 +59,10 @@ it shows in the drawing. Every color edge then steps along scale edges.
   a little uneven.
 - Place the edges of long stripes between rows of scale centers, not through them. Otherwise one scale sticks out and
   the edge becomes more ragged than a stripe may be (6 px a side).
+- Make the head's scales the same size as the body's. The body's are fixed in units along the body but grow with the
+  Snake round it, while the head's grow with the head, so match them at a mid-sized Snake.
+- Keep lines of the belly's line color off the belly's first row or two. The game smooths the picture across the belly's
+  edge, so a line there shows on the back's side in the back's line color, as a faint dotted line down each side.
 - Draw the scale lines on top. Lines on the red or the belly can be their own layer. Lines inside a stripe must be
   drawn in the stripe's own layer at part strength, or the stripe stops being a stripe (spec 8.2, *Pictures*).
 

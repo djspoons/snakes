@@ -89,7 +89,9 @@ red_l = (k1 == 2) & ~dilate_wrap(k1 == 0, kr)
 lines = np.zeros(X.shape, np.float32)
 lines[(k1 == 2) & (k2 == 2) & (env("REDLINES", 1) > 0) & (edge < LINE / 2) & ~dilate_wrap(k1 == 0, kr)] = 1.0          # scale lines inside the red
 FADE0, FADE1 = BACK, env('FADE1', 68)
-belly_l = (~back) & (edge < LINE / 2)
+# not on the belly's first rows: the game draws a pixel with the colors of its own region (back or belly) but smooths the
+# picture across the edge, so a belly line there would show in the back's line color, a dotted red line down each side
+belly_l = (~back) & (d > BACK + env('EDGEGAP', 1.5)) & (edge < LINE / 2)
 fade = np.clip((d - FADE0) / (FADE1 - FADE0), 0, 1); fade = env('BFADE0', 0.65) + (1 - env('BFADE0', 0.65)) * fade
 lines = np.where(belly_l, fade, lines)
 # the belly's scales carry on up the blue side to the band, faint: drawn in the blue itself at part strength, so
@@ -119,14 +121,17 @@ U, V = np.meshgrid(-1.3 + 2.8 * (np.arange(N * S) + 0.5) / (N * S), -1.1 + 2.2 *
 RIM = -0.6                                   # the head's back rim reaches to here (seam list, headBackRimTo)
 DORSAL, FLANK = env('HDORSAL', 0.16), env('HFLANK', 0.58)
 LIP0, LIP1 = env('LIP0', 0.58), env('LIP1', 0.95)   # where the blue lip starts, at the back and at the snout
-hu, hv = 0.16, 0.13                          # head scales, head radii
+# head scales, head radii: as wide round the head as the body's are round the body (2π r / NR, the head radius being
+# 1.15 × 1.3 r), and as long as the body's at body radius 12 (PERIOD / NC units), so they look the same size
+hv = env('HV', 2 * np.pi / NR / (1.15 * 1.3)); hu = env('HU', 136 / NC / (12 * 1.15 * 1.3))
+HK = 0.866 * hv / hu                         # squeezed along the head like the body's, so they are flat-topped hexagons too
 hcx = np.arange(-1.3, 1.6, hu); hcells = []
 for i, u0 in enumerate(hcx):
     for v0 in np.arange(-1.2 + (hv / 2) * (i % 2), 1.25, hv): hcells.append((u0, v0))
 hcells = np.array(hcells) + rng.uniform(-1, 1, (len(hcells), 2)) * [hu * 0.1, hv * 0.1]
-hd, hi = cKDTree(hcells / [hu, hv]).query(np.stack([U.ravel() / hu, V.ravel() / hv], 1), k=2)
+hd, hi = cKDTree(hcells * [HK, 1]).query(np.stack([U.ravel() * HK, V.ravel()], 1), k=2)
 hcell, hcell2 = hi[:, 0].reshape(U.shape), hi[:, 1].reshape(U.shape)
-hedge = ((hd[:, 1] - hd[:, 0]) / 2).reshape(U.shape) * hu * N / 2.8   # px to the edge, about
+hedge = ((hd[:, 1] - hd[:, 0]) / 2).reshape(U.shape) * N / 2.2   # px to the edge, about
 lip = lambda u: LIP0 + (LIP1 - LIP0) * np.clip((u - RIM) / (1.3 - RIM), 0, 1)
 umin = np.full(len(hcells), np.inf); np.minimum.at(umin, hcell.ravel(), U.ravel())
 hred = (umin > RIM) & (np.abs(hcells[:, 1]) < lip(hcells[:, 0]))
