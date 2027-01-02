@@ -41,7 +41,7 @@ How a Snake looks: the Parts it is made of and the patterns and colors painted o
 _Avoid_: Costume, outfit, theme (a theme would change the whole game), look (alone)
 
 **Pattern piece**:
-A patch of a Skin's pattern that hangs together, whatever its colors: a stripe, a scale, or a heart with its outline. Patches that touch are one Pattern piece. The plain collar behind the head hides a Pattern piece whole or not at all.
+A patch of a Skin's pattern that hangs together, whatever its colors: a stripe, a scale, or a heart with its outline. Patches that touch are one Pattern piece. The plain collar behind the head cuts off whatever Pattern piece reaches under it, all but a stripe down the whole body.
 _Avoid_: Mark, spot, blotch, piece (alone, where it could mean Food)
 
 **Part**:

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Snakes contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Skins (spec 8.2): each Skin's folder, its colors, and the front map the build works out from its body pattern.
+// Skins (spec 8.2): each Skin's folder, its colors, and the stripe map the build works out from its body pattern.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { PART_IDS, PART_NAMES, TAIL_END_IDS, BACK_PART_IDS, BACK_FROM, BACK_REACH, HEAD_DRAWN, headModel, partFaults, tailEnd, tailTaper, backPart, backPieces } from '../src/app/mesh3d.js';
 import { radiusFor, bodyLength, HEAD_SCALE } from '../src/logic/rules.js';
-import { skinColors, frontMap, layersOf, INK, PERIOD, FRONT_PAD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, FRONT_MARGIN, NO_PIECE } from '../src/app/skins.js';
+import { skinColors, stripeMap, layersOf, INK, PERIOD, BELLY_HALF, BODY_W, BODY_H, HEAD_N, STRIPE } from '../src/app/skins.js';
 
 const root = new URL('../skins/', import.meta.url);
 const names = readdirSync(root);
@@ -199,11 +199,8 @@ describe('pattern colors (spec 8.2)', () => {
   });
 });
 
-describe('the front map (spec 8.2, rule 15)', () => {
-  const U = BODY_W / PERIOD;
-  const units = (b) => (b / 254) * (PERIOD + 2 * FRONT_PAD) - FRONT_PAD;
-  const HALF_STEP = (PERIOD + 2 * FRONT_PAD) / 254 / 2 + 1e-9; // a byte's step, halved: how near a start can be stored
-  // a body pattern with one rectangle on: x0..x1 in pixels, rows y0..y1
+describe('the stripe map: what the collar doesn\'t cut off (spec 8.2, issue 326)', () => {
+  // a body pattern with rectangles on: x0..x1 in pixels, rows y0..y1
   const pattern = (pieces) => {
     const g = new Uint8Array(BODY_W * BODY_H);
     for (const [x0, x1, y0, y1] of pieces) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g[y * BODY_W + ((x + BODY_W) % BODY_W)] = 255;
@@ -211,80 +208,47 @@ describe('the front map (spec 8.2, rule 15)', () => {
   };
   const onePattern = (pieces) => [pattern(pieces)];
   const at = (f, x, y) => f[y * BODY_W + ((x + BODY_W) % BODY_W)];
+  // a stripe down the spine: the picture's first and last rows meet there
+  const spine = (half) => [[0, BODY_W, 0, half], [0, BODY_W, BODY_H - half, BODY_H]];
 
-  test('a stripe down the whole body has no front, so the collar never hides it; pieces beside it keep theirs', () => {
-    const f = frontMap(onePattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 140, 30, 40]]));
-    for (const x of [0, 120, BODY_W - 1]) assert.equal(at(f, x, 5), NO_PIECE);
-    assert.ok(Math.abs(units(at(f, 120, 35)) - 100 / U) <= HALF_STEP);
+  test('a stripe down the whole body runs on under the collar; a piece beside it doesn\'t', () => {
+    const f = stripeMap(onePattern([...spine(12), [100, 140, 30, 40]]));
+    for (const x of [0, 120, BODY_W - 1]) for (const y of [0, 5, BODY_H - 5]) assert.equal(at(f, x, y), STRIPE, `at ${x}, ${y}`);
+    assert.equal(at(f, 120, 35), 0);
+  });
+
+  test('so does the blank row beside it each way round the body, for its blurred edge, and no further', () => {
+    const f = stripeMap(onePattern([[0, BODY_W, 20, 30]]));
+    for (const y of [19, 30]) assert.equal(at(f, 120, y), STRIPE, `row ${y}`);
+    for (const y of [18, 31]) assert.equal(at(f, 120, y), 0, `row ${y}`);
   });
 
   test('a stripe that widens past a ragged edge is a piece like any other', () => {
-    const f = frontMap(onePattern([[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H], [100, 200, 12, 30]]));
-    assert.notEqual(at(f, 120, 5), NO_PIECE);
+    assert.equal(at(stripeMap(onePattern([...spine(12), [100, 200, 12, 30]])), 120, 5), 0);
   });
 
   test('a stripe\'s ragged edge is up to 6 pixels on each side, not 12 on one', () => {
-    const stripe = [[0, BODY_W, 0, 12], [0, BODY_W, BODY_H - 12, BODY_H]];
-    const both = frontMap(onePattern([...stripe, [100, 140, 12, 18], [100, 140, BODY_H - 18, BODY_H - 12]]));
-    assert.equal(at(both, 120, 5), NO_PIECE);
+    assert.equal(at(stripeMap(onePattern([...spine(12), [100, 140, 12, 18], [100, 140, BODY_H - 18, BODY_H - 12]])), 120, 5), STRIPE);
     for (const lump of [[100, 140, 12, 19], [100, 140, BODY_H - 19, BODY_H - 12]]) {
-      assert.notEqual(at(frontMap(onePattern([...stripe, lump])), 120, 5), NO_PIECE);
+      assert.equal(at(stripeMap(onePattern([...spine(12), lump])), 120, 5), 0, `lump at rows ${lump[2]} to ${lump[3]}`);
     }
   });
 
-  test('a piece is filled with where it begins along the body, and reaches 3 pixels past each side', () => {
-    const f = frontMap(onePattern([[100, 140, 0, 20]]));
-    const start = units(at(f, 120, 5));
-    assert.ok(Math.abs(start - 100 / U) < HALF_STEP, `begins at ${start.toFixed(2)} units`);
-    for (const x of [100 - FRONT_MARGIN, 139 + FRONT_MARGIN]) assert.equal(at(f, x, 5), at(f, 120, 5), `margin at ${x}`);
-    for (const x of [100 - FRONT_MARGIN - 1, 140 + FRONT_MARGIN]) assert.equal(at(f, x, 5), NO_PIECE, `nothing at ${x}`);
-    assert.equal(at(f, 120, 30), NO_PIECE, 'nor above or below it');
-  });
-
-  test('a piece that runs over the repeat\'s end begins before the repeat, on both sides of the end', () => {
-    const f = frontMap(onePattern([[BODY_W - 20, BODY_W + 20, 0, 20]]));
-    const start = (BODY_W - 20) / U - PERIOD;
-    for (const x of [BODY_W - 10, 10]) assert.ok(Math.abs(units(at(f, x, 5)) - (x > BODY_W / 2 ? start + PERIOD : start)) < HALF_STEP, `at ${x}`);
-  });
-
-  test('a margin that runs over the repeat\'s end keeps where the piece begins, a repeat over', () => {
-    // a piece ending 1 pixel before the end: its margin wraps to x 0..1, the next repeat's copy
-    const f = frontMap(onePattern([[BODY_W - 21, BODY_W - 1, 0, 20]]));
-    const start = (BODY_W - 21) / U;
-    for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(f, x, 5)) - start) < HALF_STEP, `at ${x}`);
-    for (const x of [0, 1]) assert.ok(Math.abs(units(at(f, x, 5)) - (start - PERIOD)) < HALF_STEP, `at ${x}, past the end`);
-    // and a piece starting 1 pixel after the start: its margin wraps back to the last repeat's end
-    const g = frontMap(onePattern([[1, 21, 0, 20]]));
-    for (const x of [BODY_W - 2, BODY_W - 1]) assert.ok(Math.abs(units(at(g, x, 5)) - (1 / U + PERIOD)) < HALF_STEP, `at ${x}, before the start`);
-  });
-
-  test('the back and the belly are separate pieces, even where they touch', () => {
+  test('the back and the belly are separate: a belly piece touching a stripe on the back is not part of it', () => {
     const edge = Math.round((0.5 - BELLY_HALF) * BODY_H);
-    // a back band from x 200, and a belly scale from x 220 touching it
-    const f = frontMap(onePattern([[200, 300, 0, edge], [220, 224, edge, BODY_H / 2]]));
-    assert.ok(Math.abs(units(at(f, 222, BODY_H / 2 - 2)) - 220 / U) < HALF_STEP, 'the scale begins where it does');
-    assert.ok(Math.abs(units(at(f, 250, 2)) - 200 / U) < HALF_STEP, 'the band begins where it does');
+    const f = stripeMap(onePattern([[0, BODY_W, edge - 10, edge], [220, 224, edge, BODY_H / 2]]));
+    assert.equal(at(f, 120, edge - 5), STRIPE, 'the stripe');
+    assert.equal(at(f, 222, edge + 5), 0, 'the belly scale');
   });
 
-  test('a piece that runs over the spine, where the first and last rows meet, begins in one place on both sides of it', () => {
-    const f = frontMap(onePattern([[100, 140, 0, 20], [110, 150, BODY_H - 20, BODY_H]]));
-    for (const y of [5, BODY_H - 5]) assert.ok(Math.abs(units(at(f, 130, y)) - 100 / U) < HALF_STEP, `at row ${y}`);
+  test('a stripe of several colors runs on under the collar only if each of its layers is a stripe', () => {
+    const stripe = (half) => pattern(spine(half));
+    assert.equal(at(stripeMap([stripe(12), stripe(6)]), 120, 3), STRIPE);
+    assert.equal(at(stripeMap([stripe(12), pattern([[100, 140, 0, 6]])]), 120, 3), 0);
   });
 
-  test('pieces of different colors that touch begin in one place, where the first of them does', () => {
-    const f = frontMap([pattern([[100, 140, 0, 20]]), pattern([[140, 180, 0, 20]])]);
-    for (const x of [120, 160]) assert.ok(Math.abs(units(at(f, x, 5)) - 100 / U) < HALF_STEP, `at ${x}`);
-  });
-
-  test('a stripe of several colors has no front only if each of its layers is a stripe', () => {
-    const stripe = (half) => pattern([[0, BODY_W, 0, half], [0, BODY_W, BODY_H - half, BODY_H]]);
-    assert.equal(at(frontMap([stripe(12), stripe(6)]), 120, 3), NO_PIECE);
-    assert.notEqual(at(frontMap([stripe(12), pattern([[100, 140, 0, 6]])]), 120, 3), NO_PIECE);
-  });
-
-  test('Plain: each back band begins at 34 or 102 units', () => {
-    const f = frontMap([gray(picture('plain', 'body.png'))]);
-    for (const [x, want] of [[50, 34], [120, 102]]) assert.ok(Math.abs(units(at(f, Math.floor(x * U), 5)) - want) < HALF_STEP, `band at ${x}`);
+  test('Plain\'s back bands are not stripes', () => {
+    assert.ok(stripeMap([gray(picture('plain', 'body.png'))]).every((v) => v === 0));
   });
 });
 

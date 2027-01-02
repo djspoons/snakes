@@ -8,20 +8,18 @@
 //   "black"), or the Snake's own color mixed toward those in turn, each by a set amount. A region's pattern colors
 //   are a list of up to three.
 // - layersOf: a picture's layers, one for each pattern color it may show.
-// - frontMap: from the body pattern, where each of its pieces begins along the body, so the collar can hide a
-//   piece whole (rule 15). Worked out here, at load; a Skin never supplies it.
+// - stripeMap: from the body pattern, which of its pixels are a stripe down the whole body, the one piece the collar
+//   doesn't cut off. Worked out here, at load; a Skin never supplies it.
 //
 // Pure, so the tests run it in Node. skin-folders.js holds the Skins themselves and loads their pictures.
 
 export const INK = [23, 16, 14];
 export const PERIOD = 136; // units along the body per repeat of the body pattern
 export const BELLY_HALF = 0.28; // the belly spans v = 0.5 ± this, round the tube
-export const FRONT_PAD = 40; // the front map holds -FRONT_PAD .. PERIOD + FRONT_PAD units
 export const BODY_W = 512, BODY_H = 256, HEAD_N = 256;
 // the head pattern's layout: the head seen flat from above, u (forward, × hr) across the picture, v (to the side) down
 export const PATTERN_U = [-1.3, 1.5], PATTERN_V = [-1.1, 1.1];
-export const FRONT_MARGIN = 3; // pixels on each side of a piece (1 leaves a ghost edge)
-export const NO_PIECE = 255; // the front map's value where no piece is
+export const STRIPE = 255; // the stripe map's value on a stripe down the whole body (0 elsewhere)
 
 const NAMED = { ink: INK, white: [255, 255, 255], black: [0, 0, 0] };
 const hex = (s) => NAMED[s] ?? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
@@ -50,7 +48,7 @@ export function layersOf(rgba) {
 
 // Whether a piece is a stripe down the whole body: it runs unbroken from one end of the repeat to the other, straight
 // and as wide all the way but for a ragged edge, up to STRIPE_RAGGED rows a side. It looks the same wherever the
-// collar cuts it, so it needs no front, and the collar never hides it (rule 15).
+// collar's edge cuts it, so it runs on under the collar to the head.
 export const STRIPE_RAGGED = 6;
 function isStripe(members, W, H) {
   const across = new Uint16Array(H); // how many columns the piece fills in each row
@@ -67,61 +65,38 @@ function isStripe(members, W, H) {
   return Math.max(...edges) <= STRIPE_RAGGED && below + above + edges[0] + edges[1] === rows;
 }
 
-// The front map of a body pattern (its layers, each BODY_W × BODY_H, row by row; above 0 is on): each piece, a joined
-// patch of on pixels, whatever their layers, in one region (the back or the belly, by the row's middle; the picture's first and last rows meet on the
-// spine, so a piece can run over it), filled with where it begins along the
-// body, its edge nearest the head, as a byte: 0..254 over -FRONT_PAD .. PERIOD + FRONT_PAD units. A piece that runs
-// over the repeat's end begins before it (a negative start). Each piece reaches FRONT_MARGIN pixels further along
-// the body on both sides, so its blurred edge goes with it; where two meet, the earlier start wins. NO_PIECE elsewhere.
-export function frontMap(layers, W = BODY_W, H = BODY_H) {
+// The stripe map of a body pattern (its layers, each BODY_W × BODY_H, row by row; above 0 is on): STRIPE on every pixel
+// of a stripe down the whole body, and on the blank pixel beside it each way round the body, so its blurred edge goes
+// with it; 0 elsewhere. A piece is a joined patch of on pixels, whatever their layers, in one region (the back or the belly,
+// by the row's middle; the picture's first and last rows meet on the spine, so a piece can run over it).
+export function stripeMap(layers, W = BODY_W, H = BODY_H) {
   const on = layers[0].map((_, i) => (layers.some((l) => l[i]) ? 1 : 0));
-  const U = W / PERIOD;
   const region = (y) => (Math.abs((y + 0.5) / H - 0.5) < BELLY_HALF ? 1 : 0);
-  const label = new Int32Array(W * H).fill(-1);
-  const starts = [];
+  const seen = new Uint8Array(W * H);
+  const out = new Uint8Array(W * H);
   const stack = [];
   for (let s = 0; s < W * H; s++) {
-    if (!on[s] || label[s] >= 0) continue;
-    const id = starts.length, rg = region(Math.floor(s / W));
-    let lo = W, hiR = W, left = false, right = false;
-    label[s] = id;
+    if (!on[s] || seen[s]) continue;
+    const rg = region(Math.floor(s / W));
+    seen[s] = 1;
     stack.push(s);
     const members = [];
     while (stack.length) {
       const p = stack.pop(), x = p % W, y = (p - x) / W;
       members.push(p);
-      if (x === 0) left = true;
-      if (x === W - 1) right = true;
-      if (x < lo) lo = x;
-      if (x >= W / 2 && x < hiR) hiR = x;
       for (const [nx, ny] of [[(x + 1) % W, y], [(x + W - 1) % W, y], [x, (y + 1) % H], [x, (y + H - 1) % H]]) {
         if (region(ny) !== rg) continue;
         const q = ny * W + nx;
-        if (on[q] && label[q] < 0) { label[q] = id; stack.push(q); }
+        if (on[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
       }
     }
-    // a stripe of several colors: each layer of it must be one by itself, or the collar could cut what's drawn inside
+    // a stripe of several colors: each layer of it must be one by itself, or the collar's edge could cut what's drawn inside it
     const inLayers = () => layers.every((l) => { const m = members.filter((p) => l[p]); return !m.length || isStripe(m, W, H); });
-    if (isStripe(members, W, H) && inLayers()) starts.push({ stripe: true });
-    // across the repeat's end: the part on the left begins where the part on the right does, a repeat earlier
-    else starts.push(left && right ? { wrap: true, right: hiR, left: hiR - W } : { wrap: false, at: lo });
-    for (const p of members) label[p] = id;
-  }
-  const byte = (px) => Math.round(Math.max(0, Math.min(1, (px / U + FRONT_PAD) / (PERIOD + 2 * FRONT_PAD))) * 254);
-  const startOf = (id, x) => { const s = starts[id]; return s.wrap ? (x >= W / 2 ? s.right : s.left) : s.at; };
-  const out = new Uint8Array(W * H).fill(NO_PIECE);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const id = label[y * W + x];
-      if (id < 0 || starts[id].stripe) continue;
-      const start = startOf(id, x);
-      for (let d = -FRONT_MARGIN; d <= FRONT_MARGIN; d++) {
-        // a margin pixel past the repeat's end belongs to the next (or last) repeat's copy of the piece
-        const raw = x + d, shift = raw < 0 ? W : raw >= W ? -W : 0;
-        const e = byte(start + shift);
-        const q = y * W + raw + shift;
-        if (e < out[q]) out[q] = e;
-      }
+    if (!isStripe(members, W, H) || !inLayers()) continue;
+    for (const p of members) {
+      const x = p % W, y = (p - x) / W;
+      out[p] = STRIPE;
+      for (const q of [((y + 1) % H) * W + x, ((y + H - 1) % H) * W + x]) if (!on[q]) out[q] = STRIPE;
     }
   }
   return out;
