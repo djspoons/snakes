@@ -115,6 +115,12 @@ fix it, and writes a report with the faults marked to `skin-check-report/report.
 keeps the report when it fails. A new Part's colors go in `SHOWS` in `scripts/skin-check/check.js`; where Parts meet is in
 `scripts/seam-list.json`.
 
+**Skins traced from a drawing** (`docs/california-guidelines.md`): `scripts/skin-trace/<id>/` holds the owner's drawing
+and the Python that makes that Skin's `body.png` and `head.png` from it, for the Mountain Kingsnake (`mtn`) and the Frisco
+Garter (`frisco`). It needs Pillow, numpy, scipy and opencv-python-headless (`pip install`); the usage is at the top of
+each `make.py`. Its `sheet.py` makes the side-by-side sheet for a round from the Skin's two screens
+(`npm run screens -- --only playing-<id>,playing-<id>-eating --devices air --scale 3`).
+
 **After changing rules, Bots, the Round table or the Score,** rerun the Round simulation so Target Times stay true
 and the report shows the points per Round:
 

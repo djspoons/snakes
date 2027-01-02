@@ -39,7 +39,16 @@ them. Trace the drawing, and make only the small edits the game needs:
   wander a little.
 
 Write the tracing as a small script: the photo goes in, and `body.png` and `head.png` come out. Rounds of changes are
-then a new number in the script, not a redrawing. What ships is the pictures (spec 8.2).
+then a new number in the script, not a redrawing. What ships is the pictures (spec 8.2). Start from the two in
+`scripts/skin-trace/`, and keep the new Skin's script, drawing and strip there in a folder named for its id, so it can be
+changed again later:
+
+- `mtn/` reads no picture. `trace.py` has the drawing's edges as points, read off by eye, and `make.py` draws smooth shapes
+  through them. This suits a pattern of smooth bands.
+- `frisco/` reads the strip. `seg.py` sorts its pixels by color, and `make.py` gives each scale the color most of it
+  shows. This suits a pattern that follows the scales.
+
+Each folder's `sheet.py` makes the sheet in section 7.
 
 ## 4. Let the colors follow the scales (Frisco)
 
