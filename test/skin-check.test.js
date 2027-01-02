@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSkin } from '../scripts/skin-check/check.js';
 import { readSkin, readSeams, skinNames, SKINS } from '../scripts/skin-check/read.js';
-import { BODY_W, BODY_H, HEAD_N, PATTERN_U } from '../src/app/skins.js';
+import { BODY_W, BODY_H, HEAD_N, PATTERN_U, BELLY_HALF } from '../src/app/skins.js';
 import { ARENA_TINT } from '../src/logic/rules.js';
 
 const read = (name) => readSkin(SKINS + name);
@@ -82,10 +82,12 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
   });
 
   test('rule 12: a slanted belly scale cut off at the picture\'s end', () => {
-    // two scales a repeat, so there is no even spacing to judge; the second runs off the end
+    // two scales a repeat, so there is no even spacing to judge; the second runs off the end. They fill the whole belly,
+    // so the Skin's own belly scales can't even the join out
+    const belly = (y) => Math.abs((y + 0.5) / BODY_H - 0.5) < BELLY_HALF;
     const scales = (x, y, was) => {
-      if (y < 80 || y >= 176) return was;
-      return [200, 480].some((at) => x >= at + (y - 80) / 2 && x < at + (y - 80) / 2 + 12) ? 255 : 0;
+      if (!belly(y)) return was;
+      return [200, 480].some((at) => x >= at + (y - 57) / 2 && x < at + (y - 57) / 2 + 12) ? 255 : 0;
     };
     assert.deepEqual(fails(changed('tiger', { body: scales })), [12]);
   });
