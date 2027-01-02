@@ -4,7 +4,7 @@
 // Rounds (spec section 6): the hand-written Round table (docs/spec/rounds.json, Rounds 1-10), the
 // formula for later Rounds, Target Time, and one headless simulated Round played by a Simulated Player.
 
-import { SIM_DT } from './rules.js';
+import { SIM_DT, POWER_UP_AREA, POWER_UP_MIN, arenaRadius } from './rules.js';
 import { createWorld, step, start, roundStatus, inGrace } from './world.js';
 import { makeBrain, botControl } from './bots.js';
 import { KINDS } from './power-ups.js';
@@ -43,14 +43,28 @@ export const TIME_LIMIT_MIN = 1.5; // … but never below this
 // its bell, bellSeconds after the first touch, with no Goal Length. botLimitBase = the Start Length +
 // botLimitOverStart stands in for a Goal Length in the Bot Length limit only (spec 4.9), and nothing shows it.
 export const SPECIAL_ROWS = {
-  swarm: { botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 49, bots: [{ skill: 'easy', count: 40, length: [3, 6] }] },
-  feast: { botLimitOverStart: 125, food: 2.9, density: 1.4, bellSeconds: 25, bots: [{ skill: 'easy', count: 8, length: [10, 20] }] },
+  swarm: {
+    botLimitOverStart: 55, food: 0.35, density: 7, bellSeconds: 49, powerUps: { speed: 1, scales: 2 },
+    bots: [{ skill: 'easy', count: 40, length: [3, 6] }],
+  },
+  feast: {
+    botLimitOverStart: 125, food: 2.9, density: 1.4, bellSeconds: 25, powerUps: { speed: 1, magnet: 2 },
+    bots: [{ skill: 'easy', count: 8, length: [10, 20] }],
+  },
   giant: {
-    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 42,
+    botLimitOverStart: 175, food: 0, density: 5, bellSeconds: 42, powerUps: { speed: 2, magnet: 2 },
     bots: [{ skill: 'easy', count: 25, length: [20, 35] }, { skill: 'medium', count: 15, length: [20, 35] }],
   },
 };
-export const FORMULA_POWER_UPS = ['speed', 'magnet']; // every formula Round, regular and Special, has both kinds (spec 6.3)
+// The Power-up mixes of the regular formula Rounds, in turn (spec 6.3). Each is the share of every kind, spread over
+// the Round's Power-ups by sharesOf.
+export const POWER_UP_MIXES = [
+  { speed: 1, magnet: 3, scales: 1 }, // Magnet Round
+  { speed: 2, magnet: 1, scales: 3 }, // Scales Round
+  { speed: 1, fangs: 3, scales: 2 }, // Bite battle
+  { speed: 4, magnet: 1, fangs: 1 }, // Race
+  { speed: 1, magnet: 1, fangs: 1, scales: 1 }, // a bit of everything
+];
 export const GIANT_START = { min: 200, times: 4 }; // a Giant starts at max(min, times × the formula's Start Length)
 
 // 'swarm', 'feast' or 'giant' for a Special Round, else null.
@@ -98,6 +112,18 @@ function normalize(r) {
   return { replaceLength: shortest.length, ...r };
 }
 
+// Splits total Power-ups by a mix's shares: each kind gets its share rounded down, and those left over go to the
+// kinds that lost most by the rounding (the first in the mix on a tie).
+function sharesOf(mix, total) {
+  const kinds = Object.keys(mix);
+  const sum = kinds.reduce((a, k) => a + mix[k], 0);
+  const exact = (k) => (total * mix[k]) / sum;
+  const out = Object.fromEntries(kinds.map((k) => [k, Math.floor(exact(k))]));
+  const left = total - kinds.reduce((a, k) => a + out[k], 0);
+  for (const k of [...kinds].sort((a, b) => (exact(b) % 1) - (exact(a) % 1)).slice(0, left)) out[k]++;
+  return out;
+}
+
 // Spec 6.3: built from the last regular table row, with k = n − that row's number.
 function formulaRound(table, n) {
   const last = [...table.rounds].reverse().find((r) => r.kind === 'regular');
@@ -110,12 +136,10 @@ function formulaRound(table, n) {
     return {
       round: n, kind, startLength: from, botLimitBase: from + row.botLimitOverStart, food: row.food, density: row.density,
       bellSeconds: row.bellSeconds, bots: row.bots.map((g) => ({ ...g, length: [...g.length] })),
-      powerUps: [...FORMULA_POWER_UPS],
+      powerUps: { ...row.powerUps },
     };
   }
-  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k,
-    powerUps: [...FORMULA_POWER_UPS],
-  };
+  const base = { round: n, startLength: start, food: last.food, density: last.density, aimSeconds: last.aimSeconds + AIM_STEP * k };
   const bots = last.bots.map((g) => ({ ...g, length: g.length.map((x) => Math.round(x * (1 + BOT_RANGE_GROWTH * k))) }));
   const extra = Math.floor((k + 1) / 2);
   let count = bots.reduce((a, g) => a + g.count, 0);
@@ -136,9 +160,14 @@ function formulaRound(table, n) {
   for (let i = 0; i < k - LATE_BOTS_AFTER && count < LATE_BOT_CAP; i++, count++) {
     bots.push({ skill: 'expert', count: 1, length: LATE_BOT_LENGTH.map((f) => Math.round(start * f)) });
   }
+  let turn = 0; // which regular formula Round this is, from 0
+  for (let m = last.round + 1; m < n; m++) if (!specialKind(m)) turn++;
+  const R = arenaRadius(count, last.density);
+  const total = Math.max(POWER_UP_MIN, Math.round((Math.PI * R * R) / POWER_UP_AREA));
   return {
     ...base,
     kind: 'regular',
+    powerUps: sharesOf(POWER_UP_MIXES[turn % POWER_UP_MIXES.length], total),
     goalLength: last.goalLength + GOAL_STEP * k,
     timeLimitFactor: Math.max(TIME_LIMIT_MIN, Math.round((last.timeLimitFactor - TIME_LIMIT_STEP * k) * 100) / 100),
     bots: bots.filter((g) => g.count > 0),

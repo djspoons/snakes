@@ -16,8 +16,7 @@ import {
   SPAWN_CLEAR_HEADS, SPAWN_CLEAR_BODIES,
 } from '../src/logic/rules.js';
 import { wrapAngle } from '../src/logic/util.js';
-import { scene, place, bots, fixedBrain, events, run, handRound, setPowerUps, table, DT, NONE } from './helpers.js';
-import { KINDS } from '../src/logic/power-ups.js';
+import { scene, place, bots, fixedBrain, events, run, handRound, setPowerUps, giveAbility, table, DT, NONE } from './helpers.js';
 
 describe('Bot levels (spec 5)', () => {
   test('five skills: Passive, Easy, Medium, Good, Expert (issue 123)', () => {
@@ -167,11 +166,58 @@ describe('the start grace (spec 4.8)', () => {
   });
 });
 
+describe('Fangs and Scales (spec 5, issue 305)', () => {
+  // As in the start grace above, past it: a Bot (Length 40) at the center heading +x, and the Player lying 200 to its
+  // left, with the Lengths and abilities each case needs. Attacking aims at the Player's body, about +100° to +115°.
+  function decide({ L, skill = 'good', simulatedPlayer = false, bot = [], player = [] }) {
+    const w = scene({ food: 0 });
+    const b = bots(w)[0];
+    run(w, Math.round((GRACE + 2) / DT));
+    place(w.player, { x: 0, y: 200, angle: 0, L });
+    place(b, { x: 0, y: 0, angle: 0, L: 40 });
+    for (const k of bot) giveAbility(b, k, Infinity);
+    for (const k of player) giveAbility(w.player, k, Infinity);
+    b.brain = makeBrain(w, skill, { simulatedPlayer });
+    b.brain.aim = 0;
+    b.brain.blunder = 0;
+    botControl(w, b, DT, false);
+    return b.brain.want;
+  }
+  const attacking = (want) => want > 1.4 && want < 2.2;
+
+  // Good shows it: Medium attacks only a Snake lying across its path just ahead, and Expert gets away from a longer
+  // Snake this close first (FLEE_CLOSE), since keeping clear comes before attacking.
+  test('a Bot with Fangs attacks a longer Snake; without it, it doesn\'t', () => {
+    for (const skill of ['good']) {
+      const without = decide({ L: 100, skill });
+      assert.ok(!attacking(without), `${skill} without: wanders on (${without.toFixed(2)})`);
+      const withBite = decide({ L: 100, skill, bot: ['fangs'] });
+      assert.ok(attacking(withBite), `${skill} with Fangs: turns on the longer body (${withBite.toFixed(2)})`);
+    }
+  });
+
+  test('no Bot attacks a Snake in Scales, even a shorter one', () => {
+    for (const skill of ['good', 'expert']) {
+      const want = decide({ L: 10, skill, player: ['scales'] });
+      assert.ok(!attacking(want), `${skill}: lets it be (${want.toFixed(2)})`);
+    }
+  });
+
+  test('a Simulated Player attacks while it has Fangs, from Medium up', () => {
+    for (const skill of ['good']) {
+      const want = decide({ L: 10, skill, simulatedPlayer: true, bot: ['fangs'] });
+      assert.ok(attacking(want), `${skill}: turns on the body (${want.toFixed(2)})`);
+    }
+    const easy = decide({ L: 10, skill: 'easy', simulatedPlayer: true, bot: ['fangs'] });
+    assert.ok(!attacking(easy), `Easy never attacks (${easy.toFixed(2)})`);
+  });
+});
+
 describe('what an Expert does beyond Good (spec 5, issue 123)', () => {
   // An Expert or Good Bot at the center heading +x, with no Food, past the start grace and with no blunders, and
   // the Player placed as each case needs. It returns the Bot's control after one decision.
   function decide(skill, player, { powerUps = [] } = {}) {
-    const w = scene({ food: 0, powerUps: KINDS });
+    const w = scene({ food: 0 });
     const b = bots(w)[0];
     run(w, Math.round((GRACE + 1) / DT));
     setPowerUps(w, powerUps);

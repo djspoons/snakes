@@ -13,7 +13,7 @@ import {
   NECK, BITE_DEATH, BITE_IMMUNE, BITE_IMMUNE_REACH, REMAINS_FRAC, REMAINS_VALUE, REMAINS_MAX_PIECES, REMAINS_JITTER,
   REMAINS_DEATH_MIN, MAGNET_SPEED,
 } from '../src/logic/rules.js';
-import { scene, place, placeAlong, run, bots, fixedBrain, events, remains, DT, NONE, deg } from './helpers.js';
+import { scene, place, placeAlong, run, bots, fixedBrain, events, remains, giveAbility, DT, NONE, deg } from './helpers.js';
 
 const close = (a, b, eps = 1e-6, msg) => assert.ok(Math.abs(a - b) <= eps, msg ?? `${a} ≠ ${b} (±${eps})`);
 const hr = (L) => radiusFor(L) * HEAD_SCALE;
@@ -77,7 +77,8 @@ describe('Head-on (spec 4.6)', () => {
 // A Bot lying along the x axis heading +x, its head at (H, 0), and the Player driving straight up into
 // its body at x = 0 from just outside the hit distance. With H a multiple of GRID the body point under
 // the Player after one step is one the collision check uses, at arc H + STEP from the Bot's head.
-function bodyHit({ AL, BL, H = 200, swap = false, x0 = 0, boost = false }) {
+// abilities: { A, B }, each a list of the Power-up abilities (spec 4.10) that Snake has for the step.
+function bodyHit({ AL, BL, H = 200, swap = false, x0 = 0, boost = false, abilities = {} }) {
   const w = scene();
   const bot = bots(w)[0];
   const [A, B] = swap ? [bot, w.player] : [w.player, bot];
@@ -85,6 +86,8 @@ function bodyHit({ AL, BL, H = 200, swap = false, x0 = 0, boost = false }) {
   place(B, { x: H, y: 0, angle: 0, L: BL });
   place(A, { x: x0, y: -(hd + 0.4 * STEP), angle: Math.PI / 2, L: AL });
   if (swap) bot.brain = fixedBrain({ boostUntil: boost ? Infinity : 0 });
+  for (const k of abilities.A ?? []) giveAbility(A, k, Infinity);
+  for (const k of abilities.B ?? []) giveAbility(B, k, Infinity);
   const remainsBefore = remains(w).length;
   step(w, DT, { angle: null, boost });
   return { w, A, B, hd, remainsBefore };
@@ -168,6 +171,53 @@ describe('body hits: size decides (spec 4.6)', () => {
     step(w, DT, NONE);
     assert.equal(events(w, 'bounce').length, 1, 'the next step is inside');
   });
+});
+
+describe('Fangs and Scales change what a body hit does (spec 4.10)', () => {
+  const bit = (w, A, B) => events(w, 'bite').length === 1 && events(w, 'bite')[0].by === A && B.L < B.startL;
+  const bounced = (w, A, B) => events(w, 'bite').length === 0 && events(w, 'bounce').length === 1 && events(w, 'bounce')[0].snake === A && B.L === B.startL;
+  // [hitter's Length, body's Length, hitter's abilities, body's abilities, what happens], and each with the Bot hitting.
+  const cases = [
+    [40, 100, ['fangs'], [], 'Bites', 'a shorter head with Fangs Bites a longer body'],
+    [40, 40, ['fangs'], [], 'Bites', 'a head exactly as long, with Fangs, Bites'],
+    [100, 40, [], ['scales'], 'Bounces', 'a longer head Bounces off a body in Scales'],
+    [40, 100, ['fangs'], ['scales'], 'Bounces', 'Scales stop Fangs'],
+    [100, 40, ['fangs'], ['scales'], 'Bounces', 'Scales stop a longer head with Fangs'],
+    [40, 100, ['scales'], [], 'Bounces', 'Scales on the hitter don\'t help it Bite'],
+  ];
+  for (const [AL, BL, a, b, what, name] of cases) {
+    for (const swap of [false, true]) {
+      test(`${name} (${AL} into ${BL}, ${swap ? 'a Bot hitting the Player' : 'the Player hitting a Bot'})`, () => {
+        const { w, A, B } = bodyHit({ AL, BL, swap, abilities: { A: a, B: b } });
+        B.startL = BL;
+        assert.ok(what === 'Bites' ? bit(w, A, B) : bounced(w, A, B), what);
+        assert.ok(A.alive && B.alive);
+      });
+    }
+  }
+
+  test('Fangs go on after a Bite: the Snake can Bite again while they last', () => {
+    const { w, A } = bodyHit({ AL: 40, BL: 100, abilities: { A: ['fangs'] } });
+    assert.equal(events(w, 'bite').length, 1);
+    assert.ok(A.abilities.fangs > 0, 'still has Fangs');
+  });
+
+  // Neither changes a Head-on: the longer Snake still wins, whatever either has.
+  for (const [a, b] of [[['fangs'], []], [[], ['scales']], [['fangs', 'scales'], []], [[], ['fangs', 'scales']]]) {
+    test(`a Head-on still goes to the longer Snake (the shorter with ${a.join(' and ') || 'nothing'}, the longer with ${b.join(' and ') || 'nothing'})`, () => {
+      const w = scene();
+      const B = bots(w)[0];
+      const [La, Lb] = [40, 40 + 2 * HEAD_ON_TIE];
+      const th = (hr(La) + hr(Lb)) * HIT_SCALE;
+      place(w.player, { x: 0, y: 0, angle: 0, L: La });
+      place(B, { x: th + 2 * STEP - 0.5, y: 0, angle: Math.PI, L: Lb });
+      for (const k of a) giveAbility(w.player, k, Infinity);
+      for (const k of b) giveAbility(B, k, Infinity);
+      step(w, DT, NONE);
+      assert.equal(w.player.alive, false, 'the shorter dies');
+      assert.equal(B.alive, true, 'the longer lives');
+    });
+  }
 });
 
 describe('the Bite cut and its Remains (spec 4.5, 4.6)', () => {

@@ -88,7 +88,7 @@ export const BOT_FULL_FRAC = 0.95; // of its limit: from here a Bot is full and 
 
 // ---- Power-ups (spec 4.10), playtested in the Power-ups prototype (issue 88), and applied in power-ups.js.
 export const POWER_UP_R = 26; // radius of a Power-up, for eating it and drawing it (#195: 30% bigger than the prototype's 20)
-export const POWER_UP_AREA = 2_000_000; // one Power-up per this many square units of Arena, if the Round has any kind …
+export const POWER_UP_AREA = 2_000_000; // a regular formula Round has one Power-up per this many square units of Arena …
 export const POWER_UP_MIN = 2; // … but at least this many
 export const POWER_UP_DELAY = 5; // seconds after one is eaten until the next appears
 export const POWER_UP_WALL_GAP = 200; // a Power-up appears at least this far inside the wall …
@@ -99,6 +99,8 @@ export const SUPER_SPEED_TIME = 10; // seconds Super Speed lasts
 export const SUPER_MAGNET_REACH = 3; // with Super Magnet, the magnet reaches this many times as far …
 export const SUPER_MAGNET_PULL = 1.5; // … and pulls this many times as fast
 export const SUPER_MAGNET_TIME = 10; // seconds Super Magnet lasts
+export const FANGS_TIME = 10; // seconds Fangs last (issue 305: a placeholder for play testing)
+export const SCALES_TIME = 10; // seconds Scales last (issue 305: a placeholder for play testing)
 
 // ---- colors (spec 5)
 export const PLAYER_COLOR = 0xffd23f; // the Player's Snake, always
@@ -124,8 +126,10 @@ export const radiusFor = (L) => MIN_R + (MAX_R - MIN_R) * sizeT(L);
 export const headRadius = (s) => s.r * HEAD_SCALE;
 export const turnRateFor = (L) => TURN / (1 + TURN_SLOWDOWN * sizeT(L));
 
-// Size decides: a hitter strictly longer than the Snake it hits Bites; otherwise it bounces.
-export const canBite = (a, b) => a.L > b.L;
+// Size decides: a hitter strictly longer than the Snake it hits Bites; otherwise it bounces. Two abilities change
+// that while they last (spec 4.10): a Snake with Fangs Bites any body, and nothing Bites a Snake in Scales.
+const holds = (s, kind) => s.alive !== false && (s.abilities?.[kind] ?? 0) > 0;
+export const canBite = (a, b) => !holds(b, 'scales') && (a.L > b.L || holds(a, 'fangs'));
 
 // The Arena radius for a Round's starting Bot count and density (Bots per million square units).
 export const arenaRadius = (botCount, density) =>

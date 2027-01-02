@@ -15,6 +15,7 @@ import { roundPoints, LIFE_EVERY } from '../logic/game.js';
 import { spawnFood, REMAINS } from '../logic/world.js';
 import { SP, BITE_DEATH, SIZE_FROM, FOOD_R, radiusFor, bodyLength, headRadius } from '../logic/rules.js';
 import { charmLink } from '../logic/charms.js';
+import { KINDS } from '../logic/power-ups.js';
 
 const best = (score, round) => ({ score, round });
 // Friends' eggs for the shelf (spec 8.11): n of them, in a spread of colors, oldest first.
@@ -177,14 +178,14 @@ function placePowerUps(g, list) {
   g.world.powerUpsDue = [];
 }
 
-// Keeps abilities going on the Snakes pick(s) names: { speed, magnet }, true or false per Snake. Held at 7 s
+// Keeps abilities going on the Snakes pick(s) names: { speed, magnet, bite, scales }, true or false per Snake. Held at 7 s
 // left, past the 2 s warning, so they never blink.
 function holdAbilities(g, pick) {
   g.everyFrame(() => {
     for (const s of g.world.snakes) {
       const a = pick(s);
       if (!a) continue;
-      for (const k of ['speed', 'magnet']) if (a[k]) s.abilities[k] = Math.max(s.abilities[k], 7);
+      for (const k of KINDS) if (a[k]) s.abilities[k] = Math.max(s.abilities[k], 7);
     }
   });
 }
@@ -430,11 +431,24 @@ export const SCREENS = [
     show: (g) => (g.play(12), loopEnding(g)),
   },
   {
+    name: 'power-ups-bite-scales', round: 5,
+    about: 'Fangs (the red mouth) and Scales (the teal shield) in the Arena: placeholders for play testing',
+    show: (g) => placePowerUps(g, [[150, -110, 'fangs'], [150, 110, 'scales'], [330, 0, 'fangs'], [-200, 170, 'scales']]),
+  },
+  {
+    name: 'power-up-fangs', round: 5, about: 'The Player with Fangs: a red glow throbs round the head (a placeholder)',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { fangs: true })),
+  },
+  {
+    name: 'power-up-scales', round: 5, about: 'The Player with Scales: scales shine along the body (a placeholder)',
+    show: (g) => (g.play(12), holdAbilities(g, (s) => s.isPlayer && { scales: true })),
+  },
+  {
     name: 'power-up-bots', round: 6, about: 'Bots with abilities, and Power-ups around the Player',
     show: (g) => {
       g.play(10);
-      placePowerUps(g, [[180, -140, 'speed'], [220, 160, 'magnet'], [-160, -200, 'magnet'], [-120, 220, 'speed']]);
-      holdAbilities(g, (s) => !s.isPlayer && [{ speed: true }, { magnet: true }, { speed: true, magnet: true }][s.id % 3]);
+      placePowerUps(g, [[180, -140, 'speed'], [220, 160, 'magnet'], [-160, -200, 'fangs'], [-120, 220, 'scales']]);
+      holdAbilities(g, (s) => !s.isPlayer && [{ speed: true }, { magnet: true }, { fangs: true }, { scales: true }, { speed: true, magnet: true }][s.id % 5]);
     },
   },
 ];

@@ -10,7 +10,7 @@
 //   npm run round-sim -- --runs 20          # quick check
 //   options: --runs N  --rounds 1-30  --workers N (default: one per core)  --no-write (leave rounds.json and the report alone)
 //            --keep-table (judge every Round against the Target Times play reads now, and write only the report; not with --compare)
-//            --compare (also play every Round with its powerUps list emptied, on the same seeds, and compare: spec 13)
+//            --compare (also play every Round with no Power-ups, on the same seeds, and compare: spec 13)
 //   The number of workers doesn't change the results.
 
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -87,7 +87,7 @@ async function main() {
   const before = targetTimesOf(table); // the Target Times as they were, before this run writes any
   const rounds = [];
   for (let n = opt.rounds[0]; n <= opt.rounds[1]; n++) rounds.push(roundSettings(table, n));
-  const roundsNone = rounds.map((r) => ({ ...r, powerUps: [] }));
+  const roundsNone = rounds.map((r) => ({ ...r, powerUps: {} }));
 
   // Longest Rounds first so the workers finish together.
   const tasks = [];
@@ -378,8 +378,8 @@ function report(rows, opt, wallMin, commit, none) {
   L.push(`- **Runs:** ${opt.runs} per Round and Simulated Player skill (${opt.runs * SKILLS.length * rows.length} in all), ${opt.workers} worker threads, ${wallMin.toFixed(1)} min wall time.`);
   L.push(`- **Seeds:** run *i* of Round *n* uses world seed \`(n·100003 + (i+1)·7919 + 12345) mod 2³²\`; all four skills play the same seeds. Rerunning gives the same numbers.`);
   L.push(`- **Rules:** v1's rules (spec section 4): size decides with a ${Math.round((1 - HIT_SCALE) * 100)}% collision margin (a longer hitter Bites; a hitter that is shorter or exactly as long **bounces off**), Head-on won by the longer Snake, the Boost budget, v1's speeds and turn rates.`);
-  if (rows.some((r) => r.round.powerUps?.length)) {
-    L.push(`- **Power-ups:** each Round's kinds from its \`powerUps\` list (${rows.filter((r) => r.round.powerUps?.length).map((r) => `${r.round.round}: ${r.round.powerUps.map(puLabel).join(' + ')}`).join('; ')}), as the game plays them (spec 4.10, [\`src/logic/power-ups.js\`](../../src/logic/power-ups.js)). Bots and the Simulated Player go after them alike, by skill.`);
+  if (rows.some((r) => powerUpsLabel(r.round.powerUps))) {
+    L.push(`- **Power-ups:** each Round's own mix, from its \`powerUps\` counts (${rows.filter((r) => powerUpsLabel(r.round.powerUps)).map((r) => `${r.round.round}: ${powerUpsLabel(r.round.powerUps)}`).join('; ')}), as the game plays them (spec 4.10, [\`src/logic/power-ups.js\`](../../src/logic/power-ups.js)). Bots and the Simulated Player go after them alike, by skill.`);
   }
   L.push(
     opt.keep
@@ -518,14 +518,14 @@ function powerUpSection(rows) {
   const L = [];
   L.push('## Power-ups');
   L.push('');
-  L.push(`Power-ups eaten are per run, averaged over all four skills. Player deaths count every run's death at all four skills; "by a Snake with an ability" means the Snake that won the Head-on or made the Bite had Super Speed or Super Magnet at that moment.`);
+  L.push(`Power-ups eaten are per run, averaged over all four skills. Player deaths count every run's death at all four skills; "by a Snake with an ability" means the Snake that won the Head-on or made the Bite had a Power-up's ability at that moment.`);
   L.push('');
   L.push('| Round | Kind | Power-ups | Eaten per run: Player / Bots | Player deaths | By a Snake with an ability |');
   L.push('|' + '---|'.repeat(6));
   for (const row of rows) {
     const r = row.round;
     L.push(
-      `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${r.powerUps?.length ? r.powerUps.map(puLabel).join(' + ') : 'none'} | ${row.powerUps.player.toFixed(1)} / ${row.powerUps.bots.toFixed(1)} | ${row.deaths.all} | ${row.deaths.byAbility} (${pct(share(row.deaths.byAbility, row.deaths.all))}) |`,
+      `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${powerUpsLabel(r.powerUps) || 'none'} | ${row.powerUps.player.toFixed(1)} / ${row.powerUps.bots.toFixed(1)} | ${row.deaths.all} | ${row.deaths.byAbility} (${pct(share(row.deaths.byAbility, row.deaths.all))}) |`,
     );
   }
   L.push('');
@@ -546,7 +546,9 @@ const AT_CLEAR_RISE = 0.05;
 const LEVEL = 0.95; // compared in hundredths, so ×0.95 is level
 const JUMP = 1.5;
 const SPECIAL_RATIO = [1.3, 1.6];
-const puLabel = (k) => ({ speed: 'Super Speed', magnet: 'Super Magnet' })[k] ?? k;
+const PU_NAMES = { speed: 'Super Speed', magnet: 'Super Magnet', fangs: 'Fangs', scales: 'Scales' };
+// A Round's powerUps counts in words: "2 Super Speed + 1 Fangs"; empty with none.
+const powerUpsLabel = (counts) => Object.entries(counts ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${PU_NAMES[k]}`).join(' + ');
 const share = (n, d) => n / (d || 1);
 const pts = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}`;
 
@@ -612,7 +614,7 @@ function comparisonSection(rows, none) {
   const rowsNone = none.rows;
   L.push('## With Power-ups against none');
   L.push('');
-  L.push(`The same Rounds, seeds and Simulated Players, played again with every Round's \`powerUps\` list emptied, so the only difference is Power-ups. Each side is scored against its own Target Times. Read each cell as **none → with**.`);
+  L.push(`The same Rounds, seeds and Simulated Players, played again with every Round's \`powerUps\` counts emptied, so the only difference is Power-ups. Each side is scored against its own Target Times. Read each cell as **none → with**.`);
   L.push('');
   const same = Object.keys(none.after).every((n) => none.before[n] === none.after[n]);
   L.push(
@@ -620,7 +622,7 @@ function comparisonSection(rows, none) {
       ? `- **Reproduces the game without Power-ups:** the run with none measured exactly the Target Times the table held before this run (${Object.entries(none.after).map(([n, t]) => `${n}: ${t}`).join(', ')}), so Power-ups change nothing else.`
       : `- **Without Power-ups, Target Times differ from the table's** before this run: ${Object.keys(none.after).filter((n) => none.before[n] !== none.after[n]).map((n) => `Round ${n} ${none.before[n]} → ${none.after[n]}`).join(', ')}.`,
   );
-  L.push(`- **Power-ups eaten** are per run, averaged over all four skills. **Player deaths** count every run's death at all four skills; "by a Snake with an ability" means the Snake that won the Head-on or made the Bite had Super Speed or Super Magnet at that moment.`);
+  L.push(`- **Power-ups eaten** are per run, averaged over all four skills. **Player deaths** count every run's death at all four skills; "by a Snake with an ability" means the Snake that won the Head-on or made the Bite had a Power-up's ability at that moment.`);
   L.push('');
   L.push('| Round | Kind | Power-ups | Target Time | Clear rate: Medium | Clear rate: Easy / Good | Clear time, Good median | Points, Medium average (×) | At clear: a Bot over the Goal | At clear: a Bot longer than the Player | Bots at end: longest | Power-ups eaten per run: Player / Bots | Player deaths, and by a Snake with an ability |');
   L.push('|' + '---|'.repeat(13));
@@ -633,7 +635,7 @@ function comparisonSection(rows, none) {
     const sh = (x, key) => share(x.atClear[key], x.atClear.clears);
     const ratio = (x) => (x ? ` (×${x.toFixed(2)})` : '');
     L.push(
-      `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${r.powerUps?.length ? r.powerUps.map(puLabel).join(' + ') : 'none'} | ${reg ? `${f0(n.target)} → ${f0(row.target)} s` : `bell ${r.bellSeconds} s`} | ${pct(n.bySkill.medium.clearRate)} → ${pct(row.bySkill.medium.clearRate)} (${pts(row.bySkill.medium.clearRate - n.bySkill.medium.clearRate)}) | ${pct(n.bySkill.easy.clearRate)} → ${pct(row.bySkill.easy.clearRate)} / ${pct(n.bySkill.good.clearRate)} → ${pct(row.bySkill.good.clearRate)} | ${reg ? `${f0(n.bySkill.good.median)} → ${f0(row.bySkill.good.median)}` : '–'} | ${f0(n.bySkill.medium.score.mean)}${ratio(ratiosN[k])} → ${f0(row.bySkill.medium.score.mean)}${ratio(ratiosW[k])} | ${pct(sh(n, 'overGoal'))} → ${pct(sh(row, 'overGoal'))} | ${pct(sh(n, 'overPlayer'))} → ${pct(sh(row, 'overPlayer'))} | ${f0(n.drift.longestMedian)} → ${f0(row.drift.longestMedian)} | ${row.powerUps.player.toFixed(1)} / ${row.powerUps.bots.toFixed(1)} | ${row.deaths.all}, ${row.deaths.byAbility} (${pct(share(row.deaths.byAbility, row.deaths.all))}) |`,
+      `| ${r.round}${r.fromFormula === false ? '' : '*'} | ${kindLabel(r.kind)} | ${powerUpsLabel(r.powerUps) || 'none'} | ${reg ? `${f0(n.target)} → ${f0(row.target)} s` : `bell ${r.bellSeconds} s`} | ${pct(n.bySkill.medium.clearRate)} → ${pct(row.bySkill.medium.clearRate)} (${pts(row.bySkill.medium.clearRate - n.bySkill.medium.clearRate)}) | ${pct(n.bySkill.easy.clearRate)} → ${pct(row.bySkill.easy.clearRate)} / ${pct(n.bySkill.good.clearRate)} → ${pct(row.bySkill.good.clearRate)} | ${reg ? `${f0(n.bySkill.good.median)} → ${f0(row.bySkill.good.median)}` : '–'} | ${f0(n.bySkill.medium.score.mean)}${ratio(ratiosN[k])} → ${f0(row.bySkill.medium.score.mean)}${ratio(ratiosW[k])} | ${pct(sh(n, 'overGoal'))} → ${pct(sh(row, 'overGoal'))} | ${pct(sh(n, 'overPlayer'))} → ${pct(sh(row, 'overPlayer'))} | ${f0(n.drift.longestMedian)} → ${f0(row.drift.longestMedian)} | ${row.powerUps.player.toFixed(1)} / ${row.powerUps.bots.toFixed(1)} | ${row.deaths.all}, ${row.deaths.byAbility} (${pct(share(row.deaths.byAbility, row.deaths.all))}) |`,
     );
   });
   L.push('');
@@ -653,8 +655,9 @@ function formatTable(table) {
   const lines = ['{', `  "about": ${JSON.stringify(table.about)},`, '  "rounds": ['];
   table.rounds.forEach((r, i) => {
     const { bots, targetTime, ...rest } = r;
-    // A list (powerUps) is written with a space after each comma, as the rest of the row is.
-    const value = (v) => (Array.isArray(v) ? `[${v.map((x) => JSON.stringify(x)).join(', ')}]` : JSON.stringify(v));
+    // The counts (powerUps) are written spaced out, as the Bot groups are.
+    const counts = (v) => (Object.keys(v).length ? `{ ${Object.entries(v).map(([k, n]) => `${JSON.stringify(k)}: ${n}`).join(', ')} }` : '{}');
+    const value = (v) => (v && typeof v === 'object' ? counts(v) : JSON.stringify(v));
     const head = Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}: ${value(v)}`).join(', ');
     lines.push('    {');
     lines.push(`      ${head},`);
