@@ -27,7 +27,7 @@ function marked(layers, w, marks) {
 
 const label = (rule) => (rule === 'layers' ? '' : `Rule ${rule}: `) + RULES[rule].title;
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-let html = '<!doctype html><meta charset="utf-8"><title>Skin checker report</title><style>body{font:15px system-ui;margin:24px;max-width:1100px}td,th{border:1px solid #ccc;padding:6px 8px;vertical-align:top;text-align:left}table{border-collapse:collapse}.fail{color:#b00;font-weight:bold}.pass{color:#070}img{max-width:512px;border:1px solid #888}</style><h1>Skin checker report</h1><p>Every Skin against rules 10 to 15 (spec, section 12). Magenta marks the pixels that fail.</p>';
+let html = '<!doctype html><meta charset="utf-8"><title>Skin checker report</title><style>body{font:15px system-ui;margin:24px;max-width:1100px}td,th{border:1px solid #ccc;padding:6px 8px;vertical-align:top;text-align:left}table{border-collapse:collapse}.fail{color:#b00;font-weight:bold}.pass{color:#070}img{max-width:512px;border:1px solid #888}</style><h1>Skin checker report</h1><p>Every Skin against rules 10 to 14 (spec, section 12). Magenta marks the pixels that fail.</p>';
 let failed = false;
 for (const name of skinNames()) {
   const it = readSkin(join(SKINS, name)), results = checkSkin(it, seams);

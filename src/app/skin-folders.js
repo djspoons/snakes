@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Every Skin's folder (spec 8.2), folded into main.js by the build: skin.json, and body.png and head.png as data
-// URLs. loadSkins decodes the pictures once, and works out each body pattern's front map, before the model is drawn.
+// URLs. loadSkins decodes the pictures once, and works out each body pattern's stripe map, before the model is drawn.
 
-import { frontMap, layersOf, BODY_W, BODY_H, HEAD_N } from './skins.js';
+import { stripeMap, layersOf, BODY_W, BODY_H, HEAD_N } from './skins.js';
 import cuteSkin from '../../skins/cute/skin.json';
 import cuteBody from '../../skins/cute/body.png';
 import cuteHead from '../../skins/cute/head.png';
@@ -41,7 +41,7 @@ export const SKINS = {
   frisco: { ...friscoSkin, pictures: { body: friscoBody, head: friscoHead } }, // hidden: only ?skin=frisco
 };
 
-// Every Skin's pictures as canvases, decoded once: { body, front, head } by name.
+// Every Skin's pictures as canvases, decoded once: { body, stripes, head } by name.
 let loaded = null;
 export async function loadSkins() {
   if (loaded) return loaded;
@@ -70,14 +70,14 @@ export async function loadSkins() {
     const body = await picture(skin.pictures.body, BODY_W, BODY_H);
     const head = await picture(skin.pictures.head, HEAD_N, HEAD_N);
     layered(head);
-    const f = frontMap(layered(body));
-    const front = document.createElement('canvas');
-    front.width = BODY_W;
-    front.height = BODY_H;
-    const fg = front.getContext('2d'), im = fg.createImageData(BODY_W, BODY_H);
+    const f = stripeMap(layered(body));
+    const stripes = document.createElement('canvas');
+    stripes.width = BODY_W;
+    stripes.height = BODY_H;
+    const sg = stripes.getContext('2d'), im = sg.createImageData(BODY_W, BODY_H);
     for (let i = 0; i < f.length; i++) im.data.set([f[i], f[i], f[i], 255], i * 4);
-    fg.putImageData(im, 0, 0);
-    out[name] = { skin, body, front, head };
+    sg.putImageData(im, 0, 0);
+    out[name] = { skin, body, stripes, head };
   }
   loaded = out;
   return out;

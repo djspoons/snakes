@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSkin } from '../scripts/skin-check/check.js';
 import { readSkin, readSeams, skinNames, SKINS } from '../scripts/skin-check/read.js';
-import { BODY_W, BODY_H, HEAD_N, PATTERN_U } from '../src/app/skins.js';
+import { BODY_W, BODY_H, HEAD_N, PATTERN_U, BELLY_HALF } from '../src/app/skins.js';
 import { ARENA_TINT } from '../src/logic/rules.js';
 
 const read = (name) => readSkin(SKINS + name);
@@ -82,10 +82,12 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
   });
 
   test('rule 12: a slanted belly scale cut off at the picture\'s end', () => {
-    // two scales a repeat, so there is no even spacing to judge; the second runs off the end
+    // two scales a repeat, so there is no even spacing to judge; the second runs off the end. They fill the whole belly,
+    // so the Skin's own belly scales can't even the join out
+    const belly = (y) => Math.abs((y + 0.5) / BODY_H - 0.5) < BELLY_HALF;
     const scales = (x, y, was) => {
-      if (y < 80 || y >= 176) return was;
-      return [200, 480].some((at) => x >= at + (y - 80) / 2 && x < at + (y - 80) / 2 + 12) ? 255 : 0;
+      if (!belly(y)) return was;
+      return [200, 480].some((at) => x >= at + (y - 57) / 2 && x < at + (y - 57) / 2 + 12) ? 255 : 0;
     };
     assert.deepEqual(fails(changed('tiger', { body: scales })), [12]);
   });
@@ -136,11 +138,6 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
     assert.deepEqual(fails(changed('plain', { colors: { backPattern: [dark, darker] }, body: [block(150, 315), block(315, 480)] })), [13]);
   });
 
-  test('rule 15: a stripe down the whole body with separate marks drawn inside it, which the collar would cut', () => {
-    const marks = (x, y) => (Math.min(y, BODY_H - 1 - y) < 6 && x % 128 >= 40 && x % 128 < 80 ? 255 : 0);
-    assert.deepEqual(fails(changed('wolf', { colors: { backPattern: [{ fixed: 'ink' }, RED] }, body: [was, marks], head: () => 0 })), [15]);
-  });
-
   test('a layer that its region has no color for', () => {
     const second = (x, y) => (y < 20 && x >= 200 && x < 230 ? 255 : 0);
     assert.deepEqual(fails(changed('plain', { body: [was, second] })), ['layers']);
@@ -153,16 +150,24 @@ describe('a Skin that breaks one rule fails that rule alone (spec 12)', () => {
     assert.deepEqual(fails(changed('tiger', { parts: (p) => [...p, { id: 'wings' }] })), [14]);
   });
 
-  // a stripe down the whole body is let through only if it looks the same wherever the collar cuts it
-  test('rule 15: a stripe down the body that is wide in one half of the repeat and narrow in the other', () => {
-    const steps = (x, y, was) => { const d = Math.min(y, BODY_H - 1 - y); return d < 56 ? (d < (x < BODY_W / 2 ? 12 : 30) ? 255 : 0) : was; };
-    assert.deepEqual(fails(changed('wolf', { body: steps, head: () => 0 })), [15]);
+  // only a stripe down the whole body runs on under the collar to the head (spec 8.2, issue 326): one that isn't quite
+  // one is cut off at the collar, so a head that carries it on fails rule 10, and a plain head passes
+  test('rule 10: a stripe that isn\'t one down the whole body is cut off at the collar, where the head carries it on', () => {
+    const cases = {
+      'separate pieces drawn inside it': { colors: { backPattern: [{ fixed: 'ink' }, RED] }, body: [was, (x, y) => (Math.min(y, BODY_H - 1 - y) < 6 && x % 128 >= 40 && x % 128 < 80 ? 255 : 0)] },
+      'wide in one half of the repeat and narrow in the other': { body: (x, y, w) => { const d = Math.min(y, BODY_H - 1 - y); return d < 56 ? (d < (x < BODY_W / 2 ? 12 : 30) ? 255 : 0) : w; } },
+    };
+    for (const [name, change] of Object.entries(cases)) {
+      assert.deepEqual(fails(changed('wolf', change)), [10], name);
+      assert.deepEqual(fails(changed('wolf', { ...change, head: () => 0 })), [], `${name}, with a plain head`);
+    }
   });
   test('rule 10: a stripe down the body that stops at the head', () => {
     assert.deepEqual(fails(changed('wolf', { head: () => 0 })), [10]);
   });
+});
 
-  test('rule 15: a stripe with bands joined to it, which the collar has to cut', () => {
-    assert.deepEqual(fails(changed('plain', { body: (x, y, was) => (y < 6 || y >= BODY_H - 6 ? 255 : was) })), [15]);
-  });
+test('a Pattern piece that reaches under the collar is cut off there, and breaks no rule (spec 8.2, issue 326)', () => {
+  // Plain's bands joined into one piece by a stripe down the spine: it begins under every collar and runs on behind it
+  assert.deepEqual(fails(changed('plain', { body: (x, y, was) => (y < 6 || y >= BODY_H - 6 ? 255 : was) })), []);
 });
