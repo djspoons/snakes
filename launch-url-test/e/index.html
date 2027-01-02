@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Variant E, the launcher: like the game's launcher at game/, it has no manifest of its own here and
+     opens the version folder v1/ straight away. Unlike today's game launcher it passes on the fragment
+     as well as the query. It notes the address it was opened with, so the version page can show it. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Test E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Launch test E</title>
+  <link rel="stylesheet" href="../common.css">
+  <script>
+    try { sessionStorage.setItem('launch-url-test.E.openedAs', location.href); } catch (e) {}
+    location.replace('v1/' + location.search + location.hash);
+  </script>
+</head>
+<body><main><p class="muted">Opening v1/…</p></main></body>
+</html>

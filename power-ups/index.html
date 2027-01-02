@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Retired (issue #103): the Power-ups look prototype is gone. Prototypes of a change to the game are now Preview
+     Builds of its pull request, under preview/pr<N>/. This page removes the prototype's service worker, if this
+     browser still has it, and goes to the game. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snakes</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07090d; color: #9aa6b2; font: 18px system-ui, -apple-system, sans-serif; }
+  body { display: grid; place-items: center; text-align: center; padding: 0 24px; box-sizing: border-box; }
+  a { color: #7fd1ff; }
+</style>
+<script>
+  (async () => {
+    try {
+      // Only this folder's own registration: never the game's (game/) or another project's.
+      const here = new URL('./', location.href).href;
+      for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) if (r.scope === here) await r.unregister();
+    } catch {}
+    location.replace('../game/');
+  })();
+</script>
+</head>
+<body><p>The Power-ups prototype has finished. <a href="../game/">Play Snakes</a></p></body>
+</html>

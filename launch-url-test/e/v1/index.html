@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en" data-variant="E">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Test E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Launch test E</title>
+  <link rel="stylesheet" href="../../common.css">
+  <script>
+    // Variant E, the version page: no manifest. As soon as it loads, it replaces its own address with
+    // the launcher's (../), keeping the query and fragment it was loaded with. If Add to Home Screen
+    // saves that address, the icon opens the launcher and the link's contents come along.
+    window.launchNote = (function () {
+      const loadedAs = location.href;
+      let openedAs = null;
+      try {
+        openedAs = sessionStorage.getItem('launch-url-test.E.openedAs');
+        sessionStorage.removeItem('launch-url-test.E.openedAs');
+      } catch (e) {}
+      // Relative URLs resolve against the document's address, so once it says e/, "../../common.js"
+      // would miss. A <base> pinned to this folder keeps them resolving from e/v1/.
+      const base = document.createElement('base');
+      base.href = new URL('./', loadedAs).href;
+      document.head.appendChild(base);
+      history.replaceState(null, '', new URL('../' + location.search + location.hash, loadedAs).href);
+      window.launchE = { loadedAs, openedAs };
+      return '· loaded as ' + loadedAs + ' · launcher opened as ' + (openedAs || '(not through the launcher)');
+    })();
+  </script>
+  <script src="../../common.js"></script>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="../../">← All variants</a></p>
+  <h1>Variant <span id="variant">E</span>: launcher + version page, no manifest</h1>
+  <p class="muted">Laid out like the game: <code>e/</code> is a launcher that opens <code>e/v1/</code> and passes on the query and fragment. This page has no manifest, and on load it replaces its address with <code>e/</code> plus the same query and fragment. Does the Home Screen icon then open the launcher, with the link's contents?</p>
+
+  <section class="banner">
+    <h2>This launch</h2>
+    <p class="big" id="mode">…</p>
+    <dl>
+      <dt>Launcher opened as</dt><dd class="mono" id="opened-as">…</dd>
+      <dt>This page loaded as</dt><dd class="mono" id="loaded-as">…</dd>
+      <dt>Address now</dt><dd class="mono" id="href">…</dd>
+      <dt>Query <code>s</code></dt><dd id="query">…</dd>
+      <dt>Fragment <code>f</code></dt><dd id="fragment">…</dd>
+    </dl>
+    <p class="app-only">The Home Screen icon passes if <b>Launcher opened as</b> ends in <code>/e/</code> plus the query and fragment, not <code>/e/v1/</code>. Write them down, swipe the app away in the app switcher, and open it again. Same values?</p>
+  </section>
+
+  <section class="tab-only">
+    <h2>1. Check the address</h2>
+    <p><b>Address now</b> should end in <code>/e/</code>, not <code>/e/v1/</code>, and Safari's address bar should agree. For Test 1, the buttons below change it again with <code>history.replaceState</code>, still on <code>/e/</code>.</p>
+    <div class="buttons">
+      <button class="primary" data-set="both">Query + fragment</button>
+      <button data-set="query">Query only</button>
+      <button data-set="fragment">Fragment only</button>
+      <button data-set="clear">Clear</button>
+    </div>
+    <div id="next-step" hidden>
+      <h2 style="margin-top:14px">2. Add to Home Screen</h2>
+      <p>Tap Share (□↑), then <b>Add to Home Screen</b>, keep <b>Open as Web App</b> on, then <b>Add</b>. Open the new <b>Test E</b> icon.</p>
+      <p>If the launch URL follows the page, the web app will show <b id="expect"></b>, and <b>Launcher opened as</b> will end in <code>/e/</code>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Clipboard</h2>
+    <div class="buttons">
+      <button id="copy">Copy this page's link</button>
+      <button id="paste">Paste</button>
+    </div>
+    <p class="mono" id="clip-result"></p>
+  </section>
+
+  <section>
+    <h2>Detection</h2>
+    <dl>
+      <dt>navigator.standalone</dt><dd id="standalone">…</dd>
+      <dt>display-mode: standalone</dt><dd id="dm-standalone">…</dd>
+      <dt>display-mode: fullscreen</dt><dd id="dm-fullscreen">…</dd>
+      <dt>Navigation type</dt><dd id="nav-type">…</dd>
+      <dt>User agent</dt><dd class="mono" id="ua">…</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Launch log</h2>
+    <p class="muted">Kept in this copy's own storage, so the Safari tab and the web app each show only their own entries.</p>
+    <ol id="log"></ol>
+    <div class="buttons"><button id="clear-log">Clear log</button></div>
+  </section>
+</main>
+<script>
+  document.getElementById('opened-as').textContent = window.launchE.openedAs || '(not through the launcher)';
+  document.getElementById('loaded-as').textContent = window.launchE.loadedAs;
+</script>
+</body>
+</html>

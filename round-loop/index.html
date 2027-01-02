@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- PROTOTYPE launcher: never changes. Opens the version named in latest.json (fetched with no-store, so a new
+     version shows up straight away instead of after GitHub Pages' 10-minute cache). Keeps the page address's
+     switches (?par=…, ?fps=1). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Snakes</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07090d; color: #9aa6b2; font: 16px system-ui, -apple-system, sans-serif; }
+  body { display: grid; place-items: center; text-align: center; }
+</style>
+<script>
+  (async () => {
+    try {
+      const res = await fetch('latest.json', { cache: 'no-store' });
+      const { version } = await res.json();
+      location.replace('v' + Number(version) + '/' + location.search);
+    } catch (e) {
+      document.getElementById('msg').textContent = 'Could not reach the game. Check the internet connection, then reload.';
+    }
+  })();
+</script>
+</head>
+<body><p id="msg">Loading…</p></body>
+</html>

@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Variant G's Charm page: like the game's game/charm/egg/, a page inside the app's folder that forwards at once to
+     the app, keeping the query and the fragment. Tells whether webapp:// opens the app for an address deeper than the
+     one on the Home Screen. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Launch test G: Charm page</title>
+  <link rel="stylesheet" href="../../common.css">
+  <script>
+    try { sessionStorage.setItem('launch-url-test.G.charmOpenedAs', location.href); } catch (e) {}
+    location.replace('../' + location.search + location.hash);
+  </script>
+</head>
+<body><main><p class="muted">Opening Test G…</p></main></body>
+</html>

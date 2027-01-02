@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Variant F's Charm page (issue 159): a page of its own, inside the app's scope (f/), so a shared Charm link gets its
+     own preview in Messages, the same for every Charm since the fragment never reaches the server. It forwards at once
+     to the launcher, f/, keeping the query and the fragment, so the app (or the tab) opens with the Charm. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A friend sent you a Snake egg!</title>
+  <meta name="description" content="Open it in Snakes to put it on your shelf.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Snakes">
+  <meta property="og:title" content="A friend sent you a Snake egg!">
+  <meta property="og:description" content="Open it in Snakes to put it on your shelf.">
+  <meta property="og:url" content="https://djspoons.github.io/snakes/launch-url-test/f/charm/">
+  <meta property="og:image" content="https://djspoons.github.io/snakes/launch-url-test/f/charm/egg-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A speckled snake egg on a dark background">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="apple-touch-icon" href="egg-icon.png">
+  <link rel="stylesheet" href="../../common.css">
+  <script>
+    try { sessionStorage.setItem('launch-url-test.F.charmOpenedAs', location.href); } catch (e) {}
+    location.replace('../' + location.search + location.hash);
+  </script>
+</head>
+<body><main><p class="muted">Opening Snakes…</p></main></body>
+</html>

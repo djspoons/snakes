@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 The Snakes contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en" data-variant="F">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Test F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Launch test F</title>
+  <link rel="stylesheet" href="../../common.css">
+  <script>
+    // Variant F, the version page: variant E, plus a manifest linked only where the browser can install, which is
+    // where BeforeInstallPromptEvent exists (Chromium: Chrome, Edge and Samsung Internet on Android, Chrome and
+    // Edge on a laptop). No browser on the iPad or iPhone has it, so there the page links no manifest and Add to
+    // Home Screen should keep the address the page sets, as in variant E. Issue 143.
+    window.launchNote = (function () {
+      const loadedAs = location.href;
+      let openedAs = null;
+      try {
+        openedAs = sessionStorage.getItem('launch-url-test.F.openedAs');
+        sessionStorage.removeItem('launch-url-test.F.openedAs');
+      } catch (e) {}
+
+      // As in variant E: a <base> pinned to this folder keeps relative URLs resolving from f/v1/ once the
+      // address says f/.
+      const base = document.createElement('base');
+      base.href = new URL('./', loadedAs).href;
+      document.head.appendChild(base);
+
+      // The manifest, only where the browser can install. An absolute URL, so it doesn't depend on the address.
+      const canInstall = 'BeforeInstallPromptEvent' in window;
+      if (canInstall) {
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = new URL('../manifest.webmanifest', loadedAs).href;
+        document.head.appendChild(link);
+      }
+
+      history.replaceState(null, '', new URL('../' + location.search + location.hash, loadedAs).href);
+
+      // The browser's install prompt: keep it for the Install button. It can fire before the page has drawn.
+      const install = { canInstall, prompt: null, fired: 'not yet', installed: 'not yet', choice: 'none' };
+      addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        install.prompt = e;
+        install.fired = 'yes, at ' + new Date().toLocaleTimeString();
+        if (window.renderInstall) window.renderInstall();
+      });
+      addEventListener('appinstalled', () => {
+        install.installed = 'yes, at ' + new Date().toLocaleTimeString();
+        if (window.renderInstall) window.renderInstall();
+      });
+
+      // Like the game, a service worker for offline play. It sits in f/, so its scope covers the launcher too.
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register(new URL('../sw.js', loadedAs).href, { scope: new URL('../', loadedAs).href })
+          .catch((e) => { install.sw = 'failed: ' + e; });
+      }
+
+      window.launchF = { loadedAs, openedAs, install };
+      return '· loaded as ' + loadedAs + ' · launcher opened as ' + (openedAs || '(not through the launcher)') +
+        ' · manifest ' + (canInstall ? 'linked' : 'not linked');
+    })();
+  </script>
+  <script src="../../common.js"></script>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="../../">← All variants</a></p>
+  <h1>Variant <span id="variant">F</span>: launcher + version page, manifest only where the browser can install</h1>
+  <p class="muted">Variant E, plus a manifest that this page links only in browsers that can install it (Chrome, Edge and Samsung Internet). On the iPad and iPhone it should behave exactly like E. On Android it should install as a Home Screen app that opens the launcher and plays offline.</p>
+
+  <section class="banner">
+    <h2>This launch</h2>
+    <p class="big" id="mode">…</p>
+    <dl>
+      <dt>Launcher opened as</dt><dd class="mono" id="opened-as">…</dd>
+      <dt>This page loaded as</dt><dd class="mono" id="loaded-as">…</dd>
+      <dt>Address now</dt><dd class="mono" id="href">…</dd>
+      <dt>Query <code>s</code></dt><dd id="query">…</dd>
+      <dt>Fragment <code>f</code></dt><dd id="fragment">…</dd>
+      <dt>Online</dt><dd id="online">…</dd>
+    </dl>
+    <p class="app-only">The Home Screen icon passes if <b>Launcher opened as</b> ends in <code>/f/</code>, not <code>/f/v1/</code>. On the iPad it should also carry the query and fragment. Swipe the app away and open it again; then turn on Airplane Mode and open it once more.</p>
+  </section>
+
+  <section>
+    <h2>Install</h2>
+    <dl>
+      <dt>Can install (manifest linked)</dt><dd id="can-install">…</dd>
+      <dt>Install prompt ready</dt><dd id="prompt-fired">…</dd>
+      <dt>Install result</dt><dd id="choice">…</dd>
+      <dt>Installed event</dt><dd id="installed">…</dd>
+      <dt>Service worker</dt><dd id="sw">…</dd>
+    </dl>
+    <p class="tab-only muted">On Android, Chrome may wait until you've tapped the page and stayed on it for about 30 seconds before the prompt is ready.</p>
+    <div class="buttons tab-only"><button class="primary" id="install" disabled>Install</button></div>
+  </section>
+
+  <section class="tab-only">
+    <h2>Change the address</h2>
+    <p><b>Address now</b> should end in <code>/f/</code>, not <code>/f/v1/</code>. The buttons below change the query and fragment with <code>history.replaceState</code>, still on <code>/f/</code>.</p>
+    <div class="buttons">
+      <button class="primary" data-set="both">Query + fragment</button>
+      <button data-set="query">Query only</button>
+      <button data-set="fragment">Fragment only</button>
+      <button data-set="clear">Clear</button>
+    </div>
+    <div id="next-step" hidden>
+      <p>Now add it to the Home Screen and open the new <b>Test F</b> icon. On the iPad it should show <b id="expect"></b>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Clipboard</h2>
+    <div class="buttons">
+      <button id="copy">Copy this page's link</button>
+      <button id="paste">Paste</button>
+    </div>
+    <p class="mono" id="clip-result"></p>
+  </section>
+
+  <section>
+    <h2>Detection</h2>
+    <dl>
+      <dt>navigator.standalone</dt><dd id="standalone">…</dd>
+      <dt>display-mode: standalone</dt><dd id="dm-standalone">…</dd>
+      <dt>display-mode: fullscreen</dt><dd id="dm-fullscreen">…</dd>
+      <dt>Navigation type</dt><dd id="nav-type">…</dd>
+      <dt>User agent</dt><dd class="mono" id="ua">…</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Launch log</h2>
+    <p class="muted">Kept in this copy's own storage, so the browser tab and the Home Screen app each show only their own entries.</p>
+    <ol id="log"></ol>
+    <div class="buttons"><button id="clear-log">Clear log</button></div>
+  </section>
+</main>
+<script>
+  (function () {
+    const { loadedAs, openedAs, install } = window.launchF;
+    const $ = (id) => document.getElementById(id);
+    $('opened-as').textContent = openedAs || '(not through the launcher)';
+    $('loaded-as').textContent = loadedAs;
+
+    window.renderInstall = function () {
+      $('can-install').textContent = install.canInstall ? 'yes' : 'no (no BeforeInstallPromptEvent)';
+      $('can-install').className = install.canInstall ? 'yes' : 'no';
+      $('prompt-fired').textContent = install.canInstall ? install.fired : 'never, in this browser';
+      $('choice').textContent = install.choice;
+      $('installed').textContent = install.installed;
+      $('install').disabled = !install.prompt;
+      $('online').textContent = navigator.onLine ? 'yes' : 'no';
+      const sw = navigator.serviceWorker;
+      $('sw').textContent = install.sw || (!sw ? 'not supported' : sw.controller ? 'controls this page' : 'registered, not yet in control (reload once)');
+    };
+    renderInstall();
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', renderInstall);
+    addEventListener('online', renderInstall);
+    addEventListener('offline', renderInstall);
+
+    $('install').addEventListener('click', async () => {
+      const prompt = install.prompt;
+      if (!prompt) return;
+      install.prompt = null;
+      prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      install.choice = outcome;
+      renderInstall();
+    });
+  })();
+</script>
+</body>
+</html>
